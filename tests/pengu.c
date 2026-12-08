@@ -73,7 +73,6 @@ int main(void) {
     assert(addons_sondado(0) && !strcmp(addons_id_manifesto(0), "com.penguplay"));
     assert(addons_fornece(0, ADD_STREAM) && addons_fornece(0, ADD_LEGENDA));
     assert(addons_fornece(0, ADD_META) && addons_fornece(0, ADD_CATALOGO));
-    assert(addons_catalogos_canal(0, NULL, 0) == 0); // Empty catalogs are valid.
     assert(addons_aceita_id(0, "tv", "pp-live:channel") == 1);
     assert(addons_aceita_id(0, "movie", "tt0111161") == 0);
     assert(addons_aceita_id(0, "tv", "tmdb:278") == 0);

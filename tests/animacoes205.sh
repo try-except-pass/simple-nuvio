@@ -9,7 +9,7 @@ cd "$(dirname "$0")/.."
 sources=()
 for source in src/*.c src/dts/*.c; do
   case "$source" in
-    src/main.c|src/ajustes.c|src/central.c|src/episodios.c|src/aovivoui.c|src/plrui.c) continue;;
+    src/main.c|src/ajustes.c|src/central.c|src/episodios.c|src/plrui.c) continue;;
   esac
   sources+=("$source")
 done

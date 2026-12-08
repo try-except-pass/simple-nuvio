@@ -338,10 +338,6 @@ int main(void) {
     key(SDLK_DOWN); key(SDLK_DOWN); assert(uxTopo < 0 && uxIndice == 2 + AJS_CONTAS);
     key(SDLK_LEFT); assert(uxIndice == 2 + AJS_HOME);
     key(SDLK_UP); assert(uxTopo == AJ2_T_TOUR);                                 // the tour spans Assistir and Telas
-    key(SDLK_DOWN); key(SDLK_DOWN); key(SDLK_DOWN); key(SDLK_DOWN); key(SDLK_DOWN); key(SDLK_DOWN);
-    assert(uxIndice == 2 + AJS_TVAOVIVO);                                       // stops at the end of the column
-    key(SDLK_RETURN); assert(!focoIndice && secAtual == AJS_TVAOVIVO);          // OK opens
-    key(SDLK_LEFT); assert(focoIndice && uxIndice == 2 + AJS_TVAOVIVO);         // Left goes back to the card
     // The discovery cards open the usage guide; Back returns to the card.
     uxTopo = AJ2_T_RESOLVER; key(SDLK_RETURN); assert(guiaAberto && gv.col == GC_LISTA && gv.ent >= 0);
     guiaSair(); assert(!guiaAberto && focoIndice && uxTopo == AJ2_T_RESOLVER);
@@ -421,14 +417,6 @@ int main(void) {
   key(SDLK_ESCAPE); key(SDLK_ESCAPE); assert(valor[AJ_ITENS_FILEIRA] == 0); igual(antes); free(antes);
   abrir(AJ_ITENS_FILEIRA); key(SDLK_DOWN); key(SDLK_RETURN);
   key(SDLK_LEFT); key(SDLK_RETURN); assert(!uxEditor && valor[AJ_ITENS_FILEIRA] == 1);
-
-  // Guide source selection uses the existing explicit Confirm/Cancel editor.
-  valor[AJ_GUIA_FONTE]=0;abrir(AJ_GUIA_FONTE);key(SDLK_DOWN);
-  assert(uxEditor && ajustes_guia_fonte()==0);key(SDLK_ESCAPE);assert(ajustes_guia_fonte()==0);
-  abrir(AJ_GUIA_FONTE);key(SDLK_DOWN);key(SDLK_RETURN);key(SDLK_LEFT);key(SDLK_RETURN);
-  assert(!uxEditor && ajustes_guia_fonte()==1);
-  assert(perfilLocal(AJ_GUIA_FONTE) && somenteDesteAparelho(AJ_GUIA_FONTE));
-  valor[AJ_GUIA_FONTE]=0;assert(gravar());
 
   // Keep coverage for every explicit icon, including the new Live TV rows.
   // Unchanged upstream cc87bec3 already uses the generic icon for these two

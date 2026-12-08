@@ -16,8 +16,6 @@ static void teste_sp_free(void *ptr);
 #define spotpessoa_atualizar teste_pessoas_atualizar
 #define spotpessoa_n teste_pessoas_n
 #define spotpessoa_geracao teste_pessoas_geracao
-#define guia_preparar_busca teste_guia
-#define guia_logo_desenhar teste_logo
 #define gfx_recorte teste_recorte
 #define tex_obter_larg teste_tex
 #define tex_falhou teste_tex_falhou
@@ -97,7 +95,6 @@ void teste_pessoas_pedir(const char *t, unsigned a) { (void)t; (void)a; }
 void teste_pessoas_atualizar(unsigned a) { (void)a; }
 int teste_pessoas_n(const char *t) { (void)t; return 0; }
 unsigned teste_pessoas_geracao(void) { return 0; }
-void teste_guia(void) {}
 void teste_logo(const char *url, const char *nome, GfxRect r, float w, float h, float c, float a) {
   (void)url; (void)nome; (void)r; (void)w; (void)h; (void)c; (void)a;
 }
@@ -341,7 +338,6 @@ int main(void) {
   check(artes > 0 && cortadas == 0, "nenhum poster parcial invade o rodape a 130%");
   focoImediato(L_TITULO, "titulo focado desenhado inteiro no primeiro quadro apos Baixo");
   focoImediato(L_PESSOA, "pessoa focada desenhada inteira no primeiro quadro apos Baixo");
-  focoImediato(L_CANAL, "canal focado desenhado inteiro no primeiro quadro apos Baixo");
   focoL = nLin - 1; assentar();
   cortadas = artes = 0; desenhaLista(0, 1);
   check(artes > 0 && cortadas == 0 &&

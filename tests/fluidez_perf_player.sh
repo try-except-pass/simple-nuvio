@@ -8,7 +8,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 estados=("$@")
-if [ ${#estados[@]} -eq 0 ]; then estados=(osd osd-barra legendas fontes pausa episodios aovivo-osd); fi
+if [ ${#estados[@]} -eq 0 ]; then estados=(osd osd-barra legendas fontes pausa episodios); fi
 tmp="$(mktemp -d "${TMPDIR:-/tmp}/nuvio-fluidez-perf-player-XXXXXX")"
 trap 'rm -rf "$tmp"' EXIT
 sources=()

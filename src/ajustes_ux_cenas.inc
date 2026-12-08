@@ -1029,32 +1029,6 @@ static void ajcCenaIdioma(int op) {
   ajc_barras(424, 140, 130, 5, 1);
   (void)op;
 }
-// TV ao vivo: a grade de canais com a faixa do agora.
-static void ajcCenaAoVivo(int op) {
-  int i, j, f = ajc_passo(1.5f, 4);
-  float agora = 200 + 80 * ajc_fase(8.0f);
-  if (op == AJ_LIVETV_DIAG || op == AJ_LIVETV_ESPERA) {
-    float fr = ajc_fase(3.0f);
-    ajc_tv(170, 50, 300, 170, 1);
-    ajc_ret(176, 56, 288, 158, 8, 0.06f, 0.06f, 0.08f, 1);
-    ajc_anel(320, 135, 40, fr, 1);
-    for (i = 0; i < 3; i++) { ajc_ladrilho(i < (int)(fr * 4) ? "aj_check" : "aj_circle-dot", 230 + i * 90, 280, 36, i < (int)(fr * 4), 1); }
-    return;
-  }
-  for (i = 0; i < 5; i++) {
-    float y = 40 + i * 58;
-    ajc_neutro(30, y, 120, 48, 10, 1);
-    ajc_ladrilho("aj_tv-minimal-play", 56, y + 24, 30, i == f, 1);
-    ajc_barra(78, y + 20, 56, 0.5f);
-    for (j = 0; j < 3; j++) {
-      float x = 160 + j * 156 - (i % 2) * 40;
-      ajc_neutro(x, y, 148, 48, 10, 0.7f);
-      ajc_barra(x + 12, y + 20, 90 - j * 10, 0.55f);
-    }
-    if (i == f) ajc_foco(30, y, 120, 48, 10, 1);
-  }
-  ajc_acento_ret(agora, 30, 3, 300, 1.5f, 1);
-}
 // Conta, perfis e servicos de lista.
 static void ajcCenaConta(int op) {
   if (op == AJ_SYNC || op == AJ_TRAKT || op == AJ_SIMKL || op == AJ_CW_FONTE || op == AJ_CW_PROXIMO || op == AJ_SALVOS_DEST || op == AJ_HIST_CONTA || op == AJ_SOCIAL) {
@@ -1175,7 +1149,6 @@ static void ajcCenaOpcao(int sec, int op) {
     case AJS_REPRODUCAO: ajcCenaPlayer(op); return;
     case AJS_FONTES: ajcCenaFontes(op); return;
     case AJS_IDIOMAS: ajcCenaLegenda(op); return;
-    case AJS_TVAOVIVO: ajcCenaAoVivo(op); return;
     case AJS_CONTAS: ajcCenaConta(op); return;
     case AJS_DESEMPENHO: ajcCenaDesempenho(op); return;
     default: ajcCenaIcone(op, sec); return;
@@ -1192,7 +1165,6 @@ static void ajcCenaCategoria(int sec) {
     case AJS_REPRODUCAO: ajcCenaQualidade(AJ_QUALIDADE); return;
     case AJS_FONTES: ajcCenaAddons(AJ_ADDONS); return;
     case AJS_IDIOMAS: ajcCenaLegenda(AJ_LEG_LINGUA); return;
-    case AJS_TVAOVIVO: ajcCenaAoVivo(-1); return;
     case AJS_CONTAS: ajcCenaPerfis(-1); return;
     case AJS_DESEMPENHO: ajcCenaDesempenho(AJ_MEDIDOR); return;
     default: ajcCenaIcone(-1, sec); return;

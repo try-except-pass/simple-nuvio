@@ -36,7 +36,7 @@ int main(void) {
   fputs("menuGuiaLocal 1\nmenuAgendaLocal 1\n", f);
   fclose(f);
   ajustes_dir(dir);
-  assert(ajustes_menu_explorar() && !ajustes_menu_guia());
+  assert(ajustes_menu_explorar());
   assert(!ajustes_menu_agenda() && ajustes_menu_perfil());
 
   menu_iniciar();
@@ -50,7 +50,7 @@ int main(void) {
   tecla(SDLK_UP); tecla(SDLK_UP); tecla(SDLK_RIGHT);
   assert(menu_destino() == MENU_BIBLIOTECA);
   // Com o destino em vigor escondido, abrir a barra cai no Inicio.
-  menu_fechar(); menu_definir_destino(MENU_GUIA); menu_abrir();
+  menu_fechar(); menu_definir_destino(MENU_AGENDA); menu_abrir();
   tecla(SDLK_RIGHT);
   assert(menu_destino() == MENU_INICIO);
 

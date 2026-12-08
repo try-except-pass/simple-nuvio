@@ -333,7 +333,7 @@ enum { AJS_REPRODUCAO = 0, AJS_IDIOMAS, AJS_FONTES, AJS_TVAOVIVO,
 
 // Nuvio_GO: as categorias mudaram de ordem e de conteudo. As CENAS e a ARTE continuam organizadas pelas categorias
 // antigas (AJS_*, "familias"): cada opcao guarda a familia e a arte que tinha, e a categoria nova escolhe uma representante.
-enum { AJN_DESTAQUE = 0, AJN_FILEIRAS, AJN_GALERIA, AJN_TVAOVIVO, AJN_ADDONS, AJN_CARTAZES, AJN_TITULO,
+enum { AJN_DESTAQUE = 0, AJN_FILEIRAS, AJN_GALERIA, AJN_ADDONS, AJN_CARTAZES, AJN_TITULO,
        AJN_APARENCIA, AJN_BARRA, AJN_IDIOMAS, AJN_REPRODUCAO, AJN_CONTA, AJN_N };
 // +1: 0 = a opcao nao existia na tela antiga.
 static const signed char FAMILIA_OP[AJ_N] = {
@@ -522,9 +522,9 @@ static const signed char ARTE_OP[AJ_N] = {
   [AJ_VER_REGISTRO] = 26, [AJ_ENVIAR_LOG] = 26, [AJ_ENVIO_AUTO] = 26, [AJ_LOG_REDE] = 26,
 };
 static const signed char FAMILIA_SEC[AJN_N] = {
-  AJS_HOME, AJS_HOME, AJS_GALERIA, AJS_TVAOVIVO, AJS_FONTES, AJS_CARTAZES, AJS_TITULO,
+  AJS_HOME, AJS_HOME, AJS_GALERIA, AJS_FONTES, AJS_CARTAZES, AJS_TITULO,
   AJS_APARENCIA, AJS_HOME, AJS_IDIOMAS, AJS_REPRODUCAO, AJS_CONTAS };
-static const signed char ARTE_SEC_NOVA[AJN_N] = { 12, 0, 1, 2, 5, 13, 3, 9, 1, 21, 18, 23 };
+static const signed char ARTE_SEC_NOVA[AJN_N] = { 12, 0, 1, 5, 13, 3, 9, 1, 21, 18, 23 };
 static int ajFam(int sec, int op) {
   if (op >= 0 && op < AJ_N && FAMILIA_OP[op]) return FAMILIA_OP[op] - 1;
   return sec >= 0 && sec < AJN_N ? FAMILIA_SEC[sec] : sec;
@@ -834,32 +834,6 @@ static float ajVisualCena(int sec, int op, float x, float y, float w) {
             txt_desenhar_alpha(l, PX(cx + 22) - l.w * 0.5f, PY(by + 44) - l.h * 0.5f, j == 0 ? al : 0.55f * al); }
         }
       }
-      break; }
-    case AJS_TVAOVIVO: {   // o canal tocando em cima e o guia embaixo
-      ajCenaArte(ajArte(AJA_FUNDO, A), q, rr, 0);
-      gfx_veu_css((GfxRect){ x, y + h * 0.18f, w, h * 0.82f }, 0, 0, 0.62f, 0.96f);
-      VID(28, 26, 92, 32, 16); ACC(42, 37, 10, 10, 1); BAR(60, 38, 44, 0.85f);
-      for (i = 0; i < 4; i++) {
-        float by = 150 + i * 50;
-        char logo[1200];
-        const CatItem *canal = cat_n() > 0 ? cat_item((i * 3) % cat_n()) : NULL;
-        int temLogoCanal = canal && !strcmp(canal->tipo, "channel") && canal->logo[0];
-        VID(28, by, 74, 42, 12);
-        if (temLogoCanal) ajLogo(canal->logo, PX(40), PY(by + 7), 50 * s, 28 * s, 0.95f);
-        else { snprintf(logo, sizeof logo, "%s/logo/%02d.png", uxDirArte, (i * 3) % 8); ajLogo(logo, PX(40), PY(by + 9), 50 * s, 24 * s, 0.95f); }
-        { float bx = 110;
-          for (j = 0; j < 3; j++) {
-            float bw = j == 0 ? (i % 2 ? 170 : 130) : j == 1 ? (i % 2 ? 150 : 200) : 400;
-            if (bx >= 612) break;
-            if (bx + bw > 612) bw = 612 - bx;
-            ajCenaVidro(RR(bx, by, bw, 42), 12 * s, 1);
-            if (j == 0 && i == 1) gfx_cor(RR(bx, by, bw, 42), 12.0f / 42.0f, 1, 1, 1, 0.1f);
-            if (bw > 50) BAR(bx + 14, by + 12, (bw - 28) * 0.6f, j == 0 ? 0.85f : 0.5f);
-            if (bw > 70) BAR(bx + 14, by + 25, (bw - 28) * 0.35f, 0.3f);
-            bx += bw + 6;
-          } }
-      }
-      gfx_cor(RR(258, 140, 3, 216), 0.05f, ar, ag, ab, 0.95f); ACC(253, 134, 13, 13, 1);
       break; }
     case AJS_CONTAS: {   // perfis e servicos conectados
       const ContaPerfil *ativo = perfis_item_ativo();

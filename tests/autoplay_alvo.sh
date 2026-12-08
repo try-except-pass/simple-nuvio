@@ -12,5 +12,5 @@ trap 'rm -rf "$dir"' EXIT
 flags=(-O1 -g -Isrc -pthread -I/usr/include -I/usr/include/SDL2
        -Wall -Wextra -ffunction-sections -fdata-sections -ffunction-sections -fdata-sections -Wl,--gc-sections)
 if [ "${SANITIZE:-0}" = 1 ]; then flags+=(-fsanitize=address,undefined -fno-omit-frame-pointer); fi
-cc "${flags[@]}" tests/autoplay_alvo.c src/addons.c src/fontefalha.c src/js.c src/idcanal.c -o "$dir/teste"
+cc "${flags[@]}" tests/autoplay_alvo.c src/addons.c src/fontefalha.c src/js.c -o "$dir/teste"
 "$dir/teste"

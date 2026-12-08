@@ -23,14 +23,7 @@
 #include "resolucao.h"
 #include "gpunivel.h"
 #include "painel.h"
-#include "stalker.h"
-#include "xtream.h"
-#include "m3u.h"
-#include "iptvfontes.h"
 #include "perfisessao.h"
-#include "guia.h"
-#include "epg.h"
-#include "xtepg.h"
 #include "teclado.h"
 #include "memlog.h"
 #include "descoberta.h"
@@ -56,8 +49,6 @@
 #include "contalib.h"
 #include "sync.h"
 #include "perfis.h"
-#include "ltv.h"
-#include "guia.h"
 #include "perfilinfantil.h"
 #include "qr.h"
 #include "avisos.h"
@@ -1309,31 +1300,18 @@ typedef struct {
 #define LER(rot)            { rot, OP_LEITURA, NULL, 0, 0, 0, 0, NULL }
 #define ACAO(rot)           { rot, OP_ACAO,    NULL, 0, 0, 0, 0, NULL }
 
-// Qual campo do portal esta sendo digitado: 0 = nenhum, AJ_STALKER_PORTAL ou
-// AJ_STALKER_MAC. A modal e uma so; o destino do que sair dela e isto.
+// Which setting the typing modal is filling: 0 = none.
 static int stCampo;
-// New credentials stay in memory until the explicit Save action.
-static struct {
-  int tipo, nova, ativa, entradaInicial;
-  NvPerfilSessao sessao;
-  char nome[96], servidor[256], usuario[96], senha[96], mac[32];
-  char url[1100], epg[1100];
-} iptvForm;
-static IptvConta iptvAlvo;
-static NvPerfilSessao iptvAlvoSessao;
-static int iptvTipoPagina;
 static const char *V_IPTV_ACOES[] = { "Editar", "Remover" };
 static const char *V_IPTV_EXCLUIR[] = { "Cancelar", "Remover" };
 static const char *V_EPG_MEMORIA[] = { "Automático", "Pouca memória", "Grade completa" };
 static const char *V_GUIA_ORDEM[] = { "Categoria", "Conta" };
-static NvPerfilSessao iptvListaSessao;
 
 // Alfabetos da modal. Sao diferentes porque os campos sao diferentes: endereco
 // precisa de ponto, dois pontos e hifen; MAC so de hexadecimal e dois pontos, e
 // oferecer o resto so daria chance de digitar um MAC invalido.
 static const char *ST_ALFA_PORTAL =
   "abcdefghijklmnopqrstuvwxyz0123456789.:-/_";
-static const char *ST_ALFA_MAC = "0123456789abcdef:";
 // Endereço da curadoria (curadoria.h): uma URL do dono da TV — não uma que
 // o sistema gera, então tem maiúsculas (hosts são sensíveis a caixa no caminho)
 // e os sinais que faltavam ao alfabeto do portal.
@@ -2448,6 +2426,15 @@ static const int SO_FORA[] = {
   AJ_LIMPAR_CACHE, AJ_PERFIL_INFANTIL, AJ_NOVIDADES20, AJ_APOIAR, AJ_ATUALIZAR, AJ_DISCORD,
   AJ_PERFIL_EDITAR, AJ_REACAO_CREDITOS, AJ_ENQUETES, AJ_SOCIAL, AJ_AMIGOS_ESTILO, AJ_GAL_AMIGOS_ESTILO,   // social, retired
   AJ_TRAKT, AJ_SIMKL,   // Trakt/Simkl, retired
+  // Live TV and TV guide, retired
+  AJ_IPTV_ORDEM, AJ_IPTV_CONTA, AJ_IPTV_NOME, AJ_IPTV_ATIVA, AJ_IPTV_LISTA_STALKER, AJ_IPTV_ADD_STALKER,
+  AJ_IPTV_LISTA_XTREAM, AJ_IPTV_ADD_XTREAM, AJ_IPTV_LISTA_M3U, AJ_IPTV_ADD_M3U, AJ_IPTV_REMOVER, AJ_IPTV_ACOES,
+  AJ_IPTV_EXCLUIR, AJ_IPTV_SALVAR, AJ_IPTV_CANCELAR, AJ_XTREAM_SERVIDOR, AJ_XTREAM_USUARIO, AJ_XTREAM_SENHA,
+  AJ_XTREAM_CONTA, AJ_XTREAM_CONEXOES, AJ_XTREAM_LIMPAR, AJ_STALKER_PORTAL, AJ_STALKER_MAC, AJ_STALKER_LIMPAR,
+  AJ_M3U_URL, AJ_M3U_EPG, AJ_M3U_LIMPAR, AJ_GUIA_ORDEM, AJ_GUIA_FONTE, AJ_GUIA_RECARREGAR, AJ_EPG_PAIS,
+  AJ_EPG_MEMORIA, AJ_GUIA_CATEGORIAS, AJ_URL_LISTA, AJ_URL_M3U_ADD, AJ_URL_XMLTV_ADD, AJ_URL_REM,
+  AJ_LIVETV_SUGERIR, AJ_LIVETV_DIAG, AJ_LIVETV_RES, AJ_LIVETV_ESPERA, AJ_LIVETV_FORMATO, AJ_LIVETV_MODO,
+  AJ_LIVETV_PROXY, AJ_MENU_GUIA,
 };
 static int ehFixa(int op) {
   for (unsigned i = 0; i < sizeof FIXAS / sizeof *FIXAS; i++) if (FIXAS[i].op == op) return 1;
@@ -2481,93 +2468,6 @@ static void performanceAutoMigrar(void) {
     valor[performanceAuto[i]] = valorPadrao[performanceAuto[i]];
   performanceAutoVersao = 1;
   gravar(); // Values and migration version share the atomic settings write.
-}
-// Account metadata/credentials live in the native registry, never the sync blob.
-static void ajIptvEspelhar(void) {
-  IptvConta c;
-  int existe=iptv_conta_selecionada(&c);
-  valor[AJ_IPTV_CONTA]=iptv_conta_indice();
-  valor[AJ_IPTV_ATIVA]=(iptvForm.tipo && iptvForm.nova ? iptvForm.ativa : existe && c.ativa) ? 0 : 1;
-  if(existe) {
-    if(c.tipo==IPTV_XTREAM)xtream_fonte_selecionar(c.id);
-    else if(c.tipo==IPTV_M3U)m3u_fonte_selecionar(c.id);
-    else stalker_fonte_selecionar(c.id);
-  }
-}
-static const char *ajIptvNome(int indice) {
-  static IptvConta cs[IPTV_MAX_CONTAS];
-  int n=iptv_contas(cs,IPTV_MAX_CONTAS);
-  return indice>=0 && indice<n ? cs[indice].nome : i18n("Nenhuma");
-}
-static int ajIptvAdicionar(int op) {
-  return op>=AJ_IPTV_ADD_XTREAM && op<=AJ_IPTV_ADD_STALKER;
-}
-static int ajIptvGerenciador(int op) { return op>=AJ_IPTV_LISTA_XTREAM && op<=AJ_IPTV_LISTA_STALKER; }
-static int ajIptvTipo(int op) { return op-(ajIptvGerenciador(op)?AJ_IPTV_LISTA_XTREAM:AJ_IPTV_ADD_XTREAM)+IPTV_XTREAM; }
-static int ajIptvDoTipo(int tipo,int pos) {
-  IptvConta cs[IPTV_MAX_CONTAS];int n=iptv_contas(cs,IPTV_MAX_CONTAS);
-  for(int i=0;i<n;i++)if(cs[i].tipo==tipo && pos--==0)return i;
-  return -1;
-}
-static int ajIptvQuantos(int tipo) {
-  IptvConta cs[IPTV_MAX_CONTAS];int n=iptv_contas(cs,IPTV_MAX_CONTAS),quantos=0;
-  for(int i=0;i<n;i++)quantos+=cs[i].tipo==tipo;
-  return quantos;
-}
-static int ajIptvAtualTipo(int tipo) {
-  IptvConta cs[IPTV_MAX_CONTAS];int n=iptv_contas(cs,IPTV_MAX_CONTAS),atual=iptv_conta_indice(),pos=0;
-  for(int i=0;i<n;i++)if(cs[i].tipo==tipo) { if(i==atual)return pos;pos++; }
-  return 0;
-}
-static int ajIptvPrimeiroCampo(int tipo) {
-  return tipo==IPTV_XTREAM?AJ_XTREAM_SERVIDOR:tipo==IPTV_M3U?AJ_M3U_URL:AJ_STALKER_PORTAL;
-}
-static const char *ajIptvAdicionarNome(int tipo) {
-  return tipo==IPTV_XTREAM?"Adicionar conta Xtream":tipo==IPTV_M3U?"Adicionar lista M3U":"Adicionar portal Stalker";
-}
-static void ajIptvNovaAbrir(int op);
-static void ajIptvSalvar(void);
-static void ajIptvVoltar(void);
-static void ajIptvLimparForm(void) { memset(&iptvForm,0,sizeof iptvForm); }
-static int ajIptvMenu(int op) { return ajIptvGerenciador(op) || op==AJ_IPTV_ACOES || op==AJ_IPTV_EXCLUIR; }
-static int ajIptvCampoTipo(int op) {
-  if(op==AJ_XTREAM_SERVIDOR || op==AJ_XTREAM_USUARIO || op==AJ_XTREAM_SENHA || op==AJ_XTREAM_CONTA)return IPTV_XTREAM;
-  if(op==AJ_M3U_URL || op==AJ_M3U_EPG)return IPTV_M3U;
-  if(op==AJ_STALKER_PORTAL || op==AJ_STALKER_MAC)return IPTV_STALKER;
-  return 0;
-}
-static char *ajIptvRascunho(int op,size_t *n) {
-  if(!iptvForm.tipo || !iptvForm.nova)return NULL;
-#define IPTVCAMPO(o,c) if(op==o) { *n=sizeof iptvForm.c;return iptvForm.c; }
-  IPTVCAMPO(AJ_IPTV_NOME,nome)
-  IPTVCAMPO(AJ_XTREAM_SERVIDOR,servidor)
-  IPTVCAMPO(AJ_XTREAM_USUARIO,usuario)
-  IPTVCAMPO(AJ_XTREAM_SENHA,senha)
-  IPTVCAMPO(AJ_STALKER_PORTAL,servidor)
-  IPTVCAMPO(AJ_STALKER_MAC,mac)
-  IPTVCAMPO(AJ_M3U_URL,url)
-  IPTVCAMPO(AJ_M3U_EPG,epg)
-#undef IPTVCAMPO
-  return NULL;
-}
-static int ajIptvLinhaVisivel(int op) {
-  if(ajIptvGerenciador(op))return !iptvForm.tipo;
-  if(op==AJ_IPTV_ACOES || op==AJ_IPTV_EXCLUIR || ajIptvAdicionar(op) || op==AJ_IPTV_CONTA || op==AJ_IPTV_REMOVER)return 0;
-  if(op==AJ_IPTV_SALVAR)return iptvForm.tipo && iptvForm.nova;
-  if(op==AJ_IPTV_CANCELAR || op==AJ_IPTV_NOME || op==AJ_IPTV_ATIVA)return iptvForm.tipo!=0;
-  int tipo=ajIptvCampoTipo(op);
-  if(tipo)return iptvForm.tipo==tipo && (!iptvForm.nova || op!=AJ_XTREAM_CONTA);
-  if(op==AJ_GUIA_CATEGORIAS || op==AJ_EPG_MEMORIA || op==AJ_GUIA_ORDEM || op==AJ_IPTV_ORDEM || op==AJ_GUIA_FONTE || op==AJ_GUIA_RECARREGAR || op==AJ_EPG_PAIS ||
-     op==AJ_LIVETV_DIAG || op==AJ_LIVETV_RES || op==AJ_LIVETV_ESPERA ||
-     op==AJ_LIVETV_FORMATO || op==AJ_LIVETV_MODO || op==AJ_LIVETV_PROXY)
-    return !iptvForm.tipo;
-  return 1;
-}
-static void ajEpgMemoriaAplicar(void) {
-  long ram = 0;
-  tex_orcamento_info(NULL, &ram, NULL, NULL);
-  if (ram <= 0) ram = SDL_GetSystemRAM();
-  epg_memoria_definir(valor[AJ_EPG_MEMORIA], ram);
 }
 static char faAddonEditar[FONTEFALHA_CHAVE];
 static char faAddonTitulo[FR_NOME_MAX + 48];
@@ -2709,8 +2609,6 @@ static int pediuDiagnostico;
 int ajustes_pediu_diagnostico(void) { int v = pediuDiagnostico; pediuDiagnostico = 0; return v; }
 static int pediuVelocidade;
 int ajustes_pediu_velocidade(void) { int v = pediuVelocidade; pediuVelocidade = 0; return v; }
-static int pediuLivetvDiag;
-int ajustes_pediu_livetv_diag(void) { int v = pediuLivetvDiag; pediuLivetvDiag = 0; return v; }
 
 // O FOCO E UM ITEM DE TELA[], nao uma opcao: um grupo recolhivel tambem
 // recebe foco. `focoOp` e o derivado que o resto do arquivo le (ajuda, efeito,
@@ -2749,7 +2647,7 @@ int ajustes_foco_no_indice(void) { return focoIndice; }
 // e a opcao 0 do enum).
 static int sairArmado;
 static int pedeConfirmacao(int op) {
-  return op == AJ_SAIR || op == AJ_IPTV_REMOVER || op == AJ_STALKER_LIMPAR || op == AJ_XTREAM_LIMPAR || op == AJ_M3U_LIMPAR || op == AJ_JF_SAIR ||
+  return op == AJ_SAIR || op == AJ_JF_SAIR ||
          op == AJ_EM_SAIR || op == AJ_PX_SAIR;
 }
 
@@ -2808,9 +2706,6 @@ void ajustes_voltar_de_lista(int plugins) { uxVoltarOp = plugins ? AJ_PLUGINS : 
 static int uxDifs[AJ_N], uxNDifs, uxDifFoco;
 static int uxEditor, uxOp, uxPendente, uxOriginal, uxRodape;
 static int uxDigitado = -1;   // numeric editor: value typed with the remote/keyboard digits; -1 = none
-static GuiaCategoria *uxCategorias;
-static unsigned char *uxCategoriasAbertura;
-static int uxNCategorias;
 static int uxRestaurar, uxConfirmar, uxAvisoRisco;
 int  ajustes_teste_editor(int *pendente, int *rodape, int *restaurar, int *confirmar) {
   if (pendente) *pendente = uxPendente;
@@ -3180,18 +3075,6 @@ static int ajOpcaoDisponivel(int op) {
   if (op == AJ_AMPLIAR_UI)
     return painel4k() && !telefoneui_ativo();
   if (op == AJ_ARTE_TOM) return valor[AJ_TEMA] == AJ_TEMA_DINAMICA;
-  // Only the selected account's fields are editable. Adding another account
-  // never overwrites the credentials of the first one.
-  int tipo=0; IptvConta c;
-  if(op==AJ_XTREAM_SERVIDOR || op==AJ_XTREAM_USUARIO || op==AJ_XTREAM_SENHA || op==AJ_XTREAM_CONTA)tipo=IPTV_XTREAM;
-  if(op==AJ_M3U_URL || op==AJ_M3U_EPG)tipo=IPTV_M3U;
-  if(op==AJ_STALKER_PORTAL || op==AJ_STALKER_MAC)tipo=IPTV_STALKER;
-  if(tipo)return iptvForm.tipo && iptvForm.nova ? iptvForm.tipo==tipo : iptv_conta_selecionada(&c) && c.tipo==tipo;
-  if(op==AJ_XTREAM_LIMPAR || op==AJ_M3U_LIMPAR || op==AJ_STALKER_LIMPAR)return 0;
-  if(op==AJ_IPTV_CONTA || op==AJ_IPTV_NOME || op==AJ_IPTV_ATIVA || op==AJ_IPTV_REMOVER)return (iptvForm.tipo && iptvForm.nova) || iptv_contas(NULL,0)>0;
-  if(ajIptvAdicionar(op))return iptv_contas(NULL,0)<IPTV_MAX_CONTAS;
-  if(ajIptvGerenciador(op))return 1;
-  if(op==AJ_IPTV_ORDEM)return iptv_contas(NULL,0)>0;
   if (op == AJ_FALHA_ADDON_LIMITE) return faAddonEditar[0] != 0;
   if (op == AJ_HDR_INTERFACE) return 0;
   if (op == AJ_FONTE_PRECARREGAR || op == AJ_TUNNELING) return 0;
@@ -3661,22 +3544,6 @@ int   ajustes_fundo_addon(void)       { return lig(AJ_ADDON_FUNDO); }
 int   ajustes_logo_addon(void)        { return lig(AJ_ADDON_LOGO); }
 int   ajustes_col_arte_conta(void)    { return lig(AJ_COL_ARTE_CONTA); }
 int   ajustes_selos_coloridos(void)   { return lig(AJ_SELOS_CORES); }
-int   ajustes_livetv_resolucao(void)  { return valor[AJ_LIVETV_RES]; }
-int   ajustes_livetv_formato(void)    { return valor[AJ_LIVETV_FORMATO]; }
-int   ajustes_livetv_modo(void)       { return valor[AJ_LIVETV_MODO]; }
-int   ajustes_livetv_proxy(void)      { return lig(AJ_LIVETV_PROXY); }
-int   ajustes_livetv_sugerir(void)    { return lig(AJ_LIVETV_SUGERIR); }
-void  ajustes_livetv_aplicar_proxy(int l) { valor[AJ_LIVETV_PROXY] = l ? 0 : 1; AJ_COM_ORIGEM(AJLOG_CENTRAL, gravar()); }
-void  ajustes_livetv_aplicar_modo(int m) { if (m >= 0 && m < 3) { valor[AJ_LIVETV_MODO] = m; AJ_COM_ORIGEM(AJLOG_CENTRAL, gravar()); } }
-unsigned ajustes_livetv_espera_ms(void) {
-  return valor[AJ_LIVETV_ESPERA] == 1 ? 25000u : valor[AJ_LIVETV_ESPERA] == 2 ? 45000u : 0u;
-}
-void  ajustes_livetv_aplicar(int resolucao, int formato, int espera) {
-  if (resolucao >= 0 && resolucao < 5) valor[AJ_LIVETV_RES] = resolucao;
-  if (formato >= 0 && formato < 3) valor[AJ_LIVETV_FORMATO] = formato;
-  if (espera >= 0 && espera < 3) valor[AJ_LIVETV_ESPERA] = espera;
-  AJ_COM_ORIGEM(AJLOG_CENTRAL, gravar());
-}
 // valor[] guarda decimos de segundo, preso ao intervalo de OPCOES (o disco
 // pode trazer qualquer numero).
 Uint32 ajustes_trailer_hero_espera_ms(void) {
@@ -3703,7 +3570,6 @@ const char *ajustes_trailer_audio(void) {
 int   ajustes_trailer_fonte(void)     { int v = valor[AJ_TRAILER_FONTE]; return (v >= 0 && v < nValores(AJ_TRAILER_FONTE)) ? v : 0; }
 int  ajustes_envio_auto(void)         { return lig(AJ_ENVIO_AUTO); }
 int  ajustes_menu_explorar(void)      { return lig(AJ_MENU_EXPLORAR); }
-int  ajustes_menu_guia(void)          { return lig(AJ_MENU_GUIA); }
 int  ajustes_menu_agenda(void)        { return lig(AJ_MENU_AGENDA); }
 int  ajustes_menu_perfil(void)        { return lig(AJ_MENU_PERFIL); }
 int  ajustes_gpu_efeitos(void) { return valor[AJ_GPU_EFEITOS]; }
@@ -3846,17 +3712,6 @@ int ajustes_tmdb_ligado(void)         { return lig(AJ_TMDB_LIGADO); }
 // Codigo no formato da API do TMDB ("pt-BR", "en-US"). "Da interface" (0)
 // segue o idioma do app, que e o comportamento que desc_tmdb_idioma() sempre
 // teve.
-// "" = automatico; senao o codigo de 2 letras do pais (ver V_EPG_PAIS).
-int ajustes_guia_ordem(void) { return valor[AJ_GUIA_ORDEM]==1; }
-int ajustes_guia_fonte(void) { return valor[AJ_GUIA_FONTE]; }
-const char *ajustes_epg_pais(void) {
-  static char c[3];
-  int v = valor[AJ_EPG_PAIS];
-  if (v <= 0 || v >= AJ_N_EPG_PAIS) return "";
-  c[0] = V_EPG_PAIS[v][0]; c[1] = V_EPG_PAIS[v][1]; c[2] = 0;
-  return c;
-}
-
 const char *ajustes_tmdb_idioma(void) {
   static const char *L[] = {
     NULL, "pt-BR", "en-US", "es-ES", "fr-FR", "de-DE", "it-IT", "pt-PT",
@@ -4641,73 +4496,6 @@ static void efeitos720Migrar(int legado) {
   if (!legado || gravar()) dados_gravar("efeitos720-205.txt", "1\n");
 }
 
-// --- LISTAS E GUIAS POR URL (M9) --------------------------------------------------
-// M3U e XMLTV deste perfil (ltv.h). A tela mostra "M3U · host", nunca a URL.
-// Cache local da lista (o desenho chama textoValor varias vezes por quadro) e a
-// escolha da linha; adicionar/remover manda o Guia recarregar.
-static LtvUrl urlV[LTV_URLS_MAX];
-static int urlN, urlPerfil = -1, urlResultado = -1;   // -1 nada; 1 adicionada; 2 invalida; 3 lista cheia; 4 repetida
-static void urlEspelhar(void) {
-  if (urlPerfil != perfis_ativo()) { urlPerfil = perfis_ativo(); ltv_urls_carregar(urlPerfil); }
-  urlN = ltv_urls_copiar(urlV, LTV_URLS_MAX);
-  if (valor[AJ_URL_LISTA] > urlN) valor[AJ_URL_LISTA] = urlN;
-  if (valor[AJ_URL_LISTA] < 0) valor[AJ_URL_LISTA] = 0;
-}
-static void urlAdicionar(int tipo, const char *url) {
-  char t[1024], host[96];
-  size_t n;
-  int i;
-  snprintf(t, sizeof t, "%s", url ? url : "");
-  n = strlen(t);
-  while (n && (t[n - 1] == ' ' || t[n - 1] == '\n')) t[--n] = 0;
-  if (!n) return;
-  if (strncmp(t, "http://", 7) && strncmp(t, "https://", 8)) { urlResultado = 2; return; }
-  urlEspelhar();
-  if (urlN >= LTV_URLS_MAX) { urlResultado = 3; return; }
-  for (i = 0; i < urlN; i++) if (urlV[i].tipo == tipo && !strcmp(urlV[i].url, t)) { urlResultado = 4; return; }
-  ltv_url_host(t, host, sizeof host);
-  if (ltv_urls_adicionar(tipo, host, t) < 0) { urlResultado = 2; return; }
-  urlResultado = 1;
-  urlEspelhar();
-  valor[AJ_URL_LISTA] = urlN;
-  guia_fontes_mudaram();
-  printf("[ltv] url adicionada: %s %s\n", tipo == LTV_URL_M3U ? "m3u" : "xmltv", host); fflush(stdout);
-}
-static void urlRemover(void) {
-  int v = valor[AJ_URL_LISTA];
-  char ch[LTV_CHAVE];
-  if (v < 1 || v > urlN) return;
-  // O cache da lista sai junto: senao a URL removida continuava na tela ate
-  // a proxima carga (o relato do "lista limpa").
-  if (urlV[v - 1].tipo == LTV_URL_M3U) {
-    ltv_chave_fonte(LTV_M3U, urlV[v - 1].url, ch, sizeof ch);
-    guia_fonte_esquecer(ch);
-  }
-  ltv_urls_remover(v - 1);
-  urlResultado = -1;
-  urlEspelhar();
-  guia_fontes_mudaram();
-}
-static const char *urlNomeValor(int v) {
-  static char b[160];
-  char host[96];
-  if (v < 1 || v > urlN) return "Nenhuma";
-  ltv_url_host(urlV[v - 1].url, host, sizeof host);
-  snprintf(b, sizeof b, "%s \xc2\xb7 %s", urlV[v - 1].tipo == LTV_URL_M3U ? "M3U" : "XMLTV", host[0] ? host : urlV[v - 1].nome);
-  return b;
-}
-static const char *urlAddTexto(void) {
-  switch (urlResultado) {
-    case 1: return i18n("adicionada");
-    case 2: return i18n("o endereço precisa começar com http");
-    case 3: return i18n("limite de 8 listas e guias");
-    case 4: return i18n("já está na lista");
-    default: return i18n("OK adiciona");
-  }
-}
-static const char *URL_ALFA =
-  "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789:/.-_?=&%#+~@!,;|";
-
 static void ajustesDirBase(const char *dir);
 void ajustes_dir(const char *dir) { padroesTvAplicar(); ajustesDirBase(dir); fixasAplicar(); }
 static void ajustesDirBase(const char *dir) {
@@ -4758,7 +4546,6 @@ static void ajustesDirBase(const char *dir) {
     gfx_escala_ui_definir(ajustes_tamanho_ui());
     gfx_escala_txt_definir(ajustes_escala_texto());
     interfaceAplicar();
-    ajEpgMemoriaAplicar();
     legenda2_atualizar_offset_manual(ajustes_leg2_atraso());
     ajSombraSync();
     return;
@@ -5115,7 +4902,6 @@ static void ajustesDirBase(const char *dir) {
   // de Ajustes e aberta. tex_iniciar ja rodou (main.c); isto so o corrige.
   if (valor[AJ_TEX_MB] > 0) tex_definir_orcamento_mb(ajustes_tex_mb());
   pstAplicar();
-  ajEpgMemoriaAplicar();
   legenda2_atualizar_offset_manual(ajustes_leg2_atraso());
   ppReconciliar();
   ajSombraSync();   // o que veio do disco nao e mudanca de ninguem
@@ -6764,12 +6550,11 @@ static void conferirPadroes(void) {
 
 static void ajMovReiniciar(void);
 int ajustes_iniciar(void) {
-  ajEpgMemoriaAplicar();
   pediuRelogio = 0;
   ppReconciliar();
   pfEntrada();
   ajMovReiniciar();
-  faRetornarFolha = 0; faAddonEditar[0] = 0; ajFalhaEspelhar(); ajLegendaEspelhar(); ajIptvEspelhar();
+  faRetornarFolha = 0; faAddonEditar[0] = 0; ajFalhaEspelhar(); ajLegendaEspelhar();
   uxVeioBusca = uxAbrirOp >= 0;
   montarTela();
   conferirTela();
@@ -6794,7 +6579,6 @@ int ajustes_iniciar(void) {
   // padrao de fabrica e o valor[] posicional (1 = desligado nas duas
   // linhas), e quem veio da 1.3.9 com o autoplay nascido ligado recebe o
   // reset unico em ajustes_dir() (marca trailer-1310.txt).
-  ajIptvLimparForm(); iptvTipoPagina=0; memset(&iptvAlvo,0,sizeof iptvAlvo);
   scrollY = 0.0f; velY = 0.0f; sair = 0; sairArmado = 0;
   // Reabre na categoria em que estava, com o foco no indice (ver focoIndice).
   if (secAtual < 0 || secAtual >= nSecoes) secAtual = 0;
@@ -6828,7 +6612,7 @@ void ajustes_encerrar(void) {
   // Save file-backed and scalar preferences when leaving Settings as well as
   // during periodic sync; no editor-specific cloud hook is required.
   if (sessao_logada()) sync_iniciar();
-  ajIptvLimparForm(); teclado_esquecer();
+  teclado_esquecer();
   // One network cycle for all row changes made in this visit (low-end TVs).
   if (fileirasBusca) { fileirasBusca = 0; desc_repetir(); }
   pediuRelogio = 0; faRetornarFolha = 0; pfSaida(); uxCancelar(); uxRetornarOp = -1; guiaFechar(); ajlog_vazar_tudo();
@@ -6869,9 +6653,6 @@ static const char *rotuloNovo(int op) {
     case AJ_RAIO_DP: return "Cantos do cartaz";
     case AJ_TMDB_LIGADO: return "Dados do TMDB";
     case AJ_MDB_LIGADO: return "Notas do MDBList";
-    case AJ_STALKER_PORTAL: return "Portal com MAC (Stalker)";
-    case AJ_LIVETV_PROXY: return "Repassar o canal pelo app (proxy)";
-    case AJ_LIVETV_MODO: return "Modo do player dos canais";
     case AJ_ESPACO: return "Imagens guardadas na memória";
     case AJ_NOTAS_HOME: return "Nota do IMDb nos cartazes";
     case AJ_SUFIXO_TIPO: return "Filme ou série no nome da fileira";
@@ -6880,8 +6661,6 @@ static const char *rotuloNovo(int op) {
   }
 }
 static const char *rotuloOpcao(int op) {
-  if(op==AJ_IPTV_ACOES)return iptvAlvo.nome;
-  if(op==AJ_IPTV_CANCELAR && !iptvForm.nova)return "Voltar";
   if (op == AJ_FALHA_ADDON_LIMITE && faAddonEditar[0]) return faAddonTitulo;
   if (rotuloNovo(op)) return rotuloNovo(op);
   return OPCOES[op].rotulo;
@@ -7072,62 +6851,11 @@ static const char *faResumo(int provedores);
 static const char *ffResumo(void);
 static const char *frRegexTexto(void);
 static const char *textoLeitura(int op) {
-  size_t n;char *r=ajIptvRascunho(op,&n);
-  if(r) {
-    if(!r[0])return i18n("Não configurado");
-    if(op==AJ_XTREAM_SENHA || op==AJ_STALKER_MAC)return "••••••";
-    if(op==AJ_M3U_URL || op==AJ_M3U_EPG)return i18n("Salvo");
-    return r;
-  }
-  if(op==AJ_IPTV_NOME)return ajIptvNome(iptv_conta_indice());
   static char buf[64];
-  // MASCARADO, sempre. Esta tela e fotografada e colada em issue — foi assim
-  // que chegou o relato do painel de Tracking. O portal sai sem esquema e o MAC
-  // so com os dois ultimos octetos: o bastante para a pessoa reconhecer QUAL
-  // cadastro esta ali, insuficiente para alguem usar o acesso dela.
-  if (op == AJ_STALKER_PORTAL)
-    return stalker_configurado() ? stalker_portal_curto() : i18n("Não configurado");
-  if (op == AJ_STALKER_MAC)
-    return stalker_configurado() ? stalker_mac_mascarado() : i18n("Não configurado");
-  if (op == AJ_M3U_URL) return m3u_configurado() ? i18n("Salvo") : i18n("Não configurado");
-  if (op == AJ_M3U_EPG) return m3u_epg()[0] ? i18n("Salvo") : i18n("Automática");
-  if (op == AJ_XTREAM_SERVIDOR)
-    return strcmp(xtream_servidor_curto(), "-") ? xtream_servidor_curto() : i18n("Não configurado");
-  if (op == AJ_XTREAM_USUARIO)
-    return strcmp(xtream_usuario(), "-") ? xtream_usuario() : i18n("Não configurado");
-  if (op == AJ_XTREAM_SENHA)
-    return strcmp(xtream_senha_mascarada(), "-") ? xtream_senha_mascarada() : i18n("Não configurado");
-  if (op == AJ_XTREAM_CONTA) {
-    // So o que a conta diz de si (status, vencimento, telas). Sem usuario:
-    // a linha acima ja o mostra, e esta tela vai para foto de issue.
-    static char bufConta[160];
-    XtreamConta c;
-    long long agora = (long long)time(NULL);
-    if (!xtream_configurado()) return i18n("Não configurado");
-    if (!xtream_conta(&c)) return i18n("abra o Guia para conferir");
-    if (!c.auth) return i18n("recusada pelo servidor");
-    { int a = xtream_conta_aviso(&c, agora);
-      if (a == XA_EXPIRADA) return i18n("vencida");
-      if (a == XA_DESATIVADA) return i18n("desativada pelo provedor");
-      if (c.expira > 0) {
-        time_t t = (time_t)c.expira;
-        struct tm *m = localtime(&t);
-        char d[16];
-        strftime(d, sizeof d, "%d/%m/%Y", m);
-        if (c.maxConexoes > 0)
-          snprintf(bufConta, sizeof bufConta, i18n("ativa até %s · %d de %d telas"), d, c.conexoes, c.maxConexoes);
-        else snprintf(bufConta, sizeof bufConta, i18n("ativa até %s"), d);
-      } else if (c.maxConexoes > 0)
-        snprintf(bufConta, sizeof bufConta, i18n("ativa · %d de %d telas"), c.conexoes, c.maxConexoes);
-      else snprintf(bufConta, sizeof bufConta, "%s", i18n("ativa"));
-      return bufConta; }
-  }
   if (op == AJ_FANART_CHAVE) return fanartMascarada();
   if (op == AJ_SEEKR_CHAVE) return seekrMascarada();
   if (op == AJ_SEEKR_TESTAR) return skTesteTexto();
   if (op == AJ_SELOS_PACOTE_ADD) return spAddTexto();
-  if (op == AJ_URL_M3U_ADD || op == AJ_URL_XMLTV_ADD) return urlAddTexto();
-  if (op == AJ_URL_REM) return valor[AJ_URL_LISTA] > 0 ? i18n("OK remove") : i18n("nenhuma lista escolhida");
   if (op == AJ_SELOS_PACOTE_REM) {
     int a = selospacote_ativo();
     if (a < 0) return i18n("nenhum pacote escolhido");
@@ -7216,8 +6944,6 @@ static const char *textoLeitura(int op) {
     return sairArmado != op ? ""
          : sync_servidor_fora() ? i18n("Servidor da conta fora do ar: OK de novo sai mesmo assim")
          : i18n("OK de novo para sair");
-  if (op == AJ_IPTV_REMOVER || op == AJ_STALKER_LIMPAR || op == AJ_XTREAM_LIMPAR || op == AJ_M3U_LIMPAR)
-    return sairArmado == op ? i18n("OK de novo para remover") : "";
   if (op == AJ_MDB_CHAVE) {
     // A chave chega pela CONTA (sync.c -> extras_definir_chave) ou pelo
     // arquivo art/mdblist.txt. Mostra so o estado, nunca os caracteres — a
@@ -7315,7 +7041,6 @@ static int inativa(int op) {
     case AJ_LINK_PRAZO: return !lig(AJ_LINK_REUSAR);
     // Remover so vale para o pacote escolhido que foi posto nesta TV.
     case AJ_SELOS_PACOTE_REM: return selospacote_ativo() < 0 || !selospacote_da_tv(selospacote_ativo());
-    case AJ_URL_REM: return valor[AJ_URL_LISTA] < 1;
     // Sem o relogio nao ha ilha para onde minimizar: sai para a pagina, como antes.
     case AJ_SAIDA_PLAYER: return !lig(AJ_RELOGIO);
     // So existe sessao para manter quando a saida vai para a ilha.
@@ -7423,7 +7148,7 @@ static int visivel(int i) {
   }
   if (TELA[i].tipo == IT_OPC) {
     int op = TELA[i].op;
-    if (!ajOpcaoDisponivel(op) || !ajIptvLinhaVisivel(op)) return 0;
+    if (!ajOpcaoDisponivel(op)) return 0;
     if (op == AJ_BUSCA_CINEMETA && valor[op] == 0 && !cinemetaInstalado()) return 0;
     if (uxAvancada(op) && !lig(AJ_AVANCADAS) && !maisAberto[secDoItem[i]]) return 0;
   }
@@ -7549,8 +7274,6 @@ static const char *ajudaOpcaoBase(int op) {
       return "Na resolução Automática ou 4K quem amplia a interface é a TV. A escolha fica guardada e volta a valer em 1080p ou 720p.";
     if (op == AJ_SELOS_PACOTE_REM)
       return "Só dá para remover um pacote que foi adicionado nesta TV.";
-    if (op == AJ_URL_REM)
-      return "Escolha antes uma lista ou guia.";
     if (op == AJ_SAIDA_PLAYER)
       return "Ative Relógio na tela: sem ele o player não tem para onde minimizar.";
     if (op == AJ_MANTER_VIDEO)
@@ -7596,37 +7319,6 @@ static const char *ajudaOpcaoBase(int op) {
     case AJ_PAUSA_COMENTARIOS: return "Com o painel ao pausar ligado, comentários públicos do Trakt sobre o que você está vendo passam em rodízio. Não precisa de conta; sem comentários ou sem rede, nada aparece.";
     case AJ_PAUSA_NOTAS: return "Com o painel ao pausar ligado, mostra as notas do título (IMDb, Rotten Tomatoes, Metacritic, TMDB e outras) embaixo do ano e da duração. Num episódio, só as notas do próprio episódio. Fonte sem nota não aparece.";
     case AJ_PAUSA_ELENCO: return "Com o painel ao pausar ligado, mostra o elenco (foto, nome e papel) embaixo da sinopse. Desligado, o painel fica só com a ficha, as notas e o comentário.";
-    case AJ_STALKER_PORTAL: return "Os canais do portal entram no Guia de TV, junto com os dos addons. Endereço sem http:// e sem barra no fim: meu-portal.exemplo.tv:8080";
-    case AJ_STALKER_MAC: return "O MAC que o provedor cadastrou para você. É credencial: vale como senha, e só aparece nesta tela mascarado.";
-    case AJ_STALKER_LIMPAR: return "Apaga o portal e o MAC deste perfil, e os canais dele somem do Guia. Sair da conta também apaga.";
-    case AJ_IPTV_CONTA: case AJ_IPTV_ADD_XTREAM: case AJ_IPTV_ADD_M3U: case AJ_IPTV_ADD_STALKER: case AJ_IPTV_ATIVA:
-      return "O Guia de TV reúne todas as contas ativadas deste perfil.";
-    case AJ_IPTV_NOME: return "Nome da conta";
-    case AJ_IPTV_REMOVER: return "Apaga apenas a conta selecionada e seus canais.";
-    case AJ_GUIA_FONTE: return "Fontes exibidas no Guia de TV.";
-    case AJ_GUIA_RECARREGAR: return "Mantém os canais disponíveis durante a atualização.";
-    case AJ_M3U_URL: return "Lista de canais M3U por URL, salva neste perfil.";
-    case AJ_M3U_EPG: return "Vazio usa a programação indicada pela lista M3U.";
-    case AJ_M3U_LIMPAR: return "Apaga a lista M3U deste perfil.";
-    case AJ_XTREAM_SERVIDOR: return "Endereço e porta que o provedor mandou, sem http:// e sem barra no fim: meu-servidor.tv:8080. Os canais entram no Guia de TV com usuário e senha preenchidos.";
-    case AJ_XTREAM_USUARIO: {
-      // #88: a linha da lista corta em ~360 px; o valor completo mora aqui no
-      // painel de ajuda, onde ha largura de sobra para ler/conferir.
-      static char buf[220];
-      const char *u = xtream_usuario();
-      if (strcmp(u, "-")) {
-        snprintf(buf, sizeof buf, i18n("O usuário da sua assinatura Xtream.\n\nAgora: %s"), u);
-        return buf;
-      }
-      return "O usuário da sua assinatura Xtream.";
-    }
-    case AJ_XTREAM_SENHA: return "A senha da assinatura. É credencial: vai dentro de cada URL de canal e nunca aparece nesta tela em claro.";
-    case AJ_XTREAM_LIMPAR: return "Apaga servidor, usuário e senha deste perfil, e os canais somem do Guia. Sair da conta também apaga.";
-    case AJ_XTREAM_CONEXOES: return "Conta com limite de conexões";
-    case AJ_XTREAM_CONTA: return "O que o servidor Xtream disse da assinatura na última carga do Guia: se está ativa, quando vence e quantas telas estão em uso.";
-    case AJ_GUIA_CATEGORIAS: return "Oculto no guia";
-    case AJ_EPG_MEMORIA: return "Pouca memória: programa atual e próximas 24 horas. Grade completa: programação disponível. Automático adapta ao aparelho. Não altera canais nem cache no disco.";
-    case AJ_EPG_PAIS: return "De que país vem a programação dos canais no Guia. Automático escolhe pelo idioma e pelos nomes dos canais (RO:, |RO|…). A grade do próprio provedor Xtream entra sempre que existir.";
     case AJ_FONTE_MANUAL: return "Ao mandar reproduzir, abre a lista de fontes em vez de escolher sozinho. Canal ao vivo não pergunta.";
     case AJ_FONTE_AUTO: return "Melhor fonte: prefere 4K, Dolby Vision e MP4 e confere uma fonte por vez. Primeira da lista: toca a primeira que o addon mandou e não confere nenhuma outra — para quem já filtra e ordena no AIOStreams.";
     case AJ_FONTE_PRIORIDADE:
@@ -7676,20 +7368,9 @@ static const char *ajudaOpcaoBase(int op) {
     case AJ_ADDON_POSTER: return "Com um serviço de pôsteres ligado, o título que veio de um catálogo de addon fica com o pôster que o próprio addon manda, e o serviço só entra nos outros (Continuar assistindo, listas do Trakt, pôster genérico do Cinemeta). Sem o serviço, o pôster já é o do addon.";
     case AJ_ADDON_FUNDO: return "O card deitado, o destaque e a página do título usam o fundo que o addon manda no catálogo, mesmo com outro Background do hero ou com Destaque com outra arte. O addon que não manda fundo cai na fonte escolhida. A arte escolhida à mão em Trocar arte continua valendo mais.";
     case AJ_ADDON_LOGO: return "O logo do título que o addon manda não é trocado pelo logo traduzido do TMDB (Arte localizada) ao abrir o título. O addon que não manda logo continua recebendo o do TMDB.";
-    case AJ_LIVETV_RES: return "Quando o canal tem várias fontes (FHD, HD, SD ou as versões do mesmo canal no Xtream), a desta resolução entra primeiro. Se ela não abrir, entra a próxima.";
-    case AJ_LIVETV_FORMATO: return "Automático usa o formato que a conta Xtream declara e lembra o que tocou. HLS ou TS pede esse formato primeiro, mesmo quando a conta só declara o outro.";
-    case AJ_LIVETV_ESPERA: return "Quanto tempo o canal tem para mostrar a imagem antes de o app passar para a próxima fonte ou mostrar o erro. Automática espera 15 s no Xtream e 25 s nos addons.";
-    case AJ_LIVETV_PROXY: return "Nos canais Xtream que chegam como HLS, o app junta os segmentos num fluxo TS contínuo e entrega à TV, que toca TS contínuo e não toca o HLS desses canais. Canal que já é TS contínuo vai direto. Desligado, a TV recebe o HLS do provedor.";
-    case AJ_LIVETV_SUGERIR: return "Os canais que a lista não separa em categorias são agrupados por sugestão do Jev, que recebe só o nome do canal. As categorias que a lista já traz não mudam.";
-    case AJ_LIVETV_MODO: return "Teste para TVs em que o canal chega mas não aparece. A é o modo de sempre; B não escolhe a faixa de vídeo antes de o canal abrir; C também manda o pedido no formato de transmissão ao vivo. O diagnóstico da Live TV testa os três.";
-    case AJ_LIVETV_DIAG: return "Mede a rede até o provedor, lê a conta Xtream e testa vários canais: se tocam, em que formato, com que resolução e em quanto tempo. No fim sugere ajustes da Live TV e pode aplicá-los.";
     case AJ_SELOS_CORES: return "Na lista de fontes, cada selo (4K, HDR, Dolby, codec, serviço) ganha a cor do seu tipo, como no pacote de selos do Nuvio. Desligado, os selos ficam brancos.";
     case AJ_SELOS_PACOTE: return "Qual pacote de selos desenha a lista de fontes. Do Nuvio é o pacote que vem no app; os outros são os pacotes da sua conta (importados no Nuvio web) e os que você adiciona aqui. Vale para este perfil. Se nenhum selo do pacote combinar com a fonte, ela usa os selos do app.";
     case AJ_SELOS_PACOTE_ADD: return "Adiciona um pacote de selos pelo link do JSON dele (no máximo 3 no total, contando os da conta). O pacote entra já escolhido.";
-    case AJ_URL_LISTA: return "Listas M3U e guias XMLTV deste perfil. Cada lista M3U vira uma fonte do Guia; cada guia XMLTV serve a programação de todas. Aqui aparece só o servidor; a URL inteira fica só nesta TV.";
-    case AJ_URL_M3U_ADD: return "Adiciona uma lista de canais M3U pela URL. Digite no teclado da TV ou pelo celular.";
-    case AJ_URL_XMLTV_ADD: return "Adiciona um guia de programação XMLTV pela URL (pode ser .gz).";
-    case AJ_URL_REM: return "Tira do Guia a lista ou o guia escolhido.";
     case AJ_SELOS_PACOTE_REM: return "Tira desta TV o pacote escolhido. Pacote que veio da conta só se remove na conta, no Nuvio web.";
     case AJ_COL_ARTE_CONTA: return "As pastas de coleção que o app já traz com arte própria passam a usar a capa, o fundo e o logo que estão na sua conta (editor de coleções do site). O que a conta não tiver continua com a arte do app.";
     case AJ_HERO_TRANSICAO: return "Deslizar: quando o destaque troca de título, a arte e o texto saem para o lado e o próximo entra colado, como num carrossel. Esmaecer: a arte apaga e a nova aparece no lugar. Com Animações reduzidas a troca é sempre sem movimento.";
@@ -8050,8 +7731,6 @@ static const char *efeitoOpcao(int op) {
       return "Se um título já estiver aberto, a busca de legendas é refeita um instante depois.";
     case AJ_PROF:
       return "É o ajuste mais caro desta tela para a TV desenhar. Desligue se a rolagem engasgar.";
-    case AJ_STALKER_LIMPAR: case AJ_XTREAM_LIMPAR:
-      return "Pede o OK duas vezes. Para voltar a usar é preciso digitar tudo de novo.";
     case AJ_SAIR:
       return "Pede o OK duas vezes. Para voltar é preciso entrar de novo pelo QR.";
     case AJ_SALVOS_DEST:
@@ -8116,9 +7795,6 @@ static const char *beneficioProprio(int op) {
     case AJ_PERFIL_PESQ: return "Deixa amigos acharem você pela busca.";
     case AJ_HIST_CONTA: return "O que você assiste neste perfil vai para a conta Nuvio.";
     case AJ_SOCIAL: return "Amigos, a atividade deles e recomendações.";
-    case AJ_LIVETV_DIAG: return "Testa a rede, a conta e vários canais de uma vez.";
-    case AJ_LIVETV_RES: return "Qual versão do canal entra primeiro: FHD, HD ou SD.";
-    case AJ_XTREAM_CONTA: return "Se a assinatura está ativa, quando vence e quantas telas usa.";
     case AJ_PERFIL_EDITAR: return "Apelido, bio e o que os amigos veem no seu perfil.";
     case AJ_BIB_HOME: return "Os títulos salvos numa fileira da Tela inicial.";
     case AJ_SELO_VISTO: return "Um check no cartaz do que você já assistiu.";
@@ -8733,7 +8409,6 @@ static void mudarValor(int op, int dir);
 // O valor a que `dir` levaria `op`, sem aplicar. Espelha mudarValor.
 static int passoAdiante(int op, int dir) {
   const Opcao *o = &OPCOES[op];
-  if (op == AJ_XTREAM_CONEXOES) return (xtream_conexoes_modo() + (dir > 0 ? 1 : 2)) % 3;
   if (op == AJ_FIL_LIMITE) return fil_limite_passo(valor[op], dir);   // Android: 40 -> Ilimitado
   // Valores antigos (passos de 10) ficam intactos ate a primeira seta.
   if (op == AJ_ESPACO_FILEIRAS || op == AJ_ESPACO_TITULOS) {
@@ -8802,19 +8477,10 @@ typedef struct {
 } FaItem;
 static FaItem faItem[FONTEFALHA_MAX_ADDONS];
 static int faN, faFoco, faCol;
-static NvPerfilSessao faIptvSessao;
 static void uxAbrirEditor(int op);
 static void faMontar(void) {
   faN = 0;
-  if(frAberta==8) {
-    IptvConta cs[IPTV_MAX_CONTAS];int n=iptv_contas(cs,IPTV_MAX_CONTAS);
-    for(int i=0;i<n && faN<FONTEFALHA_MAX_ADDONS;i++) {
-      FaItem *it=&faItem[faN++];memset(it,0,sizeof *it);it->instalado=i;
-      snprintf(it->chave,sizeof it->chave,"%d:%u",cs[i].tipo,cs[i].id);
-      snprintf(it->nome,sizeof it->nome,"%s",cs[i].nome);
-      snprintf(it->apoio,sizeof it->apoio,"%s",cs[i].tipo==IPTV_XTREAM?"Xtream":cs[i].tipo==IPTV_M3U?"M3U":"Stalker");
-    }
-  } else if (frAberta == 4) {
+  if (frAberta == 4) {
     static const char *const nome[4] = { "Real-Debrid", "TorBox", "Premiumize", "AllDebrid" };
     static const char *const serv[4] = { "realdebrid", "torbox", "premiumize", "alldebrid" };
     for (int pos = 0; pos < 4; pos++) for (int id = 0; id < 4; id++)
@@ -8877,11 +8543,6 @@ static void faAbrirLimite(int i) {
 static void faMover(int i, int delta) {
   if (i < 0 || i >= faN || i + delta < 0 || i + delta >= faN) return;
   FaItem item = faItem[i];
-  if(frAberta==8) {
-    if(!nv_perfil_sessao_atual(faIptvSessao)) { frAberta=0;return; }
-    if(!iptv_conta_mover(item.instalado,delta)) { uxNotificar("Não foi possível salvar. O valor anterior foi mantido.");return; }
-    guia_reordenar();ajIptvEspelhar();faMontar();faFoco=i+delta;return;
-  }
   int distancia = delta;
   if (item.servico < 0) distancia = fontefalha_addon_posicao(faItem[i + delta].chave) - fontefalha_addon_posicao(item.chave);
   int ok = item.servico >= 0 ? fontefalha_provedor_mover(item.servico, delta)
@@ -8893,13 +8554,12 @@ static void faMover(int i, int delta) {
                                   (item.servico < 0 && !strcmp(faItem[k].chave, item.chave))) faFoco = k;
 }
 static void faEvento(SDL_Keycode k) {
-  if(frAberta==8 && !nv_perfil_sessao_atual(faIptvSessao)) { frAberta=0;return; }
   faMontar();
   if (k == SDLK_ESCAPE || k == SDLK_AC_BACK || k == SDLK_BACKSPACE || k == SDLK_DELETE) { frAberta = 0; return; }
   if (k == SDLK_UP && faFoco > 0) faFoco--;
   if (k == SDLK_DOWN && faFoco + 1 < faN) faFoco++;
   if (k == SDLK_LEFT && faCol > 0) faCol--;
-  if (k == SDLK_RIGHT && faCol < (frAberta==8?1:2)) faCol++;
+  if (k == SDLK_RIGHT && faCol < 2) faCol++;
   if ((k == SDLK_RETURN || k == SDLK_KP_ENTER) && faN) {
     if (faCol == 2) faAbrirLimite(faFoco);
     else faMover(faFoco, faCol ? 1 : -1);
@@ -9394,28 +9054,11 @@ static int definirValorDireto(int op, int novo) {
   novo = limita(op, novo);
   if (ajFonte(op)) return ajFonteAplicar(op, novo);
   if (valorFora(op, novo)) return 0;
-  if(op==AJ_GUIA_ORDEM) {
-    antes=valor[op];valor[op]=novo;
-    if(!gravar()) { valor[op]=antes;return 0; }
-    guia_reordenar();return 1;
-  }
   if (ajLegendaPrincipal(op)) return ajLegendaDefinir(op, novo);
   if (ajFalhaBackend(op)) return ajFalhaDefinir(op, novo);
-  if(op==AJ_IPTV_ATIVA && iptvForm.tipo && iptvForm.nova) { iptvForm.ativa=novo==0;valor[op]=novo;return 1; }
-  if(op==AJ_IPTV_CONTA || op==AJ_IPTV_ATIVA) {
-    int ok=op==AJ_IPTV_CONTA?iptv_conta_selecionar(novo):iptv_conta_ativar(novo==0);
-    ajIptvEspelhar();
-    if(ok && op==AJ_IPTV_ATIVA)guia_recarregar(1);
-    return ok;
-  }
   if (op == AJ_SEEKR_LIGADO && novo == 0 && !seekrChave[0]) {
     uxNotificar(seekrPedirChave());
     return 0;
-  }
-  if (op == AJ_XTREAM_CONEXOES) {
-    xtream_definir_conexoes_modo(novo);
-    valor[op] = xtream_conexoes_modo();
-    return valor[op] == novo;
   }
   if (op == AJ_PROVEDORES_ESCOPO) {
     int ok = ajustes_definir_provedores_compartilhados(novo == 0);
@@ -9437,7 +9080,6 @@ static int definirValorDireto(int op, int novo) {
   { int ok; ajOrigem = ajOrigemDireto; ok = gravar(); ajOrigem = 0;
     if (!ok) { valor[op] = antes; valor[AJ_LEG2_POSICAO] = posicaoAntes; memoriaEscolhida = memoriaAntes; bibliotecaFonteEscolhida = bibliotecaAntes; return 0; } }
   if ((op == AJ_DV_MKV || op == AJ_DV7) && antes != 0 && novo == 0) video_dv_guard_reiniciar();
-  if (op == AJ_LIVETV_SUGERIR) guia_sugestoes_mudaram();
   if (op == AJ_FIL_LIMITE) {
     fil_ajustar_limite(novo);
     valor[op] = fil_limite_gravado();
@@ -9458,7 +9100,6 @@ static int definirValorDireto(int op, int novo) {
   if (op == AJ_CW_ORDEM || op == AJ_CW_NAO_EXIBIDOS || op == AJ_CW_CONCLUIDO || op == AJ_CW_MINIMO || op == AJ_CW_RETIDO_TAMBEM)
     desc_refazer_continuar();
   if (op == AJ_TEX_MB) tex_definir_orcamento_mb(ajustes_tex_mb());
-  if (op == AJ_EPG_MEMORIA) ajEpgMemoriaAplicar();
   // Picking 4K again = try again: forget that this TV did not hold it.
   if (op == AJ_RESOLUCAO && novo == RES_4K) {
     char *m = dados_ler(RES_ARQ_RECUO);
@@ -9480,7 +9121,6 @@ static int definirValorDireto(int op, int novo) {
   return 1;
 }
 static void mudarValorDireto(int op, int dir) {
-  if (op == AJ_XTREAM_CONEXOES) valor[op] = xtream_conexoes_modo();
   definirValorDireto(op, passoAdiante(op, dir));
 }
 
@@ -9557,18 +9197,6 @@ static void eventoTela(const SDL_Event *e) {
       else snprintf(kc, sizeof kc, "%s", i18n(uxCaminho(focoOp)));
       teclado_contexto(kc); }
     if (focoOp == AJ_NT_ORDEM) { frAberta = 7; frFoco = frCol = 0; frMontar(); return; }
-    if(focoOp==AJ_IPTV_ORDEM) {
-      frAberta=8;faRetornarFolha=0;faIptvSessao=nv_perfil_sessao_ler();faFoco=faCol=0;faMontar();return;
-    }
-    if(focoOp==AJ_IPTV_SALVAR) { ajIptvSalvar();return; }
-    if(focoOp==AJ_IPTV_CANCELAR) { ajIptvVoltar();return; }
-    if(ajIptvAdicionar(focoOp)) { ajIptvNovaAbrir(focoOp);return; }
-    if(focoOp==AJ_IPTV_NOME) {
-      stCampo=AJ_IPTV_NOME;
-      teclado_abrir_com("Nome da conta","",95,CUR_ALFA_URL,iptvForm.nova?iptvForm.nome:ajIptvNome(iptv_conta_indice()));
-      teclado_permitir_vazio(iptvForm.nova);
-      teclado_aceitar_utf8(1);return;
-    }
     if (focoOp == AJ_FIL_ORDEM) {
       filAberta = 1; filFoco = 0; filCampo = 0; filPegou = 0; filTopo = 0;
       filAba = 0; filNaBarra = 0; filAviso[0] = 0;
@@ -9615,64 +9243,9 @@ static void eventoTela(const SDL_Event *e) {
     }
     if (focoOp == AJ_HERO_CATALOGOS) { if (!inativa(focoOp)) hcAbrir(); return; }
     if (focoOp == AJ_VELOCIDADE) { pediuVelocidade = 1; return; }
-    if (focoOp == AJ_LIVETV_DIAG) { pediuLivetvDiag = 1; return; }
-    if (focoOp == AJ_STALKER_PORTAL || focoOp == AJ_STALKER_MAC) {
-      int mac = focoOp == AJ_STALKER_MAC;
-      stCampo = focoOp;
-      // O valor atual volta para o campo: trocar a porta de um portal nao pode
-      // obrigar a redigitar o endereco inteiro no D-pad. O MAC e a excecao —
-      // ele nunca e devolvido em claro, nem para o proprio dono, porque a
-      // modal fica na tela e a tela vira foto.
-      teclado_abrir_com(mac ? "MAC do portal" : "Portal Stalker (MAC)",
-                        mac ? "Formato 00:1a:79:xx:xx:xx"
-                            : "Endereço e porta, sem http://",
-                        mac ? 17 : 64,
-                        mac ? ST_ALFA_MAC : ST_ALFA_PORTAL,
-                        iptvForm.nova ? (!mac?iptvForm.servidor:NULL) : (!mac && stalker_configurado()) ? stalker_portal_curto() : NULL);
-      return;
-    }
     // O primeiro OK so arma (ver pedeConfirmacao); o segundo age.
     if (pedeConfirmacao(focoOp) && sairArmado != focoOp) { sairArmado = focoOp; return; }
     sairArmado = 0;
-    if(focoOp==AJ_IPTV_REMOVER) {
-      IptvConta c;
-      if(iptv_conta_remover(&c)) {
-        if(c.tipo==IPTV_XTREAM)xtream_fonte_esquecer(c.id);
-        else if(c.tipo==IPTV_M3U)m3u_fonte_esquecer(c.id);
-        else stalker_fonte_esquecer(c.id);
-        ajIptvEspelhar();guia_recarregar(1);focarOpcao(AJ_IPTV_ADD_XTREAM);
-      } else uxNotificar("Não foi possível agora. Tente novamente.");
-      return;
-    }
-    if (focoOp == AJ_GUIA_RECARREGAR) {
-      m3u_recarregar(); guia_recarregar(0); uxNotificar("Atualizando a lista de canais…"); return;
-    }
-    if (focoOp == AJ_M3U_URL || focoOp == AJ_M3U_EPG) {
-      stCampo = focoOp;
-      teclado_abrir_com(focoOp == AJ_M3U_URL ? "URL da lista M3U" : "URL da programação XMLTV",
-        focoOp == AJ_M3U_URL ? "Endereço HTTP ou HTTPS" : "Vazio usa a programação indicada pela lista M3U.",
-        1099, CUR_ALFA_URL, iptvForm.nova ? (focoOp==AJ_M3U_URL?iptvForm.url:iptvForm.epg) : focoOp == AJ_M3U_URL ? m3u_lista() : m3u_epg());
-      teclado_permitir_vazio(1); return;
-    }
-    if (focoOp == AJ_M3U_LIMPAR) { m3u_esquecer(); guia_recarregar(1); return; }
-    if (focoOp == AJ_STALKER_LIMPAR) { stalker_esquecer(); guia_fonte_esquecer("st"); return; }
-    if (focoOp == AJ_XTREAM_SERVIDOR || focoOp == AJ_XTREAM_USUARIO || focoOp == AJ_XTREAM_SENHA) {
-      int srv = focoOp == AJ_XTREAM_SERVIDOR, sen = focoOp == AJ_XTREAM_SENHA;
-      stCampo = focoOp;
-      // Servidor e usuario voltam para o campo (corrigir uma letra nao pode
-      // obrigar a redigitar tudo no D-pad); a senha nao — a modal fica na
-      // tela e a tela vira foto.
-      teclado_abrir_com(srv ? "Servidor Xtream" : sen ? "Senha Xtream" : "Usuário Xtream",
-                        srv ? "Endereço e porta, sem http://" : sen ? "Como o provedor mandou" : "Como o provedor mandou",
-                        srv ? 64 : 48,
-                        srv ? ST_ALFA_PORTAL : XT_ALFA_CONTA,
-                        iptvForm.nova ? (srv?iptvForm.servidor:!sen?iptvForm.usuario:NULL) : srv ? (strcmp(xtream_servidor_curto(), "-") ? xtream_servidor_curto() : NULL)
-                            : (!sen && strcmp(xtream_usuario(), "-")) ? xtream_usuario() : NULL);
-      if(sen) { teclado_tipo(TECLADO_TIPO_SENHA);teclado_mascarar(1); }
-      return;
-    }
-    // A grade curta guardada era da conta que saiu (#158).
-    if (focoOp == AJ_XTREAM_LIMPAR) { xtream_esquecer(); xtepg_limpar(); guia_fonte_esquecer("xt"); return; }
     if (focoOp == AJ_SEEKR_CHAVE) {
       // Como o fanart: a chave NUNCA volta para o campo; vazio apaga.
       stCampo = focoOp;
@@ -9688,14 +9261,6 @@ static void eventoTela(const SDL_Event *e) {
                         200, SP_ALFA_URL, NULL);
       return;
     }
-    if (focoOp == AJ_URL_M3U_ADD || focoOp == AJ_URL_XMLTV_ADD) {
-      stCampo = focoOp;
-      teclado_abrir_com(focoOp == AJ_URL_M3U_ADD ? "Endereço da lista M3U" : "Endereço do guia XMLTV",
-                        "O link completo, com http:// ou https://.",
-                        400, URL_ALFA, NULL);
-      return;
-    }
-    if (focoOp == AJ_URL_REM) { urlRemover(); return; }
     if (focoOp == AJ_SELOS_PACOTE_REM) {
       int a = selospacote_ativo();
       if (a >= 0 && selospacote_da_tv(a)) { selospacote_remover(a); spResultado = -1; spEspelhar(); }
@@ -9772,8 +9337,7 @@ void ajustes_fontes_atualizar(void) {
   if (fonteStatus) uxNotificar(fonteStatus);
 }
 void ajustes_atualizar(float dt, Uint32 agora) {
-  if(iptvForm.tipo && !nv_perfil_sessao_atual(iptvForm.sessao)) { ajIptvLimparForm();uxCancelar();stCampo=0;teclado_esquecer(); }
-  ajLegendaEspelhar(); ajIptvEspelhar();
+  ajLegendaEspelhar();
   AJ_ESCALA_INI();
   guiaAtualizar(dt);
   if (uxAviso[0] && SDL_TICKS_PASSED(agora, uxAvisoAte)) uxAviso[0] = 0;
@@ -9786,38 +9350,16 @@ void ajustes_atualizar(float dt, Uint32 agora) {
   adTesteRecolher();
   skTesteRecolher();
   spRecolher();
-  urlEspelhar();
   if (teclado_aberto()) teclado_atualizar(dt, agora);
   // O resultado e CONSUMIDO NA LEITURA (ver teclado.h): ler duas vezes daria
   // TECLADO_NADA na segunda, e por isso a gravacao acontece aqui, uma vez.
   hcTecladoLer();
   { int r = teclado_resultado();
     if (r == TECLADO_PRONTO && stCampo) {
-      size_t cap;char *rascunho=ajIptvRascunho(stCampo,&cap);
-      if(rascunho) {
-        if(nv_perfil_sessao_atual(iptvForm.sessao))snprintf(rascunho,cap,"%s",teclado_texto());
-        iptvForm.entradaInicial=0;
-        teclado_esquecer();
-      }
-      else if(stCampo==AJ_IPTV_NOME) {
-        int ok=iptv_conta_renomear(teclado_texto());ajIptvEspelhar();if(ok)guia_reordenar();
-        uxNotificar(ok?"Ajuste salvo nesta TV.":"Não foi possível agora. Tente novamente.");
-      }
-      else if (stCampo == AJ_STALKER_MAC) stalker_definir_mac(teclado_texto());
-      else if (stCampo == AJ_M3U_URL || stCampo == AJ_M3U_EPG) {
-        int ok = stCampo == AJ_M3U_URL ? m3u_definir_lista(teclado_texto()) : m3u_definir_epg(teclado_texto());
-        if (ok) { guia_recarregar(1); if (teclado_texto()[0]) registro_aviso_legal(); }
-        uxNotificar(ok ? "Ajuste salvo nesta TV." : "endereço inválido");
-      }
-      else if (stCampo == AJ_XTREAM_SERVIDOR) { xtream_definir_servidor(teclado_texto()); if (teclado_texto()[0]) registro_aviso_legal(); }
-      else if (stCampo == AJ_XTREAM_USUARIO)  xtream_definir_usuario(teclado_texto());
-      else if (stCampo == AJ_XTREAM_SENHA)    xtream_definir_senha(teclado_texto());
-      else if (stCampo == PF_CAMPO) { if (pfDigitado(teclado_texto())) r = TECLADO_NADA; }
+      if (stCampo == PF_CAMPO) { if (pfDigitado(teclado_texto())) r = TECLADO_NADA; }
       else if (stCampo == AJ_FANART_CHAVE)    fanartDefinir(teclado_texto());
       else if (stCampo == AJ_SEEKR_CHAVE)     { seekrDefinir(teclado_texto()); atomic_store_explicit(&skTeste, 0, memory_order_release); }
       else if (stCampo == AJ_SELOS_PACOTE_ADD) spAdicionar(teclado_texto());
-      else if (stCampo == AJ_URL_M3U_ADD || stCampo == AJ_URL_XMLTV_ADD)
-        urlAdicionar(stCampo == AJ_URL_M3U_ADD ? LTV_URL_M3U : LTV_URL_XMLTV, teclado_texto());
       else if (stCampo == AJ_P2P_URL)         ajustes_definir_p2p_url(teclado_texto());
       else if (stCampo == AJ_CURADORIA_URL) {
         int e = curadoria_definir_url(teclado_texto());
@@ -9851,17 +9393,11 @@ void ajustes_atualizar(float dt, Uint32 agora) {
       }
       else if (stCampo >= AJ_POSTER_INST && stCampo <= AJ_POSTER_MODELO) pstDefinir(stCampo, teclado_texto());
       else if (debIdx(stCampo) >= 0)          debDefinir(stCampo, teclado_texto());
-      else if (stCampo != AJ_JF_ENTRAR && stCampo != AJ_EM_ENTRAR) { stalker_definir_portal(teclado_texto()); if (teclado_texto()[0]) registro_aviso_legal(); }
-      if(!rascunho && (stCampo==AJ_STALKER_PORTAL || stCampo==AJ_STALKER_MAC ||
-         stCampo==AJ_XTREAM_SERVIDOR || stCampo==AJ_XTREAM_USUARIO || stCampo==AJ_XTREAM_SENHA))
-        guia_recarregar(1);
       if (r == TECLADO_PRONTO) stCampo = 0;
     } else if (r == TECLADO_CANCELOU) {
-      int tipo=iptvForm.nova && iptvForm.entradaInicial ? iptvForm.tipo : 0;
       if (stCampo == PF_CAMPO) pfPinCancelado();
       if (stCampo == AJ_JF_ENTRAR || stCampo == AJ_EM_ENTRAR) { teclado_esquecer(); memset(jfUsuario, 0, sizeof jfUsuario); }
       stCampo = 0;
-      if(tipo) { teclado_esquecer();ajIptvListaAbrir(tipo); }
     } }
   // Repouso da escolha de idioma de legenda: ver aplicarIdioma.
   if (legendaEspera > 0.0f) {
@@ -9958,15 +9494,11 @@ static int nValores(int op) {
     int n = ajFonteBase(op) + legfontes_n();
     return n + (legfontes_selecionada(ajFonteSlot(op)) >= 0);
   }
-  if(op==AJ_GUIA_CATEGORIAS)return uxNCategorias>0?uxNCategorias:1;
-  if(ajIptvGerenciador(op)) { int n=ajIptvQuantos(ajIptvTipo(op));return (n?n:1)+1; }
-  if(op==AJ_IPTV_CONTA){int n=iptv_contas(NULL,0);return n>0?n:1;}
   if (op == AJ_LEG_LINGUA || op == AJ_LEG_LINGUA2 || op == AJ_AUD_LINGUA || op == AJ_AUD_LINGUA2) return nLingua > 0 ? nLingua : 1;
   if (op == AJ_TRAILER_AUDIO) return nTrAud > 0 ? nTrAud : 1;
   if (op == AJ_SELOS_PACOTE) return 1 + selospacote_n();
   if (op == AJ_PLAYER_EXTERNO) return 3 + ppN();
   if (op == AJ_PLAYER_ANIME) return 4 + ppN();
-  if (op == AJ_URL_LISTA) return 1 + urlN;
   // "YouTube" (o 4o valor) so toca no .wgt da Samsung (trailerfonte.c, existe).
   // Aqui ele era escolhivel e deixava a TV sem trailer nenhum: sem trailer no
   // destaque e sem botao Trailer na pagina (#204, log da 1.6.5: "detalhe: sem
@@ -9981,13 +9513,9 @@ static int nValores(int op) {
 static const char *textoValor(int op) {
   if (ajFonte(op)) return ajFonteNome(op, ajFonteAtual(op));
   if (op == AJ_FONTE_AUTO && ajustes_fonte_prioridade() == 3) return i18n("Primeira da lista");
-  if(op==AJ_GUIA_CATEGORIAS)return i18n("Abrir");
   // Fora de 1080p/720p a linha mostra o valor EFETIVO, nao o gravado.
   if (op == AJ_AMPLIAR_UI && valor[op] != 2 && !ampliarUiVale()) return "Pela TV";
-  if(ajIptvGerenciador(op))return i18n("Abrir");
-  if(op==AJ_IPTV_CONTA)return ajIptvNome(iptv_conta_indice());
   static char buf[48];
-  if (op == AJ_XTREAM_CONEXOES) return i18n(V_CONEXOES[xtream_conexoes_modo()]);
   if (ajFalhaBackend(op)) {
     int v = ajFalhaValor(op);
     if (op == AJ_FALHA_PROVEDORES || op == AJ_FALHA_ADDONS) return i18n(V_LIGA[v]);
@@ -10035,7 +9563,6 @@ static const char *textoValor(int op) {
     int v = valor[op];
     return v > 0 && v <= selospacote_n() ? selospacote_nome(v - 1) : "Do Nuvio";
   }
-  if (op == AJ_URL_LISTA) return urlNomeValor(valor[op]);
   // FORA DO INTERVALO NAO LE FORA DO VETOR.
   //
   // Esta linha era `return o->valores[valor[op]]`, sem conferir nada, e foi o
@@ -10588,12 +10115,6 @@ int ajustes_relogio_navegavel(void) {
 }
 
 #ifdef AJUSTES_TESTE
-int ajustes_teste_conexoes(void) {
-  montarTela();
-  xtream_definir_conexoes_modo(1);
-  focarOpcao(AJ_XTREAM_CONEXOES); scrollY = velY = 0;
-  return 1;
-}
 int ajustes_teste_focar_opcao(int op) {
   int i;
   montarTela();
@@ -11043,9 +10564,8 @@ static int webOpcaoOk(int op) {
   if (op < 0 || op >= AJ_N || !ajOpcaoDisponivel(op)) return 0;
   if (OPCOES[op].tipo != OP_ESCOLHA && OPCOES[op].tipo != OP_NUMERO) return 0;
   if (escopoDe(op) == ESC_NENHUM || op == AJ_WEB_AJUSTES) return 0;
-  if (ajFonte(op) || ajIptvGerenciador(op) || ajFalhaBackend(op)) return 0;
-  if (op == AJ_GUIA_CATEGORIAS || op == AJ_IPTV_CONTA || op == AJ_IPTV_ACOES || op == AJ_IPTV_EXCLUIR ||
-      op == AJ_IPTV_ATIVA || op == AJ_XTREAM_CONEXOES || op == AJ_PROVEDORES_ESCOPO ||
+  if (ajFonte(op) || ajFalhaBackend(op)) return 0;
+  if (op == AJ_PROVEDORES_ESCOPO ||
       op == AJ_PERFIL_PESQ || op == AJ_PERFIL_INFANTIL || op == AJ_SALVOS_DEST) return 0;
   if (OPCOES[op].tipo == OP_ESCOLHA && (OPCOES[op].n < 2 || OPCOES[op].n > 64)) return 0;
   return 1;

@@ -123,7 +123,6 @@ typedef struct Stream {
   // naovideo.h): linha de aviso do addon. A folha a mostra apagada ("Nao e
   // video") e o automatico a pula. Marcada na verificacao, nunca no parser.
   int  naoVideo;
-  int  tsContinuo;     // Confirmed by the bounded live-source probe.
   int  notWebReady;     // behaviorHints: sem URL direta, so oferecer com P2P ativo
   // PACOTE DE SELOS ATIVO (selospacote.h): os filtros que casaram com esta
   // fonte, calculados UMA vez (quando a lista chega, ou quando o pacote muda;
@@ -162,12 +161,6 @@ void stream_folha_nome(const char *nome);
 // Indice no catalogo do conteudo da folha (-1: canal ou nenhum), para a logo
 // do titulo no lugar do nome (Ajustes > Texto das fontes > Logo do titulo).
 void stream_folha_item(int indice);
-// Folha de um CANAL ao vivo: a resolucao e o codec saem do nome (UHD/FHD/HD/SD,
-// H.265...) e entram no agrupamento e nos selos. Define tambem o contexto da
-// busca ANTES da selecao: canais ignoram filtros e regras de filme/episodio.
-// Toda busca nova deve repor o valor, inclusive ao voltar para VOD.
-void stream_folha_canal(int sim);
-void stream_canal_enriquecer(Stream *s);
 int stream_folha_recarregar(void);
 // Abertura animada da folha (0..1): o player apaga o OSD por baixo dela.
 float stream_folha_anim(void);
@@ -315,8 +308,6 @@ void stream_preparo_liberar(StreamPreparo *preparo);
 // mesma resolucao, uma release com evidencia claramente maior ainda vence
 // (Code Geass). A manual nao passa por aqui.
 int  stream_grupo_sem_perda(int i, int forte);
-// O mesmo sem as regras de auto-play (#202): canal ao vivo.
-int  stream_automatico_canal(void);
 // Exclui uma candidata que ja foi entregue ao player e travou no pipeline.
 // A exclusao vale so para a lista atual; uma resposta nova limpa a memoria.
 // 1 = a fonte `indice` existe e ainda nao foi descartada pelo automatico nesta lista.
@@ -427,28 +418,6 @@ int  stream_torrents_para_p2p(void);
 int  stream_resolver_escolhida(int i, unsigned geracao, char *url, unsigned nu,
                                char *servico, unsigned ns, int *pct);
 
-// CANAL AO VIVO: a primeira fonte da lista cuja PLAYLIST tem segmento, com as
-// candidatas conferidas em paralelo. Existe porque a verificacao de filme
-// (stream_primeira_boa) custa um rede_url_final de 10 s por candidata, e porque
-// entregar a primeira sem conferir custava 12 s de watchdog POR FONTE MORTA —
-// medido em quase dois minutos num canal com seis mortas. Ver a nota longa na
-// definicao. Devolve -1 quando nenhuma respondeu com segmento.
-int  stream_canal_primeira_viva(int tentativas);
-
-// Classe da fonte que stream_canal_primeira_viva acabou de escolher:
-// 1 = VIVA (playlist com segmento), 3 = MUDA (nao respondeu a tempo), 0 = nenhuma.
-// Serve para o chamador dar prazo menor a quem ja provou estar ruim.
-int  stream_canal_classe_escolhida(void);
-
-// A proxima fonte a tentar depois de `atual`, na fila que a sonda montou
-// (viva, incerta, muda, morta; teto antes de acima dele). -1 = acabou. Sem
-// fila valida para a lista atual, a ordem do addon (atual + 1).
-int  stream_canal_proxima(int atual);
-// 1 quando a fonte `idx` merece o prazo cheio de abertura: viva, incerta, ou
-// sonda que nao achou nenhuma viva (nao informou nada). 0 = muda/morta numa
-// lista em que outras responderam, prazo curto.
-int  stream_canal_prazo_longo(int idx);
-
 // --- folha de fontes (a lista que sobe por cima do player/detalhe) ---
 void stream_folha_abrir(void);
 // Root feeds an actual movie/episode metadata runtime or measured media
@@ -491,7 +460,6 @@ void stream_folha_desenhar(Uint32 agora);
 int  stream_folha_escolheu(int *escolhido);
 
 // Captured at dispatch, so a delayed worker cannot adopt another profile's list.
-int stream_canal_primeira_viva_sessao(int tentativas, uint64_t sessao);
 int stream_verificar_proxima_vod_sessao(int atualIdx, int tentativas, int *conferidas, uint64_t sessao);
 // 1 (uma vez) quando a ultima escolha da politica de falha nao achou NENHUMA fonte com o audio original; `idioma` = o codigo.
 int stream_sem_audio_original(char *idioma, unsigned n);

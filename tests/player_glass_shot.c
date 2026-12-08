@@ -35,8 +35,6 @@
 #include "progresso.h"
 #include "posplay.h"
 #include "trailer.h"
-#include "guialembrete.h"
-#include "aovivo.h"
 #include "ilha.h"
 #include "ondever.h"
 #include "estatvivoui.h"
@@ -256,53 +254,6 @@ static void arteCheia(const char *rel, float escuro) {
 static void desenhaTrailer(void) {
   arteCheia("img/bd/03.jpg", 0.0f);
   trailer_osd_desenhar("One Battle After Another", 1.0f);
-}
-
-static void abrirCanal(int atras, int foco, int info, int numero, const char *nome, const char *prog,
-                       const char *bd) {
-  CatItem c;
-  AoVivoEpg e;
-  time_t t = time(NULL);
-  struct tm lt;
-  memset(&c, 0, sizeof c);
-  snprintf(c.tipo, sizeof c.tipo, "tv");
-  snprintf(c.titulo, sizeof c.titulo, "%s", nome);
-  snprintf(c.imdb, sizeof c.imdb, "canal:%d", numero);
-  snprintf(c.backdrop, sizeof c.backdrop, "%s", img(bd));
-  snprintf(c.sinopse, sizeof c.sinopse, "Transmiss\xc3\xa3o ao vivo dos principais eventos esportivos do dia, com coment\xc3\xa1rios e reportagens.");
-  { CatItem l[1]; l[0] = c; cat_definir(l, 1); }
-  player_marcar_canal(&c);
-  player_abrir(0, NULL);
-  player_erro_fonte(); player_limpar_erro_fonte();
-  { VideoSimulacao v; memset(&v, 0, sizeof v);
-    v.largura = 1920; v.altura = 1080; v.pronto = 1; video_simular(&v); }
-  player_shot_video(1);
-  memset(&e, 0, sizeof e);
-  localtime_r(&t, &lt); lt.tm_hour = 23; lt.tm_min = 18; lt.tm_sec = 0;
-  e.temAgora = 1; e.agoraIni = mktime(&lt); e.agoraFim = e.agoraIni + 120 * 60;
-  e.temProx = 1; e.proxIni = e.agoraFim;
-  e.progresso = 0.58f;
-  snprintf(e.agoraTit, sizeof e.agoraTit, "%s", prog);
-  snprintf(e.proxTit, sizeof e.proxTit, "Bate-bola: Os melhores momentos");
-  player_shot_canal(&e, numero, atras, foco, info);
-  { struct tm h; localtime_r(&t, &h); h.tm_hour = 23; h.tm_min = 51; h.tm_sec = 0;
-    plrilha_shot_hora(mktime(&h)); }
-}
-
-static void desenhaMini(void) {
-  arteCheia("img/bd/15.jpg", 0.0f);
-  gfx_veu_css((GfxRect){ 0, 0, 1920, 1080 }, 2, 1.0f, 0.7f, 0.80f);
-  gfx_veu_css((GfxRect){ 0, 0, 1920, 1080 }, 0, 1.0f, 0.55f, 0.90f);
-  player_mini_desenhar(relogio);
-  glem_desenhar(relogio);
-}
-static void desenhaZap(void) {
-  AoVivoBanner b;
-  memset(&b, 0, sizeof b);
-  b.nome = "Globo News"; b.logo = ""; b.agoraTit = "Em Foco com Andr\xc3\xa9ia Sadi";
-  b.numero = 13; b.salto = 1;
-  arteCheia("img/bd/21.jpg", 0.0f);
-  aovivo_banner_desenhar(&b, 1.0f);
 }
 
 static void desenhaHomeIlha(void) {
@@ -1134,103 +1085,6 @@ int main(int argc, char **argv) {
     quadros(60);
     salvar("trailer");
     extra = NULL; trailer_shot_pausado(0);
-  }
-  if (quer(argc, argv, "aovivo-osd") || quer(argc, argv, "aovivo-atras")) {
-    int atras = quer(argc, argv, "aovivo-atras");
-    abrirCanal(atras ? 252 : 0, atras ? 7 : 0, atras, 12, "Sportv 2", "Campeonato Brasileiro: Rodada 24", "img/bd/36.jpg");
-    quadros(10);
-    player_shot_estado(relogio, 0, 0, 1, 0, 0, 0);
-    quadros(60);
-    salvar(atras ? "aovivo-atras" : "aovivo-osd");
-  }
-  if (quer(argc, argv, "aovivo-erro")) {
-    abrirCanal(0, 0, 0, 12, "Sportv 2", "Campeonato Brasileiro: Rodada 24", "img/bd/36.jpg");
-    player_shot_video(0);
-    player_erro_fonte_motivo("N\xc3\xa3o foi poss\xc3\xadvel abrir a fonte", "Todas as telas da conta Xtream est\xc3\xa3o em uso (2 de 2).");
-    quadros(80);
-    salvar("aovivo-erro");
-  }
-  if (quer(argc, argv, "aovivo-mini")) {
-    abrirCanal(0, 0, 0, 12, "Sportv 2", "Campeonato Brasileiro", "img/bd/36.jpg");
-    quadros(10);
-    player_minimizar();
-    glem_teste_cartao("Jornal das Dez", "Globo News", 0);
-    extra = desenhaMini;
-    quadros(60);
-    salvar("aovivo-mini");
-    extra = NULL;
-  }
-  if (quer(argc, argv, "aovivo-zap")) {
-    extra = desenhaZap;
-    quadros(30);
-    salvar("aovivo-zap");
-    extra = NULL;
-  }
-  // AO VIVO NA ILHA DO RELOGIO (W17): a hora e a ilha do player, e Audio,
-  // Legendas, Fontes e Informacoes crescem dela; sintonizando e uma linha so
-  // na propria ilha; o Favorito com estrela cheia.
-  if (quer(argc, argv, "aovivo-ilha")) {
-    static Stream st[2];
-    int i;
-    SDL_Event ev;
-    abrirCanal(0, 3, 0, 12, "Sportv 2", "Campeonato Brasileiro: Rodada 24", "img/bd/36.jpg");
-    player_shot_favorito(1);
-    quadros(10);
-    player_shot_estado(relogio, 0, 0, 1, 0, 0, 0);
-    quadros(60);
-    salvar("aovivo-ilha-relogio");
-    player_shot_favorito(2);
-    quadros(20);
-    salvar("aovivo-ilha-favorito");
-    player_shot_favorito(0);
-    // Audio e Legendas: as faixas do proprio fluxo (sem legenda de addon).
-    { VideoSimulacao v; memset(&v, 0, sizeof v);
-      v.largura = 1920; v.altura = 1080; v.pronto = 1; v.nAudio = 2; v.audioAtual = 0;
-      faixa(&v.audio[0], "Portugu\xc3\xaas  \xc2\xb7  AAC \xc2\xb7 2.0", "pt", "");
-      faixa(&v.audio[1], "Ingl\xc3\xaas  \xc2\xb7  AAC \xc2\xb7 2.0", "en", "");
-      v.nLeg = 0; v.legAtual = -1;
-      video_simular(&v); }
-    faixas_abrir_em(0);
-    quadros(10); salvar("aovivo-ilha-audio-meio");
-    quadros(80); salvar("aovivo-ilha-audio");
-    faixas_evento(&(SDL_Event){ .key = { .type = SDL_KEYDOWN, .keysym = { .sym = SDLK_ESCAPE } } });
-    quadros(60);
-    faixas_abrir_em(1);
-    quadros(90); salvar("aovivo-ilha-legendas");
-    faixas_evento(&(SDL_Event){ .key = { .type = SDL_KEYDOWN, .keysym = { .sym = SDLK_ESCAPE } } });
-    quadros(60);
-    // Fontes do canal: o mesmo canal em HLS e TS.
-    memset(st, 0, sizeof st);
-    for (i = 0; i < 2; i++) {
-      snprintf(st[i].rotulo, sizeof st[i].rotulo, i ? "Xtream (TS)" : "Xtream (HLS, proxy)");
-      snprintf(st[i].provedor, sizeof st[i].provedor, "xtream");
-      snprintf(st[i].url, sizeof st[i].url, "http://exemplo/canal%d", i);
-      st[i].altura = 1080; st[i].fileIdx = -1;
-    }
-    stream_definir_lista(st, 2);
-    stream_definir_atual(0);
-    player_shot_estado(relogio, 0, 0, 1, 0, 0, 0);
-    quadros(30);
-    stream_folha_canal(1);
-    stream_folha_contexto("Sportv 2");
-    stream_folha_abrir();
-    quadros(90); salvar("aovivo-ilha-fontes");
-    memset(&ev, 0, sizeof ev); ev.type = SDL_KEYDOWN; ev.key.keysym.sym = SDLK_ESCAPE;
-    stream_folha_evento(&ev);
-    quadros(60);
-    // Informacoes: o corpo da ilha.
-    abrirCanal(0, 7, 1, 12, "Sportv 2", "Campeonato Brasileiro: Rodada 24", "img/bd/36.jpg");
-    quadros(10);
-    player_shot_estado(relogio, 0, 0, 1, 0, 0, 0);
-    quadros(60); salvar("aovivo-ilha-info");
-    player_shot_canal(NULL, 12, 0, 0, 0);
-    // Sintonizando: uma linha so, na ilha do relogio.
-    abrirCanal(0, 0, 0, 13, "Globo News", "Em Foco", "img/bd/21.jpg");
-    player_shot_video(0);
-    { VideoSimulacao v; memset(&v, 0, sizeof v); video_simular(&v); }
-    player_shot_carregando(1);
-    quadros(90); salvar("aovivo-ilha-sintonizando");
-    player_shot_carregando(0);
   }
   if (quer(argc, argv, "ilha-crescendo")) {
     // Tres instantes da MESMA superficie: a pilula, o meio da mola e a lista.

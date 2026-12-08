@@ -234,7 +234,7 @@ static const char *pEstado(int slot, void *u) {
   static char b[200];
   LegSyncVisao v;
   (void)u;
-  if (slot < 0 || slot > 1 || player_id_canal()[0]) return NULL;
+  if (slot < 0 || slot > 1) return NULL;
   v = legsync_visao(slot);
   if (v.fase == LEGSYNC_INDISPONIVEL && v.autoFase == 0) return NULL;
   if (v.autoDesligado) legsync_texto(&v, b, sizeof b);

@@ -755,8 +755,8 @@ void avisos_iniciar(void) {
       // demoAviso e nao por i18n — a varredura de i18n sabe disso.
       novos += demoAviso("demo:agenda", AV_AGENDA, i18n("Episódio novo"),
                    "Outlander — T7E9 · Unfinished Business", "tt3006802");
-      novos += demoAviso("demo:canal", AV_CANAL, "Guia de TV demorando",
-                   "Na 1.3.1 o guia espera a rede a cada abertura. A 1.3.2 corrige. — Henrique", NULL);
+      novos += demoAviso("demo:canal", AV_CANAL, "Aviso do dono",
+                   "Texto de exemplo do canal de avisos.", NULL);
       novos += demoAviso("demo:crash", AV_CRASH, i18n("O app fechou sozinho"),
                    "Em 2026-09-19 18:57 o Nuvio parou sem avisar. Se quiser, envie o registro daquela sessão para ajudar a encontrar a causa.", NULL);
       pthread_mutex_unlock(&trava);

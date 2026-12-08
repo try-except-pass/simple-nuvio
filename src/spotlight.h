@@ -6,7 +6,7 @@
 // O QUE E: um painel de vidro centrado, com o campo no topo, o teclado de tela
 // a esquerda (o D-pad continua precisando dele) e a lista de resultados a
 // direita, que muda A CADA LETRA. Os resultados vem agrupados — melhor
-// resultado em destaque, Titulos, Pessoas, Colecoes, Canais, Catalogos e
+// resultado em destaque, Titulos, Pessoas, Colecoes, Catalogos e
 // Addons — e com o campo vazio a lista mostra as PESQUISAS RECENTES do perfil
 // (as mesmas de buscasrec.h, que a tela de Busca usa) e "Em alta".
 //
@@ -116,7 +116,6 @@ enum {
   SPOT_PESSOA,      // indice = titulo de onde a pessoa veio (-1 = veio do
                     // TMDB: abre por tituloTmdb/tituloTipo); tmdb/nome/arte
   SPOT_COLECAO,     // indice = col_folder(indice)
-  SPOT_CANAL,       // id/nome/base do canal (guia_item_do_canal)
   SPOT_CATALOGO,    // indice = cat_fileira(indice)
   SPOT_ADDONS,      // abre a tela de Addons
   SPOT_AJUSTE,      // indice = OpcaoId estavel da preferencia

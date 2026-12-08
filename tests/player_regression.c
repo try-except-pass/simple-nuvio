@@ -331,12 +331,10 @@ static void testar(void) {
   assert(!player_regra_proximo(1200,1500,1100));   /* 400s left: still refused */
   assert(!player_regra_concluiu(0,0,0));      // sem duracao nao ha o que concluir
 
-  // Ordem da rail: Inicio, Explorar, Guia TV, Busca. Um DOWN para em Explorar,
-  // o Guia fica a dois e Buscar a tres. A ordem e a assercao dos itens novos.
+  // Ordem da rail: Inicio, Explorar, Busca. Um DOWN para em Explorar e
+  // Buscar fica a dois. A ordem e a assercao dos itens novos.
   menu_iniciar();menu_abrir();teclaMenu(SDLK_DOWN);teclaMenu(SDLK_RETURN);
   assert(menu_destino()==MENU_EXPLORAR && menu_mudou_destino() && !menu_mudou_destino());
-  menu_abrir();teclaMenu(SDLK_DOWN);teclaMenu(SDLK_RETURN);
-  assert(menu_destino()==MENU_GUIA && menu_mudou_destino());
   menu_abrir();teclaMenu(SDLK_DOWN);teclaMenu(SDLK_RETURN);
   assert(menu_destino()==MENU_BUSCAR && menu_mudou_destino());
   menu_abrir();teclaMenu(SDLK_DOWN);teclaMenu(SDLK_ESCAPE);
@@ -357,72 +355,11 @@ static void testar(void) {
   assert(!cat_item(0)->nomeEpisodio[0]);
   unlink(arquivo);snprintf(arquivo,sizeof arquivo,"%s/progresso.txt",pasta);unlink(arquivo);rmdir(pasta);
 
-  // CANAL AO VIVO: os scancodes do controle da LG (SDL_webOS.h) viram pedidos
-  // — CH+/- = zap na ordem do guia, BAIXO e AZUL = overlay. Num FILME as
-  // mesmas teclas nao podem disparar nada disso.
   { CatItem tv={0};
-    snprintf(tv.tipo,sizeof tv.tipo,"channel");
+    snprintf(tv.tipo,sizeof tv.tipo,"series");
     snprintf(tv.titulo,sizeof tv.titulo,"Canal Teste");
     snprintf(tv.imdb,sizeof tv.imdb,"cs:channel:teste");
     cat_definir(&tv,1);
-    player_abrir(0,NULL);
-    assert(player_aberto());
-    // ZAPPING COM DEBOUNCE (aovivo.h): o toque NAO troca na hora — soma, e o
-    // pedido sai 600 ms depois do ultimo toque com o deslocamento total.
-    { SDL_Event e={0};e.type=SDL_KEYDOWN;e.key.keysym.scancode=480; /* CH_UP */
-      player_evento(&e);assert(player_pediu_zap()==0);
-      player_atualizar(0.016f,SDL_GetTicks()+100);assert(player_pediu_zap()==0);
-      player_atualizar(0.016f,SDL_GetTicks()+900);
-      assert(player_pediu_zap()==1 && !player_pediu_zap()); }
-    { SDL_Event e={0};e.type=SDL_KEYDOWN;e.key.keysym.scancode=481; /* CH_DOWN */
-      player_evento(&e);player_evento(&e);
-      player_atualizar(0.016f,SDL_GetTicks()+900);assert(player_pediu_zap()==-2); }
-    // CH+ e CH- que se cancelam nao trocam nada.
-    { SDL_Event e={0};e.type=SDL_KEYDOWN;e.key.keysym.scancode=480;
-      player_evento(&e);e.key.keysym.scancode=481;player_evento(&e);
-      player_atualizar(0.016f,SDL_GetTicks()+900);assert(player_pediu_zap()==0); }
-    { SDL_Event e={0};e.type=SDL_KEYDOWN;e.key.keysym.sym=SDLK_DOWN;
-      player_evento(&e);assert(player_pediu_guia()==1 && !player_pediu_guia()); }
-    { SDL_Event e={0};e.type=SDL_KEYDOWN;e.key.keysym.scancode=489; /* BLUE */
-      player_evento(&e);assert(player_pediu_guia()==1); }
-    // REPUBLICACAO EM PLENA SESSAO: a descoberta troca o vetor de itens por
-    // fileira (cat_definir), e o indice do player passa a apontar para outro
-    // titulo. A sessao de canal NAO pode morrer junto — Baixo continua
-    // abrindo o overlay e player_id_canal devolve o id congelado.
-    { CatItem filme={0};
-      snprintf(filme.tipo,sizeof filme.tipo,"movie");
-      snprintf(filme.titulo,sizeof filme.titulo,"Filme Que Entrou No Lugar");
-      snprintf(filme.imdb,sizeof filme.imdb,"tt9999999");
-      cat_definir(&filme,1); }
-    assert(!strcmp(player_id_canal(),"cs:channel:teste"));
-    { SDL_Event e={0};e.type=SDL_KEYDOWN;e.key.keysym.sym=SDLK_DOWN;
-      player_evento(&e);assert(player_pediu_guia()==1); }
-    { SDL_Event e={0};e.type=SDL_KEYDOWN;e.key.keysym.scancode=480;
-      player_evento(&e);player_atualizar(0.016f,SDL_GetTicks()+900);assert(player_pediu_zap()==1); }
-    // player_marcar_canal: quem abriu pelo guia marca a sessao mesmo que o
-    // indice ja tenha vindo errado de uma republicacao anterior.
-    player_encerrar();
-    { CatItem filme={0}, marcado={0};
-      snprintf(filme.tipo,sizeof filme.tipo,"movie");
-      snprintf(filme.imdb,sizeof filme.imdb,"tt8888888");
-      cat_definir(&filme,1);
-      player_abrir(0,NULL);
-      assert(!player_id_canal()[0]);
-      snprintf(marcado.imdb,sizeof marcado.imdb,"cs:channel:marcado");
-      snprintf(marcado.titulo,sizeof marcado.titulo,"Canal Marcado");
-      snprintf(marcado.tipo,sizeof marcado.tipo,"channel");
-      player_marcar_canal(&marcado);
-      assert(!strcmp(player_id_canal(),"cs:channel:marcado"));
-      { SDL_Event e={0};e.type=SDL_KEYDOWN;e.key.keysym.sym=SDLK_DOWN;
-        player_evento(&e);assert(player_pediu_guia()==1); }
-    }
-    // E fora de canal, CH+/- nao e zap: segue o caminho normal do player.
-    player_encerrar();
-    strcpy(tv.tipo,"movie");cat_definir(&tv,1);player_abrir(0,NULL);
-    { SDL_Event e={0};e.type=SDL_KEYDOWN;e.key.keysym.scancode=480;
-      player_evento(&e);assert(!player_pediu_zap()); }
-    player_encerrar();
-    strcpy(tv.tipo,"series");cat_definir(&tv,1);
   }
   puts("PASS: 40 fontes, DV em filename, DVD negativo, sem fontes fictícias, 40 episódios, foco/seleção e título do episódio.");
 }

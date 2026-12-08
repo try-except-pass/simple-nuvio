@@ -60,11 +60,9 @@ int main(void) {
     assert(nResultado == 1);
     free(resultado); resultado = NULL; nResultado = 0;
   }
-  char longId[160], alias[64];
+  char longId[160]; const char *alias = longId;
   memset(longId, 'a', sizeof longId - 1); longId[sizeof longId - 1] = 0;
   memcpy(longId, "cnc:", 4);
-  assert(idcanal_curto(longId, alias, sizeof alias));
-  assert(!strncmp(alias, "~c:", 3));
   strcpy(addon[0].streamTipos, "|tv|");
   strcpy(addon[0].streamPref[0], "cnc:"); addon[0].nStreamPref = 1;
   strcpy(addon[1].streamPref[0], "tt"); addon[1].nStreamPref = 1;

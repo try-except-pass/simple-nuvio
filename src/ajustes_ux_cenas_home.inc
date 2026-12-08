@@ -165,19 +165,6 @@ static void ajcHMenuItem(int op, const char *ico) {
       for (i = 0; i < 3; i++) ajc_neutro(x0 + i * 60, y0, 52, 18, 9, a);
       ajc_acento_ret(x0, y0, 52, 18, 9, a * 0.9f);
       for (j = 0; j < 2; j++) for (i = 0; i < 4; i++) ajcHBloco(x0 + i * 84, y0 + 34 + j * 108, 74, 98, j * 4 + i, a);
-    } else if (op == AJ_MENU_GUIA) {   // canais e programas em faixas; a linha de agora
-      for (j = 0; j < 5; j++) {
-        float yy = y0 + j * 50, x = x0 + 52;
-        ajc_neutro(x0, yy, 40, 40, 8, a);
-        for (i = 0; i < 3; i++) {
-          float w = 70 + ((i * 37 + j * 53) % 60);
-          ajc_ret(x, yy, w, 40, 6, 0.17f, 0.18f, 0.21f, a);
-          ajc_barra(x + 8, yy + 16, w - 24, 0.45f * a);
-          x += w + 6;
-          if (x > 540) break;
-        }
-      }
-      ajc_acento_ret(x0 + 172, y0 - 4, 3, 252, 1.5f, a);
     } else if (op == AJ_MENU_AGENDA) {   // grade de dias com estreias
       for (j = 0; j < 4; j++) for (i = 0; i < 7; i++) {
         int est = (i * 3 + j * 5) % 7 == 0;
@@ -851,7 +838,6 @@ static int ajcNovaHome(int sec, int op) {
     case AJ_RAIL_MODERNA: ajcHRailModerna(op); return 1;
     case AJ_RAIL: ajcHRailFixa(op); return 1;
     case AJ_MENU_EXPLORAR: ajcHMenuItem(op, "aj_compass"); return 1;
-    case AJ_MENU_GUIA: ajcHMenuItem(op, "aj_tv-minimal-play"); return 1;
     case AJ_MENU_AGENDA: ajcHMenuItem(op, "aj_calendar"); return 1;
     case AJ_MENU_PERFIL: ajcHMenuItem(op, "aj_user-round"); return 1;
     case AJ_RAIL_BLUR: ajcHRailBlur(op); return 1;

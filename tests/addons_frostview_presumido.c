@@ -78,9 +78,6 @@ int main(void) {
   assert(addons_sondado(0));
   assert(addon[0].capPresumida);
   assert(addons_fornece(0, ADD_STREAM));
-  { AddCatCanal c[2];
-    assert(addons_catalogos_canal(0, c, 2) == 1);
-    assert(!strcmp(c[0].tipo, "channel")); }
 
   frostStream = aioStream = 0;
   { Stream *l = NULL;

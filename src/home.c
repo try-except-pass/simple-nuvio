@@ -265,24 +265,6 @@ static int retomarIndice = -1;
 static char retomarId[64];
 static unsigned retomarRev, retomarAplicada;
 
-// Guide request retained for the navigation API. Addon catalog cards use
-// the normal detail and See all paths; Guide remains its own screen.
-static int pedidoGuia;
-static char guiaId[80];
-static int fileiraEhCanal(const Fileira *f) {
-  static const char *tipos[] = { "channel", "tv", "channels", "live", "iptv" };
-  int i;
-  if (!f) return 0;
-  for (i = 0; i < (int)(sizeof tipos / sizeof tipos[0]); i++)
-    if (!strcmp(f->catTipo, tipos[i])) return 1;
-  return 0;
-}
-int home_pediu_guia(char *id, int tam) {
-  if (!pedidoGuia) return 0;
-  pedidoGuia = 0;
-  if (id && tam > 0) { snprintf(id, (size_t)tam, "%s", guiaId); guiaId[0] = 0; }
-  return 1;
-}
 // "Ver tudo" da fileira da Biblioteca (#672): pede a tela inteira.
 static int pedidoBiblioteca;
 int home_pediu_biblioteca(void) { int v = pedidoBiblioteca; pedidoBiblioteca = 0; return v; }
@@ -3063,7 +3045,6 @@ static void sincronizarFileiras(void) {
     int t = fil_tipo(fileiras[i].chave);
     fileiras[i].escala = fil_escala(fileiras[i].chave);
     fileiras[i].fator = fil_tipo_fator(t);
-    if (fileiraEhCanal(&fileiras[i])) fileiras[i].tipo = FILEIRA_LARGA;
     fileiras[i].tipoAuto = fileiras[i].tipo;
     fileiras[i].formaAuto = fileiras[i].forma;
     // Grupo de colecao: TODOS os estilos do catalogo valem, com a pasta no
@@ -7366,7 +7347,7 @@ static void homeResidencia(void) {
   tex_residencia_inicio(foco.fileira);
   for (int r = 0; r < nFileiras; r++) {
     TipoFileira tipo = fileiras[r].tipo;
-    if (tipo == FILEIRA_CATALOGOS || fileiraEhCanal(&fileiras[r])) continue;
+    if (tipo == FILEIRA_CATALOGOS) continue;
     float lw = larguraFil(r);
     int deitado = editorial(tipo) || tipo == FILEIRA_LARGA || tipo == FILEIRA_HEROI ||
       (tipo != FILEIRA_TOP10_NUM && tipo != FILEIRA_TOP10 && tipo != FILEIRA_CONTINUE &&
@@ -8001,8 +7982,7 @@ static void home_desenhar_(Uint32 agora) {
       int r = (dir > 0 ? ultima : primeira) + passo * dir;
       if (r < 0 || r >= nFileiras) break;
       TipoFileira tipo = fileiras[r].tipo;
-      if (tipo == FILEIRA_CATALOGOS ||
-          fileiraEhCanal(&fileiras[r])) continue;
+      if (tipo == FILEIRA_CATALOGOS) continue;
       float lw = larguraFil(r);
       int deitado = editorial(tipo) || tipo == FILEIRA_LARGA || tipo == FILEIRA_HEROI ||
                     (tipo != FILEIRA_TOP10_NUM && tipo != FILEIRA_TOP10 &&
@@ -8145,7 +8125,7 @@ int home_fileira_titulos(int *out, int max, int *pos) {
   if (layoutHome() != HOME_LAYOUT_DINAMICA || focoHero) return 0;
   if (foco.fileira < 0 || foco.fileira >= nFileiras) return 0;
   fl = &fileiras[foco.fileira];
-  if (fl->tipo == FILEIRA_CATALOGOS || fileiraEhCanal(fl)) return 0;
+  if (fl->tipo == FILEIRA_CATALOGOS) return 0;
   if (fl->tipo == FILEIRA_TOP10 && fl->stackN) return 0;
   // CONTINUAR ASSISTINDO NAO ABRE O CARROSSEL (pedido do dono, 01/10): OK no
   // CW faz o que fazia antes dele — toca direto ou abre o detalhe direto,
@@ -8197,8 +8177,7 @@ void home_abrir_sessao(void) {
   memset(&cartaoFoco, 0, sizeof cartaoFoco);
   itemFocoSessao = 0; itemFocoCatalogo = 0;
   sair = pedidoAbrir = pedidoTocar = pedidoMenu = pedidoRelogio = 0;
-  pedidoGuia = pedidoBiblioteca = 0;
-  guiaId[0] = 0;
+  pedidoBiblioteca = 0;
   okDesde = 0; okPressionando = okLongDisparado = okConsumirSoltura = 0;
   okHold = 0.0f;
   home_retomar_esquecer();

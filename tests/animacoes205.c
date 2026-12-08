@@ -10,7 +10,6 @@
 #include <stdio.h>
 #include <unistd.h>
 #include <SDL2/SDL.h>
-#include "../src/aovivoui.c"
 #include "../src/plrui.c"
 // `gravar` e estatico EM AMBOS (central.c e ajustes.c): renomeia o da Central
 // enquanto os dois moram nesta unidade de traducao.
@@ -29,50 +28,6 @@ static int falhas;
 #define CHECK(c, ...) do { if (!(c)) { printf("FALHA: " __VA_ARGS__); printf("\n"); falhas++; } } while (0)
 #define DT (1.0f / 60.0f)
 #define MEIO(v) ((v) > 0.02f && (v) < 0.98f)
-
-// --- 1. OSD ao vivo: a pilula do botao cresce em mola, nao num quadro --------
-static void testeAovivo(void) {
-  AoVivoOsd o;
-  memset(&o, 0, sizeof o);
-  o.nBotoes = 4;
-  o.botoes[0] = AV_B_PAUSA; o.botoes[1] = AV_B_GUIA;
-  o.botoes[2] = AV_B_FAV;    o.botoes[3] = AV_B_AUDIO;
-  // Semeia: o foco nasce no Pausa, ja assentado (1a vez e sempre "no lugar").
-  osdFocoAlvo = AV_B_PAUSA;
-  osdPasso(0.0f);
-  CHECK(fabsf(osdFoco[AV_B_PAUSA] - 1.0f) < 0.001f, "semeio do foco do OSD");
-  // A tecla anda para o Guia: UM quadro depois NINGUEM esta nos extremos.
-  osdFocoAlvo = AV_B_GUIA;
-  osdPasso(DT);
-  CHECK(MEIO(osdFoco[AV_B_PAUSA]), "OSD: o antigo ainda apagando (%.3f)", osdFoco[AV_B_PAUSA]);
-  CHECK(MEIO(osdFoco[AV_B_GUIA]), "OSD: o novo ainda acendendo (%.3f)", osdFoco[AV_B_GUIA]);
-  // A LARGURA acompanha a mola: no meio do caminho, a media dos extremos.
-  { float w0 = larguraBotaoAv(&o, AV_B_FAV, 0.0f), w1 = larguraBotaoAv(&o, AV_B_FAV, 1.0f),
-        wm = larguraBotaoAv(&o, AV_B_FAV, 0.5f);
-    CHECK(fabsf(w1 - w0) > 20.0f, "OSD: pilula do Favorito cresce (%.1f -> %.1f)", w0, w1);
-    CHECK(fabsf(wm - (w0 + w1) * 0.5f) < 1.0f, "OSD: largura no meio (%.1f)", wm); }
-  // REAPARECER NASCE ASSENTADO: some o alvo (OSD escondido), as molas apagam
-  // e o "pronto" zera; a proxima aparecida ja pousa no foco da vez, sem voo.
-  osdFocoAlvo = -1;
-  osdPasso(DT * 30.0f);
-  CHECK(fabsf(osdFoco[AV_B_GUIA]) < 0.02f, "OSD: apagou escondido (%.3f)", osdFoco[AV_B_GUIA]);
-  osdFocoAlvo = AV_B_AUDIO;
-  osdPasso(DT);
-  CHECK(fabsf(osdFoco[AV_B_AUDIO] - 1.0f) < 0.001f, "OSD: reapareceu assentado (%.3f)",
-        osdFoco[AV_B_AUDIO]);
-  // Cartao de erro: molas e relogio PROPRIOS — o passo do OSD nao o balanca.
-  erroFocoA[0] = 0.5f;
-  osdPasso(DT);
-  CHECK(fabsf(erroFocoA[0] - 0.5f) < 0.001f, "erro: imune ao passo do OSD (%.3f)", erroFocoA[0]);
-  // Mesmas molas nos tres botoes (seed: o Recarregar nasce assentado).
-  erroFocoAlvo = 0;
-  erroPasso(0.0f);
-  CHECK(fabsf(erroFocoA[0] - 1.0f) < 0.001f, "erro: semeio do foco");
-  erroFocoAlvo = 2;
-  erroPasso(DT);
-  CHECK(MEIO(erroFocoA[0]) && MEIO(erroFocoA[2]), "erro: foco em mola (%.3f/%.3f)",
-        erroFocoA[0], erroFocoA[2]);
-}
 
 // --- 2. plrui_seg: a pilula de foco DESLIZA entre os chips -------------------
 static void testeSeg(void) {
@@ -189,7 +144,6 @@ int main(void) {
   dados_iniciar(dir); assert(!strcmp(dados_dir(), dir));
   snprintf(dirAjustes, sizeof dirAjustes, "%s", dir);
   ajustes_iniciar();
-  testeAovivo();
   testeSeg();
   testeEpisodios();
   testeCentral();

@@ -29,25 +29,11 @@ int main(int argc, char **argv) {
   ajPontLista = 1; ajPonteiroItem(item, 0); assert(focoOp == AJ_AVISO_LEGAL); key(SDLK_RETURN);
   assert(registro_legal_aberto() == 2); fechar();
   if (!strcmp(argv[2], "primeira")) assert(!dados_ler("aviso-legal.txt")); // leitura nao marca aviso
-  // Gravar Xtream via teclado: a operacao termina antes do aviso informativo.
-  ajIptvNovaAbrir(AJ_IPTV_ADD_XTREAM);
-  assert(teclado_aberto()); teclado_teste_texto("https://tv.example");
-  teclado_teste_foco(0, 0);
-  { SDL_Event e = {0}; e.type = SDL_KEYDOWN;
-    e.key.keysym.sym = SDLK_DOWN; for (i = 0; i < 20; i++) teclado_evento(&e);
-    e.key.keysym.sym = SDLK_RIGHT; teclado_evento(&e); teclado_evento(&e);
-    e.key.keysym.sym = SDLK_RETURN; teclado_evento(&e); }
-  assert(!teclado_aberto());
-  ajustes_atualizar(0.016f, SDL_GetTicks());
-  assert(iptvForm.nova && !strcmp(iptvForm.servidor, "https://tv.example"));
-  snprintf(iptvForm.usuario, sizeof iptvForm.usuario, "fixture-user");
-  snprintf(iptvForm.senha, sizeof iptvForm.senha, "fixture-password");
-  ajIptvSalvar();
-  ajustes_atualizar(0.016f, SDL_GetTicks());
+  // First addition: what pluginsui.c calls after adding a repository.
+  registro_aviso_legal();
   if (!strcmp(argv[2], "primeira")) {
     assert(registro_legal_aberto() == 1);
     s = dados_ler("aviso-legal.txt"); assert(s && !strcmp(s, "1\n")); free(s);
-    assert(strstr(xtream_servidor_curto(), "tv.example"));
     fechar();
   } else assert(!registro_legal_aberto());
   registro_aviso_legal(); assert(!registro_legal_aberto());

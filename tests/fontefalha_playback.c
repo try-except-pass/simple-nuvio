@@ -8,7 +8,6 @@ static int fake_join(pthread_t, void **);
 #define pthread_create fake_create
 #define pthread_join fake_join
 #include "../src/app.c"
-#include "stub_m3u.h"
 #undef pthread_create
 #undef pthread_join
 #include <assert.h>
@@ -378,7 +377,7 @@ static void escolhaManualContaPrimeiroLink(void) {
   resetar();
   assert(iniciarPoliticaFonte(1, 1)); assert(fontefalha_tentativas(fonteFalha) == 0);
   aguardandoFonte = 2;
-  assert(pedirFonteJob(FJOB_FALHA, fontePedidoGeracao, NULL, 0) == 0);
+  assert(pedirFonteJob(FJOB_FALHA, fontePedidoGeracao, NULL) == 0);
   concluirWorker(); processarFonteJob();
   assert(workerEscolhida == 1 && fonteEscolhida == 1 && aplicacoes == 1);
   assert(fontefalha_tentativas(fonteFalha) == 1 && !aberturas && !legadas);

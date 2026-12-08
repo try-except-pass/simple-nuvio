@@ -40,7 +40,6 @@ int  ajustes_pediu_diagnostico(void);
 int  ajustes_pediu_velocidade(void);
 // Itens da barra lateral que a pessoa pode esconder (#162). 1 = aparece.
 int  ajustes_menu_explorar(void);
-int  ajustes_menu_guia(void);
 int  ajustes_menu_agenda(void);
 int  ajustes_menu_perfil(void);
 // "Trailer do cartaz em foco" (#124; tres modos desde 08/10/2026). Na conta
@@ -71,9 +70,9 @@ void ajustes_abrir_na_espera_fonte(void);
 void ajustes_abrir_no_guia(void);
 // O guia esta na tela (por cima das ilhas de Ajustes).
 int  ajustes_guia_aberto(void);
-// Os atalhos "Abrir o Guia de TV / a Biblioteca / a Agenda / o Explorar /
-// Perfil e Stats" do guia: 1..5 na ordem, lido e zerado pelo app.c.
-enum { AJ_TELA_GUIA_TV = 1, AJ_TELA_BIBLIOTECA, AJ_TELA_AGENDA, AJ_TELA_EXPLORAR, AJ_TELA_PERFIL };
+// Os atalhos "Abrir a Biblioteca / a Agenda / o Explorar /
+// Perfil e Stats" do guia: 2..5 na ordem, lido e zerado pelo app.c.
+enum { AJ_TELA_BIBLIOTECA = 2, AJ_TELA_AGENDA, AJ_TELA_EXPLORAR, AJ_TELA_PERFIL };
 int  ajustes_pediu_tela(void);
 // O guia para o Spotlight no modo guia (spot_abrir_guia): as entradas que
 // casam com `consulta` (titulo antes de texto), os textos de cada uma e a
@@ -310,21 +309,6 @@ int ajustes_tamanho_min_gb(void);
 float ajustes_espaco_fator(int pct);   // 50..300 % -> 0,5..3,0 (fora da faixa e preso)
 float ajustes_espaco_fileiras(void);   // espaco vertical entre fileiras da Home
 float ajustes_espaco_titulos(void);    // espaco horizontal entre cartazes
-// LIVE TV. Resolucao principal: 0 Automatica, 1 4K, 2 1080p, 3 720p, 4 SD
-// (livetv_regras.h converte em altura). Formato do Xtream: 0 Automatico,
-// 1 HLS, 2 TS. Espera: 0 = a automatica de cada caminho, senao o prazo em ms.
-int   ajustes_livetv_resolucao(void);
-int   ajustes_livetv_formato(void);
-unsigned ajustes_livetv_espera_ms(void);
-// O botao "Aplicar" do diagnostico da Live TV; -1 deixa o valor como esta.
-void  ajustes_livetv_aplicar(int resolucao, int formato, int espera);
-int   ajustes_pediu_livetv_diag(void);
-// Modo do load do player nos canais: 0 A, 1 B, 2 C (video_definir_modo_live).
-int   ajustes_livetv_modo(void);
-int   ajustes_livetv_proxy(void);
-int   ajustes_livetv_sugerir(void);   // Jev sugere categoria so para canal sem categoria (livecat.h)
-void  ajustes_livetv_aplicar_proxy(int ligado);   // proxy de TS da Live TV (proxyts.c)
-void  ajustes_livetv_aplicar_modo(int modo);
 
 // --- LAYOUT: estrutura da home ----------------------------------------------
 int   ajustes_rail_recolhida(void);     // collapseSidebar
@@ -384,7 +368,7 @@ void  ajustes_desenhar_plugins(const AjPluginsVista *v);
 // categoria dela, com o foco na linha que a abriu.
 void  ajustes_voltar_de_lista(int plugins);
 // KIT DAS ILHAS (Glass UI) para as telas que saem de Ajustes: diagnostico,
-// teste de velocidade e diagnostico da Live TV. Mesmo material e mesmas pecas
+// teste de velocidade. Mesmo material e mesmas pecas
 // da tela de Ajustes (ajustes_ux_ilha.inc).
 void  ajustes_ui_fundo(void);                                  // arte + veu
 void  ajustes_ui_arte(int n);   // amostra atras da tela sem catalogo (capturas)
@@ -722,10 +706,6 @@ float ajustes_raio_poster_px(void);   // raio em px (dp x 2)
 // desligada, TODOS os ajustes_tmdb_* / ajustes_mdblist_fonte() devolvem 0.
 int         ajustes_tmdb_ligado(void);          // tmdb_enabled
 const char *ajustes_tmdb_idioma(void);          // "pt-BR", "en-US"… (TMDB)
-// Pais da grade do Guia de TV (#158): "" = automatico, senao "RO", "BR"...
-const char *ajustes_epg_pais(void);
-int ajustes_guia_ordem(void); // 0 category first, 1 account first
-int ajustes_guia_fonte(void); // 0 all, 1 Xtream, 2 M3U, 3 Stalker, 4 add-ons
 int         ajustes_tmdb_arte(void);            // tmdb_use_artwork
 int         ajustes_tmdb_basico(void);          // tmdb_use_basic_info
 int         ajustes_tmdb_ficha(void);           // tmdb_use_details

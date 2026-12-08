@@ -3,7 +3,6 @@
 #include "ondever.h"
 #include "naovideo.h"
 #include "fonteantecipa.h"
-#include "xtream.h"
 #include "fonteparalela.h"
 #include "tex_cache.h"
 #include "livetv_regras.h"
@@ -159,9 +158,8 @@ static pthread_mutex_t verTrava = PTHREAD_MUTEX_INITIALIZER;
 static unsigned listaGeracao;
 static void cancelarConferenciasSemTrava(void);
 static int atual = -1, recarregar;
-static _Atomic int canalFolha;
 static _Atomic int pedidoVod = 1;
-static int filtrosVod(void) { return pedidoVod && !canalFolha; }
+static int filtrosVod(void) { return pedidoVod; }
 void stream_filtro_tipo(const char *tipo) {
   pedidoVod = nv_tipo_vod(tipo && tipo[0] ? tipo : "movie");
 }
@@ -169,15 +167,14 @@ static unsigned recarregarFonteContexto;
 static NvPerfilSessao recarregarFontePerfil;
 static SDL_Keycode recarregarFonteConfirmacao;
 static int recarregarFontePode(void) {
-  return !canalFolha && recarregarFonteContexto &&
+  return recarregarFonteContexto &&
       nv_perfil_sessao_atual(recarregarFontePerfil) &&
       recarregarFonteContexto == player_recarregar_contexto();
 }
 static char contexto[320];
 // O ALVO DA LISTA — issue #101. Ver a nota longa em streams.h: `alvoPedido` e
 // o carimbo do proximo pedido e `alvoLista` o da lista que esta em memoria.
-// 64 e o mesmo tamanho que app.c usa para montar "tt1234567:99:99" e para os
-// ids de canal do stalker/xtream, que sao os maiores que passam por aqui.
+// 64 e o mesmo tamanho que app.c usa para montar "tt1234567:99:99".
 static char alvoPedido[64], alvoLista[64];
 static pthread_mutex_t fitMetaTrava = PTHREAD_MUTEX_INITIALIZER;
 // RUNTIME PER EXACT TARGET (F03). A few recent targets, each with its two
@@ -406,7 +403,7 @@ static void filtroCompletar(Stream *s) {
   if (!s->filtroLido) { stream_filtro_dados(s, &s->filtro); s->filtroLido = 1; }
 }
 static void filtroEscopo(Stream *s) {
-  s->filtro.naoVod = !filtrosVod() || fontefalha_addon_ao_vivo(s->addonChave);
+  s->filtro.naoVod = !filtrosVod();
 }
 void stream_filtro_atualizar(void) {
   pthread_mutex_lock(&verTrava);
@@ -440,7 +437,7 @@ enum { MOT_FICA, MOT_EXCLUIDA, MOT_FILTRO, MOT_FORA_CACHE, MOT_INFORMATIVA, MOT_
 static int motivoForaDoAuto(int i, const FonteFiltroConfig *filtro) {
   if (automaticaExcluida(i)) return MOT_EXCLUIDA;
   if (i < 0 || i >= n) return MOT_FICA;
-  if (!canalFolha && (filtro ? !fontefiltro_permite(filtro, &lista[i].filtro) : !stream_filtro_permite(&lista[i]))) return MOT_FILTRO;
+  if ((filtro ? !fontefiltro_permite(filtro, &lista[i].filtro) : !stream_filtro_permite(&lista[i]))) return MOT_FILTRO;
   if (!lista[i].filtro.naoVod && lista[i].foraCache) return MOT_FORA_CACHE;
   if (ehInformativa(&lista[i])) return MOT_INFORMATIVA;
   if (excedeDecoder(&lista[i])) return MOT_DECODER;
@@ -1640,9 +1637,6 @@ static int verificarUma(int i, Conferencia *c) {
   fileIdx = lista[i].fileIdx;
   pthread_mutex_unlock(&verTrava);
 
-  // A limited account must never be probed beside its visible stream.
-  // Playback performs the account check after closing the previous HTTP request.
-  if (xtream_url_limitada(url)) return 1;
   if (!url[0] && infoHash[0]) {
     // Link recem-saido do unrestrict: nao precisa da segunda viagem abaixo.
     int fora = 0;
@@ -2407,7 +2401,7 @@ StreamPreparo *stream_preparo_criar_alvo(const Stream *fontes, int total, int pr
     if (i == preferidaNext) preferidaNormal = p->n;
     p->fontes[p->n] = fontes[i]; p->fontes[p->n].selosPacoteVer = 0;
     filtroCompletar(&p->fontes[p->n++]);
-    p->fontes[p->n - 1].filtro.naoVod = fontefalha_addon_ao_vivo(p->fontes[p->n - 1].addonChave);
+    p->fontes[p->n - 1].filtro.naoVod = 0;
   }
   // Mesma normalizacao do setter da lista em foreground. O indice da
   // vencedora e da politica ja nasce no vetor que sera instalado no Next.
@@ -2614,7 +2608,7 @@ int stream_sinc_link(unsigned geracao, int i, char *url, size_t tam) {
   int ok = 0;
   pthread_mutex_lock(&verTrava);
   if (listaGeracao == geracao && i >= 0 && i < n && lista[i].url[0] && !lista[i].cabecalhos[0] &&
-      !lista[i].foraCache && !soP2P(&lista[i]) && !xtream_url_limitada(lista[i].url)) {
+      !lista[i].foraCache && !soP2P(&lista[i])) {
     snprintf(url, tam, "%s", lista[i].url);
     ok = 1;
   }
@@ -2913,236 +2907,8 @@ int stream_n_candidatas(void) {
   return k;
 }
 
-// A PRIMEIRA FONTE DE CANAL QUE ESTA VIVA, conferida em paralelo e por
-// PLAYLIST, nao por pipeline.
-//
-// MEDIDO na LG, canal da FrostView com seis candidatas mortas: o canal ia
-// DIRETO para a primeira da lista e o watchdog de app.c dava 12 s a cada uma
-// antes de passar para a proxima — 12, 24, 36, 48, 60 s no log, quase dois
-// minutos ate tocar. E o prazo nao pode ser curto: 12 s e o que um canal VIVO
-// leva para abrir num 4K pesado.
-//
-// O barato aqui e que uma fonte morta se denuncia em MEIO SEGUNDO: o proxy
-// responde 200 com uma playlist de 98 bytes, cabecalho e nenhum segmento (ver
-// playlistVazia). Entao, em vez de esperar o pipeline falhar, pergunta-se a
-// playlist — as candidatas em paralelo, e a primeira viva vai para o player.
-//
-// ORDEM DA LISTA, e nao pontuacao: para canal ao vivo o addon ja manda
-// FHD/HD/SD ordenado, e essa ordem e o ranking dele. (O caminho de filme, em
-// stream_primeira_boa, continua por pontuacao.)
-//
-// NAO chama rede_url_final: o link de canal nao passa por debrid nem por
-// redirecionamento de expiracao, e aquela chamada custa outro pedido com
-// timeout de 10 s. Aqui o unico pedido e o da propria playlist, com 5 s.
-// 8 fios e nao 4: a conferencia inteira precisa caber numa rodada so, senao a
-// segunda leva outro CANAL_PRAZO_S. Sao pedidos de poucos KB.
-#define CANAL_FIOS   8
-// 3 s. MEDIDO na LG: canal vivo devolve a playlist em 0,5 s; o proxy que
-// pendurou nao devolve em 5, 12 nem 30 (curl do proprio aparelho: `http=000`,
-// zero byte). Esperar mais so adia o inevitavel — e este prazo entra INTEIRO no
-// tempo que a pessoa fica olhando para a tela preta quando o canal esta fora.
-#define CANAL_PRAZO_S 3
-typedef struct {
-  char url[4096], cabecalhos[512];
-  int altura, cabe, preferida, tsContinuo;
-} CanalCandidata;
-typedef struct CanalConferencia {
-  unsigned geracao;
-  uint64_t sessao;
-  int prox, n, total;
-  volatile int cancelar;
-  CanalCandidata *candidatas;
-  unsigned char *classes;
-  pthread_mutex_t trava;
-  struct CanalConferencia *proxima;
-} CanalConferencia;
-static CanalConferencia *canalConferencias;
-static int classeEscolhida;
-// A FILA INTEIRA, e nao so a primeira. MEDIDO na C9 em 25/09 (HBO Mundi,
-// FrostView, 7 fontes): a sonda deu 2 "mortas" (a 4K entre elas) e 5 mudas,
-// escolheu a 1 e o watchdog seguia `canalFonteIdx + 1` — 1, 2, 3... e a 0,
-// que era a UNICA que abria (11,8 s ate loadCompleted, escolhida a mao na
-// folha), nunca entrava. Agora a sonda deixa a ordem de tentativa pronta e o
-// watchdog anda por ela; a morta vai para o fim, mas vai.
-#define CANAL_ORDEM_MAX 64
-static int canalOrdem[CANAL_ORDEM_MAX], canalOrdemN;
-static unsigned char canalOrdemClasse[CANAL_ORDEM_MAX];
-static unsigned canalOrdemGeracao;
-static uint64_t canalOrdemSessao;
-static int canalInformativa;
 static void cancelarConferenciasSemTrava(void) {
-  for (CanalConferencia *c = canalConferencias; c; c = c->proxima)
-    __atomic_store_n(&c->cancelar, 1, __ATOMIC_RELEASE);
-  canalOrdemN = canalInformativa = classeEscolhida = 0;
   regraBloqueou = 0;
-}
-static int canalCancelado(const CanalConferencia *c) {
-  return __atomic_load_n(&c->cancelar, __ATOMIC_ACQUIRE) || !nv_perfil_sessao_atual(c->sessao);
-}
-
-// Acima disto, resposta sem segmento e INCERTA, nao morta (ver fioCanal).
-#define CANAL_MORTA_MAX_B 4096
-
-// So o TIPO do corpo, para o log — nunca o conteudo: playlist de canal traz
-// usuario e senha do provedor nas urls dos segmentos.
-static const char *tipoCorpo(const char *c) {
-  if (strstr(c, "#EXTM3U")) return "m3u";
-  if (strstr(c, "<MPD") || strstr(c, "<mpd")) return "mpd";
-  if (strstr(c, "<html") || strstr(c, "<HTML") || strstr(c, "<!DOCTYPE") ||
-      strstr(c, "<!doctype")) return "html";
-  if (c[0] == '{' || c[0] == '[') return "json";
-  return "outro";
-}
-
-static void *fioCanal(void *u) {
-  CanalConferencia *c = u;
-  for (;;) {
-    int meu;
-    pthread_mutex_lock(&c->trava);
-    if (canalCancelado(c) || c->prox >= c->n) { pthread_mutex_unlock(&c->trava); return NULL; }
-    meu = c->prox++;
-    pthread_mutex_unlock(&c->trava);
-    const CanalCandidata *a = &c->candidatas[meu];
-    if (!a->url[0]) { c->classes[meu] = 2; continue; }
-    const char *vetor[8];
-    char copia[512];
-    int nc = 0;
-    if (a->cabecalhos[0]) {
-      char *l, *ctx = NULL;
-      snprintf(copia, sizeof copia, "%s", a->cabecalhos);
-      for (l = strtok_r(copia, "\n", &ctx); l && nc < 7; l = strtok_r(NULL, "\n", &ctx)) vetor[nc++] = l;
-    }
-    vetor[nc] = NULL;
-    RedeMedida medida = {0};
-    // Continuous TS never ends: abort at the prefix, closing curl's socket.
-    RedeControle controle = { .max_bytes = 65536, .cancelado = &c->cancelar };
-    if (canalCancelado(c)) return NULL;
-    char *corpo = rede_baixar_medido_controle(a->url, CANAL_PRAZO_S, nc ? vetor : NULL, &controle, &medida);
-    if (canalCancelado(c) || medida.cancelado) { free(corpo); return NULL; }
-    long tamanho = corpo ? medida.bytes : 0;
-    c->candidatas[meu].tsContinuo = corpo && medida.status >= 200 && medida.status < 300 &&
-      tamanho > 376 && (unsigned char)corpo[0] == 0x47 &&
-      (unsigned char)corpo[188] == 0x47 && (unsigned char)corpo[376] == 0x47;
-    // Header refusals are uncertain on WGT: AVPlay can send headers XHR cannot.
-    if (corpo && medida.status >= 400 && a->cabecalhos[0]) {
-      c->classes[meu] = 1;
-      printf("[fonte] %d respondeu HTTP %d, mas o addon exige cabecalho: quem decide e o player\n", meu, medida.status);
-    } else if (!corpo) {
-      c->classes[meu] = 3;
-      printf("[fonte] %d muda: playlist nao respondeu em %ds\n", meu, CANAL_PRAZO_S);
-    } else if (a->tsContinuo || strstr(corpo, "#EXTINF") || strstr(corpo, "#EXT-X-STREAM-INF")) c->classes[meu] = 1;
-    else if (tamanho > CANAL_MORTA_MAX_B) {
-      c->classes[meu] = 4;
-      printf("[fonte] %d incerta: %ld B sem segmento (%s); quem decide e o player\n", meu, tamanho, tipoCorpo(corpo));
-    } else {
-      c->classes[meu] = 2;
-      printf("[fonte] %d morta: playlist com %ld B e nenhum segmento (%s)\n", meu, tamanho, tipoCorpo(corpo));
-    }
-    free(corpo);
-  }
-}
-
-// Altura de uma fonte de canal: a que o parser leu (2160/1080/720) ou a MARCA
-// do rotulo/descricao (FHD, HD, SD), que e como as listas de canal dizem.
-static int alturaCanal(const Stream *s) {
-  int a = s->altura;
-  if (!a) a = nv_res_do_texto(s->rotulo);
-  if (!a) a = nv_res_do_texto(s->descricao);
-  return a;
-}
-
-int stream_canal_primeira_viva_sessao(int tentativas, uint64_t sessao) {
-  CanalConferencia c = { .sessao = sessao };
-  pthread_t fios[CANAL_FIOS];
-  int criados = 0, escolhida = -1, q;
-  pthread_mutex_init(&c.trava, NULL);
-  pthread_mutex_lock(&verTrava);
-  c.total = n; c.geracao = listaGeracao;
-  if (c.total < 1 || !nv_perfil_sessao_atual(sessao)) {
-    pthread_mutex_unlock(&verTrava); pthread_mutex_destroy(&c.trava); return -1;
-  }
-  if (tentativas < 1 || tentativas > c.total) tentativas = c.total;
-  c.n = tentativas;
-  c.candidatas = calloc((size_t)c.n, sizeof *c.candidatas);
-  c.classes = calloc((size_t)c.n, 1);
-  if (!c.candidatas || !c.classes) {
-    pthread_mutex_unlock(&verTrava); free(c.candidatas); free(c.classes); pthread_mutex_destroy(&c.trava); return -1;
-  }
-  int alvo = nv_res_opcao_altura(ajustes_livetv_resolucao());
-  for (q = 0; q < c.n; q++) {
-    CanalCandidata *a = &c.candidatas[q];
-    snprintf(a->url, sizeof a->url, "%s", lista[q].url);
-    snprintf(a->cabecalhos, sizeof a->cabecalhos, "%s", lista[q].cabecalhos);
-    a->altura = alturaCanal(&lista[q]); a->cabe = cabeNoTeto(&lista[q]);
-    a->preferida = nv_res_preferida(a->altura, alvo);
-  }
-  c.proxima = canalConferencias; canalConferencias = &c;
-  pthread_mutex_unlock(&verTrava);
-  marco("canal: conferindo playlists");
-  for (q = 0; q < CANAL_FIOS && q < c.n; q++)
-    if (pthread_create(&fios[criados], NULL, fioCanal, &c) == 0) criados++;
-  if (!criados) fioCanal(&c);
-  for (q = 0; q < criados; q++) pthread_join(fios[q], NULL);
-  int atual = nv_perfil_sessao_travar(sessao);
-  pthread_mutex_lock(&verTrava);
-  CanalConferencia **link = &canalConferencias;
-  while (*link && *link != &c) link = &(*link)->proxima;
-  if (*link) *link = c.proxima;
-  if (atual && !canalCancelado(&c) && listaGeracao == c.geracao) {
-    // Publish only after all probe workers (and their connections) have exited.
-    for (q = 0; q < c.n; q++) lista[q].tsContinuo = c.candidatas[q].tsContinuo;
-    static const unsigned char ordemClasse[] = {1, 4, 3, 2};
-    canalOrdemN = 0;
-    for (int cl = 0; cl < 4; cl++)
-      for (int t = 1; t >= 0; t--)
-        for (int pr = 1; pr >= 0; pr--)
-          for (q = 0; q < c.n && canalOrdemN < CANAL_ORDEM_MAX; q++)
-            if (c.classes[q] == ordemClasse[cl] && c.candidatas[q].cabe == t && c.candidatas[q].preferida == pr) {
-              canalOrdemClasse[canalOrdemN] = c.classes[q]; canalOrdem[canalOrdemN++] = q;
-            }
-    for (q = c.n; q < c.total && canalOrdemN < CANAL_ORDEM_MAX; q++) {
-      canalOrdemClasse[canalOrdemN] = 0; canalOrdem[canalOrdemN++] = q;
-    }
-    canalOrdemGeracao = c.geracao; canalOrdemSessao = c.sessao; canalInformativa = 0;
-    for (q = 0; q < c.n; q++) if (c.classes[q] == 1) canalInformativa = 1;
-    if (canalOrdemN && canalOrdemClasse[0] != 2) escolhida = canalOrdem[0];
-    classeEscolhida = escolhida >= 0 ? c.classes[escolhida] : 0;
-  }
-  pthread_mutex_unlock(&verTrava);
-  if (atual) nv_perfil_sessao_destravar();
-  free(c.candidatas); free(c.classes); pthread_mutex_destroy(&c.trava);
-  marco(escolhida >= 0 ? "canal: fonte escolhida por playlist" : "canal: nenhuma playlist utilizavel");
-  return escolhida;
-}
-int stream_canal_primeira_viva(int tentativas) {
-  return stream_canal_primeira_viva_sessao(tentativas, nv_perfil_sessao_ler());
-}
-int stream_canal_classe_escolhida(void) {
-  int classe;
-  pthread_mutex_lock(&verTrava); classe = classeEscolhida; pthread_mutex_unlock(&verTrava);
-  return classe;
-}
-static int ordemValidaSemTrava(void) {
-  return canalOrdemN > 0 && canalOrdemGeracao == listaGeracao && nv_perfil_sessao_atual(canalOrdemSessao);
-}
-int stream_canal_proxima(int atualIdx) {
-  int resultado;
-  pthread_mutex_lock(&verTrava);
-  resultado = atualIdx + 1 < n ? atualIdx + 1 : -1;
-  if (ordemValidaSemTrava())
-    for (int q = 0; q < canalOrdemN; q++)
-      if (canalOrdem[q] == atualIdx) { resultado = q + 1 < canalOrdemN ? canalOrdem[q+1] : -1; break; }
-  pthread_mutex_unlock(&verTrava);
-  return resultado;
-}
-int stream_canal_prazo_longo(int idx) {
-  int longo = 1;
-  pthread_mutex_lock(&verTrava);
-  if (ordemValidaSemTrava() && canalInformativa)
-    for (int q = 0; q < canalOrdemN; q++)
-      if (canalOrdem[q] == idx) { longo = canalOrdemClasse[q] == 1 || canalOrdemClasse[q] == 4; break; }
-  pthread_mutex_unlock(&verTrava);
-  return longo;
 }
 
 // LINHA INFORMATIVA DO ADDON, nao filme. Log da 2.0.0 (Samsung): a lista
@@ -3301,7 +3067,6 @@ int stream_grupo_sem_perda(int i, int forte) {
 }
 static int automaticoPrimeira(void);
 int stream_automatico(void) { return ajustes_fonte_primeira() ? automaticoPrimeira() : automaticoCom(1); }
-int stream_automatico_canal(void) { return automaticoCom(0); }
 
 // "PRIMEIRA DA LISTA" NA FOLHA: o selo "Melhor para esta TV" e a primeira linha
 // diziam a vencedora da PONTUACAO mesmo com a fonte automatica em "Primeira da
@@ -3344,7 +3109,7 @@ static int automaticoPrimeira(void) {
 }
 // A que a folha marca como automatica: a do modo em vigor.
 static int automaticoDaFolhaModoCalcular(void) {
-  return !canalFolha && ajustes_fonte_primeira() ? automaticoPrimeira() : automaticoCom(!canalFolha);
+  return ajustes_fonte_primeira() ? automaticoPrimeira() : automaticoCom(1);
 }
 
 
@@ -3365,7 +3130,7 @@ static int grupo, filtro, soMp4, soCache, soDub;
 // idioma da interface (que em Automatico acompanha conta/aparelho).
 enum { BT_RECARREGAR, BT_SEM_HDR, BT_SO_MP4, BT_CACHE, BT_DUB, BT_FECHAR,
        BT_RECARREGAR_FONTE, BT_N };
-// Mixed source lists keep VOD chips; live rows always pass through them.
+// Non-VOD rows pass through the VOD chips.
 static int filtrosVisiveisCalcular(void) {
   if (!filtrosVod()) return 0;
   if (!n) return 1;
@@ -3378,9 +3143,7 @@ static int automaticoDaFolhaModo(void) { folhaDados(); return folhaAuto; }
 static int botaoDe(int i) {
   if (!video_pode_forcar_sdr()) i++;
   if (i == 0) return BT_SEM_HDR;
-  // Live TV sources do not carry the same stable container, debrid-cache and
-  // audio metadata as movie/episode sources. Keep only actions that work for
-  // channels instead of offering filters that can hide valid streams.
+  // Non-VOD lists keep only reload and close.
   if (!filtrosVisiveis()) return i == 1 ? BT_RECARREGAR : BT_FECHAR;
   if (i == 1) return BT_SO_MP4;
   if (i == 2) return BT_CACHE;
@@ -3436,7 +3199,7 @@ static int chipsOk(int i) {
   return 1;
 }
 static int passaChips(int i) {
-  if (!canalFolha && !stream_filtro_permite(&lista[i])) return 0;
+  if (!stream_filtro_permite(&lista[i])) return 0;
   return chipsOk(i);
 }
 // QUANTAS FONTES OS FILTROS RAPIDOS ESCONDEM na aba em vista, e quais. Sem isso
@@ -3577,7 +3340,7 @@ static int nFiltrados(void) {
 // Uma vez por quadro, nunca por linha: stream_automatico percorre a lista.
 static int automaticaDaFolha(void) {
   return !ordemDoAddon() && preferida >= 0 && !lista[preferida].foraCache && !automaticaExcluida(preferida) &&
-         (canalFolha || (!excedeDecoder(&lista[preferida]) && stream_filtro_permite(&lista[preferida]))) ? preferida : automaticoDaFolhaModo();
+         (!excedeDecoder(&lista[preferida]) && stream_filtro_permite(&lista[preferida])) ? preferida : automaticoDaFolhaModo();
 }
 
 // A LISTA AGRUPADA POR RESOLUCAO. A ordem da lista (a pontuacao) vale DENTRO
@@ -3604,31 +3367,8 @@ static int ehHdr(const Stream *s) {
                        badges_bit("v-hdr") | badges_bit("v-hlg") | badges_bit("a-atmos-dv") |
                        badges_bit("a-truehd-dv") | badges_bit("a-dd-dv"))) != 0;
 }
-// CANAL AO VIVO (dono, 03/10): a folha de Fontes de um canal nao trazia
-// resolucao nenhuma — o parser de filme le "1080p" de nome de arquivo, e as
-// listas M3U/Xtream dizem "UHD", "FHD", "HD", "SD", "H.265", "50fps" no nome do
-// canal. So para canal (stream_folha_canal): a altura vem do texto (rotulo,
-// descricao) e os selos de resolucao/codec entram no mesmo caminho do filme,
-// entao o grupo e os selos saem iguais. Idempotente. Filme nao passa aqui.
-void stream_folha_canal(int sim) { canalFolha = sim != 0; }
-void stream_canal_enriquecer(Stream *s) {
-  static const char *const HEVC[] = { "hevc", "h265", "h.265", "x265", NULL };
-  int a, k;
-  if (!s) return;
-  a = alturaCanal(s);
-  if (!s->altura) s->altura = a;
-  if (a >= 1800)      s->badges |= badges_bit("r-4k");
-  else if (a >= 1000) s->badges |= badges_bit("r-1080");
-  else if (a >= 700)  s->badges |= badges_bit("r-720");
-  else if (a > 0)     s->badges |= badges_bit("r-sd");
-  for (k = 0; HEVC[k]; k++)
-    if (nv_res_tem(s->rotulo, HEVC[k]) || nv_res_tem(s->descricao, HEVC[k])) {
-      s->badges |= badges_bit("co-x265"); break;
-    }
-}
 static int grupoRes(const Stream *s) {
   int r;
-  if (canalFolha) stream_canal_enriquecer((Stream *)s);
   if (s->altura >= 1800 || (s->badges & badges_bit("r-4k"))) r = 0;
   else if (s->altura >= 1000 || (s->badges & badges_bit("r-1080"))) r = 1;
   else if (s->altura >= 700  || (s->badges & badges_bit("r-720"))) r = 2;
@@ -4248,7 +3988,7 @@ static int temMarca(int i, int automatica) {
   (void)automatica;
   // StreamFit (F03): a measured-heavy source carries its reason on the mark line.
   return i >= 0 && (i == atual || i == preferida || (i == melhorFolha && nFiltrados() > 1) ||
-                    fitPesada(i) || lista[i].foraCache || (!canalFolha && stream_vod_falhou_ha(i) >= 0));
+                    fitPesada(i) || lista[i].foraCache || (stream_vod_falhou_ha(i) >= 0));
 }
 // Altura de uma linha: base, marca, e o nome do arquivo que abre por mola na
 // linha em foco. Usa nOrdem como o indice que a linha vai receber.
@@ -4299,7 +4039,7 @@ static void montarBase(int automatica) {
   float y = 0;
   int g, i, k, m = -1, nt;
   int needed = filtro == -1 ? ondever_n(alvoPedido) : n;
-  int saved = !canalFolha && ajustes_fonte_manual() && preferida >= 0 && preferida < n &&
+  int saved = ajustes_fonte_manual() && preferida >= 0 && preferida < n &&
               passaFiltro(preferida) ? preferida : -1;
   if (ordemCap < needed) {
     int cap = needed + 32;
@@ -4325,8 +4065,7 @@ static void montarBase(int automatica) {
   // #400/#402: ordem do addon, com negativas de cache conhecidas no fim.
   // Rebuilt only when the source data or settings change.
   if (ordemDoAddon() || ajustes_fonte_ordem_addon()) {
-    // A classificacao do StreamFit (avisos "Acima da conexao") e o
-    // enriquecimento de canal (grupoRes -> stream_canal_enriquecer) continuam;
+    // A classificacao do StreamFit (avisos "Acima da conexao") continua;
     // so a ordem e a do addon.
     fitAtualizar();
     memset(secN, 0, sizeof secN);
@@ -4401,7 +4140,7 @@ static void folhaDados(void) {
   static int busy, valid;
   static struct FolhaChave {
     unsigned revisao, regras, mortas, abas;
-    int valores[29];
+    int valores[28];
     char audio[96], qualidade[32];
     FonteFalhaConfig falhas;
     int decoder[8];
@@ -4417,7 +4156,7 @@ static void folhaDados(void) {
   memcpy(key.decoder, decoder4k, sizeof decoder4k);
   memcpy(key.decoder + 4, decoderFalhaAltura, sizeof decoderFalhaAltura);
   int v[] = {n, (int)listaGeracao, filtro, soMp4, soCache, soDub, atual, preferida,
-    canalFolha, pedidoVod, ajustes_fonte_texto_addon(), ajustes_fonte_ordem_addon(),
+    pedidoVod, ajustes_fonte_texto_addon(), ajustes_fonte_ordem_addon(),
     ajustes_fonte_prioridade(), ajustes_fonte_primeira(), ajustes_fonte_hdr(),
     ajustes_fonte_idioma_audio(), ajustes_fonte_manual(), ajustes_fonte_escopo(),
     ajustes_fonte_regex_modo(), ajustes_fonte_usar_outros(), ajustes_fonte_ordem_uso(),
@@ -4438,7 +4177,7 @@ static void folhaDados(void) {
       folhaContagens[0]++;
       for (int p = 1; p < nProvedores; p++)
         if (doProvedor(&lista[i], p)) { folhaContagens[p]++; break; }
-    } else if ((canalFolha || stream_filtro_permite(&lista[i])) && !chipsOk(i) &&
+    } else if (stream_filtro_permite(&lista[i]) && !chipsOk(i) &&
         (filtro <= 0 || filtro >= nProvedores || doProvedor(&lista[i], filtro))) folhaOcultos++;
   }
   folhaBloqueada = stream_filtro_bloqueou();
@@ -4577,9 +4316,9 @@ void stream_folha_abrir(void) {
     folhaRelogio = !player_aberto() && ajustes_relogio_ligado() && ilha_rect(&ix, &iy, &iw, &ih); }
   recarregarFonteConfirmacao = 0;
   recarregarFontePerfil = nv_perfil_sessao_ler();
-  recarregarFonteContexto = canalFolha ? 0 : player_recarregar_contexto();
+  recarregarFonteContexto = player_recarregar_contexto();
   // Segurar OK numa fonte le a lista da conta TorBox: ela ja sai agora.
-  if (!canalFolha) partes_aquecer();
+  partes_aquecer();
   folhaGeometria();
   atualizarProvedores();
   ondever_apps_atualizar();
@@ -4750,7 +4489,7 @@ static int ptAirlockVisivel(void) {
 }
 
 static int linhaAceitaPartes(int i) {
-  return partes_disponivel() && !canalFolha && i >= 0 && i < n &&
+  return partes_disponivel() && i >= 0 && i < n &&
          (!strncmp(lista[i].url, "http", 4) || lista[i].infoHash[0]);
 }
 static void partesAbrirPainel(int i) {
@@ -4788,8 +4527,7 @@ static int ptTocando(void) {
     int t, e;
     PartesPonto p;
     player_episodio_atual(&t, &e);
-    if (player_id_canal()[0]) snprintf(alvo, sizeof alvo, "%s", player_id_canal());
-    else if (!c) alvo[0] = 0;
+    if (!c) alvo[0] = 0;
     else if (t >= 0 && e > 0) cat_id_stream(player_indice(), t, e, alvo, sizeof alvo);
     else snprintf(alvo, sizeof alvo, "%s", c->imdb);
     if (partes_arquivo_de(alvo, &p)) {
@@ -6040,7 +5778,7 @@ static void corpoFolha(float x, float w, float anim, Uint32 agora, int ilha) {
       // StreamFit (F03): "above the connection" is a condition of this source on
       // this network, not a defect: champagne-grey like the HDR label, after any
       // other mark. It is why the row sits at the end of its group.
-      if(!canalFolha && stream_vod_falhou_ha(i) >= 0) {
+      if(stream_vod_falhou_ha(i) >= 0) {
         char dica[80];
         snprintf(dica, sizeof dica, i18n("falhou há %d min"), (int)(stream_vod_falhou_ha(i) / 60));
         mx += caixaAlta(dica,135,130,125,mx,cy,anim)+18;
@@ -6059,7 +5797,7 @@ static void corpoFolha(float x, float w, float anim, Uint32 agora, int ilha) {
     // pontuacao (stream_automatico: MP4/DV que a LG toca primeiro). E a unica
     // forma cheia da lista inteira, e por isso o olho vai nela.
     { char nome[96];
-      int c=(s->naoVideo || (!canalFolha && stream_vod_falhou_ha(i) >= 0))?(sel?150:105):(sel?255:205);   // apagada: aviso ou fonte falhada
+      int c=(s->naoVideo || stream_vod_falhou_ha(i) >= 0)?(sel?150:105):(sel?255:205);   // apagada: aviso ou fonte falhada
       char ep[64]="";
       float cacheW=desenharCache(s,tx,cy,anim*(sel?1.0f:.8f));
       float nx=tx+cacheW, nw=txtW-cacheW;
@@ -6228,7 +5966,7 @@ static void corpoFolha(float x, float w, float anim, Uint32 agora, int ilha) {
     char causa[160], frase[320];
     const char *s = fraseVazioAba(filtro);
     if (!s) s = addons_estado()==ADD_BUSCANDO?"Buscando fontes nos addons…":"Nenhuma fonte direta disponível. Use Recarregar para tentar novamente.";
-    if (!canalFolha && addons_estado()!=ADD_BUSCANDO && folhaBloqueada)
+    if (addons_estado()!=ADD_BUSCANDO && folhaBloqueada)
       s = "Nenhuma fonte passa pelos filtros";
     if (addons_estado()!=ADD_BUSCANDO && fraseVazioChips()) s = fraseVazioChips();
     if (addons_estado()!=ADD_BUSCANDO && n==0) {

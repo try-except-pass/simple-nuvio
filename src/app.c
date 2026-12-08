@@ -56,15 +56,9 @@
 #include "artehero.h"
 #include "arteescolha.h"
 #include "vertudo.h"
-#include "guia.h"
-#include "livetvdiag.h"
-#include "proxyts.h"
 #include "webosver.h"
 #include "livetv_regras.h"
-#include "livestall.h"
 #include "bufavanco.h"
-#include "guialembrete.h"   /* aviso do lembrete de programa do guia */
-#include "epg.h"
 #include "posplay.h"
 #include "ctxmenu.h"
 #include "ctxlista.h"
@@ -99,7 +93,6 @@
 #include "ilhacart.h"
 #include "cwretido.h"
 #include "ilhasinais.h"
-#include "pipintro.h"
 #include "ajustes.h"
 #include "ajustes_ux.h"
 #include "anim.h"
@@ -117,11 +110,7 @@
 #include "streamfitdur.h"
 #include "streamfitpassiva.h"
 #include "vazao.h"
-#include "stalker.h"
-#include "xtream.h"
-#include "m3u.h"
 #include "rede.h"
-#include "ts_sonda.h"
 #include <unistd.h>
 #include "ondever.h"
 #include "fontepref.h"
@@ -193,7 +182,7 @@ static int autoParcialPronto(void) {
   int prazo, lembrada = -1, prefPendente = 0;
   static int ultN = -1, ultLembrada = -1;
   static unsigned ultGeracao;
-  if (!addons_busca_parcial() || player_id_canal()[0]) return 0;
+  if (!addons_busca_parcial()) return 0;
   if (stream_n() < 1 || stream_n() <= autoEsperaN) return 0;
   if (stream_n_candidatas() < 1) return 0;
   idBaseDoTitulo(base, sizeof base);
@@ -295,13 +284,11 @@ static CatItem cwEsperaItem;
 static Uint32 cwEsperaDesde;
 #define CW_ESPERA_MS 15000u
 static pthread_t fioFonte;
-static int fioFonteVivo;                  // 0 = canal escolheu sem o fio
+static int fioFonteVivo;
 static _Atomic int fonteEscolhida = -2;   // release/acquire entre verificacao e UI
-// O create_link do Stalker bloqueia a rede. O pedido leva uma copia do id;
-// nenhum fio de rede le player_id_canal(), que pode mudar durante um zap.
 static _Atomic unsigned stalkerGeracao;
 enum { FJOB_IDLE, FJOB_RUNNING, FJOB_DONE };
-enum { FJOB_NONE, FJOB_ADDON, FJOB_CANAL, FJOB_STALKER, FJOB_PREPARO, FJOB_PROXIMA_VOD, FJOB_FALHA, FJOB_PREPARO_FALHA, FJOB_RENOVAR_VOD };
+enum { FJOB_NONE, FJOB_ADDON, FJOB_PREPARO, FJOB_PROXIMA_VOD, FJOB_FALHA, FJOB_PREPARO_FALHA, FJOB_RENOVAR_VOD };
 typedef struct {
   FonteFalhaConfig politica;
   DebridContexto debrid;
@@ -343,7 +330,6 @@ static int preparoContextoAtual(const FontePreparoContexto *c) {
 typedef struct {
   _Atomic int estado;
   int tipo;
-  int renovando;
   int resultado;
   Uint32 prazo;
   unsigned geracao;
@@ -384,37 +370,14 @@ static struct {
 static int fonteDepoisDe, fonteRestantes; // pedido pendente; nunca mexer no job ativo
 static unsigned fontePedidoGeracao;
 static int fontePendenteTipo;
-static int fontePendenteRenovando;
 static unsigned fontePendenteGeracao;
 static char fontePendenteId[80];
-static int stalkerRenovando;
-
-// WATCHDOG DE CANAL. A verificacao por fonte (stream_primeira_boa) custa ate
-// ~20 s com candidatas mortas — medido no log: 4 delas estouraram o timeout e
-// o canal abriu depois de 19 s de "carregando". Para TV ao vivo a lista do
-// addon ja vem curada (FrostView manda FHD/HD/SD na ordem), entao o canal vai
-// DIRETO para a primeira fonte e este par vigia: nao abriu em ~25 s ou o
-// player marcou erro, tenta a proxima da lista sem pedir nada ao dono.
-// Uma fonte classificada viva pode levar ~20 s ate o primeiro quadro; o watchdog
-// de abertura tem folga para esse caso, limitado pelo teto absoluto abaixo.
 // A folha foi aberta com um player ESPERANDO fonte (ajustes_fonte_manual).
 // Serve para uma pergunta so: se ela fechar sem escolha, quem avisa o player?
 // Sem isto, sair da folha com Voltar deixaria a tela em "carregando" para
 // sempre — o pedido de fonte ja tinha sido consumido e ninguem mais viria.
 static int    folhaParaTocar;
-// Quantas renovacoes de link seguidas um canal de portal ganha antes de virar
-// erro. Tres: um link que expirou renova na primeira; um portal fora do ar
-// falha nas tres e para de tentar em ~36 s em vez de nunca.
-#define CANAL_STALKER_TENTATIVAS 3
-static int    stalkerTentativas;
-static int    canalFonteIdx = -1;         // indice na lista de streams, -1 = fora
-static NvLiveStall liveStall;             // vigia de trava do canal (livestall.h)
-// CANAL DE ADDON PELO PROXY DE TS (#283). 1 = a tentativa em curso de
-// canalFonteIdx foi entregue ao player por proxyts; se ela morrer, a MESMA
-// fonte e tentada direto antes de passar para a proxima.
-static int    canalViaProxy;
-static int    canalDiretoTentado;
-static Uint32 canalFonteDesde;            // quando a fonte atual foi pedida
+
 // So o automatico usa o fallback. Uma escolha manual e uma decisao explicita
 // do dono e nao pode ser trocada por outra fonte por tras da tela.
 static int    fonteVODAutomatica;
@@ -462,7 +425,7 @@ static int fonteProvouTocar(void) {
     provaZerar();
     provaAtual = stream_atual(); provaGeracao = stream_lista_geracao();
   }
-  if (provaTocou || !player_aberto() || player_id_canal()[0] || !video_pronto()) return provaTocou;
+  if (provaTocou || !player_aberto() || !video_pronto()) return provaTocou;
   p = video_pos();
   if (provaPos >= 0 && p > provaPos && p - provaPos <= 5.0) provaSeg += p - provaPos;
   provaPos = p;
@@ -479,33 +442,6 @@ static void definirFonteVOD(const char *url) {
   vodRenovou = 0;
   provaZerar(); player_definir_fonte(url);
 }
-#define CANAL_FONTE_PRAZO_MS 25000
-// PRAZO CURTO para fonte que JA PROVOU estar ruim. A conferencia de playlist
-// (stream_canal_primeira_viva) classifica cada candidata antes de tocar; quando
-// a escolhida e apenas "muda" — nao devolveu a playlist em 3 s — dar a ela os
-// mesmos 25 s de uma fonte sadia e somar espera sobre espera. MEDIDO na LG num
-// canal fora do ar, antes do aumento: 3 s de conferencia + 12 s de watchdog
-// POR FONTE. A fonte VIVA recebe 25 s, pois pode levar ~20 s ate o quadro.
-#define CANAL_FONTE_PRAZO_MUDA_MS 4000
-// TRAVA DEPOIS DE ABRIR. Um canal ao vivo com 12 s de imagem congelada ja
-// perdeu — ao contrario de um filme, nao ha nada para recuperar esperando: o
-// que passou, passou. O prazo de trava continua em 12 s (independente dos
-// 25 s de abertura): um pico de rede que enche o buffer de novo
-// termina MUITO antes disso, entao o que sobrevive a 12 s nao e pico, e fonte
-// morta. Baixar mais arrisca trocar de fonte num engasgo que ia passar.
-#define CANAL_TRAVA_MS 12000
-#define CANAL_ABRE_TETO_MS 45000   // com buffer cheio e sem quadro; ver o watchdog
-// DADO CHEGANDO E DECODER MUDO, so no Xtream (#158). Nos registros 6311/6314
-// (LG C4, webOS 11.2) e 6362/6372 (outra TV, outro provedor) o bufferRange
-// subia (9 s, 36 s) sem NENHUM videoInfo, e o teto de 45 s acima era o unico
-// prazo: 45 s por formato antes de tentar o outro, e o cartao de erro saia e
-// era tirado de novo pelo "voltou a entregar". Nas TVs que tocam o mesmo tipo
-// de canal o videoInfo chega ~3 s depois do resourceInfo (registro 7005:
-// loadCompleted em 7,9 s). 15 s e o quintuplo disso. So Xtream: o caso
-// medido de "abre devagar" (Meu Futebol, 18/09, 20 s ate o quadro) e de
-// addon e fica com o teto longo de sempre.
-#define CANAL_SEM_DECODER_MS 15000
-
 static void invalidarPerfil(void) {
   retomamorna_cancelar(); cacheboost_backend_quadro(0);
   player_descartar_retido();
@@ -530,13 +466,6 @@ static void *escolherFonte(void *u) {
   atomic_store_explicit(&job->estado, FJOB_DONE, memory_order_release);
   return NULL;
 }
-// O MESMO PARA CANAL, fora do fio de desenho. stream_canal_primeira_viva
-// cria os fios da sonda e os JOINTA — e era chamada direto do laco de
-// desenho: cada canal aberto no guia custava ate CANAL_PRAZO_S (3 s) de tela
-// parada, medido na C9 do dono (21/09/2026: `upd=3012` em todo canal, "o
-// guia fica travando"). O prazo do watchdog e decidido aqui tambem, com a
-// classe da escolhida, e lido pelo laco quando fonteEscolhida deixa de ser -2.
-static Uint32 canalFontePrazo;
 static void *escolherProximaVOD(void *u) {
   FonteJob *job = u;
   debrid_contexto_entrar(&job->debrid);
@@ -589,41 +518,12 @@ static void *escolherFonteFalha(void *u) {
   atomic_store_explicit(&job->estado, FJOB_DONE, memory_order_release);
   return NULL;
 }
-static void *escolherFonteCanal(void *u) {
-  FonteJob *job = u;
-  int e;
-  e = perfis_sessao_atual(job->sessaoPerfil) ? stream_canal_primeira_viva_sessao(8, job->sessaoPerfil) : -1;
-  job->prazo = (e >= 0 && !stream_canal_prazo_longo(e))
-                  ? CANAL_FONTE_PRAZO_MUDA_MS : CANAL_FONTE_PRAZO_MS;
-  // -1 so acontece quando TODAS responderam dizendo que nao tem segmento.
-  // Ai nao ha o que tentar, mas a primeira da lista com o watchdog ainda e
-  // melhor que uma tela de erro sem nenhuma tentativa.
-  if (e < 0 && perfis_sessao_atual(job->sessaoPerfil)) e = stream_automatico_canal();
-  job->resultado = e;
-  atomic_store_explicit(&job->estado, FJOB_DONE, memory_order_release);
-  return NULL;
-}
-static void *escolherFonteStalker(void *u) {
-  FonteJob *job = u;
-  char url[4096];
-  int ok = perfis_sessao_atual(job->sessaoPerfil) && (m3u_e_id(job->id)
-    ? m3u_resolver_sessao(job->id, url, sizeof url, job->sessaoPerfil, job->renovando)
-    : stalker_resolver_sessao(job->id, url, sizeof url, job->sessaoPerfil));
-  // O worker publica somente no seu job. O consumidor confere a geracao e o
-  // id depois do acquire; nenhuma resposta velha toca o mailbox da sessao
-  // corrente.
-  snprintf(job->url, sizeof job->url, "%s", ok ? url : "");
-  job->resultado = ok ? 0 : -1;
-  atomic_store_explicit(&job->estado, FJOB_DONE, memory_order_release);
-  return NULL;
-}
 static unsigned novaGeracaoFonte(void) {
   fontesincapp_cancelar();   // uma escolha nova encerra a conferencia de sincronia da anterior
   return atomic_fetch_add_explicit(&stalkerGeracao, 1, memory_order_acq_rel) + 1;
 }
 static void limparFontePendente(void) {
   fontePendenteTipo = FJOB_NONE;
-  fontePendenteRenovando = 0;
   fontePendenteGeracao = 0;
   fontePendenteId[0] = 0;
 }
@@ -645,19 +545,17 @@ static void limparFonteVOD(void) {
   fonteManualDesde = 0;
   player_definir_tentativa(0, 0);
 }
-static int iniciarFonteJob(int tipo, unsigned geracao, const char *id, int renovando) {
+static int iniciarFonteJob(int tipo, unsigned geracao, const char *id) {
   FonteJob *job = &fonteJob;
   if (fioFonteVivo || atomic_load_explicit(&job->estado, memory_order_acquire) != FJOB_IDLE)
     return 1; // single-flight: o chamador agenda e o polling inicia depois
   job->tipo = FJOB_NONE;
-  job->renovando = 0;
   job->resultado = -1;
   job->prazo = 0;
   job->geracao = 0;
   job->id[0] = 0;
   job->url[0] = 0;
   job->tipo = tipo;
-  job->renovando = renovando;
   job->geracao = geracao;
   job->depoisDe = fonteDepoisDe;
   job->tentativas = fonteRestantes;
@@ -719,8 +617,6 @@ static int iniciarFonteJob(int tipo, unsigned geracao, const char *id, int renov
   atomic_store_explicit(&job->estado, FJOB_RUNNING, memory_order_release);
   if (pthread_create(&fioFonte, NULL,
                      tipo == FJOB_RENOVAR_VOD ? renovarFonteVod :
-                     tipo == FJOB_STALKER ? escolherFonteStalker :
-                     tipo == FJOB_CANAL ? escolherFonteCanal :
                      (tipo == FJOB_FALHA || tipo == FJOB_PREPARO_FALHA || job->renovar) ? escolherFonteFalha :
                      tipo == FJOB_PROXIMA_VOD ? escolherProximaVOD : escolherFonte,
                      job) != 0) {
@@ -732,13 +628,12 @@ static int iniciarFonteJob(int tipo, unsigned geracao, const char *id, int renov
   fioFonteVivo = 1;
   return 0;
 }
-static int pedirFonteJob(int tipo, unsigned geracao, const char *id, int renovando) {
+static int pedirFonteJob(int tipo, unsigned geracao, const char *id) {
   // Toda escolha de VOD abre uma rodada nova da fonte aberta antes do veredito.
   if (tipo == FJOB_ADDON || tipo == FJOB_PREPARO) fa_nova_rodada();
-  int r = iniciarFonteJob(tipo, geracao, id, renovando);
+  int r = iniciarFonteJob(tipo, geracao, id);
   if (r == 1) {
     fontePendenteTipo = tipo;
-    fontePendenteRenovando = renovando;
     fontePendenteGeracao = geracao;
     snprintf(fontePendenteId, sizeof fontePendenteId, "%s", id ? id : "");
     return 1;
@@ -782,8 +677,8 @@ static int sair = 0;
 // vidro em Episodios do custo em qualquer outra. So letras minusculas e '-'.
 const char *app_tela_nome(void) {
   static const char *const NOMES[] = {
-    "login", "escolha-perfil", "home", "explorar", "guia", "busca", "biblioteca", "perfil",
-    "ajustes", "diagnostico", "player", "social", "addons", "agenda", "livetv-diag", "plugins"
+    "login", "escolha-perfil", "home", "explorar", "busca", "biblioteca", "perfil",
+    "ajustes", "diagnostico", "player", "social", "addons", "agenda", "plugins"
   };
   if (stream_folha_aberta()) return "fontes";
   if (episodios_aberto()) return "episodios";
@@ -795,12 +690,6 @@ const char *app_tela_nome(void) {
   return "?";
 }
 static int saiuPorEsquerda, saiuPorCima;   // a ultima tecla foi ESQUERDA ou CIMA (ver app_evento)
-// A barra e uma camada de navegacao, mas nao pode disputar o Guia de TV nem
-// um canal minimizado. Manter a regra aqui evita que cada tela invente sua
-// propria nocao de PiP/Guia.
-static int sidebar_permitida(void) {
-  return tela == TELA_GUIA || !player_mini_ativo();   // o guia mostra a barra mesmo com a previa tocando
-}
 // perfis_ativo() no instante em que a tela de escolha abriu. So serve para uma
 // pergunta: a pessoa TROCOU de perfil, ou confirmou o mesmo? Agora que a tela
 // aparece a cada arranque, confirmar o mesmo perfil e o caso comum — e recarga
@@ -872,13 +761,11 @@ static void idDoAlvo(const CatItem *ci, char *dst, size_t n) {
 
 // A tela de Diagnostico foi aberta pelo cartao da 1.4.2, nao por Ajustes.
 static int diagDaHome;
-static int ltdDoGuia;
 
 
 static void trocarTela(Tela nova) {
   if (nova == tela) return;
   if (tela == TELA_AJUSTES) ajustes_encerrar();
-  if (tela == TELA_LIVETV_DIAG) livetvdiag_encerrar();
   // #318: a tela piscava e congelava logo depois de uma troca de tela
   // (Android). A linha fica para o proximo relato, com teto: as 120 primeiras
   // trocas e depois no maximo uma a cada 10 s.
@@ -892,13 +779,11 @@ static void trocarTela(Tela nova) {
   // texto de duas navegacoes atras seria lixo, nao memoria util.
   switch (tela) {
     case TELA_EXPLORAR:   explorar_iniciar();   break;
-    case TELA_GUIA:       guia_abrir();         break;
     case TELA_BUSCA:      busca_iniciar();      break;
     case TELA_BIBLIOTECA: biblioteca_iniciar(); break;
     case TELA_AGENDA:     agendaui_iniciar();   break;
     case TELA_AJUSTES:    ajustes_iniciar();    break;
     case TELA_DIAGNOSTICO: diagnostico_iniciar(); break;
-    case TELA_LIVETV_DIAG: livetvdiag_iniciar(); break;
     default: break;
   }
 }
@@ -907,9 +792,6 @@ static void alvoPlayer(char *alvo, size_t tam) {
   const CatItem *c = cat_item(player_indice());
   int t, e;
   player_episodio_atual(&t, &e);
-  // Canal no ar: o id congelado na abertura vence o indice, que uma
-  // republicacao do catalogo ja pode ter apontado para outro item.
-  if (player_id_canal()[0]) { snprintf(alvo,tam,"%s",player_id_canal()); return; }
   if (!c) { alvo[0] = 0; return; }
   if (t >= 0 && e > 0) cat_id_stream(player_indice(), t, e, alvo, (unsigned)tam);
   else snprintf(alvo,tam,"%s",c->imdb);
@@ -939,7 +821,7 @@ static double fitRuntimeMeta(const char *alvo) {
   char a[64];
   int t = 0, e = 0;
   if (!alvo || !*alvo) return 0;
-  if (player_aberto() && !player_id_canal()[0]) {
+  if (player_aberto()) {
     alvoPlayer(a, sizeof a);
     if (!strcmp(a, alvo)) { player_episodio_atual(&t, &e); return fitRuntimeItem(player_indice(), t, e); }
   }
@@ -962,7 +844,7 @@ static void fitDuracaoMidia(void) {
   char alvo[64];
   unsigned long h = 5381;
   double d;
-  if (!player_aberto() || player_id_canal()[0]) return;
+  if (!player_aberto()) return;
   alvoPlayer(alvo, sizeof alvo);
   for (const char *p = video_url_atual(); p && *p; p++) h = h * 33 + (unsigned char)*p;
   if (strcmp(alvo, ultAlvo) || h != ultUrl) {
@@ -976,7 +858,7 @@ static void fitDuracaoMidia(void) {
   }
 }
 // PASSIVE TELEMETRY GATE: only the Android backend session that is the
-// player's real source may feed StreamFit. Trailer, channel, warning clip,
+// player's real source may feed StreamFit. Trailer, warning clip,
 // paused-in-mini or idle pipeline: generation 0, every window is stale.
 static void fitPassivaPermitir(void) {
 }
@@ -990,7 +872,6 @@ static void origemFontes(const CatItem *c) {
 
 static void buscarParaPlayerModo(int renovar) {
   char alvo[64]; alvoPlayer(alvo,sizeof alvo);
-  const char *idC = player_id_canal();
   // Episodio novo abre um ciclo novo de fontes. A fonte automatica do
   // episodio anterior nao pode contaminar o watchdog nem a lista de exclusao.
   limparFonteVOD();
@@ -999,14 +880,6 @@ static void buscarParaPlayerModo(int renovar) {
   // saber de que episodio ela e; sem isto ninguem consegue distinguir "a lista
   // do E6" de "a lista do E5 que ninguem invalidou". Ver streams.h.
   stream_definir_alvo(alvo);
-  if (idC[0]) {
-    // SEM LEGENDA DE ADDON NO CANAL: o id do canal ia ao OpenSubtitles como
-    // "movie" (Recarregar da folha). As do canal sao as do fluxo (faixas.c).
-    const char *tipo = player_tipo_canal();
-    if (!tipo[0]) tipo = "tv";
-    if (renovar) addons_buscar_renovar(alvo,tipo); else addons_buscar(alvo,tipo);
-    return;
-  }
   {
     const CatItem *c = cat_item(player_indice());
     if (c && alvo[0]) {
@@ -1057,103 +930,6 @@ static void renovarListaDoPlayer(void) {
 // FONTEVOLTA_PRAZO_MS sem abrir — o video para, a tela continua em "abrindo
 // fonte" e a escolha normal assume (aguardandoFonte = 1), com a lista que a
 // busca de fundo ja trouxe ou esta trazendo.
-// A URL QUE O PLAYER RECEBE PARA UMA FONTE DE CANAL (#283).
-//
-// Relato #283 (QNED70B e NanoCell, 2.0.1): os canais dos addons nao tocam na
-// LG e tocam no Mi Stick. Nos registros 41889/41909/41918/42119/42328 (mesma
-// conta, webOS 11.2 e 6.5) o padrao e o do #158 no Xtream: a playlist do addon
-// e viva para a sonda, o uMS recebe o load, ganha VDEC, enche 4-8 s de buffer
-// e o decoder nunca anuncia (`buffer=4.0s decoder=0 ... 21061ms`, Fenix TV), ou
-// o servidor recusa os pedidos do motor HLS do uMS (`server error:40404`, `203
-// AV Type Not Founded`) numa playlist que a sonda, com os cabecalhos do addon,
-// leu viva. O Xtream ja passa pelo proxy de TS desde o #158 e toca; os canais
-// de addon iam sempre direto.
-//
-// Agora a fonte HTTP de canal de addon que nao e arquivo (.mp4/.mkv) vai pelo
-// proxy, com os cabecalhos do addon em todo pedido (playlist e segmentos). O
-// proxy redireciona o que ja e TS continuo ou nao e playlist, entao o caminho
-// que ja tocava nao muda. Desligado em Ajustes > Live TV, como no Xtream.
-static const char *urlCanal(const Stream *s, char *buf, size_t n) {
-  const char *id = player_id_canal();
-  canalViaProxy = canalDiretoTentado = 0;
-  if (s && xtream_url_limitada(s->url)) return s->url;
-  if (!s) return "";
-  // Toda troca de fonte do guia passa aqui, inclusive a do watchdog.
-  video_definir_cabecalhos(s->cabecalhos);
-  int salvoProxy = guia_proxy_do_canal(id, -1);
-  int usarProxy = salvoProxy < 0 ? ajustes_livetv_proxy() : salvoProxy;
-  // A source-specific diagnostic overrides the direct continuous-TS shortcut.
-  if (salvoProxy == 1 && proxyts_disponivel() &&
-      proxyts_candidata(s->url, s->mp4) &&
-      strlen(s->url) + strlen(PROXYTS_PREFIXO) < n) {
-    proxyts_definir_cabecalhos(s->cabecalhos);
-    snprintf(buf, n, "%s%s", PROXYTS_PREFIXO, s->url);
-    canalViaProxy = 1;
-    return buf;
-  }
-  // Confirmed TS already plays directly; avoid another probe and a local 302.
-  if (s->tsContinuo) {
-    proxyts_definir_cabecalhos("");
-    return s->url;
-  }
-  if (!strncmp(s->url, PROXYTS_PREFIXO, strlen(PROXYTS_PREFIXO))) {
-    // Xtream: the list already selected the proxy route.
-    canalViaProxy = 1;
-    proxyts_definir_cabecalhos(s->cabecalhos);
-    return s->url;
-  }
-  if (id[0] && !xtream_e_id(id) && !stalker_e_id(id) && usarProxy &&
-      proxyts_disponivel() && proxyts_candidata(s->url, s->mp4) &&
-      strlen(s->url) + strlen(PROXYTS_PREFIXO) < n) {
-    proxyts_definir_cabecalhos(s->cabecalhos);
-    snprintf(buf, n, "%s%s", PROXYTS_PREFIXO, s->url);
-    canalViaProxy = 1;
-    printf("[canal] fonte de addon pelo proxy-ts%s\n",
-           s->cabecalhos[0] ? ", com os cabecalhos do addon" : "");
-    fflush(stdout);
-    return buf;
-  }
-  proxyts_definir_cabecalhos("");
-  return s->url;
-}
-
-// Return whether the current guide source was retried before advancing.
-static int retentarCanal(void) {
-  const Stream *mesma = stream_item(canalFonteIdx);
-  if (canalViaProxy) {
-    if (canalDiretoTentado) return 0;
-    int redir = proxyts_redirecionou();
-    canalViaProxy = 0;
-    if (mesma && !redir) {
-      proxyts_definir_cabecalhos("");
-      canalFonteDesde = SDL_GetTicks();
-      canalDiretoTentado = 1;
-      const char *url = mesma->url;
-      if (!strncmp(url, PROXYTS_PREFIXO, strlen(PROXYTS_PREFIXO)))
-        url += strlen(PROXYTS_PREFIXO);
-      printf("[canal] source %d: proxy failed, retrying direct\n", canalFonteIdx);
-      player_definir_fonte(url);
-      return 1;
-    }
-    canalDiretoTentado = 1;
-  }
-  if (!canalDiretoTentado && mesma && nv_webos_major() > 0 &&
-      video_buffer_fim() > 0 && !video_decoder_anunciou() &&
-      proxyts_disponivel() && proxyts_candidata(mesma->url, mesma->mp4)) {
-    static char url[4200];
-    if (strlen(mesma->url) + strlen(PROXYTS_PREFIXO) >= sizeof url) return 0;
-    canalDiretoTentado = canalViaProxy = 1;
-    video_definir_cabecalhos(mesma->cabecalhos);
-    proxyts_definir_cabecalhos(mesma->cabecalhos);
-    snprintf(url, sizeof url, "%s%s", PROXYTS_PREFIXO, mesma->url);
-    canalFonteDesde = SDL_GetTicks();
-    printf("[canal] source %d: buffered without decoder, retrying proxy-ts\n", canalFonteIdx);
-    player_definir_fonte(url);
-    return 1;
-  }
-  return 0;
-}
-
 static int tocarFonteGuardada(void) {
   Stream s;
   char alvo[64];
@@ -1165,7 +941,7 @@ static int tocarFonteGuardada(void) {
   // lista chega). O Retomar do Continuar assistindo pede reproducao e cai
   // aqui tambem — com o ajuste ligado ele espera a folha, como o Play.
   if (!fontevolta_toca_guardada(ajustes_fonte_manual(), fontefalha_ativa(),
-                                player_id_canal()[0], player_aberto()))
+                                0, player_aberto()))
     return 0;
   alvoPlayer(alvo, sizeof alvo);
   if (!alvo[0] || !fontevolta_pegar(alvo, sessao_usuario(), perfis_ativo(), SDL_GetTicks(), &s))
@@ -1198,7 +974,7 @@ static void vigiarFonteGuardada(void) {
   const char *motivo = NULL;
   Uint32 desde;
   if (!voltaAtiva) return;
-  if (!player_aberto() || player_quer_sair() || player_id_canal()[0] || aguardandoFonte) {
+  if (!player_aberto() || player_quer_sair() || aguardandoFonte) {
     voltaAtiva = 0; return;
   }
   { int d;
@@ -1242,27 +1018,19 @@ static void vigiarFonteGuardada(void) {
 // #56 pede que o episodio seguinte continue na fonte do anterior, entao um
 // registro por episodio nao serviria para nada — ele so existiria depois de a
 // pessoa ja ter escolhido naquele episodio.
-//
-// Canal ao vivo nao tem preferencia: a lista dele e outra a cada zapeada, o
-// "provedor" e o mesmo para todos os canais do addon, e ali quem manda e o
-// watchdog de fonte morta. Devolve vazio, e vazio desliga tudo isto.
 static void idBaseDoTitulo(char *dst, size_t tam) {
   const CatItem *c;
   if (tam) dst[0] = 0;
-  if (player_id_canal()[0]) return;
   c = cat_item(player_aberto() ? player_indice() : detail_indice());
   if (!c || !c->imdb[0]) return;
   fontepref_id_base(c->imdb, dst, (unsigned)tam);
 }
 
 // O nome que a folha de Fontes poe no titulo de cada linha: o do item que
-// idBaseDoTitulo usa (o player aberto, senao o detalhe). Canal fica sem nome
-// e a folha cai no addon.
+// idBaseDoTitulo usa (o player aberto, senao o detalhe).
 static void nomeParaFolha(void) {
-  const CatItem *c = player_id_canal()[0] ? NULL
-                   : cat_item(player_aberto() ? player_indice() : detail_indice());
+  const CatItem *c = cat_item(player_aberto() ? player_indice() : detail_indice());
   stream_folha_nome(c ? c->titulo : "");
-  stream_folha_canal(player_id_canal()[0] != 0 || (c && nv_tipo_canal(c->tipo)));
   stream_folha_item(c ? (player_aberto() ? player_indice() : detail_indice()) : -1);
 }
 
@@ -1270,226 +1038,6 @@ static void episodioDoDetalhe(void) {
   int t=0,e=0;
   detail_ep_foco(&t,&e);
   player_definir_episodio(t,e);
-}
-
-// Canal de portal Stalker: a fonte NAO vem de addon, e o link e de uso unico.
-//
-// Cada reproducao pede um `create_link` novo. Guardar a URL seria o unico erro
-// que este caminho nao perdoa: ela vale minutos, e o que sobrevive a pausa, ao
-// zap e a reabertura do app e o `cmd`, que mora em stalker.c.
-//
-// Bloqueia ~200-600 ms na TV, no fio de desenho. E o mesmo custo que o ramo de
-// addon ao lado ja paga: stream_canal_primeira_viva cria fios e os JOINTA
-// aqui, gastando ate meio segundo por fonte morta. Uma requisicao e menos que
-// isso, e o canal nao abre sem ela de qualquer jeito.
-static int montarCanalStalker(const char *id, const char *url) {
-  Stream s;
-  if (!id || !id[0] || !url || !url[0]) return -1;
-  memset(&s, 0, sizeof s);
-  snprintf(s.url, sizeof s.url, "%s", url);
-  snprintf(s.rotulo, sizeof s.rotulo, "%s", m3u_e_id(id) ? "M3U" : "Portal IPTV");
-  snprintf(s.provedor, sizeof s.provedor, "%s", m3u_e_id(id) ? "m3u" : "stalker");
-  if (m3u_e_id(id)) m3u_cabecalhos(id, s.cabecalhos, sizeof s.cabecalhos);
-  s.fileIdx = -1;
-  stream_definir_lista(&s, 1);
-  return 0;
-}
-
-// Canal Xtream: a URL e estavel e nasce do cadastro (ver xtream.h). Nao vai a
-// rede; e o mesmo formato de lista de UMA fonte do portal Stalker.
-//
-// DUAS FONTES, .m3u8 e .ts (#158), na ordem de xtream_formatos: o que a conta
-// declara em allowed_output_formats e o que ja tocou nesta sessao. A troca
-// de uma para a outra e o watchdog de canal de sempre (fonte morta ->
-// proxima), sem caminho novo. Um painel que nao gera HLS para um canal
-// responde "Media Not Found" no .m3u8 e toca no .ts.
-// AS FONTES DE UM CANAL XTREAM: o mesmo canal em cada formato que a conta
-// aceita (xtream_formatos) e, com a Live TV > Resolucao principal, as OUTRAS
-// RESOLUCOES do mesmo canal na lista ("CINEMAX FHD" / "CINEMAX HD", ver
-// guia_variantes). A da resolucao escolhida vai primeiro; se nao abrir, o
-// watchdog passa para a seguinte. Em Automatica o canal escolhido vai primeiro
-// e as variantes ficam de reserva.
-#define XT_VARIANTES_MAX 3
-static int resolverCanalXtream(void) {
-  static Stream s[3 * XT_VARIANTES_MAX];
-  GuiaVariante v[XT_VARIANTES_MAX], ord[XT_VARIANTES_MAX];
-  const char *ext[2];
-  int k = xtream_formatos_canal(player_id_canal(), ext), i, j, n = 0, nv, no = 0;
-  int alvo = nv_res_opcao_altura(ajustes_livetv_resolucao());
-  memset(s, 0, sizeof s);
-  nv = guia_variantes(player_id_canal(), v, XT_VARIANTES_MAX);
-  if (nv < 1) {
-    snprintf(v[0].id, sizeof v[0].id, "%s", player_id_canal());
-    v[0].nome[0] = 0; v[0].altura = 0; nv = 1;
-  }
-  for (j = 0; j < nv; j++) if (nv_res_preferida(v[j].altura, alvo)) ord[no++] = v[j];
-  for (j = 0; j < nv; j++) if (!nv_res_preferida(v[j].altura, alvo)) ord[no++] = v[j];
-  for (j = 0; j < no; j++)
-    for (i = 0; i < k && n < (int)(sizeof s / sizeof *s); i++) {
-      char url[4096];
-      const char *f = !strcmp(ext[i], "ts") ? "TS" : "HLS";
-      if (!xtream_url_formato(ord[j].id, ext[i], url, sizeof url)) continue;
-      // PROXY DE TS (#158, proxyts.h): a primeira fonte de cada variante vai
-      // pelo proxy local — HLS (ou .ts que o painel responde com playlist) vira
-      // TS continuo; o que ja e TS continuo o proxy redireciona direto. As
-      // fontes diretas ficam atras, de reserva.
-      if (!i && !xtream_conexoes_limitadas() && guia_proxy_do_canal(player_id_canal(), ajustes_livetv_proxy()) && proxyts_disponivel() && n < (int)(sizeof s / sizeof *s) - 1) {
-        snprintf(s[n].url, sizeof s[n].url, "%s%s", PROXYTS_PREFIXO, url);
-        if (strcmp(ord[j].id, player_id_canal()) && ord[j].nome[0])
-          snprintf(s[n].rotulo, sizeof s[n].rotulo, "Xtream (%s, proxy) · %s", f, ord[j].nome);
-        else snprintf(s[n].rotulo, sizeof s[n].rotulo, "Xtream (%s, proxy)", f);
-        snprintf(s[n].provedor, sizeof s[n].provedor, "%s", "xtream");
-        s[n].altura = ord[j].altura;
-        s[n].fileIdx = -1;
-        n++;
-      }
-      snprintf(s[n].url, sizeof s[n].url, "%s", url);
-      if (strcmp(ord[j].id, player_id_canal()) && ord[j].nome[0])
-        snprintf(s[n].rotulo, sizeof s[n].rotulo, "Xtream (%s) · %s", f, ord[j].nome);
-      else snprintf(s[n].rotulo, sizeof s[n].rotulo, "Xtream (%s)", f);
-      snprintf(s[n].provedor, sizeof s[n].provedor, "%s", "xtream");
-      s[n].altura = ord[j].altura;
-      s[n].fileIdx = -1;
-      n++;
-    }
-  if (!n) return -1;
-  if (nv > 1 || alvo)
-    printf("[livetv] xtream: %d variante(s) do canal, %d fonte(s); resolucao principal %dp, primeira %s\n",
-           nv, n, alvo, s[0].rotulo);
-  stream_definir_lista(s, n);
-  return 0;
-}
-
-// CANAL DE LISTA M3U (M9): UMA fonte, a URL guardada no canal, com o
-// User-Agent e o Referer da lista (|user-agent=, #EXTVLCOPT). O resto (proxy de
-// TS, cabecalhos em todo pedido, fonte direto de reserva) e o caminho de canal
-// de addon (urlCanal). A URL pode ter usuario e senha: nunca vai para o log.
-static int resolverCanalM3u(void) {
-  static Stream s;
-  char ua[256], ref[256];
-  memset(&s, 0, sizeof s);
-  if (!guia_m3u_canal(player_id_canal(), s.url, sizeof s.url, ua, sizeof ua, ref, sizeof ref)) return -1;
-  { size_t u = 0;
-    if (ua[0]) u += (size_t)snprintf(s.cabecalhos + u, sizeof s.cabecalhos - u, "User-Agent: %s\n", ua);
-    if (ref[0]) snprintf(s.cabecalhos + u, sizeof s.cabecalhos - u, "Referer: %s\n", ref); }
-  snprintf(s.rotulo, sizeof s.rotulo, "%s", "M3U");
-  snprintf(s.provedor, sizeof s.provedor, "%s", "m3u");
-  s.mp4 = strstr(s.url, ".mp4") != NULL;
-  s.fileIdx = -1;
-  stream_definir_lista(&s, 1);
-  printf("[livetv] m3u: 1 fonte%s%s\n", ua[0] ? ", com User-Agent" : "", ref[0] ? ", com Referer" : "");
-  fflush(stdout);
-  return 0;
-}
-
-// O CARTAO DE ERRO DO CANAL XTREAM diz o que se sabe (#158). O generico
-// "nao foi possivel abrir a fonte" era tudo o que a pessoa via — e no registro
-// 6314 nem isso ficava, porque o "voltou a entregar" tirava o cartao. A conta
-// (xtream_conta_ler, no fio do guia) explica os casos em que NENHUM canal
-// toca; o erro do pipeline, o deste canal.
-static void motivoCanalXtream(char *t, size_t nt, char *d, size_t nd) {
-  XtreamConta c;
-  const char *err = video_erro_texto();
-  int aviso = xtream_conta_canal(player_id_canal(), &c) ? xtream_conta_aviso(&c, (long long)time(NULL)) : XA_NADA;
-  // SO UM FORMATO TENTADO (#158, registro 13776): a conta declara
-  // allowed_output_formats=["ts"], a lista do canal tem uma fonte so, e o
-  // cartao dizia "nao abriu em HLS nem em TS" sem HLS nenhum ter sido pedido.
-  const char *ext[2], *umFormato = NULL;
-  if (xtream_formatos_canal(player_id_canal(), ext) == 1) umFormato = !strcmp(ext[0], "ts") ? "TS" : "HLS";
-  if (aviso == XA_EXPIRADA) {
-    snprintf(t, nt, "%s", i18n("A assinatura Xtream venceu."));
-    snprintf(d, nd, "%s", i18n("Renove com o seu provedor. Os canais voltam sozinhos depois disso."));
-  } else if (aviso == XA_DESATIVADA || aviso == XA_RECUSOU) {
-    snprintf(t, nt, "%s", i18n("O provedor desativou esta conta Xtream."));
-    snprintf(d, nd, "%s", i18n("Fale com o seu provedor ou confira o cadastro em Ajustes."));
-  } else if ((xtream_conexoes_limitadas() && aviso == XA_TELAS_CHEIAS) || (xtream_conexoes_limitadas() && err &&
-             (strstr(err, "403") || strstr(err, "458") || strstr(err, "509")))) {
-    snprintf(t, nt, "%s", i18n("Esta linha está em uso em outra tela"));
-    snprintf(d, nd, "%s", i18n("Feche o Xtream em outro aparelho e tente de novo."));
-  } else if (aviso == XA_TELAS_CHEIAS) {
-    snprintf(t, nt, i18n("Todas as telas da conta Xtream estão em uso (%d de %d)."), c.conexoes, c.maxConexoes);
-    snprintf(d, nd, "%s", i18n("Feche o Xtream em outro aparelho e tente de novo."));
-  } else if (err && err[0]) {
-    snprintf(t, nt, "%s", i18n("O provedor não entregou este canal."));
-    if (umFormato) snprintf(d, nd, i18n("Resposta do servidor: %s. A conta só permite %s."), err, umFormato);
-    else snprintf(d, nd, i18n("Resposta do servidor: %s. HLS e TS foram tentados."), err);
-  } else {
-    if (umFormato) snprintf(t, nt, i18n("O canal não abriu em %s."), umFormato);
-    else snprintf(t, nt, "%s", i18n("O canal não abriu em HLS nem em TS."));
-    snprintf(d, nd, "%s", i18n("O vídeo chegou, mas a TV não começou a tocar. Envie o registro em Ajustes."));
-  }
-}
-static void erroCanalXtream(void) {
-  char t[160], d[200];
-  motivoCanalXtream(t, sizeof t, d, sizeof d);
-  player_erro_fonte_motivo(t, d);
-}
-// O QUE O PROVEDOR MANDA DE VERDADE (#158). Quando o canal Xtream morre por
-// "dado chegando e decoder mudo" e nao ha outra fonte, o pipeline e fechado e
-// um fio le o comeco do mesmo .ts e a playlist .m3u8 do mesmo canal, e escreve
-// no registro: e TS? que codecs a PMT declara? o SPS e 10 bits? a .m3u8 existe
-// mesmo com allowed_output_formats=ts? Na C4 do pasha o uMS fica 45 s com 36 s
-// de buffer sem nunca dizer o que recebeu (registro 14195), e outro app na
-// mesma TV toca o canal — sem isto nao ha como saber o que muda. So diagnostico:
-// nada aqui decide reproducao. Uma vez por canal; o pipeline fecha antes porque
-// a conta tem 1 tela so (telas=0/1) e uma segunda conexao seria recusada.
-static void *sondarCanalXtreamFio(void *u) {
-  char *id = u, url[4096], fin[4096], r[600];
-  long n = 0;
-  int st = 0, er = 0;
-  char *b;
-  sleep(1);
-  if (xtream_url_formato(id, "ts", url, sizeof url)) {
-    fin[0] = 0;
-    b = rede_baixar_trecho_st(url, 8, 0, 786431, &n, &st, &er, fin, sizeof fin);
-    if (b && n > 0) {
-      TsSonda ts;
-      ts_sondar((const unsigned char *)b, n, &ts);
-      ts_resumo(&ts, r, sizeof r);
-    } else memcpy(r, "-", 2);
-    printf("[xtream] sonda ts: HTTP %d curl=%d %ld B%s | %s\n", st, er, n,
-           fin[0] && strcmp(fin, url) ? " (redirecionado)" : "", r);
-    free(b);
-  }
-  if (xtream_url_formato(id, "m3u8", url, sizeof url)) {
-    int linhas = 0, ts = 0;
-    n = 0; st = 0; er = 0;
-    b = rede_baixar_trecho_st(url, 6, 0, 65535, &n, &st, &er, NULL, 0);
-    if (b && n > 0) {
-      const char *q;
-      for (q = b; q && *q; q = strchr(q, '\n')) {
-        if (*q == '\n') q++;
-        if (!*q) break;
-        if (*q != '#') { linhas++; if (strstr(q, ".ts")) ts++; }
-      }
-    }
-    printf("[xtream] sonda m3u8: HTTP %d curl=%d %ld B, %s, %d entrada(s) (%d .ts)\n", st, er, n,
-           b && n >= 7 && !strncmp(b, "#EXTM3U", 7) ? "comeca com #EXTM3U" : "NAO e playlist",
-           linhas, ts);
-    free(b);
-  }
-  fflush(stdout);
-  free(id);
-  return NULL;
-}
-static void sondarCanalXtream(const char *id) {
-  static char ultimo[80];
-  pthread_t t;
-  char *c;
-  if (!id || !id[0] || !strcmp(ultimo, id) || xtream_conexoes_limitadas()) return;
-  snprintf(ultimo, sizeof ultimo, "%s", id);
-  c = strdup(id);
-  if (!c) return;
-  if (pthread_create(&t, NULL, sondarCanalXtreamFio, c) == 0) pthread_detach(t);
-  else free(c);
-}
-// No PREVIEW do guia a miniatura morre quieta (ver o watchdog); para o Xtream
-// sai ao menos a frase curta por cima do guia — no registro 6314 a pessoa
-// ficava olhando um preview preto sem saber por que.
-static void avisoCanalXtreamMini(void) {
-  char t[160], d[200];
-  motivoCanalXtream(t, sizeof t, d, sizeof d);
-  glem_aviso_curto(t);
 }
 
 // Preparar a fonte ao abrir o titulo (ver prepararAoAbrir, mais abaixo).
@@ -1501,13 +1049,11 @@ static void preparoInvalidar(void);
 
 // Um unico worker pode existir. O fio de desenho so junta depois de DONE;
 // enquanto RUNNING, uma troca invalida por geracao e agenda o pedido seguinte.
-// Assim Xtream (sincrono) nao espera Stalker e addon nao reutiliza o handle.
 static void processarFonteJob(void) {
   FonteJob *job = &fonteJob;
-  int tipo, renovando, resultado, estado, mesmoId = 1;
-  Uint32 prazo;
+  int tipo, resultado, estado;
   unsigned geracao;
-  char id[80], url[4096];
+  char url[4096];
   int aplicar;
   if (!fioFonteVivo ||
       atomic_load_explicit(&job->estado, memory_order_acquire) != FJOB_DONE)
@@ -1516,9 +1062,8 @@ static void processarFonteJob(void) {
   fioFonteVivo = 0;
   estado = atomic_load_explicit(&job->estado, memory_order_relaxed);
   (void)estado;
-  tipo = job->tipo; renovando = job->renovando; resultado = job->resultado;
-  prazo = job->prazo; geracao = job->geracao;
-  snprintf(id, sizeof id, "%s", job->id);
+  tipo = job->tipo; resultado = job->resultado;
+  geracao = job->geracao;
   snprintf(url, sizeof url, "%s", job->url);
   atomic_store_explicit(&job->estado, FJOB_IDLE, memory_order_release);
   if (!nv_perfil_sessao_atual(job->sessaoPerfil)) {
@@ -1550,7 +1095,7 @@ static void processarFonteJob(void) {
           else fontePendenteTipo = FJOB_FALHA;
         } else { fa_nova_rodada(); fontePendenteTipo = FJOB_ADDON; }
         fontePendenteGeracao = fontePedidoGeracao;
-        fontePendenteRenovando = 0; fontePendenteId[0] = 0;
+        fontePendenteId[0] = 0;
       }
     }
     fontefalha_sessao_liberar(job->falha); job->falha = NULL;
@@ -1578,7 +1123,7 @@ static void processarFonteJob(void) {
   } else if (tipo == FJOB_FALHA) {
     aplicar = aplicar && fonteFalha && job->listaGeracao == fonteFalhaLista &&
               job->listaGeracao == stream_lista_geracao() &&
-              (player_aberto() || player_mini_ativo()) && !player_quer_sair();
+              player_aberto() && !player_quer_sair();
     if (aplicar) {
       fontefalha_sessao_liberar(fonteFalha);
       fonteFalha = job->falha; job->falha = NULL;
@@ -1596,40 +1141,6 @@ static void processarFonteJob(void) {
       fonteEscolhida = -1;
     }
     fontefalha_sessao_liberar(job->falha); job->falha = NULL;
-  } else if (tipo == FJOB_STALKER) {
-    const char *idAtual = player_id_canal();
-    mesmoId = idAtual[0] && !strcmp(id, idAtual);
-    if (renovando) {
-      int sessao = (player_aberto() || player_mini_ativo()) && !player_quer_sair();
-      if (aplicar && mesmoId && sessao && resultado == 0 && url[0] &&
-          montarCanalStalker(id, url) == 0) {
-        const Stream *s = stream_item(0);
-        stalkerRenovando = 0;
-        stalkerTentativas++;
-        stream_definir_atual(0);
-        canalFonteIdx = 0;
-        canalFonteDesde = SDL_GetTicks();
-        canalViaProxy = 0;
-        if (s) player_definir_fonte(s->url);
-        marco("canal: link renovado");
-      } else if (aplicar && mesmoId) {
-        stalkerRenovando = 0;
-        canalFonteIdx = -1;
-        if (sessao) {
-          if (player_mini_ativo()) player_fechar_mini();
-          else player_erro_fonte();
-        }
-      }
-      aplicar = 0; // renovacao ja foi aplicada aqui, nunca no bloco generico
-    } else if (aplicar && mesmoId &&
-               (player_aberto() || player_mini_ativo()) && !player_quer_sair() &&
-               resultado == 0 && url[0] &&
-               montarCanalStalker(id, url) == 0) {
-      fonteEscolhida = 0;
-      canalFontePrazo = CANAL_FONTE_PRAZO_MS;
-    } else if (aplicar) {
-      fonteEscolhida = -1;
-    }
   } else if (aplicar) {
     fonteEscolhida = tipo == FJOB_PROXIMA_VOD && job->listaGeracao != stream_lista_geracao()
                       ? -1 : resultado;
@@ -1637,37 +1148,31 @@ static void processarFonteJob(void) {
     if (tipo == FJOB_PROXIMA_VOD && job->listaGeracao == stream_lista_geracao() &&
         job->conferidas > 1)
       fonteVODTentativas += job->conferidas - 1;
-    if (tipo == FJOB_CANAL) canalFontePrazo = prazo;
   }
 iniciarPendente:
   // O job antigo foi recolhido. Só agora o slot pode receber o pedido que
   // ficou pendente durante a troca; uma geracao nova torna o pendente obsoleto.
   if (fontePendenteTipo &&
-      (fontePendenteRenovando || aguardandoFonte == 2) &&
+      aguardandoFonte == 2 &&
       fontePendenteGeracao == fontePedidoGeracao &&
       fontePendenteGeracao == atomic_load_explicit(&stalkerGeracao, memory_order_acquire)) {
-    int pTipo = fontePendenteTipo, pRenovando = fontePendenteRenovando;
+    int pTipo = fontePendenteTipo;
     unsigned pGeracao = fontePendenteGeracao;
     char pId[80];
     snprintf(pId, sizeof pId, "%s", fontePendenteId);
     limparFontePendente();
-    if (iniciarFonteJob(pTipo, pGeracao, pId, pRenovando) < 0) {
-      if (pRenovando) stalkerRenovando = 0;
-      else fonteEscolhida = -1;
-    }
+    if (iniciarFonteJob(pTipo, pGeracao, pId) < 0) fonteEscolhida = -1;
   }
 }
 static void cancelarFonteSeSaiu(void) {
-  int jobSessao = (fioFonteVivo && (fonteJob.tipo == FJOB_STALKER || fonteJob.tipo == FJOB_FALHA ||
+  int jobSessao = (fioFonteVivo && (fonteJob.tipo == FJOB_FALHA ||
                                                   fonteJob.tipo == FJOB_RENOVAR_VOD)) ||
-                   fontePendenteTipo == FJOB_STALKER || fontePendenteTipo == FJOB_FALHA ||
+                   fontePendenteTipo == FJOB_FALHA ||
                    fontePendenteTipo == FJOB_RENOVAR_VOD || fonteFalha;
   if (jobSessao &&
-      (player_quer_sair() || (!player_aberto() && !player_mini_ativo()))) {
+      (player_quer_sair() || !player_aberto())) {
     novaGeracaoFonte();
-    stalkerRenovando = 0;
     fonteEscolhida = -1;
-    canalFonteIdx = -1;
     limparFontePendente();
     if (fonteFalha) { aguardandoFonte = 0; limparFonteVOD(); }
   }
@@ -1675,7 +1180,7 @@ static void cancelarFonteSeSaiu(void) {
 
 // NENHUMA FONTE, COM A CAUSA NO CARTAO (issue #112). Antes daqui saia sempre
 // o cartao generico: "Nao foi possivel abrir a fonte / Abra Fontes para
-// escolher outra opcao" — num canal cuja lista veio vazia, nada foi aberto e
+// escolher outra opcao" — numa lista vazia, nada foi aberto e
 // a folha de Fontes estaria vazia, entao as duas frases mandavam a pessoa a
 // um lugar sem saida. No registro 1647 (Samsung) foram oito canais assim e o
 // relato foi "tela preta". A causa ja existia para a folha de fontes
@@ -1684,16 +1189,15 @@ static void cancelarFonteSeSaiu(void) {
 // ganha uma frase de canal, e o filme fica com a generica.
 static void erroSemFonte(void) {
   char motivo[160];
-  int canal = player_id_canal()[0] != 0;
   int semPlano = debrid_sem_plano();
   { char idioma[24];
-    if (!canal && stream_sem_audio_original(idioma, sizeof idioma)) {
+    if (stream_sem_audio_original(idioma, sizeof idioma)) {
       snprintf(motivo, sizeof motivo, i18n("Nenhuma fonte tem o áudio original (%s)"), ling_nome(idioma));
       player_erro_fonte_motivo(motivo, i18n("Volte à página do título e escolha uma fonte à mão."));
       return;
     }
   }
-  if (!canal && stream_filtro_bloqueou()) {
+  if (stream_filtro_bloqueou()) {
     player_erro_fonte_motivo(i18n("Nenhuma fonte passa pelos filtros"),
         i18n("Revise os filtros em Fontes e addons."));
     return;
@@ -1701,22 +1205,22 @@ static void erroSemFonte(void) {
   // CONTA DE DEBRID SEM PLANO vem antes de tudo: e a causa que a pessoa pode
   // resolver, e "nenhuma fonte serve" sozinho a mandava procurar outra fonte
   // do mesmo servico (registros 1731-1774). O aviso fica marcado como dado.
-  if (semPlano && !canal) {
+  if (semPlano) {
     (void)debrid_sem_plano_novo();
     player_erro_fonte_motivo(i18n(debrid_sem_plano_frase(semPlano)),
         i18n("Abra Fontes para escolher uma fonte direta."));
-  } else if (!canal && debrid_fora_de_cache() > 0) {
+  } else if (debrid_fora_de_cache() > 0) {
     // NENHUMA SERVIU E HAVIA TORRENT FORA DE CACHE (o "P2P" do TorBox). O
     // automatico nao manda baixar — so toca o que esta pronto —, mas a folha
     // manda. Sem esta frase a pessoa lia "nenhuma fonte" numa lista cheia.
     player_erro_fonte_motivo(i18n("As fontes torrent desta lista não estão no cache do debrid"),
         i18n("Abra Fontes e escolha uma: o serviço começa a baixar."));
-  } else if (!canal && p2p_ativo() && !debrid_ativo() && stream_qtd_torrents() > 0) {
+  } else if (p2p_ativo() && !debrid_ativo() && stream_qtd_torrents() > 0) {
     // So ha torrent na lista e o automatico nao toca P2P (sem peers a TV
     // ficaria parada). A folha toca.
     player_erro_fonte_motivo(i18n("As fontes desta lista são P2P (torrent)"),
         i18n("Abra Fontes e escolha uma: ela toca pelo servidor P2P."));
-  } else if (!canal && stream_torrents_para_p2p() > 0) {
+  } else if (stream_torrents_para_p2p() > 0) {
     // #486/#505: fontes descartadas por falta de debrid ou por P2P desligado
     // (o notWebReady do .tpk — debrid nao o traz de volta). So com a lista
     // realmente vazia: com fonte direta que nao serviu, o motivo dela vale.
@@ -1725,12 +1229,7 @@ static void erroSemFonte(void) {
       player_erro_fonte_motivo(motivo, i18n("Ligue o P2P em Ajustes ou conecte uma conta de debrid."));
     } else player_erro_fonte();
   } else if (addons_motivo_vazio(motivo, sizeof motivo))
-    player_erro_fonte_motivo(motivo, canal
-        ? i18n("Escolha outro canal no guia ou tente de novo mais tarde.")
-        : i18n("Abra Fontes para escolher outra opção ou recarregar."));
-  else if (canal)
-    player_erro_fonte_motivo(i18n("Nenhuma fonte deste canal abriu agora"),
-        i18n("Escolha outro canal no guia ou tente de novo mais tarde."));
+    player_erro_fonte_motivo(motivo, i18n("Abra Fontes para escolher outra opção ou recarregar."));
   else player_erro_fonte();
 }
 
@@ -1830,7 +1329,7 @@ static void vigiarMotorP2p(void) {
   // Player fechado (nem cheio nem mini): nada de baixar/compartilhar com
   // ninguem assistindo. Pedido em curso e cancelado (sai em <= 20 ms); depois
   // que ele sai, o motor para em fio solto e o cache e apagado.
-  if (!p2pmotor_segurado() && !player_aberto() && !player_mini_ativo() && p2pmotor_ativo()) {
+  if (!p2pmotor_segurado() && !player_aberto() && p2pmotor_ativo()) {
     if (fioTorrentVivo) p2pmotor_cancelar();
     else p2pmotor_parar_fundo();
   }
@@ -1878,9 +1377,9 @@ static void processarTorrentJob(void) {
     if (j->resultado == 1 && j->url[0]) {
       definirFonteVOD(j->url);
       // Torrent resolution retains the exact manual file, with no failover.
-      if (!player_id_canal()[0]) fonteManualDesde = SDL_GetTicks();
+      fonteManualDesde = SDL_GetTicks();
     } else if (j->resultado == DEBRID_BAIXANDO) {
-      if (!fontefalha_ativa() && !player_id_canal()[0]) marcarFonteMorta(j->indice);
+      if (!fontefalha_ativa()) marcarFonteMorta(j->indice);
       char titulo[160];
       const char *serv = j->servico[0] ? j->servico : "debrid";
       if (j->pct >= 0)
@@ -1951,7 +1450,7 @@ static void processarTorrentJob(void) {
       player_erro_fonte_motivo(i18n(debrid_sem_plano_frase(debrid_sem_plano())),
           i18n("Abra Fontes para escolher uma fonte direta."));
     } else if (j->resultado == 0) {
-      if (!player_id_canal()[0]) marcarFonteMorta(j->indice);
+      marcarFonteMorta(j->indice);
       player_erro_fonte_motivo(i18n("O serviço de debrid não abriu este torrent"),
           i18n("O problema é do serviço de debrid, não do app. Abra Fontes e tente outra fonte."));
     } else {
@@ -2037,7 +1536,7 @@ static void preparoVigiar(void) {
   }
   if (!c) return;
   if (preparoEspera && player_aberto() && !player_quer_sair()) alvoPlayer(alvo, sizeof alvo);
-  else if (detail_aberto() && !player_aberto() && !player_mini_ativo())
+  else if (detail_aberto() && !player_aberto())
     idDoAlvo(cat_item(detail_indice()), alvo, sizeof alvo);
   if (!alvo[0] || strcmp(alvo, esperado) || lista != stream_lista_geracao() ||
       !stream_lista_do_alvo(alvo) || !preparoAtivo() || ajustes_fonte_manual() ||
@@ -2046,7 +1545,7 @@ static void preparoVigiar(void) {
 static void preparoGuardar(FonteJob *j) {
   char alvo[64] = "";
   if (preparoEspera && player_aberto() && !player_quer_sair()) alvoPlayer(alvo, sizeof alvo);
-  else if (detail_aberto() && !player_aberto() && !player_mini_ativo())
+  else if (detail_aberto() && !player_aberto())
     idDoAlvo(cat_item(detail_indice()), alvo, sizeof alvo);
   if (!nv_perfil_sessao_atual(j->sessaoPerfil) ||
       j->preparoRodada != atomic_load_explicit(&preparoGeracao, memory_order_acquire) ||
@@ -2102,7 +1601,7 @@ static void prepararAoAbrir(void) {
   const CatItem *ci;
   unsigned g;
   int lembrada;
-  if (!preparoAtivo() || ajustes_fonte_manual() || player_aberto() || player_mini_ativo() ||
+  if (!preparoAtivo() || ajustes_fonte_manual() || player_aberto() ||
       player_retido() || aguardandoFonte || !detail_aberto() || preparoRodando) return;
   if (addons_estado() == ADD_BUSCANDO || stream_n() < 1 || stream_n_candidatas() < 1) return;
   ci = cat_item(detail_indice());
@@ -2150,7 +1649,7 @@ static void prepararAoAbrir(void) {
   }
   stream_preferir(lembrada); preparoLembradaRod = lembrada;
   int tipo = fontefalha_ativa() ? FJOB_PREPARO_FALHA : FJOB_PREPARO;
-  if (iniciarFonteJob(tipo, g, alvo, 0) != 0) return;
+  if (iniciarFonteJob(tipo, g, alvo) != 0) return;
   preparoUltimo.tem = 1; preparoUltimo.lista = g; preparoUltimo.quando = SDL_GetTicks();
   preparoUltimo.contexto = contexto;
   snprintf(preparoUltimo.alvo, sizeof preparoUltimo.alvo, "%s", alvo);
@@ -2165,7 +1664,7 @@ static struct { int tem, titulo, t, e, apontar; unsigned geracao; uint64_t sessa
 // (bingeGroup); *prov recebe o add-on dela.
 static int escolhaDoNext(const char *base, char *prov, unsigned tam) {
   char alvo[64];
-  if (!buscaNextAlvo[0] || !base[0] || player_id_canal()[0]) return 0;
+  if (!buscaNextAlvo[0] || !base[0]) return 0;
   alvoPlayer(alvo, sizeof alvo);
   return !strcmp(alvo, buscaNextAlvo) && fontepref_tocando_de(base, prov, tam, NULL, 0);
 }
@@ -2257,7 +1756,7 @@ static void abrirProximoEpisodio(int t, int e, int apontar) {
     fontePedidoGeracao = novaGeracaoFonte(); limparFontePendente();
     fonteEscolhida = preparada.indiceFonte; aguardandoFonte = 2;
     if (fonteEscolhida == -2 && fonteFalha &&
-        pedirFonteJob(FJOB_FALHA, fontePedidoGeracao, NULL, 0) < 0) fonteEscolhida = -1;
+        pedirFonteJob(FJOB_FALHA, fontePedidoGeracao, NULL) < 0) fonteEscolhida = -1;
     nv_perfil_sessao_destravar();
     const CatItem *ci = cat_item(titulo);
     if (ci) addons_buscar_legendas(alvo, ci->tipo);
@@ -2279,7 +1778,7 @@ static void proximoPreparoPasso(void) {
     return;
   }
   char atual[64] = "";
-  if (player_aberto() && !player_quer_sair() && !player_id_canal()[0]) alvoPlayer(atual, sizeof atual);
+  if (player_aberto() && !player_quer_sair()) alvoPlayer(atual, sizeof atual);
   proximopreparo_passo(atual);
   if (!proximoIntento.tem) return;
   if (!atual[0] || strcmp(atual, proximoIntento.atual) || player_indice() != proximoIntento.titulo ||
@@ -2352,7 +1851,7 @@ static void desfazerAntecipada(const char *porque) {
 static void vigiarAntecipada(void) {
   int est = FA_NADA, i;
   if (fonteFalha) return;
-  if (aguardandoFonte != 2 || fonteEscolhida != -2 || player_id_canal()[0] ||
+  if (aguardandoFonte != 2 || fonteEscolhida != -2 ||
       !player_aberto() || player_quer_sair()) {
     if (antAberta >= 0 && aguardandoFonte != 2) antAberta = -1;
     return;
@@ -2381,13 +1880,13 @@ static int pedirProximaFonteVOD(int depoisDe) {
   limparFontePendente();
   if (fonteFalha) {
     fonteFalhaEsperando = 0;
-    if (pedirFonteJob(FJOB_FALHA, geracao, NULL, 0) >= 0) return 1;
+    if (pedirFonteJob(FJOB_FALHA, geracao, NULL) >= 0) return 1;
     aguardandoFonte = 0; limparFonteVOD(); player_erro_fonte(); return 0;
   }
   fonteDepoisDe = depoisDe;
   fonteRestantes = VOD_FONTE_MAX_TENTATIVAS - fonteVODTentativas;
   if (fonteRestantes < 1) fonteRestantes = 1;
-  if (pedirFonteJob(FJOB_PROXIMA_VOD, geracao, NULL, 0) < 0) {
+  if (pedirFonteJob(FJOB_PROXIMA_VOD, geracao, NULL) < 0) {
     aguardandoFonte = 0;
     limparFonteVOD();
     player_erro_fonte();
@@ -2438,7 +1937,7 @@ static void sondarAposRecusa(void) {
   const Stream *s;
   SondaRecusa *p;
   pthread_t t;
-  if (!url || !*url || xtream_url_limitada(url) || !fontesonda_erro_conexao(video_erro_texto())) return;
+  if (!url || !*url || !fontesonda_erro_conexao(video_erro_texto())) return;
   if (!strcmp(url, ultima)) return;
   snprintf(ultima, sizeof ultima, "%s", url);
   s = stream_atual() >= 0 ? stream_item(stream_atual()) : NULL;
@@ -2581,7 +2080,7 @@ static void abrirParte(int fonte, const PartesLista *l, int k) {
 static int tocarParteGuardada(void) {
   PartesPonto p;
   char alvo[64];
-  if (ajustes_fonte_manual() || !partes_disponivel() || player_id_canal()[0] || !player_aberto()) return 0;
+  if (ajustes_fonte_manual() || !partes_disponivel() || !player_aberto()) return 0;
   alvoPlayer(alvo, sizeof alvo);
   if (!alvo[0] || !partes_ponto_pegar(alvo, sessao_usuario(), perfis_ativo(), &p)) return 0;
   // "Do inicio" (ou o ponto do catalogo ja zerado): o filme comeca na parte 1
@@ -2634,7 +2133,7 @@ static void vigiarPartes(void) {
       if (!player_aberto()) partes_sessao_parar("player closed");
       else { alvoPlayer(alvo, sizeof alvo); if (!partes_sessao_de(alvo)) partes_sessao_parar("another title"); }
     }
-    if (!partes_disponivel() || !player_aberto() || player_quer_sair() || player_id_canal()[0]) {
+    if (!partes_disponivel() || !player_aberto() || player_quer_sair()) {
       parteAutoEsperando = 0;
       return;
     }
@@ -2679,7 +2178,7 @@ static void vigiarPartes(void) {
       } }
     return;
   }
-  if (!player_aberto() || player_quer_sair() || player_id_canal()[0]) {
+  if (!player_aberto() || player_quer_sair()) {
     partes_sessao_parar("player closed");
     parteZerar();
     return;
@@ -2831,7 +2330,7 @@ static void vigiarAberturaManual(void) {
   Uint32 desde;
   registrarFonteVODTocando();
   if (!fonteManualDesde) return;
-  if (!player_aberto() || player_quer_sair() || player_id_canal()[0] ||
+  if (!player_aberto() || player_quer_sair() ||
       fonteVODAutomatica || aguardandoFonte != 0) {
     fonteManualDesde = 0; return;
   }
@@ -2920,7 +2419,7 @@ static void atualizarMotivoInicio(void) {
   const Stream *st = NULL;
   int m;
   txt[0] = 0;
-  if (!player_aberto() || player_id_canal()[0] || !player_carregando() || player_quer_sair()) {
+  if (!player_aberto() || !player_carregando() || player_quer_sair()) {
     if (ultTxt[0]) { ultTxt[0] = 0; ultMotivo = -1; player_definir_motivo_inicio(""); }
     return;
   }
@@ -2983,7 +2482,7 @@ static void lembrarAutomatica(void) {
   static int ultAtual = -1;
   static unsigned ultGer;
   int t = 0, e = 0, at;
-  if (!fonteVODAutomatica || player_id_canal()[0] || !player_aberto() || player_quer_sair() ||
+  if (!fonteVODAutomatica || !player_aberto() || player_quer_sair() ||
       aguardandoFonte != 0 || !video_pronto() || video_pos() < 3.0 ||
       video_falhou() || player_fonte_falhou()) return;
   at = stream_atual();
@@ -3019,7 +2518,7 @@ static void lembrarTocando(void) {
   char alvo[64], base[24];
   const Stream *s;
   int t = 0, e = 0;
-  if (player_id_canal()[0] || !player_aberto() || player_quer_sair() || aguardandoFonte != 0 ||
+  if (!player_aberto() || player_quer_sair() || aguardandoFonte != 0 ||
       !video_pronto() || video_pos() < 3.0 || video_falhou() || player_fonte_falhou()) return;
   s = stream_item(stream_atual());
   if (!s && voltaFonte.url[0]) s = &voltaFonte;
@@ -3036,7 +2535,7 @@ static void lembrarTocando(void) {
 static void guardarPosicaoFonteFalha(void) {
   // Keep the last valid position for both manual and automatic VOD. A
   // reopening backend may temporarily report zero, so skip recovery frames.
-  if (player_aberto() && !player_quer_sair() && !player_id_canal()[0] &&
+  if (player_aberto() && !player_quer_sair() &&
       aguardandoFonte == 0 && video_pronto() && !video_reconectando() &&
       !video_falhou() && !player_fonte_falhou()) {
     double pos = video_pos();
@@ -3056,7 +2555,7 @@ static void renovarVodInterrompido(void) {
   if (vodRenovou && video_pronto() && !video_falhou() &&
       video_pos() >= vodRenovarPos + 10.0) vodRenovou = 0;
   if (vodRenovou || fonteFalhaPos <= 0.0 || !video_falhou() ||
-      !player_aberto() || player_quer_sair() || player_id_canal()[0] ||
+      !player_aberto() || player_quer_sair() ||
       aguardandoFonte || player_fonte_falhou()) return;
   int causa = fontesonda_causa(video_erro_texto(), NULL);
   if (causa != FS_CAUSA_REDE && causa != FS_CAUSA_HTTP) return;
@@ -3071,14 +2570,14 @@ static void renovarVodInterrompido(void) {
   limparFontePendente();
   player_voltar_a_esperar();
   player_toast(i18n("Conexão caiu, reconectando…"), 3000);
-  if (pedirFonteJob(FJOB_RENOVAR_VOD, geracao, alvo, 0) < 0) {
+  if (pedirFonteJob(FJOB_RENOVAR_VOD, geracao, alvo) < 0) {
     vodRenovandoDesde = 0; aguardandoFonte = 0;
     player_erro_fonte();
   }
 }
 static void recarregarFonteVOD(void) {
   uint64_t sessaoPerfil = nv_perfil_sessao_ler();
-  if (!player_aberto() || player_quer_sair() || player_id_canal()[0] ||
+  if (!player_aberto() || player_quer_sair() ||
       aguardandoFonte != 0 || !nv_perfil_sessao_atual(sessaoPerfil)) return;
   // Reabrir o pipeline pode chamar firmware; nao segurar a trava do perfil.
   int aceita = video_recarregar();
@@ -3117,7 +2616,7 @@ static void trocarPorSincronia(int alvo, int de, int sincronizada) {
   const Stream *s = stream_item(alvo);
   double pos;
   if (!s || !s->url[0] || s->cabecalhos[0] || stream_atual() != de) return;   // a pessoa trocou antes: nao mexe
-  if (!player_aberto() || player_quer_sair() || player_id_canal()[0] || aguardandoFonte != 0) return;
+  if (!player_aberto() || player_quer_sair() || aguardandoFonte != 0) return;
   if (video_reconectando() || !fonteVODAutomatica) return;
   pos = video_pos();
   if (pos >= 0.0 && isfinite(pos)) player_definir_retomada_fonte(pos);
@@ -3136,20 +2635,13 @@ static void trocarPorSincronia(int alvo, int de, int sincronizada) {
 static void tentarProximaFonteVOD(void) {
   Uint32 desde;
   int atual, motivo = 0;
-  if (!fonteVODAutomatica || player_id_canal()[0] || !player_aberto() ||
+  if (!fonteVODAutomatica || !player_aberto() ||
       player_quer_sair() || aguardandoFonte != 0 || !fonteVODDesde) return;
   // Rede caiu com o video andando: a mesma fonte esta sendo recarregada
   // (video_reconexao.h). So vira troca de fonte quando ela desistir (falhou).
   if (video_reconectando()) return;
   desde = SDL_GetTicks() - fonteVODDesde;
   const char *err = video_erro_texto();
-  if (xtream_url_limitada(video_url_atual()) && err &&
-      (strstr(err, "403") || strstr(err, "458") || strstr(err, "509"))) {
-    fonteVODAutomatica = 0;
-    player_erro_fonte();
-    video_parar();
-    return;
-  }
   if (video_falhou() || player_fonte_falhou()) {
     fontesonda_recusa(video_url_atual(), err, 0);
     motivo = 1; sondarAposRecusa();
@@ -3243,54 +2735,6 @@ static void tentarProximaFonteVOD(void) {
 // aguardandoFonte=1 manda a escolha para stream_primeira_boa, como o
 // Reproduzir do detalhe — sem folha de fontes no meio, que para um canal ao
 // vivo so atrapalharia o zapear.
-// ULTIMO CANAL (recall, M7): o canal que estava no ar antes do atual. Guardado
-// em toda troca de canal; o "0" e o botao do OSD voltam a ele (e trocam de lugar).
-static char ultCanalId[80], ultCanalNome[140], ultCanalBase[600];
-static char atualCanalBase[600];
-static void tocarCanal(const CatItem *it) {
-  int ni;
-  if (!it || !it->imdb[0]) return;
-  if (player_aberto() && player_id_canal()[0] && strcmp(player_id_canal(), it->imdb)) {
-    snprintf(ultCanalId, sizeof ultCanalId, "%s", player_id_canal());
-    snprintf(ultCanalNome, sizeof ultCanalNome, "%s", player_titulo_canal());
-    snprintf(ultCanalBase, sizeof ultCanalBase, "%s", atualCanalBase);
-  }
-  snprintf(atualCanalBase, sizeof atualCanalBase, "%s", guia_canal_origem());
-  ni = cat_indice_por_imdb(it->imdb);
-  if (ni < 0) ni = cat_acrescentar(it);
-  if (ni < 0) return;
-  limparFonteVOD();
-  if (player_aberto() || player_retido()) player_encerrar();
-  diagnostico_cancelar_vazao();
-  player_abrir(ni, NULL);
-  // cat_acrescentar e cat_definir_tudo correm juntos: se uma republicacao
-  // atravessou os dois, ni ja nao e o canal. A marca garante a sessao.
-  player_marcar_canal(it);
-  novaGeracaoFonte();        // invalida qualquer resolver do canal anterior
-  limparFontePendente();
-  canalFonteIdx = -1;             // canal novo: watchdog arma de novo no fim da busca
-  canalViaProxy = 0;
-  stalkerTentativas = 0;          // canal novo: o teto de renovacao recomeca
-  stalkerRenovando = 0;            // resposta de renovacao antiga sera descartada
-  // Canal de portal nao esta em addon nenhum: perguntar seria esperar o prazo
-  // de todos eles para receber lista vazia, com a pessoa olhando "carregando".
-  if (!stalker_e_id(it->imdb) && !xtream_e_id(it->imdb) && !guia_e_m3u(it->imdb) && !m3u_e_id(it->imdb)) {
-    // So o addon que publicou o canal responde por ele; ver alvoBase em
-    // addons.c e o que o FrostView fora do ar custava.
-    addons_definir_origem(guia_canal_origem());
-    addons_buscar(it->imdb, guia_canal_tipo());
-    addons_definir_origem(NULL);
-  }
-  aguardandoFonte = 1;
-  marco("guia: buscando fontes do canal");
-}
-
-// O CANAL NO AR VAI PARA O GUIA, sem recarregar (25/09/2026). O mesmo fluxo
-// muda so de retangulo: da tela cheia (ou do PiP de canto) para o preview
-// 800x450, com a janela andando em degraus (player_minimizar_para_guia). O
-// guia foca a linha do canal e deixa de seguir o foco com o preview — so OK
-// em outro canal troca o que toca. E o caminho de: Voltar num canal aberto
-// pelo guia, Azul na faixa do mini guia, e Guia na barra com o PiP no ar.
 // UM TITULO, UM LUGAR (cwretido.h). Quem segura o titulo que acabou de sair
 // do player: o cartao da ilha (relogio ligado) ou a faixa "Retomar agora"
 // (desligado). Uma comparacao de string por quadro. O titulo SOLTO (cartao
@@ -3310,22 +2754,6 @@ static void cwRetidoSincronizar(void) {
   }
 }
 
-static void guiaComCanalNoAr(void) {
-  char id[80];
-  float x, y, w, h;
-  snprintf(id, sizeof id, "%s", player_id_canal());
-  guia_preview_rect(&x, &y, &w, &h);
-  // Moving the current stream opens no connection, even on limited accounts.
-  if (player_mini_ativo()) player_mini_no_guia(x, y, w, h);
-  else player_minimizar_para_guia(x, y, w, h);
-  if (tela != TELA_GUIA || !guia_aberta()) {
-    if (tela == TELA_GUIA) guia_abrir();
-    else trocarTela(TELA_GUIA);
-  }
-  guia_adotar_canal(id);
-  printf("[guia] canal no ar foi para o preview, sem recarregar\n");
-  fflush(stdout);
-}
 
 // A home carregou? Sem arte no pacote ela nao carrega, e ate agora isso
 // DERRUBAVA o app: app_iniciar devolvia 0 e o main saia com codigo 1. Num
@@ -3367,7 +2795,6 @@ static void perfilEncerrarSessao(void) {
   preparoInvalidar();
   proximopreparo_cancelar();
   memset(&proximoIntento, 0, sizeof proximoIntento);
-  if (player_mini_ativo()) player_fechar_mini();
   if (player_aberto() || player_retido()) player_encerrar();
   player_descartar_retido();
   fontevolta_esquecer("nova sessao de perfil");
@@ -3381,10 +2808,6 @@ static void perfilEncerrarSessao(void) {
   fonteEscolhida = -1;
   torrentSessao++;
   torrentPendente = -1;
-  canalFonteIdx = -1;
-  canalFonteDesde = 0;
-  canalViaProxy = stalkerTentativas = stalkerRenovando = 0;
-  memset(&liveStall, 0, sizeof liveStall);
   abrirTeste[0] = 0;
   cwTocarT = cwTocarE = cwEspera = 0;
   cwEsperaDesde = 0;
@@ -3420,7 +2843,6 @@ static void perfilAbrirSessao(int antes) {
   lst_abrir_sessao();
   agenda_iniciar();
   biblioteca_abrir_sessao();
-  guia_abrir_sessao();
   avisos_abrir_sessao();
   home_abrir_sessao();
   menu_definir_destino(MENU_INICIO);
@@ -3569,14 +2991,13 @@ static int spotAtalho(const SDL_Event *e) {
   if (e->type != SDL_KEYDOWN) return 0;
   k = e->key.keysym.sym;
   if (k == SPOT_TECLA_VOZ || k == SPOT_TECLA_ABRIR) return 1;
-  // AMARELA e CH- abrem o Spotlight fora do guia; no guia o CH- e o salto de
-  // categoria (guia.c). As dicas do controle ensinam CH+/CH- nas tres plataformas.
-  return (e->key.keysym.scancode == NV_SCANCODE_YELLOW ||
-          e->key.keysym.scancode == NV_SCANCODE_CH_DOWN) && tela != TELA_GUIA;
+  // AMARELA e CH- abrem o Spotlight. As dicas do controle ensinam CH+/CH- nas tres plataformas.
+  return e->key.keysym.scancode == NV_SCANCODE_YELLOW ||
+         e->key.keysym.scancode == NV_SCANCODE_CH_DOWN;
 }
 static int spotPode(void) {
   return tela != TELA_LOGIN && tela != TELA_ESCOLHA_PERFIL && !player_aberto() &&
-         !spainel_aberto() && !guia_overlay_aberta();
+         !spainel_aberto();
 }
 // LINK EXTERNO (deeplink.h, docs/deeplink.md): o titulo/busca/reproducao que
 // outro app, o launcher ou o adb pediu. Fora do player e do detalhe de antes,
@@ -3590,7 +3011,7 @@ static void deeplinkAbrir(const DeepLink *d) {
   fa_nova_rodada();
   limparFontePendente();
   limparFonteVOD();
-  aguardandoFonte = autoEsperaN = stalkerRenovando = 0;
+  aguardandoFonte = autoEsperaN = 0;
   fonteEscolhida = -1;
   torrentSessao++;
   torrentPendente = -1;
@@ -3692,10 +3113,6 @@ static void spotAtender(void) {
       else trocarTela(TELA_AJUSTES);
       menu_definir_destino(MENU_AJUSTES);
       break;
-    case SPOT_CANAL: {
-      CatItem it;
-      if (aguardandoFonte != 2 && guia_item_do_canal(p.id, p.nome, p.base, &it)) tocarCanal(&it);
-      break; }
     default: break;
   }
   printf("[spotlight] escolheu tipo=%d\n", p.tipo);
@@ -3718,9 +3135,8 @@ int app_na_home(void) {
 // folha/menu do cartaz por cima: elas tem a tecla. A tecla "S" de teclado de
 // Mac nao vale com um campo de texto ativo (e a letra, nao a AZUL).
 static int azulPodeAbrirSalvos(const SDL_Event *e) {
-  if (player_aberto() || player_mini_ativo() || menu_aberto() || ctx_aberto() ||
-      faixas_aberta() || episodios_aberto() || stream_folha_aberta() ||
-      guia_overlay_aberta())
+  if (player_aberto() || menu_aberto() || ctx_aberto() ||
+      faixas_aberta() || episodios_aberto() || stream_folha_aberta())
     return 0;
   // So no teclado de verdade (Mac/desktop). No Android a AZUL, o CH+ e o
   // MENU/BOOKMARK CHEGAM como "s" (NuvioActivity/main.c) e o SDL pode deixar o
@@ -3780,12 +3196,12 @@ static int relogioFocoPermitido(void) {
   if (!ajustes_relogio_ligado() || !relogioCabe() ||
       !login_concluido() || !perfilsel_concluido() ||
       tela == TELA_LOGIN || tela == TELA_ESCOLHA_PERFIL ||
-      player_aberto() || player_mini_ativo() || menu_aberto() ||
+      player_aberto() || menu_aberto() ||
       spainel_aberto() || central_aberta() || ilha_modal_aberto() ||
       registro_aberto() || registro_envio_aberto() || estatvivo_aberto() ||
       spot_aberto() || teclado_aberto() || celb_aberto() || avisos_aberto() ||
       ctx_aberto() || faixas_aberta() || episodios_aberto() ||
-      stream_folha_aberta() || guia_overlay_aberta() || relogioCamadaAberta()) return 0;
+      stream_folha_aberta() || relogioCamadaAberta()) return 0;
   if (detail_aberto()) return detail_relogio_navegavel();
   if (tela == TELA_AJUSTES) return ajustes_relogio_navegavel();
   if (tela == TELA_BUSCA) return busca_relogio_navegavel();
@@ -3987,35 +3403,16 @@ void app_evento(const SDL_Event *e) {
   // "Pular abertura"), so o painel ABERTO come o teclado: o CIMA que o
   // focaria fica de quem esta na frente (a folha mora mais abaixo nesta fila).
   if (estatvivo_evento(e, faixas_aberta() || episodios_aberto() || stream_folha_aberta() ||
-                        guia_overlay_aberta() || avisos_aberto() || player_cima_dele())) return;
+                        avisos_aberto() || player_cima_dele())) return;
   // O MODAL DA ILHA (ilha.h) e uma camada: aberto, come o teclado todo.
   if (ilha_evento(e)) return;
   // A CENTRAL DE AVISOS vem logo depois do painel de log: com o toast na tela
   // AZUL/CH+ abrem a lista, e com a lista aberta ela come o teclado. Fora
   // desses dois estados ela nao toca em nada (ver avisos.h).
   if (avisos_evento(e)) return;
-  // O CARTAO DO LEMBRETE DE PROGRAMA, em qualquer tela: com ele de pe as
-  // setas laterais, o OK e o Voltar sao dele (ver guialembrete.h).
-  if (glem_evento(e)) return;
   // O CARTAO DO CELULAR (celbotao.h), aberto de qualquer campo de texto: come
   // o teclado todo ate fechar.
   if (celb_evento(e)) return;
-  // PORTA DE TESTE: F10 abre o Guia de TV de onde quer que o app esteja.
-  //
-  // Existe pelo mesmo motivo que "log" (F9) e "azul" (S) em main.c: exercitar
-  // uma tela por injecao de tecla (/tmp/nuvio-key) sem depender de ONDE o foco
-  // esta. Em 18/09 eu naveguei as cegas ate o guia tres vezes; nas tres o foco
-  // caiu num card de filme e o OK marcou "A Captura" como assistido na conta
-  // do dono. Uma tecla que vai direto elimina a classe inteira de acidente.
-  // Android Guide/Menu and Tizen TV Guide also map to F10. During playback,
-  // the live player or mini guide handles it below, preserving modal priority.
-  if (e->type == SDL_KEYDOWN && e->key.keysym.sym == SDLK_F10 &&
-      login_concluido() && perfilsel_concluido() && !player_aberto()) {
-    menu_fechar();
-    trocarTela(TELA_GUIA);
-    menu_definir_destino(MENU_GUIA);
-    return;
-  }
 
   // O login vem antes de tudo, inclusive do player: enquanto nao ha conta o
   // resto do app nao tem dado nenhum para operar. A escolha de perfil vem logo
@@ -4073,8 +3470,6 @@ void app_evento(const SDL_Event *e) {
   // aparece uma unica vez e faz uma pergunta; qualquer coisa respondendo por
   // baixo dele moveria o foco de uma tela que a pessoa nem esta vendo.
   if (sintro_aberto()) { sintro_evento(e); return; }
-  // The PiP question: it decides what happens to a video that is on air.
-  if (pipintro_aberto()) { pipintro_evento(e); return; }
   if (telemetria_aberto()) { telemetria_evento(e); return; }
   if (agendaviso_aberto()) {
     agendaviso_evento(e);
@@ -4104,47 +3499,6 @@ void app_evento(const SDL_Event *e) {
   if (faixas_aberta()) { faixas_evento(e); return; }
   if (episodios_aberto()) { episodios_evento(e); return; }
   if (stream_folha_aberta()) { stream_folha_evento(e); return; }
-  // O OVERLAY DO GUIA fica acima do player: aberto, ele e quem recebe o D-pad
-  // (e o KEYUP do OK longo que marca favorito — por isso esta guarda vem antes
-  // do player e nao dentro do switch de telas).
-  if (guia_overlay_aberta()) { guia_evento(e); return; }
-  // MINI-PLAYER (PiP): o canal segue no canto POR TODA A HOME. Voltar numa
-  // tela qualquer so a faz recuar um nivel e a miniatura segue no ar — so na
-  // home, sem nada por cima, Voltar nao tem mais para onde ir e ai ele e do
-  // PiP, fechando de vez (o gesto do mini-player do YouTube na TV). AZUL
-  // devolve a tela cheia sem rebuscar fonte; CH+/- zapeia sem sair do canto.
-  //
-  // TELA_GUIA (bucket C / PiP no guia): Azul e CH+/- ja caem aqui ANTES de
-  // guia_evento — restaurar e zapar com o guia tela cheia aberto. Voltar
-  // continua com o guia (sair do guia, PiP segue), como um nivel de navegacao.
-  if (player_mini_ativo() && !player_mini_no_guia_ativo() && e->type == SDL_KEYDOWN) {
-    SDL_Keycode mk = e->key.keysym.sym;
-    int msc = e->key.keysym.scancode;
-    if ((mk == SDLK_AC_BACK || mk == SDLK_ESCAPE || mk == SDLK_BACKSPACE ||
-         mk == SDLK_DELETE || msc == NV_SCANCODE_BACK) &&
-        tela == TELA_HOME && !detail_aberto() && !spainel_aberto() &&
-        !menu_aberto() && !ctx_aberto() && !vertudo_aberta()) {
-      player_fechar_mini(); return;
-    }
-    if (mk == SDLK_s || msc == NV_SCANCODE_BLUE) { player_restaurar(); return; }
-    if (msc == NV_SCANCODE_CH_UP || msc == NV_SCANCODE_CH_DOWN) {
-      const char *id = player_id_canal();
-      CatItem it;
-      if (id[0] && aguardandoFonte != 2 &&
-          guia_zap(id, msc == NV_SCANCODE_CH_UP ? 1 : -1, &it)) {
-        player_manter_mini();
-        tocarCanal(&it);
-      }
-      return;
-    }
-  }
-  // O PiP continua podendo acompanhar a navegacao, mas a barra nao pode
-  // capturar o D-pad por cima dele. Se um canal foi minimizado enquanto a
-  // barra estava em animacao, fecha a camada antes de devolver as teclas.
-  if (player_mini_ativo() && menu_aberto()) {
-    menu_fechar();
-    return;
-  }
   // A BARRA LATERAL VEM DE QUALQUER TELA (dono, 21/09/2026: "hoje ela so
   // funciona na home"), menos do guia e com o PiP aberto. Cada tela sai com
   // ESQUERDA quando nao ha mais para onde ir a esquerda; aqui, se a saida foi
@@ -4175,7 +3529,7 @@ void app_evento(const SDL_Event *e) {
     relogioFocoPedir(detail_pediu_relogio());
     // No MESMO evento, como a home: diferido um quadro, as teclas seguintes
     // do controle ainda cairiam na pagina.
-    if (detail_aberto() && detail_pediu_menu() && sidebar_permitida()) {
+    if (detail_aberto() && detail_pediu_menu()) {
       menu_abrir_sobre(1);
       saiuPorEsquerda = saiuPorCima = 0;
     }
@@ -4198,7 +3552,7 @@ void app_evento(const SDL_Event *e) {
     relogioFocoPedir(vertudo_pediu_relogio());
     // ESQUERDA na coluna 0 de "Ver tudo"/colecao: a barra por cima dela.
     // Por cima: DIREITA/Voltar voltam para a lista, um destino a fecha.
-    if (vertudo_aberta() && vertudo_pediu_menu() && sidebar_permitida()) {
+    if (vertudo_aberta() && vertudo_pediu_menu()) {
       menu_abrir_sobre(0);
       saiuPorEsquerda = saiuPorCima = 0;
     }
@@ -4207,7 +3561,6 @@ void app_evento(const SDL_Event *e) {
 
   switch (tela) {
     case TELA_EXPLORAR:   explorar_evento(e);   break;
-    case TELA_GUIA:       guia_evento(e);       break;
     case TELA_BUSCA:      busca_evento(e);      break;
     case TELA_BIBLIOTECA: biblioteca_evento(e); break;
     case TELA_AGENDA:     agendaui_evento(e);   break;
@@ -4215,7 +3568,6 @@ void app_evento(const SDL_Event *e) {
     case TELA_PLUGINS:    pluginsui_evento(e);  break;
     case TELA_AJUSTES:    ajustes_evento(e);    break;
     case TELA_DIAGNOSTICO: diagnostico_evento(e); break;
-    case TELA_LIVETV_DIAG: livetvdiag_evento(e); break;
     default:              home_evento(e);       break;
   }
 
@@ -4227,7 +3579,7 @@ void app_evento(const SDL_Event *e) {
   // app_atualizar. Diferido por um quadro, as teclas que vierem logo depois do
   // ESQUERDA — e num controle elas vem — sao entregues a tela de tras, que
   // ainda acha que e a dona do foco.
-  if (tela == TELA_HOME && home_pediu_menu() && sidebar_permitida()) {
+  if (tela == TELA_HOME && home_pediu_menu()) {
     menu_abrir();
     saiuPorEsquerda = saiuPorCima = 0;
   }
@@ -4331,8 +3683,8 @@ static void legendasDaFonte(void) {
   // que o player abre (antes do primeiro quadro), nao so com video.
   s = stream_item(stream_atual());
   if (!s && voltaFonte.url[0]) s = &voltaFonte;
-  legauto_fonte(player_aberto() && !player_id_canal()[0] && s ? s->arquivo : NULL);
-  if (!player_aberto() || player_id_canal()[0] || !player_com_video()) return;
+  legauto_fonte(player_aberto() && s ? s->arquivo : NULL);
+  if (!player_aberto() || !player_com_video()) return;
   c = cat_item(player_indice());
   if (!s || !c || !c->imdb[0]) return;
   alvoPlayer(alvo, sizeof alvo);
@@ -4354,17 +3706,16 @@ static const char *homeTrailerBloqueio(void) {
   if (!homePronta) return "home-not-ready";
   if (!login_concluido()) return "login";
   if (!perfilsel_concluido()) return "profile-choice";
-  if (player_aberto() || player_retido() || player_mini_ativo()) return "player";
+  if (player_aberto() || player_retido()) return "player";
   if (detail_aberto()) return "detail";
   if (spainel_aberto()) return "saved-panel";
   if (menu_aberto() || ctx_aberto()) return "menu";
   if (vertudo_aberta()) return "see-all";
   if (avisos_aberto() || avisos_cartao_aberto()) return "notices";
-  if (sintro_aberto() || pipintro_aberto() || telemetria_aberto()) return "intro";
+  if (sintro_aberto() || telemetria_aberto()) return "intro";
   if (dicascontrole_ocupado()) return "whats-new";
   if (agendaviso_aberto()) return "update-notice";
   if (faixas_aberta() || episodios_aberto() || stream_folha_aberta()) return "sheet";
-  if (guia_overlay_aberta()) return "guide";
   if (registro_aberto()) return "log";
   return NULL;
 }
@@ -4375,19 +3726,15 @@ static void atualizarFolha(float dt, Uint32 agora) {
   if (!stream_folha_aberta()) gravarFolhaTocar(0, 0, 0);
 }
 
-// Android's live buffer end is unknown (zero). READY video that is actually
-// playing again also proves recovery; audio alone or continued buffering does not.
 static void recuperarErroFonte(void) {
-  if ((player_aberto() || player_mini_ativo()) && player_fonte_falhou() &&
+  if (player_aberto() && player_fonte_falhou() &&
       player_tem_video() && !video_falhou() &&
-      (video_buffer_fim() > 0.5 ||
-       (player_id_canal()[0] && video_tocando() && !video_bufferando_ms())) &&
+      video_buffer_fim() > 0.5 &&
       video_pronto()) {
     printf("[player] a fonte voltou a entregar (buffer %.1fs): tirando o erro da tela\n",
            video_buffer_fim());
     fflush(stdout);
     player_limpar_erro_fonte();
-    canalFonteDesde = SDL_GetTicks();
   }
 }
 
@@ -4397,7 +3744,7 @@ void app_atualizar(float dt, Uint32 agora) {
   { static int morno = -1; int ligado = ajustes_retomada_morna();
     if (morno != ligado) { morno = ligado; cacheboost_backend_morno(ligado); }
   }
-  if (player_aberto() || player_mini_ativo()) diagnostico_cancelar_vazao();
+  if (player_aberto()) diagnostico_cancelar_vazao();
   // Login e escolha de perfil retornam cedo; a atividade da conta anterior
   // precisa sair antes deles, junto de qualquer modal/pedido ja enfileirado.
   ilhacart_validar_identidade();
@@ -4639,17 +3986,17 @@ void app_atualizar(float dt, Uint32 agora) {
   // and profile choice, no player or title page on top).
   if (tela == TELA_HOME && homePronta && !player_aberto() && !detail_aberto() && !dicascontrole_ocupado()) {
     if (!diagnostico_intro_aberto()) {
-    if (!registro_aberto() && !pipintro_aberto())
+    if (!registro_aberto())
       telemetria_primeira_vez();
     // LEMBRETE VENCIDO: o unico aviso que esta TV consegue dar. Ultimo da fila
     // pela mesma razao de todos os outros — dois cartoes juntos seria um por
     // cima do outro —, e sem consulta de rede nenhuma: o que ele mostra ja
     // esta em disco desde que o dono apertou "Lembrar-me".
-    if (!registro_aberto() && !sintro_aberto() && !telemetria_aberto() && !pipintro_aberto())
+    if (!registro_aberto() && !sintro_aberto() && !telemetria_aberto())
       agendaviso_mostrar_se_houver();
     // O CARTAO DO CRASH, depois do lembrete e pelas mesmas regras: um cartao
     // por vez, com a home de pe.
-    if (!registro_aberto() && !sintro_aberto() && !telemetria_aberto() && !pipintro_aberto() &&
+    if (!registro_aberto() && !sintro_aberto() && !telemetria_aberto() &&
         !agendaviso_aberto())
       avisos_mostrar_se_houver();
     }
@@ -4669,7 +4016,7 @@ void app_atualizar(float dt, Uint32 agora) {
   // de descoberta.
   { static Uint32 ultContinuar;
     if (!ultContinuar) ultContinuar = agora;
-    if (tela == TELA_HOME && homePronta && !player_aberto() && !player_mini_ativo() &&
+    if (tela == TELA_HOME && homePronta && !player_aberto() &&
         !detail_aberto() && agora - ultContinuar >= 10u * 60u * 1000u) {
       ultContinuar = agora;
       printf("[home] 10 min na home: refazendo Continuar assistindo\n"); fflush(stdout);
@@ -4810,14 +4157,6 @@ void app_atualizar(float dt, Uint32 agora) {
     if (spainel_aberto()) spainel_fechar();
     trocarTela(TELA_AGENDA); menu_definir_destino(MENU_AGENDA);
   }
-  // "Ver tudo" de uma fileira de canais (ou OK num cartao de canal) abre o
-  // GUIA — o canal nao tem grade de cartazes para mostrar; tem programacao.
-  { char gid[80] = "";
-    if (tela == TELA_HOME && home_pediu_guia(gid, sizeof gid)) {
-      trocarTela(TELA_GUIA);
-      menu_definir_destino(MENU_GUIA);
-      if (gid[0]) guia_focar_id(gid);
-    } }
   // "Ver tudo" da fileira da Biblioteca (#672) abre a Biblioteca inteira.
   if (tela == TELA_HOME && home_pediu_biblioteca()) {
     trocarTela(TELA_BIBLIOTECA); menu_definir_destino(MENU_BIBLIOTECA);
@@ -4839,11 +4178,10 @@ void app_atualizar(float dt, Uint32 agora) {
     else if (buscaAjustes == 1) spot_abrir_ajustes(0);
   }
   if (tela == TELA_AJUSTES && ajustes_pediu_dicascontrole()) dicascontrole_abrir();
-  // Os atalhos de tela do Guia de uso ("Abrir o Guia de TV" e cia.): a tela e
+  // Os atalhos de tela do Guia de uso: a tela e
   // o item do menu, como se a pessoa tivesse ido pelo menu.
   if (tela == TELA_AJUSTES) {
     switch (ajustes_pediu_tela()) {
-      case AJ_TELA_GUIA_TV:    trocarTela(TELA_GUIA);       menu_definir_destino(MENU_GUIA);       break;
       case AJ_TELA_BIBLIOTECA: trocarTela(TELA_BIBLIOTECA); menu_definir_destino(MENU_BIBLIOTECA); break;
       case AJ_TELA_AGENDA:     trocarTela(TELA_AGENDA);     menu_definir_destino(MENU_AGENDA);     break;
       case AJ_TELA_EXPLORAR:   trocarTela(TELA_EXPLORAR);   menu_definir_destino(MENU_EXPLORAR);   break;
@@ -4872,20 +4210,6 @@ void app_atualizar(float dt, Uint32 agora) {
   // diagnostico): a mesma tela, ja no teste, sem apresentacao nem objetivo. O
   // pedido vai ANTES da troca porque e diagnostico_iniciar quem o le. O Voltar
   // do resultado sai da tela, e diagDaHome = 0 devolve a Ajustes.
-  // DIAGNOSTICO DA LIVE TV: de Ajustes (Conteudo > Live TV) ou do VERDE no
-  // guia. O Voltar devolve a quem abriu.
-  if (tela == TELA_AJUSTES && ajustes_pediu_livetv_diag()) {
-    ltdDoGuia = 0;
-    trocarTela(TELA_LIVETV_DIAG);
-  }
-  if (tela == TELA_GUIA && guia_pediu_livetv_diag()) {
-    ltdDoGuia = 1;
-    trocarTela(TELA_LIVETV_DIAG);
-  }
-  if (tela == TELA_LIVETV_DIAG && livetvdiag_quer_sair()) {
-    trocarTela(ltdDoGuia ? TELA_GUIA : TELA_AJUSTES);
-    menu_definir_destino(ltdDoGuia ? MENU_GUIA : MENU_AJUSTES);
-  }
   if (tela == TELA_AJUSTES && ajustes_pediu_velocidade()) {
     diagDaHome = 0;
     diagnostico_abrir_velocidade();
@@ -4909,7 +4233,6 @@ void app_atualizar(float dt, Uint32 agora) {
   // Fora da home, o Back tem para onde voltar: a home. So nela ele fecha o app.
   if (tela != TELA_HOME) {
     int fechar = (tela == TELA_EXPLORAR   && explorar_quer_sair())
-              || (tela == TELA_GUIA       && guia_quer_sair())
               || (tela == TELA_BUSCA      && busca_quer_sair())
               || (tela == TELA_BIBLIOTECA && biblioteca_quer_sair())
               || (tela == TELA_AGENDA     && agendaui_quer_sair())
@@ -4919,7 +4242,7 @@ void app_atualizar(float dt, Uint32 agora) {
       // ESQUERDA na borda abre a barra SOBRE a tela atual. Voltar continua
       // sendo a saída normal para a Home; assim o foco da tela não é perdido
       // só para alcançar a navegação principal.
-      if ((saiuPorEsquerda || saiuPorCima) && sidebar_permitida()) {
+      if ((saiuPorEsquerda || saiuPorCima)) {
         menu_abrir();
       } else {
         trocarTela(TELA_HOME);
@@ -4958,14 +4281,6 @@ void app_atualizar(float dt, Uint32 agora) {
     if (pf) vertudo_colecao(pf); }
   if (menu_mudou_destino()) {
     switch (menu_destino()) {
-      case MENU_GUIA:
-        // PiP ativo: overlay sobre o mini (recomendacao backlog C) em vez da
-        // tela cheia opaca — zap/Azul/Voltar do PiP continuam coerentes.
-        // PiP no ar: o guia COMPLETO abre com o canal deslizando do canto
-        // para o preview (sem recarregar) — o PiP nao tem mais lugar no guia.
-        if (player_mini_ativo() && player_id_canal()[0]) guiaComCanalNoAr();
-        else trocarTela(TELA_GUIA);
-        break;
       case MENU_GALERIA:    home_definir_vista(1); trocarTela(TELA_HOME); break;
       case MENU_EXPLORAR:   trocarTela(TELA_EXPLORAR);   break;
       case MENU_BUSCAR:     trocarTela(TELA_BUSCA);      break;
@@ -5181,7 +4496,7 @@ void app_atualizar(float dt, Uint32 agora) {
         limparFontePendente();
         fonteEscolhida = idxPreparado; aguardandoFonte = 2;
         if (idxPreparado == -2 && fonteFalha &&
-            pedirFonteJob(FJOB_FALHA, fontePedidoGeracao, NULL, 0) < 0) fonteEscolhida = -1;
+            pedirFonteJob(FJOB_FALHA, fontePedidoGeracao, NULL) < 0) fonteEscolhida = -1;
       } else {
         if (usouPreparo) limparFonteVOD();
         renovarListaDoPlayer();
@@ -5235,7 +4550,7 @@ void app_atualizar(float dt, Uint32 agora) {
   // ordem, ate achar uma que leve ao arquivo — e so entao liga o video.
   if (aguardandoFonte == 1 &&
       (addons_estado() != ADD_BUSCANDO ||
-       ((player_id_canal()[0] || !fontefalha_ativa()) && autoParcialPronto()))) {
+       ((!fontefalha_ativa()) && autoParcialPronto()))) {
     unsigned geracao = novaGeracaoFonte();
     // QUANTO O PLAY ESPEROU PELA DECISAO, e por que ela saiu (#202). Medido no
     // D1 so havia a decisao parcial; a completa nao deixava rastro.
@@ -5254,38 +4569,7 @@ void app_atualizar(float dt, Uint32 agora) {
     fontePedidoGeracao = geracao;
     limparFontePendente();
     fonteEscolhida = -2;
-    if (player_id_canal()[0]) {
-      // Canal: a playlist de cada candidata e conferida em paralelo (custa
-      // meio segundo por fonte morta) e entra a primeira VIVA, na ordem do
-      // addon. Sem isto entrava a primeira da lista sem conferir, e cada morta
-      // custava os 12 s do watchdog abaixo — medido: 12, 24, 36, 48, 60 s num
-      // canal com seis mortas, quase dois minutos ate tocar.
-      //
-      // Nenhuma viva NAO e motivo para desistir: pode ter sido lentidao de
-      // rede, e a primeira da lista com o watchdog de sempre e melhor que uma
-      // tela de erro. Por isso o fallback.
-      if (xtream_e_id(player_id_canal())) {
-        fonteEscolhida = resolverCanalXtream();
-        canalFontePrazo = CANAL_FONTE_PRAZO_MS;
-      } else if (guia_e_m3u(player_id_canal())) {
-        fonteEscolhida = resolverCanalM3u();
-        canalFontePrazo = CANAL_FONTE_PRAZO_MS;
-      } else if (stalker_e_id(player_id_canal()) || m3u_e_id(player_id_canal())) {
-        // UMA fonte, e ela acabou de nascer: nao ha lista para conferir nem
-        // ranking para aplicar. O create_link bloqueia centenas de ms, entao
-        // captura o id e deixa a rede fora do fio de desenho. Sem `return` de
-        // proposito — quem liga o video e o bloco abaixo, o mesmo dos outros
-        // caminhos.
-        if (pedirFonteJob(FJOB_STALKER, geracao, player_id_canal(), 0) < 0)
-          fonteEscolhida = -1;
-        canalFontePrazo = CANAL_FONTE_PRAZO_MS;
-      } else {
-        int r = pedirFonteJob(FJOB_CANAL, geracao, NULL, 0);
-        if (r < 0) fonteEscolhida = stream_automatico_canal();
-        canalFontePrazo = CANAL_FONTE_PRAZO_MS;
-      }
-      canalFonteDesde = SDL_GetTicks();
-    } else {
+    {
       // A FONTE LEMBRADA DESTE TITULO ENTRA NA FRENTE DA FILA (issues #56/#57).
       //
       // AQUI e nao no botao: a lista so existe depois de os addons
@@ -5333,7 +4617,7 @@ void app_atualizar(float dt, Uint32 agora) {
         alvoPlayer(alvoP, sizeof alvoP);
         if (preparoUsar(alvoP, lembrada, &idx)) {
           fonteEscolhida = idx;
-          if (idx == -2 && fonteFalha && pedirFonteJob(FJOB_FALHA, geracao, NULL, 0) < 0)
+          if (idx == -2 && fonteFalha && pedirFonteJob(FJOB_FALHA, geracao, NULL) < 0)
             fonteEscolhida = -1;
           printf("[fonte] preparada ao abrir: usada, o Play abriu sem conferir de novo\n");
           fflush(stdout);
@@ -5343,12 +4627,12 @@ void app_atualizar(float dt, Uint32 agora) {
           // politica ou conferencia e posta na fila enquanto ele resolve.
         } else if (fontefalha_ativa()) {
           preparoEspera = 0;
-          if (!iniciarPoliticaFonte(lembrada, 0) || pedirFonteJob(FJOB_FALHA, geracao, NULL, 0) < 0) {
+          if (!iniciarPoliticaFonte(lembrada, 0) || pedirFonteJob(FJOB_FALHA, geracao, NULL) < 0) {
             aguardandoFonte = 0; limparFonteVOD(); player_erro_fonte();
           }
         } else {
           preparoEspera = 0;
-          if (pedirFonteJob(FJOB_ADDON, geracao, NULL, 0) < 0) { aguardandoFonte = 0; player_erro_fonte(); }
+          if (pedirFonteJob(FJOB_ADDON, geracao, NULL) < 0) { aguardandoFonte = 0; player_erro_fonte(); }
         }
       }
     }
@@ -5356,7 +4640,7 @@ void app_atualizar(float dt, Uint32 agora) {
   if (fonteFalha && fonteFalhaEsperando && aguardandoFonte == 2 &&
       (stream_n() != fonteFalhaN || addons_estado() != ADD_BUSCANDO)) {
     fonteFalhaEsperando = 0;
-    if (pedirFonteJob(FJOB_FALHA, fontePedidoGeracao, NULL, 0) < 0) fonteEscolhida = -1;
+    if (pedirFonteJob(FJOB_FALHA, fontePedidoGeracao, NULL) < 0) fonteEscolhida = -1;
   }
   vigiarAntecipada();
   if (aguardandoFonte == 2 && fonteEscolhida != -2) {
@@ -5374,7 +4658,7 @@ void app_atualizar(float dt, Uint32 agora) {
     // Anuncia o CONTENTOR pelo mesmo caminho: e o que dispensa a sonda de
     // Matroska num arquivo que nunca teria um cabecalho desses.
     if (s) video_definir_mp4(stream_e_mp4(s));
-    { int esperarMais = !s && !player_id_canal()[0] && !ajustes_fonte_primeira() &&
+    { int esperarMais = !s && !ajustes_fonte_primeira() &&
                         addons_busca_parcial();
       marco(s ? "fonte escolhida" : esperarMais ? "fonte: nenhuma das parciais serve"
                                                 : "nenhuma fonte serve"); }
@@ -5388,23 +4672,18 @@ void app_atualizar(float dt, Uint32 agora) {
     // falharam ja sairam da fila (stream_automatico_excluir); a proxima
     // escolha so sai com lista maior. "Primeira da lista" segue o caminho dela
     // abaixo (uma conferida por vez, dentro do orcamento de tentativas).
-    if (!fonteFalha && !s && !player_id_canal()[0] && !ajustes_fonte_primeira() &&
-        addons_busca_parcial() && (player_aberto() || player_mini_ativo()) &&
+    if (!fonteFalha && !s && !ajustes_fonte_primeira() &&
+        addons_busca_parcial() && player_aberto() &&
         !player_quer_sair()) {
       printf("[fonte] nenhuma das %d que chegaram serve; esperando os addons que faltam\n",
              stream_n());
       autoEsperaN = stream_n();
       aguardandoFonte = 1;
     } else {
-    // PiP conta como sessao viva: o zap dentro da miniatura depende desta
-    // fonte chegar — com a guarda antiga ela seria descartada.
-    if ((player_aberto() || player_mini_ativo()) && !player_quer_sair()) {
+    if (player_aberto() && !player_quer_sair()) {
       stream_definir_atual(fonteEscolhida);
       if (s) {
-        if (player_id_canal()[0]) {
-          static char viaProxy[4200];
-          player_definir_fonte(urlCanal(s, viaProxy, sizeof viaProxy));
-        } else if (jaTocando) {
+        if (jaTocando) {
           printf("[fonte] conferencia confirmou a fonte que ja tocava (%u ms)\n",
                  (unsigned)(SDL_GetTicks() - fonteVODDesde));
           fflush(stdout);
@@ -5413,7 +4692,7 @@ void app_atualizar(float dt, Uint32 agora) {
         // conta sem plano: diz uma vez por sessao, sem bloquear nada.
         { int novo = debrid_sem_plano_novo();
           if (novo) player_toast_ex(i18n(debrid_sem_plano_frase(novo)), 7000, "aj_triangle-alert", 1); }
-        if (!player_id_canal()[0]) {
+        {
           fonteVODAutomatica = 1;
           // A fonte que SINCRONIZA com a legenda (dono, 2026-10-27): em segundo plano, sem esperar nada daqui.
           fontesincapp_iniciar(nv_perfil_sessao_ler(), stream_atual());
@@ -5430,16 +4709,13 @@ void app_atualizar(float dt, Uint32 agora) {
                   fonteFalha ? fontefalha_teto(fonteFalha) : VOD_FONTE_MAX_TENTATIVAS);
           }
         }
-        // Armado so em sessao de canal: o indice passa a responder ao
-        // watchdog de fonte morta ate a lista acabar ou o canal trocar.
-        if (player_id_canal()[0]) { canalFonteIdx = fonteEscolhida; canalFonteDesde = SDL_GetTicks(); }
       }
       // "PRIMEIRA DA LISTA" CONFERE UMA SO (issue #130), entao a conferencia
       // que falha conta como uma tentativa do mesmo orcamento da reproducao
       // que trava: a proxima da lista so e conferida se ainda cabe em "Outra
       // fonte se falhar". No modo "Melhor fonte" a conferencia ja percorreu a
       // fila dela, e aqui e erro como sempre foi.
-      else if (!fonteFalha && !player_id_canal()[0] && ajustes_fonte_primeira() &&
+      else if (!fonteFalha && ajustes_fonte_primeira() &&
                ++fonteVODTentativas < VOD_FONTE_MAX_TENTATIVAS &&
                stream_proxima_vod(stream_atual()) >= 0) {
         printf("[fonte] primeira da lista nao serviu; conferindo a seguinte (%d/%d)\n",
@@ -5451,7 +4727,7 @@ void app_atualizar(float dt, Uint32 agora) {
       // permitidos sem "usar os outros", ou regex exigida que nada casa): a
       // lista existe, so o automatico nao pode escolher. Como o oficial, abre
       // a folha de fontes para a pessoa escolher, em vez do erro.
-      else if (!player_id_canal()[0] && stream_regra_bloqueou() && stream_n() > 0) {
+      else if (stream_regra_bloqueou() && stream_n() > 0) {
         limparFonteVOD();
         folhaParaTocar = 1;
         nomeParaFolha(); stream_folha_abrir();
@@ -5461,17 +4737,10 @@ void app_atualizar(float dt, Uint32 agora) {
     }
   }
 
-  // Fonte de canal que nao abre (upstream morto no proxy) nao pode deixar o
-  // dono olhando "carregando" para sempre: passa o prazo ou a fonte falhou,
-  // entra a proxima na ORDEM DO ADDON — a ordem dele e o ranking dele.
-  // Vale no PiP tambem: a miniatura com a fonte morta tenta a proxima.
   // O CARTAO DE ERRO SAI SE O VIDEO VOLTOU A ANDAR — e isto roda TODO quadro
-  // com o player aberto, FORA do watchdog de canal abaixo.
+  // com o player aberto.
   //
-  // A primeira versao deste conserto (41962e1) morava dentro do watchdog, que
-  // so roda enquanto canalFonteIdx >= 0. Com uma fonte so, o watchdog declara
-  // morta, mostra o erro, poe canalFonteIdx = -1 e SAI DO LACO — e o conserto
-  // saia junto. MEDIDO na C9 em 18/09 com o dono no controle: loadCompleted em
+  // MEDIDO na C9 em 18/09 com o dono no controle: loadCompleted em
   // 596 s, primeiro buffer em 622 s (26 s depois), "voltou a entregar" = 0
   // vezes no log, cartao na tela com audio e currentTime andando por tras.
   //
@@ -5490,196 +4759,6 @@ void app_atualizar(float dt, Uint32 agora) {
   // enchia, o decoder nao comecava, e o cartao era tirado para uma tela
   // preta. O caso que motivou o conserto (18/09) tinha loadCompleted.
   recuperarErroFonte();
-  if (canalFonteIdx >= 0 && (player_aberto() || player_mini_ativo()) &&
-      !player_quer_sair() && player_id_canal()[0]) {
-    // TRAVOU DEPOIS DE ABRIR conta como morta, e sem isto nao contava.
-    //
-    // O prazo acima so corre enquanto player_carregando(), que e
-    // `esperandoFonte || (comVideo && !video_pronto())` — depois do
-    // loadCompleted ele e 0 e o ramo do prazo morre junto. Uma fonte que abre
-    // e para de entregar no meio (upstream caindo, link de canal que expira)
-    // nao dispara `paused` nem erro: fica imagem congelada com video_falhou()
-    // em 0 para sempre, e o watchdog olhava para o outro lado.
-    //
-    // video_bufferando_ms() e o par bufferingStart/bufferingEnd do uMS, que o
-    // video.c ja recebia e so registrava em marco.
-    // ABRIR DEVAGAR NAO E MORRER. MEDIDO na C9 em 18/09 (Meu Futebol, HLS ao
-    // vivo a 5,8 Mbps): o pipeline encheu 39 s de buffer em ~10 s e SO ENTAO
-    // ficou mais 10 s parado antes do primeiro quadro — 20 s da fonte
-    // escolhida ate "hdr do pipeline". O prazo de 12 s declarava a fonte
-    // morta, mostrava o cartao de erro, e o conserto "voltou a entregar"
-    // tirava o cartao logo depois: erro na tela para uma fonte que estava
-    // baixando o tempo inteiro. Buffer que ENCHE e prova de vida; o prazo
-    // curto so vale enquanto nada chegou. Com dados e sem quadro, vale o teto
-    // longo — o uMS que engole 39 s e nao toca em 45 s esta mesmo travado.
-    Uint32 desde = SDL_GetTicks() - canalFonteDesde;
-    int xt = xtream_e_id(player_id_canal());
-    const char *limitedError = video_erro_texto();
-    if (xt && xtream_conexoes_limitadas() && limitedError &&
-        (strstr(limitedError, "403") || strstr(limitedError, "458") || strstr(limitedError, "509"))) {
-      canalFonteIdx = -1;
-      erroCanalXtream();
-      video_parar();
-      return;
-    }
-    // ESPERA DE AJUSTES (Live TV > Espera para abrir o canal, ou o "Aplicar"
-    // do diagnostico da Live TV): 25 ou 45 s no lugar dos 15 s do Xtream sem
-    // decoder e dos 25 s da fonte viva sem dado. O prazo curto da fonte MUDA
-    // (4 s) fica: ela ja provou que nao responde.
-    Uint32 espera = ajustes_livetv_espera_ms();
-    Uint32 semDecMs = espera ? espera : CANAL_SEM_DECODER_MS;
-    Uint32 prazo = (espera && canalFontePrazo == CANAL_FONTE_PRAZO_MS) ? espera : canalFontePrazo;
-    Uint32 teto = espera > CANAL_ABRE_TETO_MS ? espera : CANAL_ABRE_TETO_MS;
-    int semDecoder = (xt || canalViaProxy) && player_carregando() && desde > semDecMs &&
-        video_buffer_fim() > 0.5 && !video_decoder_anunciou();
-    unsigned bufferMs = video_bufferando_ms();
-    unsigned travaMs = CANAL_TRAVA_MS, paradoMs = NV_LS_PARADO_MS;
-    int morta = player_fonte_falhou() || video_falhou() ||
-        (player_carregando() && desde > prazo && video_buffer_fim() <= 0.5) ||
-        (player_carregando() && desde > teto) ||
-        bufferMs > travaMs || semDecoder;
-    // CANAL QUE PAROU DEPOIS DE TOCAR (#302): fim de fluxo, posicao parada ou
-    // buffering por 8 s (HLS Android usa o prazo limitado do segmento).
-    // EOF de live TPK com progresso reabre imediatamente
-    // sem gastar tentativa; as demais quedas reabrem a MESMA fonte, ate
-    // NV_LS_MAX vezes (livestall.h); esgotou, cai no caminho de sempre (proxima
-    // fonte). Pausa da pessoa nunca entra. No webOS o fim do buffer parado
-    // com reserva curta tambem conta (fonte seca, reabre antes de congelar).
-    // So roda se o watchdog acima nao ja declarou a fonte morta (erro de
-    // verdade tem o seu proprio caminho).
-    { static int lsIdx = -1;
-      static char lsId[64];
-      int ls;
-      if (lsIdx != canalFonteIdx || strncmp(lsId, player_id_canal(), sizeof lsId - 1)) {
-        nv_ls_zerar(&liveStall);
-        lsIdx = canalFonteIdx;
-        snprintf(lsId, sizeof lsId, "%s", player_id_canal());
-      }
-      double livePos = video_pronto() ? video_pos() : 0.0, liveFim = video_buffer_fim();
-      int estavaPendente = liveStall.pendente;
-      ls = nv_ls_passo_buf_prazo(&liveStall, SDL_GetTicks(), livePos,
-                           video_pronto(), player_pausa_pessoa(), video_terminou(),
-                           bufferMs, liveFim, paradoMs);
-      if (morta) {
-        nv_ls_zerar(&liveStall);
-      } else if (estavaPendente && !liveStall.pendente && ls == NV_LS_NADA) {
-        printf("[canal] reproducao recuperou: reabertura pendente cancelada (fonte %d)\n", canalFonteIdx);
-        fflush(stdout);
-      } else if (ls == NV_LS_AGENDOU) {
-        printf("[canal] parou de tocar (fim de fluxo=%d, posicao %.1fs, buffering %u ms): "
-               "reabrindo a fonte %d, tentativa %d/%d em %u ms\n", video_terminou(),
-               livePos, video_bufferando_ms(), canalFonteIdx, liveStall.tentativa,
-               NV_LS_MAX, nv_ls_espera_ms(liveStall.tentativa));
-        fflush(stdout);
-        player_toast_ex(i18n("Conexão caiu, reconectando…"), 4000, "aj_wifi-off", 1);
-      } else if (ls == NV_LS_REABRIR) {
-        const Stream *mesma = stream_item(canalFonteIdx);
-        if (mesma) {
-          static char viaProxy[4200];
-          printf("[canal] reabrindo a fonte %d (tentativa %d/%d)\n", canalFonteIdx,
-                 liveStall.tentativa, NV_LS_MAX);
-          fflush(stdout);
-          marco("canal: parou, reabrindo a mesma fonte");
-          canalFonteDesde = SDL_GetTicks();
-          player_definir_fonte(urlCanal(mesma, viaProxy, sizeof viaProxy));
-          nv_ls_reaberto(&liveStall, SDL_GetTicks());
-        } else {
-          morta = 1;
-        }
-      } else if (ls == NV_LS_DESISTIR) {
-        printf("[canal] fonte %d parou %d vezes seguidas: proxima fonte\n", canalFonteIdx, NV_LS_MAX);
-        fflush(stdout);
-        morta = 1;
-      }
-    }
-    // O formato que tocou vai na frente nos proximos canais (xtream.h).
-    { static char tocouUrl[64];
-      if (xt && video_pronto() && strncmp(tocouUrl, player_id_canal(), sizeof tocouUrl - 1)) {
-        snprintf(tocouUrl, sizeof tocouUrl, "%s", player_id_canal());
-        xtream_formato_canal_funcionou(player_id_canal(), video_url_atual());
-      }
-      if (!video_pronto()) tocouUrl[0] = 0; }
-    if (morta) {
-      // POR QUE MORREU, numa linha (#158): o registro so dizia "fonte 0 nao
-      // abriu", e a diferenca entre "erro do servidor", "sem dado" e "dado
-      // sem decoder" e o que decide o proximo conserto.
-      printf("[guia] fonte %d morta: falhou=%d erro='%s' buffer=%.1fs decoder=%d "
-             "carregando=%d %ums\n", canalFonteIdx, video_falhou(), video_erro_texto(),
-             video_buffer_fim(), video_decoder_anunciou(), player_carregando(), (unsigned)desde);
-      fflush(stdout);
-      int prox = stream_canal_proxima(canalFonteIdx);
-      const Stream *s;
-      // Try the other route once before advancing: proxy -> direct (#283),
-      // or webOS direct -> proxy when bytes arrived without a decoder (#625).
-      if (retentarCanal()) return;
-      // PORTAL STALKER: nao existe "proxima fonte" — cada canal tem uma so, e
-      // o que morre nao e o canal, e o LINK, que vale minutos. Avancar o indice
-      // aqui cairia direto no ramo de desistir, entao o conserto e pedir um
-      // link novo para o MESMO canal.
-      //
-      // Com teto: `stalkerTentativas` impede que um portal fora do ar vire um
-      // laco de create_link a cada 12 s para sempre. O teto zera quando o canal
-      // troca (canalFonteIdx = -1 em tocarCanal).
-      if (stalker_e_id(player_id_canal()) || m3u_e_id(player_id_canal())) {
-        if (stalkerRenovando) return;
-        if (stalkerTentativas < CANAL_STALKER_TENTATIVAS) {
-          unsigned geracao = novaGeracaoFonte();
-          fontePedidoGeracao = geracao;
-          fonteEscolhida = -2;
-          stalkerRenovando = 1;
-          if (pedirFonteJob(FJOB_STALKER, geracao, player_id_canal(), 1) >= 0) {
-          // A resposta e aplicada no bloco acima depois do join. Enquanto
-          // isso, o watchdog nao dispara outro pedido em paralelo.
-          canalFonteIdx = -2;
-          canalFonteDesde = SDL_GetTicks();
-          printf("[stalker] link do canal expirou; renovando (%d/%d)\n",
-                 stalkerTentativas + 1, CANAL_STALKER_TENTATIVAS);
-          return;
-          }
-          stalkerRenovando = 0;
-        }
-        {
-          canalFonteIdx = -1;
-          if (player_mini_ativo()) player_fechar_mini();
-          else player_erro_fonte();
-        }
-        return;
-      }
-      // A MESMA URL DE NOVO NAO E "PROXIMA". MEDIDO na C9 em 19/09 (Fenix TV,
-      // canal com 4 fontes, duas com a mesma url de proxy): a fonte travou
-      // por 12 s a 600 kbps, o watchdog declarou morta e a "proxima" era a
-      // mesma url — recarregou o mesmo fluxo lento e travou de novo. Pula as
-      // repetidas; a lista continua na ordem do addon.
-      while (prox >= 0 && prox < stream_n()) {
-        const Stream *cand = stream_item(prox), *atual = stream_item(canalFonteIdx);
-        if (!cand || !atual || strcmp(cand->url, atual->url) != 0) break;
-        prox = stream_canal_proxima(prox);
-      }
-      s = (prox >= 0 && prox < stream_n()) ? stream_item(prox) : NULL;
-      if (s) {
-        printf("[guia] fonte %d nao abriu; tentando %d\n", canalFonteIdx, prox);
-        marco("canal: fonte morta, proxima");
-        stream_definir_atual(prox);
-        canalFonteIdx = prox; canalFonteDesde = SDL_GetTicks();
-        // Prazo pela classe da PROXIMA, nao por "a lista ja falhou uma vez":
-        // com todas mudas o curto matava a 4K que abre em 11,8 s (25/09).
-        canalFontePrazo = stream_canal_prazo_longo(prox)
-                            ? CANAL_FONTE_PRAZO_MS : CANAL_FONTE_PRAZO_MUDA_MS;
-        { static char viaProxy[4200];
-          player_definir_fonte(urlCanal(s, viaProxy, sizeof viaProxy)); }
-      } else {
-        canalFonteIdx = -1;
-        // Sem mais fonte na lista: na tela cheia vira o erro de sempre; no
-        // PiP a miniatura morre quieta em vez de prender um quadro morto.
-        if (player_mini_ativo()) { if (xt) avisoCanalXtreamMini(); player_fechar_mini(); }
-        else if (xt) erroCanalXtream();
-        else player_erro_fonte();
-        if (semDecoder) { video_parar(); sondarCanalXtream(player_id_canal()); }
-      }
-    }
-  } else {
-    nv_ls_zerar(&liveStall);   // fora de canal / fonte em troca: o vigia recomeca do zero
-  }
 
   vigiarFonteGuardada();
   vigiarPartes();
@@ -5690,7 +4769,7 @@ void app_atualizar(float dt, Uint32 agora) {
   // Mesmo resolver/ranking da troca VOD. A trava de UMA vez mora no player;
   // sem candidata, conserva o video e o aviso (o OK abre a folha existente).
   if (player_aberto() && !player_quer_sair() &&
-      !player_id_canal()[0] && aguardandoFonte == 0) {
+      aguardandoFonte == 0) {
     int pedido = player_pediu_proxima_fonte();
     // O pulo AUTOMATICO obedece "Outra fonte se falhar" (Ajustes): esgotadas
     // as tentativas da reproducao, o que sobra e o aviso na tela — o OK do
@@ -5726,7 +4805,7 @@ void app_atualizar(float dt, Uint32 agora) {
   renovarVodInterrompido();
   tentarProximaFonteVOD();
   { int alvo, de, sinc; if (fontesincapp_trocar(&alvo, &de, &sinc)) trocarPorSincronia(alvo, de, sinc); }
-  if (fontesincapp_sem_legenda() && player_aberto() && !player_id_canal()[0]) player_toast(i18n("Legenda não encontrada"), 5000);
+  if (fontesincapp_sem_legenda() && player_aberto()) player_toast(i18n("Legenda não encontrada"), 5000);
   lembrarAutomatica();
   bingeDaFonteAtual();
   lembrarTocando();
@@ -5822,9 +4901,6 @@ void app_atualizar(float dt, Uint32 agora) {
         if (s->foraCache)
           player_toast_ex(i18n("Fonte fora do cache: o debrid começa a baixar. Se tocar um aviso curto, tente de novo em alguns minutos."), 9000, "aj_download", 0);
       }
-      // Escolha manual num canal tambem entra no watchdog: fonte viva escolhida
-      // a dedo pode morrer igual.
-      if (player_id_canal()[0]) { canalFonteIdx = fonte; canalFonteDesde = SDL_GetTicks(); canalViaProxy = canalDiretoTentado = 0; }
     }
   }
   if (aguardandoFonte != 2 && player_pediu_fontes()) {
@@ -5835,94 +4911,10 @@ void app_atualizar(float dt, Uint32 agora) {
     nomeParaFolha(); stream_folha_abrir();
   }
 
-  // CANAL ESCOLHIDO NO GUIA — tela cheia ou faixa, mesma acao: toca direto.
-  { CatItem it;
-    if (aguardandoFonte != 2 && guia_pediu_canal(&it)) {
-      // OK num canal que nao e o do preview abre em tela cheia: a sessao do
-      // preview sai antes (miniGuia armado mandaria o canal novo para o preview).
-      if (player_mini_no_guia_ativo()) player_fechar_mini();
-      tocarCanal(&it);
-    } }
-  // O PREVIEW DO GUIA e uma sessao "mini no guia" do player: mesma busca de
-  // fonte, mesmo watchdog, e o OK nele depois so faz a janela crescer.
-  { CatItem it;
-    if (aguardandoFonte != 2 && guia_pediu_preview(&it)) {
-      // UMA conexao por vez (conta limitada ou nao): o preview novo so abre
-      // depois de a sessao anterior estar fechada — nunca duas no ar.
-      if (player_mini_no_guia_ativo() && strcmp(player_id_canal(), it.imdb))
-        player_fechar_mini();
-      float x, y, w, h;
-      guia_preview_rect(&x, &y, &w, &h);
-      player_mini_no_guia(x, y, w, h);
-      player_manter_mini();
-      tocarCanal(&it);
-    } }
-  if (guia_pediu_parar_preview() && player_mini_no_guia_ativo()) player_fechar_mini();
-  // OK no canal que ja toca no preview: tela cheia crescendo, SEM carregar.
-  if (guia_pediu_restaurar() && player_mini_no_guia_ativo()) {
-    player_restaurar();
-    printf("[guia] preview -> tela cheia no mesmo fluxo\n");
-    fflush(stdout);
-  }
-  // Second OK on the playing channel, Guide/Menu or BLUE: full guide with preview.
-  if (guia_pediu_guia_cheio() && player_aberto() && player_id_canal()[0]) guiaComCanalNoAr();
-  // O botao "Guia" do OSD do canal: o mesmo guia completo, com o canal no
-  // preview e tocando.
-  if (player_pediu_guia_cheio() && player_aberto() && player_id_canal()[0]) guiaComCanalNoAr();
-  // Sessao do preview sem guia na tela (saiu por um caminho que nao passou
-  // pelo sair() do guia): nao fica tocando escondida.
-  if (player_mini_no_guia_ativo() && !player_janela_animando(NULL, NULL, NULL, NULL) &&
-      (tela != TELA_GUIA || !guia_aberta()))
-    player_fechar_mini();
+  // Reopens only the current source pipeline, without asking addons for a new link.
+  if (player_pediu_recarregar() && player_aberto() && aguardandoFonte != 2)
+    recarregarFonteVOD();
 
-  // CH+/- COM CANAL NO AR: zap na ordem do guia (`dir` e o deslocamento que o
-  // debounce do player somou, nao so +1/-1). A lista pode ainda nao ter
-  // sido carregada (guia nunca aberto nesta sessao): a primeira tecla dispara
-  // a carga e nao troca nada, a seguinte ja zapeia.
-  { int dir = player_pediu_zap();
-    if (dir && player_aberto() && aguardandoFonte != 2) {
-      const char *id = player_id_canal();
-      CatItem it;
-      if (id[0] && guia_zap(id, dir, &it)) tocarCanal(&it);
-      else guia_carregar();
-    } }
-
-  // ULTIMO CANAL: "0" ou o botao do OSD na Live TV.
-  if (player_pediu_ultimo() && player_aberto() && aguardandoFonte != 2) {
-    CatItem it;
-    if (ultCanalId[0] && guia_item_do_canal(ultCanalId, ultCanalNome, ultCanalBase, &it)) {
-      printf("[livetv] ultimo canal\n"); fflush(stdout);
-      tocarCanal(&it);
-    }
-  }
-  // NUMERO DIGITADO (M7): o canal que a regra da decisao 7 acha.
-  { int n = player_pediu_numero();
-    if (n > 0 && player_aberto() && aguardandoFonte != 2) {
-      CatItem it;
-      if (guia_numero_canal(n, &it, NULL, 0, 1)) {
-        printf("[livetv] numero %d\n", n); fflush(stdout);
-        tocarCanal(&it);
-      } else guia_carregar();
-    } }
-  // RECARREGAR (botao do OSD do canal): mesma acao do zap com deslocamento 0 —
-  // o proprio canal, fonte buscada de novo.
-  // Canal conserva o zap zero. Filme/serie reabre so o pipeline da fonte
-  // corrente, sem consultar addons ou pedir outro link ao provedor.
-  if (player_pediu_recarregar() && player_aberto() && aguardandoFonte != 2) {
-    const char *id = player_id_canal();
-    CatItem it;
-    if (id[0]) { if (guia_zap(id, 0, &it)) tocarCanal(&it); }
-    else recarregarFonteVOD();
-  }
-
-  // Live OK without controls, DOWN or BLUE: the mini guide focuses the channel
-  // esta tocando. player_id_canal e o id congelado na abertura — o indice no
-  // catalogo pode ja ter sido remapeado por uma republicacao da descoberta.
-  if (player_pediu_guia() && player_aberto()) {
-    const char *id = player_id_canal();
-    guia_overlay_abrir();
-    if (id[0]) guia_focar_id(id);
-  }
   if (aguardandoFonte != 2 && stream_folha_recarregar()) {
     if (player_aberto()) buscarParaPlayerModo(1);
     else {
@@ -5978,31 +4970,10 @@ void app_atualizar(float dt, Uint32 agora) {
   // (desc_continuar_otimista, logo depois de player_encerrar/suspender, com o
   // progresso ja no item): na frente, onde a refacao tambem o poe.
   //
-  // VOLTAR NUM CANAL ABERTO PELO GUIA: o video encolhe para o preview do guia,
-  // na hora (sem esperar o fade da interface do player) e sem recarregar. O
-  // PiP de canto ficou para os canais abertos fora do guia.
-  // player_minimizavel exclui a conta Xtream limitada, mas AQUI o fluxo ja
-  // esta no ar: encolher para o preview nao abre conexao nenhuma, e BACK tem
-  // de se comportar como o botao GUIA (mesmo pipeline, sem recarregar).
-  if (player_quer_sair() && player_eh_canal() && player_com_video() &&
-      tela == TELA_GUIA && guia_aberta())
-    guiaComCanalNoAr();
-  if (player_quer_sair() && !player_minimizavel() && ajustes_saida_player_home())
+  if (player_quer_sair() && ajustes_saida_player_home())
     player_preparar_retencao();
   if (player_quer_sair() && !player_aberto()) {
-    if (player_minimizavel()) {
-      // CANAL AO VIVO sai para PiP: o fluxo fica num canto da tela em vez de
-      // morrer. O caminho de baixo e o dos filmes/series — progresso a
-      // gravar e nada para continuar no canto.
-      //
-      // A PRIMEIRA vez pergunta: a miniatura ja abre atras do cartao, e a
-      // pessoa decide vendo a coisa funcionando — "continuar no canto" ou
-      // "fechar o video". A escolha fica gravada (pipintro.c).
-      int d = pipintro_decisao();
-      if (d < 0) { player_minimizar(); pipintro_abrir(); }
-      else if (d) player_minimizar();
-      else player_encerrar();
-    } else {
+    {
     int idx = player_indice();
     const CatItem *ci = idx >= 0 ? cat_item(idx) : NULL;
     // O fundo do voo, copiado ANTES da saida: desc_continuar_otimista troca o
@@ -6071,11 +5042,6 @@ void app_atualizar(float dt, Uint32 agora) {
     } }
 
   vertudo_atualizar(dt, agora);
-  // O guia publica o fio de carga e bombeia o EPG mesmo fechado — barato, e e
-  // o que deixa o zap por CH+/- responder na segunda tecla em vez de na
-  // vigesima. Com o player num canal, epg_passo alimenta o banner "agora".
-  guia_atualizar(dt, agora);
-  if (player_aberto()) epg_passo();
   ctx_atualizar(dt, agora);
   // Titulo escolhido na grade: abre o detalhe, como se tivesse vindo da home.
   { int idx = vertudo_pediu_abrir();
@@ -6102,7 +5068,6 @@ void app_atualizar(float dt, Uint32 agora) {
     case TELA_AGENDA:     agendaui_atualizar(dt, agora);   break;
     case TELA_AJUSTES:    ajustes_atualizar(dt, agora);    break;
     case TELA_DIAGNOSTICO: diagnostico_atualizar(dt, agora); break;
-    case TELA_LIVETV_DIAG: livetvdiag_atualizar(dt, agora); break;
     default:              home_painel_aberto(spainel_aberto());
                           home_atualizar(dt, agora);       break;
   }
@@ -6120,21 +5085,6 @@ void app_atualizar(float dt, Uint32 agora) {
   telemetria_atualizar(dt, agora);
   agendaviso_atualizar(dt, agora);
   avisos_atualizar(dt, agora);
-  // Lembretes de programa: so com alguem dentro do app (nao no login nem na
-  // escolha de perfil), uma conferencia por segundo no maximo.
-  if (sessao_logada() && tela != TELA_LOGIN && tela != TELA_ESCOLHA_PERFIL) {
-    char lid[80], lnome[120], lbase[600];
-    CatItem it;
-    glem_passo(dt, agora);
-    // "Assistir" no cartao: o canal em tela cheia, de onde a pessoa estiver.
-    if (aguardandoFonte != 2 && glem_pediu_assistir(lid, sizeof lid, lnome, sizeof lnome,
-                                                     lbase, sizeof lbase) &&
-        guia_item_do_canal(lid, lnome, lbase, &it)) {
-      if (player_mini_ativo()) player_fechar_mini();
-      tocarCanal(&it);
-    }
-  }
-  pipintro_atualizar(dt, agora);
   if(tela==TELA_ADDONS) addonsui_atualizar(dt, agora);
   if(tela==TELA_PLUGINS) pluginsui_atualizar(dt, agora);
 }
@@ -6165,7 +5115,6 @@ static void desenharAtrasDoPainel(void *ctx) {
   if (!detail_cobre_tela() && !vertudo_aberta()) {
     switch (tela) {
       case TELA_EXPLORAR:   explorar_desenhar(agora);   break;
-      case TELA_GUIA:       guia_desenhar(agora);       break;
       case TELA_BUSCA:      busca_desenhar(agora);      break;
       case TELA_BIBLIOTECA: biblioteca_desenhar(agora); break;
       case TELA_AGENDA:     agendaui_desenhar(agora);   break;
@@ -6173,7 +5122,6 @@ static void desenharAtrasDoPainel(void *ctx) {
       case TELA_PLUGINS:    pluginsui_desenhar(agora);  break;
       case TELA_AJUSTES:    ajustes_desenhar(agora);    break;
       case TELA_DIAGNOSTICO: diagnostico_desenhar(agora); break;
-      case TELA_LIVETV_DIAG: livetvdiag_desenhar(agora); break;
       default:              home_desenhar(agora);       break;
     }
   }
@@ -6214,7 +5162,7 @@ static void desenharAtrasDoPainel(void *ctx) {
   // significa "nao pinte a faixa", no de fora significava "nao exista".
   // Com a pagina do titulo aberta, so a barra aberta POR CIMA dela
   // (menu_sobre), ate recolher; a rail fixa nao aparece na pagina.
-  if (menu_visivel() && sidebar_permitida() && (!detail_aberto() || menu_sobre())) {
+  if (menu_visivel() && (!detail_aberto() || menu_sobre())) {
     // Layout Dinamica: a pilula da barra fica no canto das telas do menu, no
     // lugar do titulo delas (que nao e desenhado: menu_pilula_titulo). Na
     // home some com a pagina rolada. Telas fora do menu (Addons, Social,
@@ -6269,15 +5217,13 @@ static void desenharTelas(Uint32 agora) {
                      : "Se isto não sair daqui, confira seus addons na conta.",
                    160, 162, 170, 255);
     txt_desenhar(sb, (NV_TELA_W - sb.w) * 0.5f, 546.0f);
-    if (menu_visivel() && sidebar_permitida()) menu_desenhar(agora);
+    if (menu_visivel()) menu_desenhar(agora);
     return;
   }
 
   // O player cobre tudo; desenhar o que esta atras dele e trabalho jogado fora
   // — a mesma conta que ja valia para o cartao de detalhe esticado.
-  // ...exceto enquanto o video do preview do guia CRESCE para a tela cheia: ai
-  // o guia continua em volta do furo que anda (player_desenhar).
-  if (!player_aberto() || player_janela_animando(NULL, NULL, NULL, NULL)) {
+  if (!player_aberto()) {
     // O FUNDO PARADO DO PAINEL DE SALVOS: com o painel inteiro na tela, tudo
     // que fica atras dele e pintado UMA vez num FBO, ja com o veu, e os quadros
     // seguintes desenham so a copia e o painel. Ver spainel_fundo em
@@ -6288,8 +5234,7 @@ static void desenharTelas(Uint32 agora) {
     // copia e refeita quando o catalogo troca (fileiras novas por baixo) e cai
     // assim que o painel comeca a fechar.
     { int podeParar = tela == TELA_HOME && !detail_aberto() && !vertudo_aberta() &&
-                      (!ctx_aberto() || ctx_do_painel()) && !menu_aberto() &&
-                      !player_mini_ativo();
+                      (!ctx_aberto() || ctx_do_painel()) && !menu_aberto();
       spainel_fundo(podeParar, cat_revisao(), desenharAtrasDoPainel, &agora); }
     // Depois do menu: as duas camadas de "Salvos" escurecem a tela inteira e
     // tem de ficar por cima de tudo que a home desenhou, inclusive da rail.
@@ -6307,9 +5252,6 @@ static void desenharTelas(Uint32 agora) {
   if (player_aberto()) gfx_hdr_ui = player_ui_hdr();
   CAMADA_SE(player_aberto());
   player_desenhar(agora);
-  // O overlay do guia vai POR CIMA do player — o video continua atras do fundo
-  // a 94%, que e o que diz "a TV nao parou" enquanto se troca de canal.
-  if (guia_overlay_aberta()) { ponteiro_camada(); guia_desenhar(agora); }
   CAMADA_SE(episodios_aberto());
   episodios_desenhar();
   CAMADA_SE(stream_folha_aberta());
@@ -6345,7 +5287,7 @@ static int spotVeuPronto;   // o veu do Spotlight ja esta na copia congelada
 static int relogioCamadaAberta(void) {
   return sintro_aberto() || telemetria_aberto() ||
       agendaviso_aberto() || avisos_cartao_aberto() ||
-      glem_cartao_aberto() || pipintro_aberto() || diagnostico_intro_aberto();
+      diagnostico_intro_aberto();
 }
 // FPS scenes need the Home to own the D-pad, not merely be underneath a modal.
 int app_home_recebe_teclas(void) {
@@ -6354,12 +5296,10 @@ int app_home_recebe_teclas(void) {
       !central_aberta() && !ilha_modal_aberto() && !celb_aberto() && !spot_aberto() &&
       !registro_aberto() && !registro_envio_aberto() && !estatvivo_aberto() &&
       !avisos_aberto() && !teclado_aberto() && !texto_sistema_aberto() &&
-      !faixas_aberta() && !episodios_aberto() && !stream_folha_aberta() &&
-      !guia_overlay_aberta();
+      !faixas_aberta() && !episodios_aberto() && !stream_folha_aberta();
 }
 
 static int relogioCabe(void) {
-  if (tela == TELA_GUIA) return 0;   // dono (2026-10-26): o guia de TV nao tem relogio
   // AJUSTES NO GLASS UI (mockup de 03/10): o relogio fica no canto, em cima da
   // ilha de categorias — a tela nao tem mais titulo ali. Com folha, vinculo ou
   // teclado por cima ele some, como na home com um cartao na frente.
@@ -6411,7 +5351,7 @@ void app_desenhar(Uint32 agora) {
     static Uint32 desde;
     static const Uint32 REFAZ[] = { 400, 1500, 4000 };
     int parar = !registro_aberto() && spot_cheio() && gfx_snap_ok() &&
-                !player_mini_ativo() && !player_aberto() && !spainel_visivel();
+                !player_aberto() && !spainel_visivel();
     spotVeuPronto = 0;
     if (!parar) { pronto = 0; refeitas = 0; }
     else if (revPronta != cat_revisao()) pronto = 0;
@@ -6437,7 +5377,7 @@ void app_desenhar(Uint32 agora) {
       // no FBO do snapshot ao abrir e os quadros seguintes so copiam. Com o
       // video no ar (o furo do plano de video nao vai para a textura) ou sem
       // FBO, fica a cor de limpeza, como antes.
-      if (!regCongelado && gfx_snap_ok() && !player_aberto() && !player_mini_ativo()) {
+      if (!regCongelado && gfx_snap_ok() && !player_aberto()) {
         gfx_snap_comecar();
         gfx_sem_recorte();
         glClearColor(NV_COR_FUNDO_R, NV_COR_FUNDO_G, NV_COR_FUNDO_B, 1.0f);
@@ -6454,7 +5394,6 @@ void app_desenhar(Uint32 agora) {
   // O explicador fica ACIMA de qualquer tela (menos do painel de log, que e
   // ferramenta de diagnostico): ele e a primeira coisa que a pessoa ve depois
   // desta atualizacao, e nada pode aparecer por cima dele.
-  player_mini_desenhar(agora);
   CAMADA_SE(sintro_aberto());
   if (!registro_aberto()) sintro_desenhar(agora);
   CAMADA_SE(telemetria_aberto());
@@ -6512,7 +5451,6 @@ void app_desenhar(Uint32 agora) {
       } else if (concluida) ilha_atividade(i18n("Home carregada"), -1.0f);
     } else ilha_atividade_detalhes(NULL, NULL);
   } else ilha_atividade_detalhes(NULL, NULL);
-  if (guia_atualizando_lista()) ilha_atividade(i18n("Atualizando a lista de canais…"), -1.0f);
   if (!registro_aberto() && !player_aberto() && sessao_logada() &&
       tela != TELA_LOGIN && tela != TELA_ESCOLHA_PERFIL) {
     ilha_relogio_visivel(relogioCabe() && ajustes_relogio_ligado());
@@ -6525,13 +5463,6 @@ void app_desenhar(Uint32 agora) {
     ilha_coberta(spainel_da_ilha());
     ilha_desenhar(agora);
   }
-  // O cartao do lembrete fica acima do player e da tela: e um aviso com hora.
-  CAMADA_SE(glem_cartao_aberto());
-  if (!registro_aberto() && sessao_logada() && tela != TELA_LOGIN &&
-      tela != TELA_ESCOLHA_PERFIL)
-    glem_desenhar(agora);
-  CAMADA_SE(pipintro_aberto());
-  if (!registro_aberto()) pipintro_desenhar(agora);
   if (!registro_aberto()) {
     spot_desenhar(agora, spotVeuPronto);
   }
@@ -6562,10 +5493,6 @@ void app_desenhar(Uint32 agora) {
 }
 
 int app_quer_sair(void) { return sair; }
-int app_zap_ativo(void) {
-  if (tela == TELA_GUIA) return 1;
-  return (tela == TELA_PLAYER || player_mini_ativo()) && player_id_canal()[0];
-}
 int app_central_pode(void) {
   if (central_aberta()) return 1;   // o CH+ que fecha passa pelo mesmo caminho
   return tela != TELA_LOGIN && tela != TELA_ESCOLHA_PERFIL && login_concluido() &&
@@ -6601,7 +5528,6 @@ void app_encerrar(void) {
   video_encerrar();    // solta o nome LS2 antes do processo sumir (deploy mata sem aviso)
   ajustes_encerrar();
   diagnostico_encerrar();
-  livetvdiag_encerrar();
   biblioteca_encerrar();
   explorar_encerrar();
   busca_encerrar();

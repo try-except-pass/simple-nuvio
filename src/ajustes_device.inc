@@ -129,17 +129,20 @@ static void ajusteDeviceFile(int k, char *name, size_t cap) {
     "player.txt", "player-externo.txt", "fanart.txt", "seekr.txt", "posteres.txt",
     "p2p.txt", "curadoria.txt", "debrid.txt"
   };
+  // Positional (file%d keys): NULL keeps the slot of a removed feature.
   static const char *const profile[] = {
-    "fileirasui-p%d.txt", "ltv-fontes-p%d.txt", "ltv-urls-p%d.txt",
-    "stalker-p%d.txt", "xtream-p%d.txt", "jellyfin-p%d.txt", "emby-p%d.txt",
-    "plex-p%d.txt", "selos-p%d.txt",
+    "fileirasui-p%d.txt", NULL, NULL, NULL, NULL, "jellyfin-p%d.txt", "emby-p%d.txt",
+    "plex-p%d.txt", NULL, "selos-p%d.txt",
     "selos-p%d-0.json", "selos-p%d-1.json", "selos-p%d-2.json"
   };
   // Shared rules/filters are restored only from c_settings_v1, including when
   // an older client left whole-file copies in these device slots.
   if (k == 22 || k == 24 || k == 25) { name[0] = 0; return; }
   if (k < 8) snprintf(name, cap, "%s", fixed[k]);
-  else if (k < 21) snprintf(name, cap, profile[k - 8], perfis_ativo());
+  else if (k < 21) {
+    if (profile[k - 8]) snprintf(name, cap, profile[k - 8], perfis_ativo());
+    else name[0] = 0;
+  }
   else if (k == 21) ajustes_provedores_arquivo(name, (unsigned)cap, "debrid");
   else if (k == 23) {
     unsigned long long h = 1469598103934665603ULL;
@@ -318,8 +321,7 @@ static int ajustesDeviceAplicar(const char *json) {
   ppCarregar(); fanartCarregar(); seekrCarregar(); p2pCarregar(); pstCarregar();
   ajustes_provedores_abrir_sessao();
   fil_recarregar(); fonteregra_carregar(); fontefalha_config_ler();
-  ltv_pref_carregar(perfis_ativo()); ltv_urls_carregar(perfis_ativo());
-  stalker_carregar(); xtream_carregar(); jellyfin_carregar(); emby_carregar(); plex_carregar();
+  jellyfin_carregar(); emby_carregar(); plex_carregar();
   plugins_iniciar(); selospacote_recarregar();
   // These readers cache even an empty profile. Invalidate before loading the
   // files just restored for the active profile.

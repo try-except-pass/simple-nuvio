@@ -123,10 +123,7 @@ int  addons_tem_catalogo(int i);  // 1 quando o addon fornece catalogo
 // Dispara a busca das fontes de `imdb` ("tt1234567", ou "tt1234567:1:2" para
 // episodio). Volta na hora; o resultado chega por stream_definir_lista.
 //
-// CONSULTA O CACHE ANTES DA REDE (fontecache.h): canal que o guia engatilhou
-// responde sem fio nenhum, e canal cujo prefetch esta na rede agora e esperado
-// em vez de repetido. O caminho de rede e o de sempre.
-// Origem do proximo alvo (base do addon que publicou o canal). Com ela a busca
+// Origem do proximo alvo (base do addon que publicou o item). Com ela a busca
 // pergunta SO a esse addon; vazia, pergunta a todos. Ver alvoBase em addons.c.
 void addons_definir_origem(const char *base);
 
@@ -359,16 +356,9 @@ void addons_manifesto_lido(int i, const char *corpo);
 void addons_manifesto_lido_base(int i, const char *base, const char *destino,
                                 unsigned versao, const char *corpo);
 
-// OS CATALOGOS DE CANAL QUE O MANIFESTO DECLARA (type tv/channel/channels/
-// live/iptv), lidos pela mesma passagem de addons_manifesto_lido. Existe para
-// o Guia de TV NAO baixar o manifesto de novo: a descoberta ja leu todos no
-// arranque, em paralelo, e o guia refazia os mesmos GETs em serie — MEDIDO
-// como a maior parte da espera para o guia abrir. Devolve quantos copiou para
-// `saida`; -1 quando o manifesto deste addon ainda nao foi lido (ai o guia
-// baixa ele mesmo, como antes).
+// A live (tv/channel/live/iptv) catalog declared by a manifest.
 typedef struct { char tipo[16], id[96], nome[96]; } AddCatCanal;
 #define ADD_CANAL_MAX 4
-int addons_catalogos_canal(int i, AddCatCanal *saida, int max);
 
 // POR QUE A ULTIMA BUSCA NAO TROUXE FONTE, em frase curta ja traduzida
 // ("4 add-ons responderam: nenhum tem este título", "Comet não respondeu",

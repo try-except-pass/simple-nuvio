@@ -225,15 +225,13 @@ int main(void) {
   limpar(); state_detail_aberto=1; state_detail_relogio_navegavel=0;
   CHECK(!relogioFocoPedir(1),"modal privado do detalhe conserva teclado");
 
-  const Tela proibidas[]={TELA_LOGIN,TELA_ESCOLHA_PERFIL,TELA_GUIA,TELA_DIAGNOSTICO,TELA_PLAYER,TELA_LIVETV_DIAG};
+  const Tela proibidas[]={TELA_LOGIN,TELA_ESCOLHA_PERFIL,TELA_DIAGNOSTICO,TELA_PLAYER};
   for(unsigned i=0;i<sizeof proibidas/sizeof proibidas[0];i++) {
     limpar(); tela=proibidas[i];
     CHECK(!relogioFocoPedir(1),"tela sem relogio navegavel nunca captura");
   }
   limpar(); state_player_aberto=1;
   CHECK(!relogioFocoPedir(1),"player de tela cheia excluido");
-  limpar(); state_player_mini_ativo=1;
-  CHECK(!relogioFocoPedir(1),"PiP conserva controles");
   limpar(); // Retido nao e player_aberto/mini: o cartao deve continuar acessivel.
   CHECK(relogioFocoPedir(1),"sessao retida nao e bloqueio de navegacao");
 

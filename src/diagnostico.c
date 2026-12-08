@@ -1831,7 +1831,7 @@ static int vazaoWorker(void *arg) {
 // ciclo.
 static void iniciarVazaoModo(VazCicloModo modo) {
   int i;
-  if (player_aberto() || player_mini_ativo()) return;
+  if (player_aberto()) return;
   if (atomic_load(&vz.estado) == 1 || atomic_load(&d.estado) == 1 || d.fioSug) return;
   if (vz.fio) { SDL_WaitThread(vz.fio, NULL); vz.fio = NULL; }
   liberarCandidatas();

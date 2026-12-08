@@ -2537,7 +2537,7 @@ static char *escolherPelaCota(const char *corpo, const char *fim,
     js_texto_raiz_em(p, f, "type", tipo, sizeof tipo);
     js_texto_raiz_em(p, f, "id", id, sizeof id);
     js_texto_raiz_em(p, f, "name", nome, sizeof nome);
-    if (tipo[0] && id[0] && !exigeBusca(p, f)) {
+    if (tipo[0] && id[0] && !ehCanal(tipo) && !exigeBusca(p, f)) {
       if (n >= cap) {
         CotaPrio *novo;
         cap = cap ? cap * 2 : 64;
@@ -2655,7 +2655,8 @@ static int lerManifesto(int iAddon, const char *base, Decl *saida, int max,
     js_texto_raiz_em(p, f, "name", nome, sizeof nome);
     // Sem tipo ou sem id nao da para montar a URL do catalogo; e um catalogo
     // que nao responde e pior que uma fileira a menos.
-    if (tipo[0] && id[0]) {
+    // Live TV was removed: channel catalogs get no row and no search target.
+    if (tipo[0] && id[0] && !ehCanal(tipo)) {
       Decl local, *d;
       int exige = exigeBusca(p, f), guardar = 0;
       registrarNomeCatalogo(base, tipo, id, nome);
@@ -2688,18 +2689,11 @@ static int lerManifesto(int iAddon, const char *base, Decl *saida, int max,
           const char *sc = strstr(ex, "\"search\"");
           if (sc && sc < f) d->buscavel = 1;
         }
-        // CANAL TAMBEM E BUSCAVEL. O que continua de fora e `event` e
-        // `collections`, que nao tem tela. Canal tem: o card abre a pagina de
-        // titulo e o pedido de stream ja sai com o tipo certo
-        // (addons_buscar_streams preserva `tipo`), entao procurar "ESPN" e uma
-        // pergunta que este app sabe responder.
-        //
         // "anime" TAMBEM (#176): o AIOMetadata e os addons localizados
         // declaram a busca de anime no tipo proprio, e sem isto o nome local de
         // um anime nunca era consultado. O item volta com tipo "anime" e abre
         // pelo mesmo caminho de tipo incerto que as fileiras de anime da home.
-        if (strcmp(tipo, "movie") && strcmp(tipo, "series") && strcmp(tipo, "anime") &&
-            !ehCanal(tipo))
+        if (strcmp(tipo, "movie") && strcmp(tipo, "series") && strcmp(tipo, "anime"))
           d->buscavel = 0;
         // Registra AQUI, e nao depois varrendo o vetor de Decl.
         //

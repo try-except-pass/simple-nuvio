@@ -2,11 +2,9 @@
 #include "plugins.h"
 #include "idbase.h"
 #include "armids.h"
-#include "idcanal.h"
 #include "idioma.h"
 #include "linguas.h"
 #include "streams.h"
-#include "livetv_regras.h"
 #include "debrid.h"
 #include "perfisessao.h"
 #include "rede.h"
@@ -50,6 +48,7 @@
 #define ADD_MAX ADDONS_MAX
 #define ADD_PREF_MAX 8
 #define ADD_PREF_TAM 24
+#define ADD_ID_MAX 1024   // longest item id sent in a /stream/ URL
 
 // `fonte` marca quem realmente entrega stream. Descoberto pelo manifesto: o
 // Xperience declara resources catalog/meta/subtitles e NENHUM stream, entao
@@ -78,9 +77,8 @@ static struct {
   int soVivo;
   char id[96];   // "id" do manifesto; as colecoes da conta apontam para ele
   int identidadeFalhou;   // tentativa terminou sem id; nao e ausencia confirmada
-  // Catalogos de canal do manifesto (ver addons_catalogos_canal). `canalLido`
-  // separa "nao declara nenhum" de "manifesto ainda nao lido".
-  AddCatCanal canal[ADD_CANAL_MAX]; int nCanal, canalLido;
+  // Channel catalog types from the manifest, only to detect live-only addons.
+  AddCatCanal canal[ADD_CANAL_MAX]; int nCanal;
   char tipoCatalogo[16];  // Exact first non-VOD catalog type for stream fallback.
   // #182: consultas SEGUIDAS em que o addon ficou sem resposta nas duas
   // tentativas. Com 2 ou mais ele e dado como fora do ar e nao ganha a segunda
@@ -226,7 +224,6 @@ static int pendRenovar;
 // O alvo corrente esta sendo buscado pelo PREFETCH do guia (fontecache.c), e
 // nao por `fio`: addons_buscar o encontrou a caminho e resolveu esperar em vez
 // de repetir. addons_estado e quem colhe. Ver addons_buscar.
-static int adotado;
 static void dispararBusca(void);
 static void progDrenar(void);
 
@@ -617,7 +614,7 @@ static int definirListaSemTrava(const AddonRemoto *nova, int n) {
     addon[aceitos].catalogo = 1;
     addon[aceitos].legenda = 1;
     addon[aceitos].sondado = 0;
-    addon[aceitos].canalLido = 0; addon[aceitos].nCanal = 0; addon[aceitos].mudoSeg = 0;
+    addon[aceitos].nCanal = 0; addon[aceitos].mudoSeg = 0;
     addon[aceitos].ativo = nova[i].ativo ? 1 : 0;
     aceitos++;
   }
@@ -838,25 +835,6 @@ AddEstado addons_estado(void) {
     }
     e = atomic_load(&estado);
   }
-  // O alvo esta a caminho pelo prefetch: colhe quando chegar. Se o prefetch
-  // cedeu ou nao trouxe nada, a busca real sai daqui — o pedido nunca fica
-  // pendurado em "buscando" por causa de um atalho que nao deu certo.
-  if (adotado && !fioVivo) {
-    Stream *l; int n;
-    int r = fontecache_pegar(alvoId, alvoTipo, &l, &n);
-    if (r == FC_ACERTO) {
-      adotado = 0;
-      printf("[addons] %s: %d fontes do prefetch\n", alvoId, n);
-      stream_definir_lista(l, n);
-      free(l);
-      estado = n ? ADD_PRONTO : ADD_VAZIO;
-      return atomic_load(&estado);
-    }
-    if (r == FC_NADA) { adotado = 0; dispararBusca(); }
-    return ADD_BUSCANDO;
-  }
-  // Busca principal ociosa: e a vez do prefetch pendente, se houver.
-  if (e != ADD_BUSCANDO && !fioVivo) fontecache_avancar();
   if (fioVivo && !atomic_load_explicit(&fioTerminou, memory_order_acquire) && escopoAindaAtual(&fioEscopo))
     return ADD_BUSCANDO;
   return e;
@@ -1080,7 +1058,7 @@ int addons_parcial_abas(AddonAba *out, int max) {
 }
 
 int addons_ocupado(void) {
-  return fioVivo || adotado || atomic_load(&estado) == ADD_BUSCANDO;
+  return fioVivo || atomic_load(&estado) == ADD_BUSCANDO;
 }
 
 // --- leitura tolerante de JSON ----------------------------------------------
@@ -1745,12 +1723,6 @@ int addons_base_desligada(const char *base) {
   return 0;
 }
 int addons_sondado(int i) { return (i >= 0 && i < nAddon) ? addon[i].sondado : 0; }
-int addons_catalogos_canal(int i, AddCatCanal *saida, int max) {
-  int k;
-  if (i < 0 || i >= nAddon || !addon[i].canalLido) return -1;
-  for (k = 0; k < addon[i].nCanal && k < max; k++) saida[k] = addon[i].canal[k];
-  return k;
-}
 const char *addons_nome(int i) {
   return (i >= 0 && i < nAddon) ? addon[i].nome : "";
 }
@@ -1829,7 +1801,7 @@ static int adicionarSemTrava(const char *nome, const char *urlManifest) {
   addon[nAddon].legenda = 1;
   addon[nAddon].ativo = 1;
   addon[nAddon].sondado = 0;
-  addon[nAddon].canalLido = 0; addon[nAddon].nCanal = 0; addon[nAddon].mudoSeg = 0;
+  addon[nAddon].nCanal = 0; addon[nAddon].mudoSeg = 0;
   addon[nAddon].tipoCatalogo[0] = 0;
   nAddon++;
   listaMudou();
@@ -2102,7 +2074,7 @@ static void capacidadesDoManifesto(int i, const char *corpo) {
       snprintf(addon[i].nome, sizeof addon[i].nome, "%s", nome); }
   ws_decl_ler(corpo, &addon[i].ws);   // antes dos retornos cedo, como o id
   // CATALOGOS DE CANAL, antes do retorno cedo de "resources": um manifesto
-  // sem resources legivel ainda declara catalogs[], e o guia precisa deles.
+  // Read catalogs[] even without a readable resources key (soVivo, tipoCatalogo).
   { const char *p = js_array(corpo, NULL, "catalogs");
     addon[i].nCanal = 0;
     addon[i].tipoCatalogo[0] = 0;
@@ -2121,8 +2093,7 @@ static void capacidadesDoManifesto(int i, const char *corpo) {
                       !strcasecmp(c.tipo, "iptv")))
         addon[i].canal[addon[i].nCanal++] = c;
       p = js_prox(f);
-    }
-    addon[i].canalLido = 1; }
+    } }
   // Sem "resources" na raiz, ou com um valor que nao e array nem objeto: as
   // capacidades ficam a suposicao inicial, `sondado` marca que o manifesto ja
   // respondeu e `capPresumida` separa "suposto" de "declarado" — um /stream/
@@ -2605,8 +2576,6 @@ static int aceitaStream(const AddonPedido *p, const char *tipo, const char *id) 
     if (!strstr(p->streamTipos, marca)) return 0;
   }
   if (!id || !p->nStreamPref) return 1;
-  char longo[IDCANAL_LONGO_MAX + 1];
-  id = idcanal_longo(id, longo, sizeof longo);
   for (int k = 0; k < p->nStreamPref; k++)
     if (!strncmp(id, p->streamPref[k], strlen(p->streamPref[k]))) return 1;
   return 0;
@@ -2718,7 +2687,7 @@ typedef struct {
 } IdsExtras;
 static void *fioIdsExtras(void *u) {
   IdsExtras *x = u;
-  char url[NV_ADDON_PEDIDO_MAX], idX[3 * IDCANAL_LONGO_MAX + 1];
+  char url[NV_ADDON_PEDIDO_MAX], idX[3 * ADD_ID_MAX + 1];
   if (x->ac == 1) { x->nExtra = streamIdsExtras(x->c, x->a, 1, x->extra); x->xi = 0; }
   for (; x->xi < x->nExtra && !consultaCancelada(x->c); x->xi++) {
     char *cx;
@@ -2778,7 +2747,7 @@ static void *fioFontes(void *u) {
   for (;;) {
     int meu, i, n, prazoS;
     const AddonPedido *origem;
-    char url[NV_ADDON_PEDIDO_MAX], idUrl[3 * IDCANAL_LONGO_MAX + 1], *corpo;
+    char url[NV_ADDON_PEDIDO_MAX], idUrl[3 * ADD_ID_MAX + 1], *corpo;
     const char *t1;
     const char *tipos[7];
     int nTipos;
@@ -2811,11 +2780,10 @@ static void *fioFontes(void *u) {
     pthread_t exFio;
     int exVivo = 0, exUsar = ac == 1 || (ac == 0 && nExtra > 1), publicados = 0;
     // Id codificado como o Nuvio web (nv_addon_id): "tt123:1:2" sai igual.
-    { char longo[IDCANAL_LONGO_MAX + 1];   // apelido de canal longo (idcanal.h)
-      if (!nv_addon_id(idUrl, sizeof idUrl, idcanal_longo(primario, longo, sizeof longo)) || !idUrl[0]) {
-        printf("[addons] %s: stream build error (invalid or oversized ID; request not sent)\n", origem->nome);
-        continue;
-      } }
+    if (!nv_addon_id(idUrl, sizeof idUrl, primario) || !idUrl[0]) {
+      printf("[addons] %s: stream build error (invalid or oversized ID; request not sent)\n", origem->nome);
+      continue;
+    }
     // #588: preserve the clicked type, then the exact catalog type, before
     // legacy channel names. Movie/series requests keep their single type.
     t1 = c->tipo;
@@ -3560,9 +3528,8 @@ static void *fioConsultaCapturada(void *u) {
     if (!nv_perfil_sessao_atual(c->snapshot->sessao) || (c->cancelado && c->cancelado(c->ctx))) break;
     const AddonCapturado *a = &c->snapshot->addons[i];
     if (!a->ativo || !a->fonte) { c->baldes[i].respondeu = 1; continue; }
-    char url[NV_ADDON_PEDIDO_MAX], idUrl[3 * IDCANAL_LONGO_MAX + 1];
-    char longo[IDCANAL_LONGO_MAX + 1];
-    if (!nv_addon_id(idUrl, sizeof idUrl, idcanal_longo(c->id, longo, sizeof longo)) ||
+    char url[NV_ADDON_PEDIDO_MAX], idUrl[3 * ADD_ID_MAX + 1];
+    if (!nv_addon_id(idUrl, sizeof idUrl, c->id) ||
         !nv_addon_url(url, sizeof url, a->base, "/stream/%s/%s.json", c->tipo, idUrl)) continue;
     char *corpo = rede_baixar(url, 12);
     if (!corpo) {
@@ -3725,18 +3692,12 @@ static void resumoDaLista(Resumo *rs) {
 // esta vazia, a causa e o descarte de torrent sem debrid, e quem diz isso e
 // streams.c).
 //
-// CANAL TEM FRASE PROPRIA (issue #112). "nao tem este titulo" le como se o
-// canal nao existisse no addon; o que o FrostView diz com {"streams":[]} e que
-// AGORA nao ha link para ele — os mesmos canais voltam a ter fonte depois.
 int addons_busca_incompleta(void) {
   return resumo.semResposta || resumo.extraIncompleta;
 }
 
 int addons_motivo_vazio(char *dst, unsigned n) {
   const Resumo *r = &resumo;
-  int canal = !strcmp(alvoTipo, "tv") || !strcmp(alvoTipo, "channel") ||
-              !strcmp(alvoTipo, "channels") || !strcmp(alvoTipo, "live") ||
-              !strcmp(alvoTipo, "iptv");
   if (!dst || !n || !r->valido) return 0;
   PlugResumo plugins;
   plugins_resumo(alvoId, alvoTipo, &plugins);
@@ -3752,10 +3713,6 @@ int addons_motivo_vazio(char *dst, unsigned n) {
     snprintf(dst, n, "%s", i18n("Os add-ons de fontes estão desligados"));
   else if (!r->consultados || r->comFontes)
     return 0;
-  else if (!r->semResposta && canal)
-    r->responderam == 1
-      ? snprintf(dst, n, i18n("%s não tem fonte para este canal agora"), r->vazio)
-      : snprintf(dst, n, i18n("%d add-ons responderam: nenhum tem fonte para este canal agora"), r->responderam);
   else if (!r->semResposta)
     r->responderam == 1
       ? snprintf(dst, n, i18n("%s respondeu: não tem este título"), r->vazio)
@@ -3795,7 +3752,6 @@ static void *buscar(void *u) {
       resultadoQuando = SDL_GetTicks();
       resultadoCacheavel = n > 0 && rs.semResposta == 0 && !rs.extraIncompleta;
       resumo = rs;
-      fontecache_guardar_sessao(pedido->id, pedido->tipo, achados, n, pedido->escopo.sessao);
       resultado = achados; nResultado = n; achados = NULL;
       atomic_store(&estado, n ? ADD_PRONTO : ADD_VAZIO);
     } else atomic_store(&estado, ADD_PARADO);
@@ -3808,8 +3764,7 @@ static void *buscar(void *u) {
 
 // A busca real do alvo corrente vai a rede. Chamado com fioVivo == 0.
 static void dispararBusca(void) {
-  // Pedido real tem prioridade: o prefetch em curso (de OUTRO canal — o deste
-  // teria sido adotado em addons_buscar) larga os addons que faltam.
+  // Pedido real tem prioridade: o prefetch em curso larga os addons que faltam.
   fontecache_ceder();
   estado = ADD_BUSCANDO;
   fioVivo = 1; atomic_store(&fioTerminou, 0);
@@ -3844,7 +3799,6 @@ static void buscarPedido(const char *imdb, const char *tipo, int forcar) {
   char id[sizeof alvoId];
   if (!imdb || !*imdb) return;
   stream_filtro_tipo(tipo);
-  stream_folha_canal(nv_tipo_canal(tipo));
   if (jfid_e(imdb)) {
     // PERSONAL SERVER ITEM. No addon, no source cache, no "where to watch":
     // the target is already the exact movie/episode item on that server.
@@ -3857,7 +3811,6 @@ static void buscarPedido(const char *imdb, const char *tipo, int forcar) {
       return;
     }
     resumo.valido = 0;
-    adotado = 0;
     snprintf(alvoId, sizeof alvoId, "%s", imdb);
     snprintf(alvoTipo, sizeof alvoTipo, "%s", tipo && *tipo ? tipo : "movie");
     alvoBase[0] = 0;
@@ -3906,7 +3859,6 @@ static void buscarPedido(const char *imdb, const char *tipo, int forcar) {
   }
   // Um pedido novo desfaz a espera pelo prefetch do anterior; o prefetch em si
   // segue ou cede conforme o que vem abaixo.
-  adotado = 0;
   snprintf(alvoId, sizeof alvoId, "%s", id);
   snprintf(alvoTipo, sizeof alvoTipo, "%s", tipo && *tipo ? tipo : "movie");
   // Pedir de novo a lista que ainda esta ativa e renovar/recarregar, inclusive
@@ -3933,27 +3885,6 @@ static void buscarPedido(const char *imdb, const char *tipo, int forcar) {
       return;
     }
   }
-  // O CACHE ANTES DA REDE. Canal que o guia engatilhou (ou que acabou de sair
-  // do ar) responde daqui, sem fio nenhum; canal cujo prefetch esta na rede
-  // AGORA e adotado — esperar o que ja esta a caminho e mais curto que repetir
-  // as mesmas requisicoes, e addons_estado publica quando chegar.
-  { Stream *l; int n;
-    int r = fontecache_pegar(alvoId, alvoTipo, &l, &n);
-    if (forcar && r == FC_ACERTO) { free(l); r = FC_NADA; }
-    if (forcar && r == FC_EM_CURSO) r = FC_NADA;
-    if (r == FC_ACERTO) {
-      printf("[addons] %s: %d fontes do cache\n", alvoId, n);
-      stream_definir_lista(l, n);
-      free(l);
-      estado = n ? ADD_PRONTO : ADD_VAZIO;
-      return;
-    }
-    if (r == FC_EM_CURSO) {
-      printf("[addons] %s: prefetch em curso, esperando por ele\n", alvoId);
-      adotado = 1;
-      estado = ADD_BUSCANDO;
-      return;
-    } }
   dispararBusca();
 }
 
@@ -3963,7 +3894,6 @@ void addons_buscar_renovar(const char *imdb, const char *tipo) { buscarPedido(im
 void addons_encerrar(void) {
   int juntarLeg;
   fontecache_encerrar();
-  adotado = 0;
   if (fioVivo) pthread_join(fio, NULL);
   fioVivo = 0;
   progLigado = 0; progPublicou = 0;
@@ -4080,7 +4010,7 @@ void addons_abrir_sessao(void) {
   fontecache_abrir_sessao();
   fontesmortas_definir_escopo(sessao_usuario(), perfis_ativo());
   pendId[0] = pendTipo[0] = pendBase[0] = alvoId[0] = alvoTipo[0] = alvoBase[0] = 0;
-  pendRenovar = adotado = jfAlvo = 0;
+  pendRenovar = jfAlvo = 0;
   progLigado = progPublicou = progExtraPublicou = 0;
   progLimpar();
   memset(&resumo, 0, sizeof resumo);

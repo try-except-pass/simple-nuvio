@@ -602,9 +602,7 @@ static void canalIgnoraFiltros(const char *dir) {
   snprintf(live.url, sizeof live.url, "%s", "https://live.invalid/channel.m3u8");
   stream_definir_lista(&live, 1);
   unsigned generation = stream_lista_geracao(); char url[4096], service[32]; int pct;
-  stream_folha_canal(0);
   assert(stream_resolver_escolhida(0, generation, url, sizeof url, service, sizeof service, &pct) == 0);
-  stream_folha_canal(1);
   stream_filtro_tipo("custom-live-resource");
   stream_definir_lista(&live, 1); generation = stream_lista_geracao();
   assert(stream_resolver_escolhida(0, generation, url, sizeof url, service, sizeof service, &pct) == 1);
@@ -612,7 +610,6 @@ static void canalIgnoraFiltros(const char *dir) {
   FonteFiltroDados retained;
   stream_filtro_dados(stream_item(0), &retained);
   assert(retained.naoVod);
-  stream_folha_canal(0);
   stream_filtro_tipo("movie");
   assert(fontefiltro_permite(&blocked, &retained));
   stream_definir_lista(&live, 1); generation = stream_lista_geracao();

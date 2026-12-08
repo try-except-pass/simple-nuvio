@@ -138,7 +138,7 @@ static const char *perfTvScreen(void) {
 // Guard for the FPS scenes (fpscena.h): screen the measurement must be on.
 static int fpsEstado(const char *c) {
   return !strcmp(c, "title-page") ? detail_aberto()
-       : !strcmp(c, "player-osd") ? player_aberto() && player_com_video() && !player_eh_canal()
+       : !strcmp(c, "player-osd") ? player_aberto() && player_com_video()
        : app_home_recebe_teclas();
 }
 
@@ -260,12 +260,6 @@ static SDL_Keycode codigoDaTecla(const char *nome) {
   if (!strcmp(nome, "azul"))  return SDLK_s;
   // "zero" cicla o modo de aspecto no player (tecla 0 do controle).
   if (!strcmp(nome, "zero"))  return SDLK_0;
-  // "guia" abre o Guia de TV de qualquer lugar (F10, roteado em app.c). Ver la
-  // por que uma porta direta vale mais que navegar ate ele por setas.
-  if (!strcmp(nome, "guia"))  return SDLK_F10;
-  // "verde" abre o diagnostico da Live TV no guia: o `d` e o equivalente de
-  // teclado do VERDE (G_SCANCODE_GREEN em guia.c).
-  if (!strcmp(nome, "verde")) return SDLK_d;
   // "spotlight" abre a caixa de busca por cima da tela (a AMARELA), "voz" e o
   // botao de microfone (F6: abre e, onde ha ditado, ja comeca). spotlight.h.
   if (!strcmp(nome, "spotlight")) return SDLK_F5;
@@ -1490,7 +1484,7 @@ int main(int argc, char **argv) {
 #endif
       // CH+ segurado x tocado (central.h). Com canal na tela (zap) ele segue
       // direto, sem atraso.
-      if (teclaCh(&e) && central_tecla(&e, !app_zap_ativo() && app_central_pode())) continue;
+      if (teclaCh(&e) && central_tecla(&e, app_central_pode())) continue;
       remapCanal(&e);
       // TECLA DESCONHECIDA, UMA LINHA CADA, UMA VEZ SO.
       //
@@ -1560,7 +1554,7 @@ int main(int argc, char **argv) {
         fpsProcurar = agora;
         if (so) {
           int osd = strstr(so, "player-osd") != NULL;
-          if (osd ? player_aberto() && player_com_video() && video_pronto() && !player_eh_canal() : app_home_recebe_teclas()) {
+          if (osd ? player_aberto() && player_com_video() && video_pronto() : app_home_recebe_teclas()) {
             fpsBase = dados_ler("fps-cena-base");
             fpscena_estado(fpsEstado);
             fpscena_iniciar(osd ? "player-osd" : so, fpsBase);
@@ -1688,7 +1682,7 @@ int main(int argc, char **argv) {
     // escureceria. Trailer em TELA CHEIA pausado e parado (trailer_pausado so
     // existe em tela cheia, que e onde da para pausar).
     esmaecer_quadro(agora, dt,
-                    ((player_aberto() || player_mini_ativo()) && player_com_video() &&
+                    (player_aberto() && player_com_video() &&
                      !player_pausado() && !player_carregando()) ||
                     (detail_aberto() && !player_aberto() && trailer_tocando() &&
                      !trailer_pausado()));
@@ -1916,7 +1910,7 @@ int main(int argc, char **argv) {
           } else if (!gpun_alvo_1080_ativo() && ra.estado != RES_AUTO_1080) {
             double fpsJan = quadros * 1000.0 / (double)(agora - ultRelato);
             int valida = SDL_GetTicks() > 8000u && !abertura_ativa() &&
-                         !player_aberto() && !player_mini_ativo();
+                         !player_aberto();
             double p90 = gN > 0 ? gP90 : 0.0;
             int r = res_auto_amostra(&ra, fpsJan, p90, valida);
             if (r == RES_AUTO_APROVOU) {
@@ -1938,7 +1932,7 @@ int main(int argc, char **argv) {
           static ResVigia vigia4k;
           double fpsJan = quadros * 1000.0 / (double)(agora - ultRelato);
           int valida = SDL_GetTicks() > 10000u && !abertura_ativa() &&
-                       !player_aberto() && !player_mini_ativo();
+                       !player_aberto();
           if (res_vigia_amostra(&vigia4k, fpsJan, gN > 0 ? gMed : 0.0, valida)) {
             printf("[4k] recuo: gpu=%.1fms fps=%.1f em %d relatorios seguidos -> 1080p nesta "
                    "sessao e nas proximas\n", gN > 0 ? gMed : 0.0, fpsJan, RES_4K_SEGUIDAS);

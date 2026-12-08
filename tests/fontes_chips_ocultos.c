@@ -14,7 +14,7 @@ int main(void) {
   char nomes[128];
   fonte(&v[0], "PlavioHD", 1); fonte(&v[1], "Torrentio", 0);
   fonte(&v[2], "Comet", 0);    fonte(&v[3], "Comet", 0);
-  lista = v; n = 4; canalFolha = 1;
+  lista = v; n = 4;
   atualizarProvedores();
   filtro = 0;
   assert(!chipsOcultos(NULL, 0) && !fraseDicaChips() && "no chip on: nothing to warn");

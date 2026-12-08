@@ -4,14 +4,14 @@
 //
 // 2.0.3 (estudo ajustes-ux, aprovado pelo dono em 07/10): as categorias seguem
 // com os NOMES que a comunidade conhece, mas na ordem da tarefa — Assistir
-// (Reproducao, Idiomas e legendas, Fontes e addons, TV ao vivo), Telas (Tela
+// (Reproducao, Idiomas e legendas, Fontes e addons), Telas (Tela
 // inicial, Aparencia, Pagina do titulo, Cartazes e trailers) e Conta e sistema
 // (Conta e servicos, Esta TV, Sobre e ajuda). O que e tecnico fica DEPOIS do
 // MAIS() da categoria: uma linha "Mais opcoes · N" fechada no fim da lista, que
 // o OK abre no lugar (sem terceira tela). A pilula "Avancadas" do indice abre
 // todas de uma vez. uxAvancada() le esta tabela; nao ha outra lista.
 //
-// 2.1 (Nuvio_GO, dono): 12 categorias — Destaque, Fileiras da Home, Galeria, TV ao vivo,
+// 2.1 (Nuvio_GO, dono): 11 categorias — Destaque, Fileiras da Home, Galeria,
 // Addons e fontes, Cartazes e conteudo, Pagina do titulo, Aparencia, Barra lateral,
 // Idiomas e legendas, Reproducao, Conta e sobre. O que o dono fixou fica FORA da tela:
 // FIXAS[] em ajustes.c (valor interno) e SO_FORA[] (botoes que perderam o sentido).
@@ -45,28 +45,6 @@ static const Item TELA[] = {
     ROT("Galeria"),
       OPC(AJ_MENU_GALERIA), OPC(AJ_GAL_ITENS_FILEIRA), OPC(AJ_GAL_ESPACO_FILEIRAS), OPC(AJ_GAL_ESPACO_TITULOS),
       OPC(AJ_GAL_FIL_TITULOS),
-
-  SEC("TV ao vivo", "Provedor e solução de problemas ao assistir canais", "aj_tv-minimal-play"),
-    ROT("Contas de TV ao vivo"),
-      OPC(AJ_IPTV_ORDEM), OPC(AJ_IPTV_CONTA), OPC(AJ_IPTV_NOME), OPC(AJ_IPTV_ATIVA),
-      OPC(AJ_IPTV_LISTA_STALKER), OPC(AJ_IPTV_ADD_STALKER),
-      OPC(AJ_IPTV_LISTA_XTREAM), OPC(AJ_IPTV_ADD_XTREAM),
-      OPC(AJ_IPTV_LISTA_M3U), OPC(AJ_IPTV_ADD_M3U),
-      OPC(AJ_IPTV_REMOVER), OPC(AJ_IPTV_ACOES), OPC(AJ_IPTV_EXCLUIR),
-      OPC(AJ_XTREAM_SERVIDOR), OPC(AJ_XTREAM_USUARIO), OPC(AJ_XTREAM_SENHA),
-      OPC(AJ_XTREAM_CONTA), OPC(AJ_XTREAM_CONEXOES), OPC(AJ_XTREAM_LIMPAR), OPC(AJ_STALKER_PORTAL),
-      OPC(AJ_STALKER_MAC), OPC(AJ_STALKER_LIMPAR),
-      OPC(AJ_M3U_URL), OPC(AJ_M3U_EPG), OPC(AJ_M3U_LIMPAR),
-      OPC(AJ_IPTV_SALVAR), OPC(AJ_IPTV_CANCELAR),
-    ROT("Guia de TV"),
-      OPC(AJ_GUIA_ORDEM), OPC(AJ_GUIA_FONTE), OPC(AJ_GUIA_RECARREGAR), OPC(AJ_EPG_PAIS), OPC(AJ_EPG_MEMORIA), OPC(AJ_GUIA_CATEGORIAS),
-      OPC(AJ_URL_LISTA), OPC(AJ_URL_M3U_ADD), OPC(AJ_URL_XMLTV_ADD), OPC(AJ_URL_REM),
-      OPC(AJ_LIVETV_SUGERIR),
-    ROT("Se o canal não abre"),
-      OPC(AJ_LIVETV_DIAG), OPC(AJ_LIVETV_RES), OPC(AJ_LIVETV_ESPERA),
-    MAIS(),
-    ROT("Se o canal não abre"),
-      OPC(AJ_LIVETV_FORMATO), OPC(AJ_LIVETV_MODO), OPC(AJ_LIVETV_PROXY),
 
   SEC("Addons e fontes", "Addons, debrid e como o Nuvio escolhe a fonte", "aj_puzzle"),
     ROT("Addons"),
@@ -120,7 +98,7 @@ static const Item TELA[] = {
   SEC("Barra lateral", "Posição, tamanho e itens do menu", "aj_layout-dashboard"),
     ROT("Barra lateral"),
       OPC(AJ_MENU_TOPO), OPC(AJ_MENU_TAM_PCT), OPC(AJ_MENU_ICONE_PCT), OPC(AJ_MENU_ESPACO_PCT),
-      OPC(AJ_MENU_GUIA), OPC(AJ_RAIL_BLUR),
+      OPC(AJ_RAIL_BLUR),
 
   SEC("Idiomas e legendas", "Idioma da interface, legenda e metadados", "aj_languages"),
     ROT("Idiomas"),
@@ -158,7 +136,6 @@ static const char *SECAO_AJUDA[] = {
   "Tamanho, detalhes, imagem e trailer do banner grande no alto da Home.",
   "Layout da Home, fileiras, coleções e Continuar assistindo.",
   "A segunda aba da Home (Galeria), com o seu próprio espaçamento e fileiras.",
-  "Conexão dos provedores e diagnóstico de reprodução de canais ao vivo.",
   "Addons, debrid e como o Nuvio escolhe e confere a fonte.",
   "Cartaz em foco, de onde vem a arte e os trailers da Home e da página do título.",
   "O que aparece na página de cada título.",

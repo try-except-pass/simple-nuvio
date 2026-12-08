@@ -28,9 +28,7 @@
 #include "addonsui.h"
 #include "pluginsui.h"
 #include "salvospainel.h"
-#include "guia.h"
 #include "diagnostico.h"
-#include "livetvdiag.h"
 #include "faixas.h"
 #include "legendasui.h"
 #include "plrilha.h"
@@ -41,9 +39,7 @@
 #include "agendaui.h"
 #include "dvtela.h"
 #include "posplay.h"
-#include "pipintro.h"
 #include "salvosintro.h"
-#include "guialembrete.h"
 #include "layout.h"
 #include "escala.h"
 #include <SDL2/SDL.h>
@@ -427,20 +423,6 @@ static void testePainel(void) {
   spainel_fechar(); quadros(40);
 }
 
-static int lerGuia(void) { return guia_foco_topo(); }
-static void testeGuia(void) {
-  static const Tela T = { guia_evento, guia_atualizar, guia_desenhar };
-  int n, d;
-  printf("\n== Guia (Live TV)\n");
-  tela = &T;
-  guia_abrir();
-  mover(5, 5); quadros(60);
-  d = distintos(lerGuia, &n);
-  CONFERE(n >= 2, "guia: os chips da barra de cima sao alvos");
-  CONFERE(d >= 2, "guia: passar por cima foca chips diferentes");
-  captura("guia-hover-chip.png");
-}
-
 static int lerDiag(void) { int m, l; diagnostico_teste_foco(&m, &l, NULL, NULL); return m * 10 + l; }
 static void testeDiagnostico(void) {
   static const Tela T = { diagnostico_evento, diagnostico_atualizar, diagnostico_desenhar };
@@ -454,20 +436,6 @@ static void testeDiagnostico(void) {
   CONFERE(n >= 2, "diagnostico: objetivos e botoes sao alvos");
   CONFERE(d >= 2, "diagnostico: passar por cima foca itens diferentes");
   captura("diagnostico-hover.png");
-}
-
-static int lerLtv(void) { return livetvdiag_teste_foco(); }
-static void testeLiveTvDiag(void) {
-  static const Tela T = { livetvdiag_evento, livetvdiag_atualizar, livetvdiag_desenhar };
-  int n, d;
-  printf("\n== Live TV diag\n");
-  tela = &T;
-  livetvdiag_iniciar();
-  mover(5, 5); quadros(60);
-  d = distintos(lerLtv, &n);
-  CONFERE(n >= 2, "livetv diag: os botoes do rodape sao alvos");
-  CONFERE(d >= 2, "livetv diag: passar por cima foca botoes diferentes");
-  livetvdiag_encerrar();
 }
 
 // --- player: folhas de Audio e Legendas, hospedadas pela ilha -------------
@@ -598,38 +566,16 @@ static void testePosplay(void) {
 // Cartoes de duas escolhas: o hover troca o foco entre os botoes.
 static void (*cartaoDes)(Uint32);
 static void cartaoDesenhar(Uint32 t) { (void)t; cartaoDes(relogio); }
-static void cartaoAtualizarPip(float dt, Uint32 t) { (void)t; pipintro_atualizar(dt, relogio); }
 static void cartaoAtualizarSi(float dt, Uint32 t) { (void)t; sintro_atualizar(dt, relogio); }
-// O cartao do lembrete conta o prazo pelo SDL_GetTicks (desde), nao pelo relogio do teste.
-static void cartaoAtualizarGl(float dt, Uint32 t) { glem_passo(dt, t); }
-static int glemEv(const SDL_Event *e) { return glem_evento(e); }
-static void glemEvento(const SDL_Event *e) { (void)glemEv(e); }
-static int lerPip(void) { return pipintro_teste_foco(); }
-static int lerGl(void) { return glem_teste_foco(); }
 static void testeCartoes(void) {
-  static const Tela PIP = { pipintro_evento, cartaoAtualizarPip, cartaoDesenhar };
   static const Tela SI  = { sintro_evento, cartaoAtualizarSi, cartaoDesenhar };
-  static const Tela GL  = { glemEvento, cartaoAtualizarGl, cartaoDesenhar };
-  int n, d;
-  printf("\n== Cartoes (PiP, Salvos, lembrete do guia)\n");
-  tela = &PIP; cartaoDes = pipintro_desenhar;
-  pipintro_abrir();
-  mover(5, 5); quadros(60);
-  d = distintos(lerPip, &n);
-  CONFERE(pipintro_aberto() && n == 2 && d == 2, "pip: os dois botoes sao alvos e ganham o foco");
+  printf("\n== Cartoes (Salvos)\n");
   tela = &SI; cartaoDes = sintro_desenhar;
   sintro_primeira_vez();
   mover(5, 5); quadros(60);
   CONFERE(sintro_aberto(), "salvos (intro): cartao aberto");
   captura("salvosintro-hover.png");
-  tela = &GL; cartaoDes = glem_desenhar;
-  glem_teste_cartao("Jornal", "Canal 5", 0);
-  mover(5, 5); quadros(60);
-  d = distintos(lerGl, &n);
-  { char id[64], nome[64], base[256];
-    CONFERE(glem_cartao_aberto() && n == 2 && d == 2 &&
-            !glem_pediu_assistir(id, sizeof id, nome, sizeof nome, base, sizeof base),
-            "lembrete do guia: Assistir e Dispensar ganham o foco sem assistir"); }
+
 }
 
 // --- central de avisos (painel proprio; NUVIO_AVISOS_DEMO tem linhas) -----
@@ -723,9 +669,7 @@ int main(int argc, char **argv) {
   testeAddons();
   testePlugins();
   testePainel();
-  testeGuia();
   testeDiagnostico();
-  testeLiveTvDiag();
   testeAgenda();
   setenv("NUVIO_AVISOS_DEMO", "1", 1);
   avisos_iniciar();

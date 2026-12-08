@@ -34,7 +34,7 @@ static int suporta(void) {
   return video_iniciar_auto();
 #endif
 }
-static int ocupado(void) { return player_aberto() || player_retido() || player_mini_ativo(); }
+static int ocupado(void) { return player_aberto() || player_retido(); }
 static void parar(void) {
   if (ui.p.ativa && !ui.pendente && !ocupado()) { video_parar(); video_volume(ui.som ? 100 : 0); }
   mus_previa_parar(&ui.p); ui.pendente = 0;

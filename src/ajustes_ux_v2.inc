@@ -198,9 +198,9 @@ static float aj2MenuAberta(int j) {
 }
 static int aj2MenuFocado(void) { return focoIndice ? uxIndice : -1; }
 // Os tres grupos do indice: so a apresentacao. As categorias seguem a ordem de
-// TELA[] (ajustes_ux_tela.inc, 2.0.3: Assistir = 0-3, Telas = 4-7, o resto em
+// TELA[] (ajustes_ux_tela.inc, 2.0.3: Assistir = 0-2, Telas = 3-6, o resto em
 // Conta e sistema); nada aqui mexe em valor[] nem em CHAVE[].
-static int aj2Grupo(int s) { return s < AJN_TVAOVIVO ? 0 : s < AJN_IDIOMAS ? 1 : 2; }
+static int aj2Grupo(int s) { return s < AJN_ADDONS ? 0 : s < AJN_IDIOMAS ? 1 : 2; }
 static int aj2GrupoDe(int s) { return aj2Grupo(s); }
 static int aj2GrupoIni(int s) { return s == 0 || aj2Grupo(s) != aj2Grupo(s - 1); }
 static const char *aj2GrupoNome(int g) { return g == 0 ? "Home" : g == 1 ? "Conteúdo e aparência" : "Reprodução e conta"; }
@@ -248,11 +248,6 @@ static void aj2MenuValor(int sec, char *b, size_t n) {
       char a[120];
       snprintf(a, sizeof a, i18n("Áudio: %s"), i18n(textoValor(AJ_AUD_LINGUA)));
       snprintf(b, n, "%s · %s", i18n(textoValor(AJ_IDIOMA)), a);
-      return; }
-    case AJS_TVAOVIVO: {
-      int contas = iptv_contas(NULL, 0);
-      if (contas) snprintf(b, n, "%s: %d", i18n("Contas de TV ao vivo"), contas);
-      else snprintf(b, n, "%s", i18n("Não configurado"));
       return; }
     case AJS_CONTAS:
       snprintf(b, n, "%s", textoLeitura(AJ_PERFIL_ATIVO));
@@ -1157,10 +1152,6 @@ static void aj2DesenharPagina(float t) {
   } else {
     nome = aj2ChipRotulo(1); ic = "aj_rotate-ccw-clock"; kick = "Ajustes";
     snprintf(vb, sizeof vb, "%d", uxNDifs); q[0] = 0;
-  }
-  if(iptvForm.tipo && sec==AJN_TVAOVIVO) {
-    nome=iptvForm.nova?ajIptvAdicionarNome(iptvForm.tipo):iptvAlvo.nome;
-    vb[0]=q[0]=0;
   }
   x = h.x + 28.0f;
   float meio = h.y + (ajRetrato() ? 57.0f : h.h * 0.5f);

@@ -242,16 +242,6 @@ static int ajCenaSecao(int op) {
     case AJ_LEG_LINGUA2: case AJ_LEG2_POS: case AJ_LEG2_TAMANHO: case AJ_LEG2_COR: case AJ_LEG2_FUNDO: case AJ_LEG2_BORDA:
     case AJ_LEG_CONTORNO_COR:
       return AJC_IDI_LEGENDA2;
-    case AJ_XTREAM_SERVIDOR: case AJ_XTREAM_USUARIO: case AJ_XTREAM_SENHA: case AJ_XTREAM_CONTA:
-    case AJ_GUIA_FONTE: case AJ_GUIA_RECARREGAR: case AJ_M3U_URL: case AJ_M3U_EPG: case AJ_M3U_LIMPAR:
-    case AJ_XTREAM_CONEXOES: case AJ_XTREAM_LIMPAR: case AJ_STALKER_PORTAL: case AJ_STALKER_MAC: case AJ_STALKER_LIMPAR: case AJ_EPG_PAIS:
-    case AJ_URL_LISTA: case AJ_URL_M3U_ADD: case AJ_URL_XMLTV_ADD: case AJ_URL_REM:
-      return AJC_TV_PROVEDOR;
-    case AJ_LIVETV_DIAG: case AJ_LIVETV_RES: case AJ_LIVETV_ESPERA: case AJ_LIVETV_FORMATO: case AJ_LIVETV_MODO:
-    case AJ_LIVETV_PROXY:
-      return AJC_TV_PROBLEMAS;
-    case AJ_LIVETV_SUGERIR:
-      return AJC_TV_PROVEDOR;
     case AJ_PERFIL_ATIVO: case AJ_SYNC:
     case AJ_PERFIL_PESQ: case AJ_PERFIL_EDITAR: case AJ_PERFIL_INFANTIL: case AJ_SAIR:
       return AJC_CON_PERFIS;
@@ -439,9 +429,9 @@ static void ajcHomeFileiras(int A) {
 }
 // Barra lateral: o menu do app, com os itens que as opcoes ligam e desligam.
 static void ajcHomeBarra(int A) {
-  static const struct { const char *ico, *nome; int op; } IT[7] = {
+  static const struct { const char *ico, *nome; int op; } IT[6] = {
     { "aj_house", "Início", -1 }, { "aj_search", "Buscar", AJ_DESCOBRIR }, { "aj_compass", "Explorar", AJ_MENU_EXPLORAR },
-    { "aj_tv-minimal-play", "Guia TV", AJ_MENU_GUIA }, { "aj_calendar", "Agenda", AJ_MENU_AGENDA },
+    { "aj_calendar", "Agenda", AJ_MENU_AGENDA },
     { "aj_user-round", "Perfil", AJ_MENU_PERFIL }, { "aj_settings-2", "Ajustes", -1 } };
   int larga = !ajustes_rail_recolhida() || ajustes_rail_moderna(), i;
   float rw = larga ? 200 : 64;
@@ -451,7 +441,7 @@ static void ajcHomeBarra(int A) {
   CACC(rw + 70, 236, 104, 30, 1);
   if (ajustes_rail_moderna_blur() && ajustes_rail_moderna()) ajcBorrada(ajArte(AJA_FUNDO, A), CR(28, 24, rw, 312), 26 * ajc.s, 1);
   CVID(28, 24, rw, 312, 26);
-  for (i = 0; i < 7; i++) {
+  for (i = 0; i < 6; i++) {
     float iy = 44 + i * 40, al = IT[i].op == AJ_DESCOBRIR || IT[i].op < 0 ? 1.0f : ON(IT[i].op);
     if (i == 0) gfx_cor(CR(36, iy - 6, rw - 16, 32), 0.5f, 1, 1, 1, 0.14f);
     CICON(IT[i].ico, 48, iy, 20, 0.85f * al);
@@ -1002,49 +992,6 @@ static void ajcIdiLegenda2(int A) {
     CVID(604 - w2, 312, w2, 30, 15); ajcTxt(textoValor(ajc.op), 12, 1, 618 - w2, 319, 240, 1); }
 }
 
-// --- TV AO VIVO -----------------------------------------------------------------------
-// Provedor: o formulario do Xtream (ou do portal Stalker) e os canais.
-static void ajcTvProvedor(int A) {
-  static const int XT[4] = { AJ_XTREAM_SERVIDOR, AJ_XTREAM_USUARIO, AJ_XTREAM_SENHA, AJ_XTREAM_CONTA };
-  static const int ST[2] = { AJ_STALKER_PORTAL, AJ_STALKER_MAC };
-  static const char *const ICX[4] = { "aj_server", "aj_user-round", "aj_key-round", "aj_circle-check" };
-  int stalker = ajc.op == AJ_STALKER_PORTAL || ajc.op == AJ_STALKER_MAC || ajc.op == AJ_STALKER_LIMPAR, i;
-  ajCenaArte(ajArte(AJA_FUNDO, A), (GfxRect){ ajc.x, ajc.y, 640 * ajc.s, ajc.h }, 22, 0.66f);
-  CVID(36, 28, 320, 304, 24);
-  { float w1 = ajcTxt("Xtream", 12, 1, 0, 0, 0, 0) + 28, w2 = ajcTxt("Stalker", 12, 1, 0, 0, 0, 0) + 28;
-    if (!stalker) CACC(52, 44, w1, 28, 0.9f); else gfx_cor(CR(52, 44, w1, 28), 0.5f, 1, 1, 1, 0.08f);
-    if (stalker) CACC(60 + w1, 44, w2, 28, 0.9f); else gfx_cor(CR(60 + w1, 44, w2, 28), 0.5f, 1, 1, 1, 0.08f);
-    ajcTxt("Xtream", 12, 1, 66, 50, 0, 1); ajcTxt("Stalker", 12, 1, 74 + w1, 50, 0, 1); }
-  for (i = 0; i < (stalker ? 2 : 4); i++) {
-    int o = stalker ? ST[i] : XT[i];
-    ajcLinha(o, stalker ? (i ? "aj_key-round" : "aj_server") : ICX[i], 48, 88 + i * 44, 296, 38, 1);
-  }
-  ajcLinha(stalker ? AJ_STALKER_LIMPAR : AJ_XTREAM_LIMPAR, "aj_x", 48, stalker ? 176 : 264, 296, 38, 0.8f);
-  ajcLinha(AJ_EPG_PAIS, "aj_calendar", 48, stalker ? 220 : 264 + 0, 296, 38, ajc.op == AJ_EPG_PAIS || stalker ? 1.0f : 0.0f);
-  for (i = 0; i < 9; i++) {
-    float bx = 376 + (i % 3) * 78, by = 40 + (i / 3) * 96;
-    const CatItem *canal = cat_n() > 0 ? cat_item((i * 3) % cat_n()) : NULL;
-    CVID(bx, by, 70, 84, 14);
-    if (canal && !strcmp(canal->tipo, "channel") && canal->logo[0]) ajLogo(canal->logo, CX(bx + 10), CY(by + 26), 50 * ajc.s, 32 * ajc.s, 0.95f);
-    else ajLogo(ajcLogoAmostra(i), CX(bx + 10), CY(by + 28), 50 * ajc.s, 28 * ajc.s, 0.95f);
-  }
-}
-// Se o canal nao abre: o canal carregando e a lista de verificacao com o
-// valor de cada ajuste.
-static void ajcTvProblemas(int A) {
-  static const int OP[6] = { AJ_LIVETV_DIAG, AJ_LIVETV_RES, AJ_LIVETV_ESPERA, AJ_LIVETV_FORMATO, AJ_LIVETV_MODO, AJ_LIVETV_PROXY };
-  int i;
-  CIMG(ajArte(AJA_FUNDO, A), 0, 0, 640, 360, 22, 1);
-  gfx_cor(CR(0, 0, 640, 360), 22.0f / 360, 0.031f, 0.031f, 0.039f, 0.5f); // vidro-ok: Ajustes preview mock
-  CVID(28, 26, 92, 32, 16); CACC(42, 37, 10, 10, 1); CBAR(60, 38, 44, 0.85f);
-  ajLogo(ajcLogoAmostra(A), CX(36), CY(76), 80 * ajc.s, 40 * ajc.s, 0.95f);
-  for (i = 0; i < 12; i++) {
-    float an = i * 6.2832f / 12, r2 = 26;
-    gfx_cor(CR(170 + cosf(an) * r2 - 3, 190 + sinf(an) * r2 - 3, 6, 6), 0.5f, ajc.ar, ajc.ag, ajc.ab, 0.2f + 0.8f * i / 11.0f);
-  }
-  CVID(340, 26, 272, 308, 22);
-  for (i = 0; i < 6; i++) ajcLinha(OP[i], i == 0 ? "aj_stethoscope" : "aj_circle-check", 350, 40 + i * 48, 252, 42, 1);
-}
 
 // --- CONTAS E SERVICOS ----------------------------------------------------------------
 // Conta e perfis: o cartao do perfil ativo e a lista de addons de verdade.
@@ -1316,8 +1263,6 @@ static float ajSecaoDesenhar(int cena, int op, float x, float y, float w) {
     case AJC_IDI_INTERFACE: ajcIdiInterface(A); break;
     case AJC_IDI_FAIXAS: ajcIdiFaixas(A); break;
     case AJC_IDI_LEGENDA2: ajcIdiLegenda2(A); break;
-    case AJC_TV_PROVEDOR: ajcTvProvedor(A); break;
-    case AJC_TV_PROBLEMAS: ajcTvProblemas(A); break;
     case AJC_CON_PERFIS: ajcConPerfis(A); break;
     case AJC_CON_AVISOS: ajcConAvisos(A); break;
     case AJC_CON_CHAVES: ajcConChaves(A); break;

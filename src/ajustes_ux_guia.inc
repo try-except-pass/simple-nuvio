@@ -18,7 +18,7 @@
 #include "buscanorm.h"
 
 typedef struct { const char *titulo, *icone, *sub; } GuiaCap;
-enum { GT_NADA = 0, GT_GUIA_TV, GT_BIBLIOTECA, GT_AGENDA, GT_EXPLORAR, GT_PERFIL };
+enum { GT_NADA = 0, GT_BIBLIOTECA = 2, GT_AGENDA, GT_EXPLORAR, GT_PERFIL };
 enum { GV_NADA = 0, GV_GUIA, GV_LAYOUTS, GV_FILEIRAS, GV_FONTES, GV_ILHA, GV_ASS, GV_VIDRO };
 typedef struct {
   int cap;
@@ -49,7 +49,6 @@ static const char *const GUIA_CAP_TXT[GUIA_NCAPS] = {
   "A pílula do canto da tela, os avisos que saem dela e a central onde eles ficam.",
   "O que você guarda, as listas da conta e dos serviços, a agenda das séries e o Explorar.",
   "Amigos no Nuvio, quem pode te encontrar, Trakt e Simkl, perfis e addons.",
-  "O Guia de TV, os canais dos addons e do seu provedor, e o que fazer quando um canal não abre.",
   "Vidro ou sólido, a cor de destaque, a fonte e os cartazes.",
   "Medir esta TV e deixar o app mais leve ou mais bonito, conforme ela aguenta.",
   "Sem internet, addon fora do ar, Trakt desconectado, canal que não abre e vídeo que trava.",
@@ -112,7 +111,6 @@ static int guiaBotoes(int e, int *b) {
 }
 static const char *guiaRotTela(int t) {
   switch (t) {
-    case GT_GUIA_TV: return "Abrir o Guia de TV";
     case GT_BIBLIOTECA: return "Abrir a Biblioteca";
     case GT_AGENDA: return "Abrir a Agenda";
     case GT_EXPLORAR: return "Abrir o Explorar";
@@ -122,7 +120,6 @@ static const char *guiaRotTela(int t) {
 }
 static const char *guiaIcTela(int t) {
   switch (t) {
-    case GT_GUIA_TV: return "aj_tv-minimal-play";
     case GT_BIBLIOTECA: return "aj_library";
     case GT_AGENDA: return "aj_calendar";
     case GT_EXPLORAR: return "aj_telescope";

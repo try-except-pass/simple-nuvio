@@ -247,13 +247,6 @@ static void bloqueadosESegredos(void) {
   snprintf(pstInst, sizeof pstInst, "https://%s.example.invalid", marcador);
   snprintf(pstModelo, sizeof pstModelo, "https://%s.example.invalid/{imdb}", marcador);
   snprintf(p2pEndereco, sizeof p2pEndereco, "http://%s.example.invalid", marcador);
-  xtream_definir_usuario(marcador);
-  /* Prova que a ajuda legada realmente contem um valor privado nesta fixture. */
-  assert(strstr(ajudaOpcao(AJ_XTREAM_USUARIO), marcador));
-  assert(ajustes_buscar(marcador, resultados, AJ_N) == 0);
-  n = ajustes_buscar("usuário Xtream", resultados, AJ_N);
-  i = indiceResultado(AJ_XTREAM_USUARIO, n);
-  assert(i >= 0 && !strcmp(resultados[i].valor, "Abrir"));
   n = ajustes_buscar("chave", resultados, AJ_N);
   assert(indiceResultado(AJ_FANART_CHAVE, n) >= 0);
   assert(indiceResultado(AJ_SEEKR_CHAVE, n) >= 0);
@@ -262,12 +255,9 @@ static void bloqueadosESegredos(void) {
     assert(!strstr(resultados[i].titulo, marcador));
     assert(!strstr(resultados[i].caminho, marcador));
   }
-  uxValorTexto(AJ_XTREAM_USUARIO, 0, texto, sizeof texto);
-  assert(!strcmp(texto, "Abrir"));
   uxValorTexto(AJ_PERFIL_ATIVO, 0, texto, sizeof texto);
   assert(!strcmp(texto, "Ver detalhes"));
   assert(!memcmp(copia, valor, sizeof copia));
-  xtream_esquecer();
 }
 
 /* F07: seek cache option. Appended, local, default off; on a TV without an

@@ -26,7 +26,7 @@ const erro = (msg, status) =>
 // cliente saber qual e, ligar COOP/COEP so no mt/ (pthreads exige isolamento
 // cross-origin; SharedArrayBuffer nao existe sem isso) e por cache longo nos
 // arquivos versionados. O binding falta em ambiente de teste sem `[assets]`
-// configurado (ex.: teste-xtream.mjs chamando rotaXtream direto) — por isso
+// configurado (ex.: um teste chamando a rota direto) — por isso
 // toda funcao aqui comeca conferindo `env.ASSETS`.
 let versaoCache = null, versaoCacheAte = 0;
 async function versaoAtual(env) {

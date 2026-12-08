@@ -2,7 +2,7 @@
 """Gera src/ajustes_ux_guia_dados.inc a partir de design/guia-de-uso/guia.json.
 
 O GUIA DE USO (Ajustes › Sobre e ajuda › Guia de uso) e conteudo, nao codigo:
-os 103 recursos em 12 capitulos, com o texto, o "Onde fica" e o atalho de cada
+os 83 recursos em 11 capitulos, com o texto, o "Onde fica" e o atalho de cada
 um, vem do JSON aprovado com o mockup (cada entrada tem a prova no codigo em
 "prova"). Este script so traduz o JSON para tabelas C. Mudou o JSON, rode de
 novo e mande os dois juntos:
@@ -11,7 +11,7 @@ novo e mande os dois juntos:
 
 O QUE O JSON NAO DIZ e mora aqui, conferido no codigo de hoje:
   ALVO     a opcao de Ajustes que "Abrir em Ajustes" foca (AJ_*);
-  TELA     a tela que "Abrir o Guia de TV" e cia. abrem (GT_*);
+  TELA     a tela que "Abrir a Biblioteca" e cia. abrem (GT_*);
   VISUAL   a imagem do inspetor (GV_*). Sem visual proprio, o inspetor usa a
            previa da opcao-alvo em Ajustes (ou nenhuma).
 Os icones sao os Lucide de deploy/app/art/icones (aj_<nome>.png).
@@ -41,12 +41,12 @@ ALVO = {
     "f-debrid": "AJ_DEBRID_RD", "f-p2p": "AJ_P2P_LIGADO", "l-idiomas": "AJ_LEG_LINGUA",
     "l-app": "AJ_IDIOMA", "l-meta": "AJ_TMDB_IDIOMA", "i-saida": "AJ_SAIDA_PLAYER",
     "i-posicao": "AJ_RELOGIO",
-    "o-perfis": "AJ_ADDONS", "v-xtream": "AJ_XTREAM_SERVIDOR",
-    "v-pais": "AJ_EPG_PAIS", "v-diag": "AJ_LIVETV_DIAG", "a-vidro": "AJ_VIDRO", "a-cor": "AJ_TEMA",
+    "o-perfis": "AJ_ADDONS",
+    "a-vidro": "AJ_VIDRO", "a-cor": "AJ_TEMA",
     "a-logo": "AJ_COR_LOGO", "a-fonte": "AJ_FONTE_UI", "a-cartaz": "AJ_LARGURA_DP",
     "a-posters": "AJ_POSTER_PROV", "a-selo": "AJ_SELO_VISTO", "d-diag": "AJ_DIAGNOSTICO",
     "d-vel": "AJ_VELOCIDADE", "d-mem": "AJ_TEX_MB", "d-img": "AJ_QUALIDADE_IMG",
-    "d-leve": "AJ_RESOLUCAO", "p-registro": "AJ_ENVIAR_LOG", "p-canal": "AJ_LIVETV_DIAG",
+    "d-leve": "AJ_RESOLUCAO", "p-registro": "AJ_ENVIAR_LOG",
     "p-trava": "AJ_VELOCIDADE",
     # 2.0.3: o guia passa a contar a 2.0 (docs/releases/2.0.x/NOTAS.md).
     "f-regras": "AJ_FONTE_REGEX", "f-rapido": "AJ_FONTE_CONFERIR_VARIAS", "f-som": "AJ_DTS_AC3",
@@ -54,7 +54,7 @@ ALVO = {
     "l-forcada": "AJ_LEG_FORCADA", "l-segunda": "AJ_LEG_LINGUA2",
     "a-descanso": "AJ_ESMAECER", "a-abertura": "AJ_LOGO_APP", "p-som": "AJ_DTS_AC3",
 }
-TELA = {"Abrir o Guia de TV": "GT_GUIA_TV", "Abrir a Biblioteca": "GT_BIBLIOTECA",
+TELA = {"Abrir a Biblioteca": "GT_BIBLIOTECA",
         "Abrir a Agenda": "GT_AGENDA", "Abrir o Explorar": "GT_EXPLORAR",
         "Abrir Perfil e Stats": "GT_PERFIL"}
 VISUAL = {
@@ -73,7 +73,7 @@ def main():
     caps = g["caps"]
     ids = [k["id"] for k in caps]
     ent = g["entradas"]
-    assert len(ent) == 93 and len(caps) == 12, (len(ent), len(caps))
+    assert len(ent) == 83 and len(caps) == 11, (len(ent), len(caps))
     for k in list(ALVO) + list(VISUAL):
         assert any(e["id"] == k for e in ent), k
     out = ["// GERADO por tools/guia_inc.py a partir de design/guia-de-uso/guia.json.",

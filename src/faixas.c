@@ -6,7 +6,6 @@
 #include "idioma.h"
 #include "player.h"
 #include "video.h"
-#include "xtream.h"
 #include "addons.h"
 #include "gfx.h"
 #include "text.h"
@@ -167,7 +166,6 @@ static int vaiOverlay(const VideoFaixa *f) {
 // desenhando por cima, o firmware ignorou o setSubtitleEnable, e isso e
 // outro bug (a resposta do uMS sai logo abaixo como "[video] {...}").
 static void overlayAssumir(int i, int ord) {
-  if (xtream_url_limitada(video_url_atual())) { video_escolher_legenda(i); return; }
   const VideoFaixa *f = video_legenda(i);
   int texto = f && f->numero >= 0 && !ehAss(f) && !ehPgs(f);
   // Texto: a TV segura a legenda enquanto a rede ainda nao entregou cues.
@@ -496,7 +494,7 @@ static int volFocavel(void) { return cacheboost_suportado(); }
 // `velPedidaUi` is what the person last asked; if the platform refuses
 // (LG/.tpk answer later), the row goes away and one notice says why.
 // Live channel: no speed (the live edge cannot be outrun).
-static int velVisivel(void) { return video_velocidade_suportada() && !player_id_canal()[0]; }
+static int velVisivel(void) { return video_velocidade_suportada(); }
 // Visible but dimmed and not focusable while the audio goes out as passthrough
 // (Android: ExoPlayer cannot change the tempo of a bitstream it does not decode).
 static int velFocavel(void) { return velVisivel() && !video_velocidade_bloqueada(); }
@@ -555,12 +553,7 @@ int faixas_teste_foco(int *col, int *vol, int *vel) {
   return aberta ? foco[coluna] : -1;
 }
 
-// CANAL AO VIVO NAO TEM LEGENDA DE ADDON (dono, 03/10: "a legenda ta errada,
-// ta pegando e uma de filmes"). A lista de addons.c e GLOBAL: guarda o que o
-// ultimo filme/episodio pediu, e abrir um canal nao pede de novo (tocarCanal),
-// entao a folha do canal listava o OpenSubtitles do filme anterior. No canal
-// so valem as faixas do proprio fluxo (closed caption, DVB). tests/faixas_canal.
-static int nLegAddon(void) { return player_id_canal()[0] ? 0 : addons_n_legendas(); }
+static int nLegAddon(void) { return addons_n_legendas(); }
 static int nLegendas(void) {
   int n = video_n_legenda() + nLegAddon();
   return n;
@@ -927,7 +920,7 @@ static void lembrarEscolha(const LegMem *e) {
 }
 static void lembrarAddon(const Legenda *l) {
   LegMem e;
-  if (!l || player_id_canal()[0]) return;
+  if (!l) return;
   memset(&e, 0, sizeof e);
   tituloAtual(e.titulo, sizeof e.titulo);
   e.tipo = 'a';
@@ -940,7 +933,6 @@ static void lembrarAddon(const Legenda *l) {
 static void lembrarManual(int i) {
   LegMem e;
   int emb = video_n_legenda();
-  if (player_id_canal()[0]) return;   // canal ao vivo: nada a lembrar
   memset(&e, 0, sizeof e);
   tituloAtual(e.titulo, sizeof e.titulo);
   if (i < 0) snprintf(e.idioma, sizeof e.idioma, "none");
@@ -965,7 +957,7 @@ static void aplicar(void) {
     // nos outros episodios: gravada no perfil (audiomemoria.h), com o numero
     // dela para a mesma release (bingeGroup).
     { const VideoFaixa *f = video_audio(foco[0]);
-      if (f && !player_id_canal()[0])
+      if (f)
         audioesc_lembrar_faixa(f->idioma, f->codec, f->rotulo, f->canais,
                               video_audio_numero_memoria(f)); }
     video_escolher_audio(foco[0]);
@@ -1003,7 +995,7 @@ static void legendaPreDownload(void) {
   char tit[64]; int origem, r, n;
   const LegMem *mt;
   const CatItem *ci;
-  if (!legAuto || !player_aberto() || player_com_video() || player_id_canal()[0]) return;
+  if (!legAuto || !player_aberto() || player_com_video()) return;
   ci = cat_item(player_indice());
   if (!ci || !ci->imdb[0]) return;
   tituloAtual(tit, sizeof tit);
@@ -1029,8 +1021,6 @@ static void legendaAutomatica(Uint32 agora) {
   if (!legAuto || aberta || !player_aberto() || !player_com_video()) return;
   if (legRetentaEm && (Sint32)(agora - legRetentaEm) < 0) return;
   legRetentaEm = 0;
-  // Canal ao vivo nao tem legenda de addon nem idioma no arquivo que valha.
-  if (player_id_canal()[0]) { legAuto = 0; return; }
   // A lista de faixas so existe depois do sourceInfo (LG) / lerFaixas (Tizen).
   // Antes dele a sonda "ja voltou" por falta de pendencia (ver
   // video_mkv_sondado) e as embutidas pareceriam fechadas e vazias.
@@ -1559,8 +1549,7 @@ static void linhaLista(int col, int i, float x, float y, float w, float a) {
     idioma = f ? f->idioma : NULL;
   } else if (i == 0) {
     snprintf(nome, sizeof nome, "%s", i18n("Nenhuma"));
-    snprintf(sub, sizeof sub, "%s", i18n(player_id_canal()[0] && !nLegendas()
-                                         ? "Sem legendas neste canal" : "Sem legenda"));
+    snprintf(sub, sizeof sub, "%s", i18n("Sem legenda"));
     icone = "pl_eye-off";
   } else {
     int k = legDaLinha(i - 1), emb = video_n_legenda();

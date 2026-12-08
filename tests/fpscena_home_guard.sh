@@ -25,8 +25,7 @@ layers = ['ctx_aberto', 'menu_aberto', 'spainel_aberto', 'vertudo_aberta',
           'central_aberta', 'ilha_modal_aberto', 'celb_aberto', 'spot_aberto',
           'registro_aberto', 'registro_envio_aberto', 'estatvivo_aberto',
           'avisos_aberto', 'faixas_aberta', 'episodios_aberto',
-          'stream_folha_aberta', 'guia_overlay_aberta',
-          'diagnostico_intro_aberto',
+          'stream_folha_aberta', 'diagnostico_intro_aberto',
           'teclado_aberto', 'texto_sistema_aberto']
 names.update(layers)
 code = '#include <assert.h>\n#include <string.h>\n#include <stdio.h>\n#include "fpscena.h"\n'

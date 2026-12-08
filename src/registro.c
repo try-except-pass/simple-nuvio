@@ -190,8 +190,8 @@ static int ehAviso(const char *s) {
 
 static const char *const AREA_VIDEO[] = {
   "video", "player", "mkv", "mkvass", "legenda", "legendas", "ass", "serieaud",
-  "posplay", "pg", "seekr", "trailer", "4k", "vazao", "proxy-ts", "livetv",
-  "livetv-diag", "xtream", "xtepg", "stalker", "epg", "guia", "faixas", NULL };
+  "posplay", "pg", "seekr", "trailer", "4k", "vazao",
+  "faixas", NULL };
 static const char *const AREA_REDE[] = {
   "rede", "addons", "sync", "avisos", "trakt", "simkl", "recomenda", "nuvem",
   "atualizacao", "noticia", "noticias", "tmdb", "sessao", "login", "celular",

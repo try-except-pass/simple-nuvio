@@ -20,9 +20,8 @@
 // diferentes.
 typedef enum {
   TELA_LOGIN, TELA_ESCOLHA_PERFIL,
-  TELA_HOME, TELA_EXPLORAR, TELA_GUIA, TELA_BUSCA, TELA_BIBLIOTECA, TELA_PERFIL, TELA_AJUSTES, TELA_DIAGNOSTICO,
+  TELA_HOME, TELA_EXPLORAR, TELA_BUSCA, TELA_BIBLIOTECA, TELA_PERFIL, TELA_AJUSTES, TELA_DIAGNOSTICO,
   TELA_PLAYER, TELA_SOCIAL, TELA_ADDONS, TELA_AGENDA,
-  TELA_LIVETV_DIAG,  // diagnostico da Live TV (livetvdiag.c)
   TELA_PLUGINS       // plugins Nuvio (pluginsui.c, F09)
 } Tela;
 
@@ -33,10 +32,6 @@ void app_desenhar(Uint32 agora);
 int  app_quer_sair(void);
 // Nome curto da tela em cena ("home", "player", "episodios"...), para o log.
 const char *app_tela_nome(void);
-// 1 quando CH+/CH- trocam de canal: guia aberto, ou um canal tocando (tela
-// cheia ou no canto). Fora disso, no Android, CH+ e CH- fazem o papel das
-// teclas AZUL e VERMELHA, que o controle nao tem (main.c).
-int  app_zap_ativo(void);
 // A Central de controle (central.h) pode abrir agora? Nao no login, na escolha
 // de perfil, com o registro, o Spotlight ou um teclado na frente.
 int  app_central_pode(void);

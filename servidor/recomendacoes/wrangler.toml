@@ -43,7 +43,6 @@ crons = ["17 4 * * *"]
 # ES256 developer tokens stay in worker memory for up to 12 hours, never in KV.
 # Request country=br selects the storefront (default us); cache is storefront-specific.
 # Segredos (nao vao aqui; use `wrangler secret put`):
-#   TYPESAFE_KEY        Jev HTTP API key for Live TV category suggestions
 #   TRAKT_CLIENT_ID     client id do aplicativo no Trakt
 #   SUPABASE_URL        url do projeto Supabase do Nuvio (/user e default da JWKS)
 #   SUPABASE_ANON_KEY   anon key do mesmo projeto

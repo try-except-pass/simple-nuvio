@@ -212,8 +212,7 @@ int servidores_fontes_pedir(const char *alvo) { (void)alvo; return 0; }
 int servidores_fontes_colher(const char *alvo, Stream **l, int *n) {
   (void)alvo; if (l) *l = NULL; if (n) *n = 0; return JF_FONTES_FALHOU; }
 uint64_t badges_detectar(const char *m) { (void)m; return 0; }
-static int liveRequest, filterVodRequest;
-void stream_folha_canal(int sim) { liveRequest = sim; }
+static int filterVodRequest;
 void stream_filtro_tipo(const char *tipo) {
   filterVodRequest = tipo && (!strcasecmp(tipo, "movie") || !strcasecmp(tipo, "series"));
 }
@@ -308,10 +307,8 @@ int main(void) {
   const char *liveTypes[] = {"tv", "channel", "channels", "live", "iptv", "LiVe", "sport", "sports"};
   for (unsigned i = 0; i < sizeof liveTypes / sizeof *liveTypes; i++) {
     addons_buscar("fixture:live", liveTypes[i]);
-    conferir("live context before player/sheet opens", liveRequest, 1);
     conferir("live request outside VOD filters", filterVodRequest, 0);
     addons_buscar("tt123", "movie");
-    conferir("VOD request restores filtering", liveRequest, 0);
     conferir("movie request uses VOD filters", filterVodRequest, 1);
   }
   const char *customTypes[] = {"custom-live-resource", "events", "hockey", "24-hour-channel"};
@@ -413,26 +410,6 @@ int main(void) {
   while (addons_estado() == ADD_BUSCANDO) usleep(1000);
   conferir("channel declarado traz a fonte", addons_estado(), ADD_PRONTO);
   conferirTexto("ordem com manifesto", pedidosCanal, "tv,channel,");
-  // 9) Os dois nomes vazios: a causa fala de CANAL, e nao de titulo.
-  respCanalChannel = "{\"streams\":[]}";
-  addons_definir_origem("https://canal.test");
-  { static char m[200];
-    addons_buscar("cs:channel:bleach", "tv");
-    addons_definir_origem(NULL);
-    while (addons_estado() == ADD_BUSCANDO) usleep(1000);
-    if (!addons_motivo_vazio(m, sizeof m)) snprintf(m, sizeof m, "(sem causa)");
-    conferirTexto("canal vazio", m, "Canal TV não tem fonte para este canal agora"); }
-  // 10) Segundo nome sem resposta nao apaga o "respondeu vazio" do primeiro.
-  respCanalChannel = NULL;
-  respCanalTv = "{\"streams\":[]}";
-  addons_definir_origem("https://canal.test");
-  { static char m[200];
-    addons_buscar("cs:channel:sbt", "tv");
-    addons_definir_origem(NULL);
-    while (addons_estado() == ADD_BUSCANDO) usleep(1000);
-    if (!addons_motivo_vazio(m, sizeof m)) snprintf(m, sizeof m, "(sem causa)");
-    conferirTexto("channel mudo, tv vazio", m, "Canal TV não tem fonte para este canal agora"); }
-
   // ---- manifesto MISTO (o do relato: movie+series+canal num addon so, estilo
   // M3U Mux/custom IPTV). O catalogo declara "live" e o /stream/ so responde
   // por esse nome — "tv"/"channel" voltam 404. Antes o app pedia so tv e

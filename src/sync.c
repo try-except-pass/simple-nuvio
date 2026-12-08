@@ -7,15 +7,10 @@ void servidores_esquecer_todos(void);   // servidores.c: wipe every profile's to
 #include "perfisessao.h"
 #include "perfilinfantil.h"
 #include "agenda.h"
-#include "lembrete.h"
 #include "dados.h"
 #include "addons.h"
 #include "plugins.h"
 #include "debrid.h"
-#include "stalker.h"
-#include "xtream.h"
-#include "iptvfontes.h"
-#include "m3u.h"
 #include "colecoes.h"
 #include "colfileiras.h"
 #include "contalib.h"
@@ -45,7 +40,6 @@ void servidores_esquecer_todos(void);   // servidores.c: wipe every profile's to
 #include "cachearte.h"
 #include "extras.h"
 #include "arteescolha.h"
-#include "guia.h"
 #include "js.h"
 #include "jsw.h"
 #include <stdio.h>
@@ -296,6 +290,20 @@ static char *rpcDoCiclo(const char *nome, const char *corpo, int *st) {
 
 static char *tabelaDoCiclo(const char *nome, const char *consulta, int *st) {
   return pedidoDoCiclo(nome, consulta, 1, st);
+}
+
+// Live TV was removed, but older versions left IPTV credentials, channel caches
+// and programme reminders on disk. Logout still deletes them.
+static void liveTvApagar(void) {
+  static const char *const prefixos[] = { "livetv-", "livecat", "xtream-", "stalker-", "m3u-", "epg-", "ltv-", "guia-" };
+  const char *pasta = dados_dir();
+  DIR *d = pasta && *pasta ? opendir(pasta) : NULL;
+  struct dirent *e;
+  if (!d) return;
+  while ((e = readdir(d)) != NULL)
+    for (unsigned i = 0; i < sizeof prefixos / sizeof *prefixos; i++)
+      if (!strncmp(e->d_name, prefixos[i], strlen(prefixos[i]))) { dados_apagar(e->d_name); break; }
+  closedir(d);
 }
 
 // #360 MAO UNICA: a pendencia de edicao local de addons deixou de existir —
@@ -2223,8 +2231,6 @@ void sync_esquecer_usuario(void) {
   // saiu, com o dia em que cada uma volta. Mesmo argumento dos salvos, e com o
   // agravante de a tela Agenda mostrar essa lista inteira de uma vez.
   agenda_esquecer();
-  // E os lembretes de programa do guia, pelo mesmo motivo.
-  lembrete_esquecer_todos();
   // E AS RECOMENDACOES, pela mesma razao com um agravante proprio: elas trazem
   // o NOME de quem mandou. Sem esta linha a proxima pessoa a entrar abriria a
   // aba Social com a lista de amigos de quem saiu.
@@ -2259,13 +2265,7 @@ void sync_esquecer_usuario(void) {
   plugins_esquecer();
   desc_esquecer();   // solta a cache de manifestos da conta que saiu
   debrid_esquecer();
-  // O portal IPTV vai junto, e tem de ir: o MAC autentica a assinatura de
-  // QUEM SAIU. Deixar o arquivo no aparelho entregaria o acesso pago dessa
-  // pessoa para a proxima que logasse nesta TV.
-  iptv_contas_esquecer_todas();
-  stalker_fontes_invalidar(); m3u_fontes_invalidar(); xtream_fontes_invalidar();
-  /* Credentials and caches of every native account/profile were removed. */   // mesma razao: usuario e senha sao a assinatura de quem saiu
-  guia_fonte_esquecer("st"); guia_fonte_esquecer("xt");
+  liveTvApagar();
   servidores_esquecer_todos();   // personal-server tokens of every profile on this TV
   // Os ajustes por perfil guardados nesta TV (e as pendencias deles) sao da
   // conta que saiu: a proxima conta nao parte deles.

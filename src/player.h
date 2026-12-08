@@ -7,7 +7,7 @@
 // preferencias do player, mas quem o define e o modulo de video.
 #include "video.h"
 #include "catalogo.h"
-#include "aovivo.h"
+#include "gfx.h"
 #include <SDL2/SDL.h>
 
 // Abre a reproducao do titulo `indiceCatalogo` (indice circular, igual ao do
@@ -144,7 +144,6 @@ int   player_pausa_pessoa(void);   // so a pausa pedida pela pessoa (#302)
 float player_osd_brilho(void);
 float player_ui_hdr(void);   // HDR_UI_BRILHO com o video em HDR/DV, senao 1 (esmaecer.h)
 float player_duracao_seg(void);
-int   player_eh_canal(void);
 // StreamFit (F03): 1 + real backend duration of the player's own source.
 int   player_duracao_midia(double *seg);
 
@@ -163,32 +162,10 @@ void player_definir_retomada_fonte(double segundos);
 void player_voltar_a_esperar(void);
 
 int  player_aberto(void);   // 1 enquanto a tela existe, inclusive durante o fade de saida
-// Pedidos que so existem com um CANAL no ar (tipo "channel"/"tv"):
-// Live OK without controls, DOWN or BLUE requested the mini guide.
-// `player_pediu_zap` — CH+/CH- (NV_SCANCODE_CH_UP/DOWN), PgUp/PgDn e os botoes
-//   do OSD, somados por um debounce de 600 ms (aovivo.h): o deslocamento total.
-int  player_pediu_guia(void);
-// Guide/Menu or the live OSD Guide button: full guide with channel preview.
-int  player_pediu_guia_cheio(void);
-int  player_pediu_zap(void);        // deslocamento em canais (+3, -1...), 0 = nenhum
-int  player_pediu_recarregar(void);  // live OSD or current VOD source reload
+int  player_pediu_recarregar(void);  // current source reload
 // Capture on Sources open. A changed source/session rejects the request.
 unsigned player_recarregar_contexto(void);
 int player_recarregar_fonte(unsigned contexto);
-// "0" ou o botao "Ultimo canal" na Live TV (decisao 5): voltar ao canal anterior.
-int  player_pediu_ultimo(void);
-// Numero digitado na Live TV (M7) ja confirmado (1,5 s ou OK); 0 = nada.
-int  player_pediu_numero(void);
-const char *player_titulo_canal(void);   // nome do canal no ar ("" sem canal)
-// Identidade do canal congelada na abertura: o indice do catalogo pode ser
-// remapeado por uma republicacao da descoberta em plena reproducao, e zap/foco
-// do guia nao podem depender dele. "" quando a sessao nao e de canal.
-const char *player_id_canal(void);
-// Original resource type, including live-event add-ons using sport/sports.
-const char *player_tipo_canal(void);
-// Marca a sessao como CANAL com o item inteiro de quem abriu — usada pelo
-// guia, que e quem sabe o que pediu para tocar.
-void player_marcar_canal(const CatItem *item);
 void player_evento(const SDL_Event *e);
 void player_atualizar(float dt, Uint32 agora);
 void player_desenhar(Uint32 agora);
@@ -208,37 +185,6 @@ int  player_retomar_retido(const char *imdb, int temporada, int episodio);
 void player_validar_retido(Uint32 agora);
 void player_descartar_retido(void);
 void player_ciclo_evento(Uint32 tipo);
-
-// --- MINI-PLAYER (PiP) DE CANAL ---------------------------------------------
-// Sair de um canal para a home nao mata a transmissao: o destino do plano de
-// video encolhe para um canto e o app fura a superficie ali. O decode nao
-// muda — so muda para onde o quadro vai.
-//
-// `player_minimizavel`: 1 quando a sessao e de canal com pipeline no ar — o
-//   app chama player_minimizar() no lugar de player_encerrar() na saida.
-// `player_restaurar`:  volta a tela cheia instantaneamente (o fluxo nunca
-//   parou). `player_fechar_mini`: fecha de vez. `player_manter_mini`: marca
-//   a proxima abertura como zap dentro do PiP (o CH+/- chama antes de
-//   tocarCanal) — sem ela, abrir um canal volta a tela cheia.
-int  player_minimizavel(void);
-void player_minimizar(void);
-int  player_mini_ativo(void);
-void player_manter_mini(void);
-void player_restaurar(void);
-void player_fechar_mini(void);
-void player_mini_desenhar(Uint32 agora);
-// MINI NO GUIA: o "mini" cujo destino e o preview do guia (sem moldura: o
-// guia fura e desenha em volta). `player_mini_no_guia` define a caixa e liga
-// o modo — antes de player_manter_mini()+abrir, a sessao nova ja nasce no
-// preview; com um PiP de canto no ar, ele desliza ate a caixa.
-// `player_minimizar_para_guia`: da tela cheia ao preview, encolhendo, com o
-// mesmo fluxo. `player_restaurar` com o mini no guia faz o caminho inverso,
-// crescendo. `player_janela_animando` devolve 1 e o retangulo do degrau
-// enquanto a janela anda — o guia fura ali durante o encolher.
-void player_mini_no_guia(float x, float y, float w, float h);
-int  player_mini_no_guia_ativo(void);
-void player_minimizar_para_guia(float x, float y, float w, float h);
-int  player_janela_animando(float *x, float *y, float *w, float *h);
 
 // --- MODOS DE PROPORCAO -----------------------------------------------------
 // Os OITO modos do app web, na mesma ordem e com os mesmos fatores
@@ -340,10 +286,6 @@ void player_shot_carregando(int sim);
 void player_shot_buscando(int sim);
 void player_shot_video(int sim);
 void player_shot_furo_real(void);
-// Canal: a grade, o numero, quanto atras do ao vivo, o botao em foco e o
-// painel de Informacoes.
-void player_shot_favorito(int f);   // 1 = botao Favorito na fileira, 2 = e o canal nos favoritos
-void player_shot_canal(const AoVivoEpg *e, int numero, int atrasS, int botaoFoco, int info);   // comVideo sem furo: a arte faz de video
 #endif
 
 // #202: a velocidade (centesimos) que o pipeline esta MEDIDO tocando; 100

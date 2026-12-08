@@ -24,7 +24,6 @@ typedef enum {
   MENU_INICIO,
   MENU_GALERIA,   // a segunda aba da Home (outro conjunto de fileiras); ver home_definir_vista
   MENU_EXPLORAR,
-  MENU_GUIA,
   MENU_BUSCAR,
   MENU_BIBLIOTECA,
   // AGENDA — o calendario das series acompanhadas. Fica DEPOIS da Biblioteca

@@ -25,7 +25,7 @@
 //     TMDB que abre a filmografia, e depois o /search/person do TMDB
 //     (spotpessoa.h) — com debounce, um pedido quando o texto para, nunca um
 //     por letra. A do elenco vem antes: e da biblioteca do dono;
-//   - colecoes (pastas), canais da Live TV (lista publicada do guia),
+//   - colecoes (pastas),
 //     catalogos (titulos das fileiras) e addons instalados.
 //   Fora isso so a busca nos addons (desc_buscar) e a de pessoas vao a rede.
 //
@@ -39,7 +39,6 @@
 #include "catalogo.h"
 #include "descoberta.h"
 #include "colecoes.h"
-#include "guia.h"
 #include "spotpessoa.h"
 #include "addons.h"
 #include "teclado.h"
@@ -139,7 +138,6 @@ enum {
   L_TITULO,
   L_PESSOA,
   L_COLECAO,
-  L_CANAL,
   L_CATALOGO,
   L_ADDON,
   L_RECENTE,
@@ -149,7 +147,7 @@ enum {
 };
 // Alturas SEM vao entre as linhas, como as .row do mockup: o melhor resultado
 // e 140 de arte + 16 em cima e embaixo, a linha de titulo 62 de cartaz + 12.
-static const float ALTURA[] = { 50, 64, 172, 86, 86, 86, 86, 72, 72, 64, 64, 80, 76 };
+static const float ALTURA[] = { 50, 64, 172, 86, 86, 86, 72, 72, 64, 64, 80, 76 };
 
 typedef struct {
   int  tipo;
@@ -593,25 +591,6 @@ static void montarColecoes(const char *alvo) {
   }
 }
 
-static void montarCanais(const char *alvo) {
-  int idx[4], n = guia_buscar_canais(alvo, idx, 4), i;
-  if (n > 0) cabecalho(i18n("Canais ao vivo"));
-  for (i = 0; i < n; i++) {
-    const char *id, *nome, *logo, *cat, *base;
-    Linha *l;
-    if (!guia_canal_campos(idx[i], &id, &nome, &logo, &cat, &base) || !(l = nova(L_CANAL))) continue;
-    l->ref = idx[i];
-    snprintf(l->id, sizeof l->id, "%s", id);
-    snprintf(l->t1, sizeof l->t1, "%s", nome);
-    // A categoria passa por i18n como no guia (linhaNome): as secoes de
-    // categoriaPorNome sao chaves da tabela; genero do addon volta como veio.
-    snprintf(l->t2, sizeof l->t2, "%s%s%s", i18n("Canal"), cat[0] ? "  \xc2\xb7  " : "",
-             cat[0] ? i18n(cat) : "");
-    snprintf(l->arte, sizeof l->arte, "%s", logo);
-    snprintf(l->base, sizeof l->base, "%s", base);
-    snprintf(l->chave, sizeof l->chave, "k|%.90s", id);
-  }
-}
 
 static void montarCatalogos(const char *alvo) {
   int r, achou = 0, i;
@@ -886,7 +865,6 @@ static void remontar(void) {
     montarTitulos(alvo);
     montarPessoas(alvo);
     montarColecoes(alvo);
-    montarCanais(alvo);
     montarCatalogos(alvo);
     if (desc_buscando()) {
       Linha *l = nova(L_AVISO);
@@ -1032,7 +1010,6 @@ void spot_abrir(int voz) {
 
 static void spotAbrirBase(int voz, int tecladoAuto) {
   kbMontar();
-  if (!modoAjustes) guia_preparar_busca();
   aberto = 1;
   painel = P_CAMPO; kbF = 0; kbC = 0;
   kbAberto = 0; kbAnim = 0.0f; spBW = SP_BW_BASE;
@@ -1177,12 +1154,6 @@ static void acionar(int i) {
     case L_ADDON:    pedido.tipo = SPOT_ADDONS;   pedido.indice = l->ref; break;
     case L_AJUSTE:   pedido.tipo = SPOT_AJUSTE;   pedido.indice = l->ref; break;
     case L_GUIA:     pedido.tipo = SPOT_GUIA;     pedido.indice = l->ref; break;
-    case L_CANAL:
-      pedido.tipo = SPOT_CANAL;
-      snprintf(pedido.id, sizeof pedido.id, "%s", l->id);
-      snprintf(pedido.nome, sizeof pedido.nome, "%s", l->t1);
-      snprintf(pedido.base, sizeof pedido.base, "%s", l->base);
-      break;
     default: return;
   }
   if (l->tipo == L_AJUSTE) {
@@ -1955,11 +1926,6 @@ static void desenhaLinha(int i, float x, float y, float a) {
         }
         break;
       case L_COLECAO: ic.w = ic.h * 16.0f / 9.0f; arte(ic, l->arte, 8.0f / ic.h, 0, a); break;
-      case L_CANAL:
-        ic.w = ic.h * 16.0f / 9.0f;
-        gfx_cor(ic, 8.0f / ic.h, 0.16f, 0.165f, 0.185f, a);
-        guia_logo_desenhar(l->arte, l->t1, ic, ic.w - 16.0f, ic.h - 16.0f, 0.965f, a);
-        break;
       case L_AJUSTE: {
         // O icone da SECAO num ladrilho de 52 (raio 16), como no indice.
         GfxRect dc = { r.x + 18.0f, r.y + (r.h - 52.0f) * 0.5f, 52.0f, 52.0f };

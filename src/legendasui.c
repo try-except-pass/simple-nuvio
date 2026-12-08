@@ -155,7 +155,7 @@ static void capturar(void) {
   int nE = nEmbVivo(), nA = 0, i;
   for (i = 0; i < nE; i++) emb[i] = video_legenda(i);
   // Live channels have no addon subtitles (faixas.c, tests/faixas_canal).
-  if (!player_id_canal()[0] && (add = malloc(sizeof *add * LEG_MAX)))
+  if ((add = malloc(sizeof *add * LEG_MAX)))
     nA = addons_legendas_copiar(add, LEG_MAX, NULL, NULL);
   nCand = legendasui_montar(emb, nE, add, nA, cand, LEGUI_MAX_CAND);
   free(add);
