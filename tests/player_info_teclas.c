@@ -29,7 +29,7 @@ int main(void) {
   assert(w && SDL_GL_CreateContext(w));
   gfx_opacidade_grupo = 0; // no pixels needed; inspect the OSD draw arguments
   aberto = visivel = 1; entrada = anim = cheio = fileira = 1;
-  comVideo = 0; canalSessao = 0; duracaoSeg = 3600; posSeg = 100;
+  comVideo = 0; duracaoSeg = 3600; posSeg = 100;
   barraFoco = 0; ultimoInput = 1000;
   desenhar(1000);
   for (Uint32 t = 1016; t <= 1500; t += 16) desenhar(t);
