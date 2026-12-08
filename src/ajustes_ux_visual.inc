@@ -216,7 +216,6 @@ static const char *ajVisualIcone(int op) {
     case AJ_LOGO_TRAILER: return "aj_eye-off";
     case AJ_LEG_SYNC_AUTO: case AJ_LEG_SYNC_AUDIO: return "aj_audio-lines";
     case AJ_LEG2_POS: case AJ_LEG2_TAMANHO: case AJ_LEG2_COR: case AJ_LEG2_FUNDO: case AJ_LEG2_BORDA: case AJ_LEG_CONTORNO_COR: return "aj_captions";
-    case AJ_ICONE_APP: return "aj_image-plus";
     case AJ_LOGO_APP: return "aj_image";
     case AJ_ABERTURA: return "aj_clapperboard";
     case AJ_DISCORD: return "aj_message-square";
@@ -307,7 +306,6 @@ static const char *ajVisualIcone(int op) {
     case AJ_TEX_MB: return "aj_memory-stick";
     case AJ_GUIA: return "aj_book-open";
     case AJ_DICASCONTROLE: return "aj_circle-dot";
-    case AJ_APOIAR: return "aj_heart";
     case AJ_VERSAO_I: return "aj_info";
     case AJ_ATUALIZAR: return "aj_download";
     case AJ_AVISO_LEGAL: return "aj_file-text";
@@ -401,7 +399,7 @@ static const signed char FAMILIA_OP[AJ_N] = {
   [AJ_GAL_COLECAO_EXIBICAO] = 6, [AJ_GAL_BORDA_FOCO] = 6, [AJ_GAL_SOMBRA_FOCO] = 6, [AJ_GAL_HOME_LAYOUT] = 6,
   [AJ_TECLADO_ANDROID] = 7, [AJ_TEMA] = 7, [AJ_ARTE_TOM] = 7, [AJ_FUNDO] = 7, [AJ_COR_LOGO] = 7, [AJ_VIDRO] = 7,
   [AJ_VIDRO_CONTORNO] = 7, [AJ_FOCO_ACENTO] = 7, [AJ_SUAVIZAR_DEGRADES] = 7, [AJ_TITULO_FIL] = 7,
-  [AJ_PALCO_FUNDO] = 7, [AJ_LOGO_APP] = 7, [AJ_ABERTURA] = 7, [AJ_ICONE_APP] = 7, [AJ_FONTE_UI] = 7,
+  [AJ_PALCO_FUNDO] = 7, [AJ_LOGO_APP] = 7, [AJ_ABERTURA] = 7, [AJ_FONTE_UI] = 7,
   [AJ_TAMANHO_UI] = 7, [AJ_TAMANHO_UI_PCT] = 7, [AJ_ESCALA_TEXTO] = 7, [AJ_ESCALA_TEXTO_PCT] = 7,
   [AJ_DET_ESPACO] = 7, [AJ_TAMANHO_AJUSTES] = 7, [AJ_LAYOUT_AJUSTES] = 7, [AJ_BUSCA_TECLADO_PCT] = 7,
   [AJ_BUSCA_CARTAZ_PCT] = 7, [AJ_BUSCA_ESPACO_PCT] = 7, [AJ_BUSCA_CARTAZ_GAP_PCT] = 7, [AJ_ANIM] = 7,
@@ -427,7 +425,7 @@ static const signed char FAMILIA_OP[AJ_N] = {
   [AJ_ENQUETES] = 10, [AJ_RESOLUCAO] = 11, [AJ_GPU_EFEITOS] = 11, [AJ_AMPLIAR_UI] = 11, [AJ_AMPLIACAO_ALGO] = 11,
   [AJ_AMPLIACAO_NITIDEZ] = 11, [AJ_HDR_INTERFACE] = 11, [AJ_QUALIDADE_IMG] = 11, [AJ_NAV_RAPIDA] = 11,
   [AJ_MEDIDOR] = 11, [AJ_DIAGNOSTICO] = 11, [AJ_VELOCIDADE] = 11, [AJ_ESPACO] = 11, [AJ_TEX_MB] = 11, [AJ_GUIA] = 12,
-  [AJ_DICASCONTROLE] = 12, [AJ_APOIAR] = 12, [AJ_WEB_AJUSTES] = 12, [AJ_AVISO_LEGAL] = 12,
+  [AJ_DICASCONTROLE] = 12, [AJ_WEB_AJUSTES] = 12, [AJ_AVISO_LEGAL] = 12,
   [AJ_VERSAO_I] = 12, [AJ_ATUALIZAR] = 12, [AJ_VER_REGISTRO] = 12, [AJ_ENVIAR_LOG] = 12, [AJ_ENVIO_AUTO] = 12,
   [AJ_LOG_REDE] = 12,
 };
@@ -494,7 +492,7 @@ static const signed char ARTE_OP[AJ_N] = {
   [AJ_GAL_COLECAO_EXIBICAO] = 1, [AJ_GAL_BORDA_FOCO] = 1, [AJ_GAL_SOMBRA_FOCO] = 1, [AJ_GAL_HOME_LAYOUT] = 1,
   [AJ_TECLADO_ANDROID] = 10, [AJ_TEMA] = 10, [AJ_ARTE_TOM] = 10, [AJ_FUNDO] = 10, [AJ_COR_LOGO] = 10,
   [AJ_VIDRO] = 10, [AJ_VIDRO_CONTORNO] = 10, [AJ_FOCO_ACENTO] = 10, [AJ_SUAVIZAR_DEGRADES] = 10,
-  [AJ_TITULO_FIL] = 37, [AJ_PALCO_FUNDO] = 37, [AJ_LOGO_APP] = 40, [AJ_ABERTURA] = 40, [AJ_ICONE_APP] = 40,
+  [AJ_TITULO_FIL] = 37, [AJ_PALCO_FUNDO] = 37, [AJ_LOGO_APP] = 40, [AJ_ABERTURA] = 40,
   [AJ_FONTE_UI] = 39, [AJ_TAMANHO_UI] = 39, [AJ_TAMANHO_UI_PCT] = 39, [AJ_ESCALA_TEXTO] = 39,
   [AJ_ESCALA_TEXTO_PCT] = 39, [AJ_DET_ESPACO] = 39, [AJ_TAMANHO_AJUSTES] = 39, [AJ_LAYOUT_AJUSTES] = 39,
   [AJ_BUSCA_TECLADO_PCT] = 39, [AJ_BUSCA_CARTAZ_PCT] = 39, [AJ_BUSCA_ESPACO_PCT] = 39,
@@ -522,7 +520,7 @@ static const signed char ARTE_OP[AJ_N] = {
   [AJ_GPU_EFEITOS] = 27, [AJ_AMPLIAR_UI] = 27, [AJ_AMPLIACAO_ALGO] = 27, [AJ_AMPLIACAO_NITIDEZ] = 27,
   [AJ_HDR_INTERFACE] = 27, [AJ_QUALIDADE_IMG] = 27, [AJ_NAV_RAPIDA] = 27, [AJ_MEDIDOR] = 27, [AJ_DIAGNOSTICO] = 27,
   [AJ_VELOCIDADE] = 27, [AJ_ESPACO] = 27, [AJ_TEX_MB] = 27, [AJ_GUIA] = 31,
-  [AJ_DICASCONTROLE] = 31, [AJ_APOIAR] = 31, [AJ_WEB_AJUSTES] = 31, [AJ_AVISO_LEGAL] = 31, [AJ_VERSAO_I] = 31,
+  [AJ_DICASCONTROLE] = 31, [AJ_WEB_AJUSTES] = 31, [AJ_AVISO_LEGAL] = 31, [AJ_VERSAO_I] = 31,
   [AJ_ATUALIZAR] = 31, [AJ_VER_REGISTRO] = 26, [AJ_ENVIAR_LOG] = 26, [AJ_ENVIO_AUTO] = 26, [AJ_LOG_REDE] = 26,
 };
 static const signed char FAMILIA_SEC[AJN_N] = {

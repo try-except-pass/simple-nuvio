@@ -107,10 +107,8 @@
 #include <fcntl.h>
 #include <unistd.h>
 #include <sys/stat.h>
-#include "iconeapp.h"
 #include "logoapp.h"
 #include "abertura.h"
-#include "apoio.h"
 #include "telefoneui.h"
 
 // Settings has its own canvas and scale, independent of the global UI zoom.
@@ -402,7 +400,7 @@ typedef enum {
   // se ele leva a arte borrada atras ("fosco"). LOCAIS, avancados. No fim pelo
   // mesmo motivo: valor[] e CHAVE[] sao posicionais.
   AJ_VIDRO_OPAC, AJ_VIDRO_FOSCO,
-  AJ_ICONE_APP, // append-only: keeps Glass option indices
+  AJ_ICONE_APP, // retired (supporter icons removed); the slot keeps option indices
   AJ_DISCORD,
   AJ_TAMANHO_AJUSTES, // local, append-only; 80/90/100%, default 100%
   AJ_LOGO_TRAILER,    // local, append-only; hide the corner title logo while a trailer plays (OLED)
@@ -473,8 +471,7 @@ typedef enum {
   // dados limitada): tamanho maximo e minimo do arquivo, em GB. LOCAIS (o web
   // nao tem estas chaves). No fim: valor[]/CHAVE[] posicionais.
   AJ_TAM_MAX, AJ_TAM_MIN,
-  // APOIAR O PROJETO (Sobre e ajuda, apoio.h): a previa mostra os QRs do
-  // Patreon e do Ko-fi. Acao, sem valor. No fim: valor[]/CHAVE[] posicionais.
+  // Retired (donation screen removed); the slot stays, valor[]/CHAVE[] are positional.
   AJ_APOIAR,
   // #287: com o audio no idioma da legenda, ligar so a legenda FORCADA desse
   // idioma (ou nenhuma). LOCAL, padrao Ligado. No fim: valor[]/CHAVE[] posicionais.
@@ -765,10 +762,6 @@ static const char *V_SELO_VISTO[] = { "Ícone", "Desligado", "Escrito" };
 // de cada valor vem de urlTextoValor.
 static const char *V_URL_LISTA[] = { "Nenhuma", "1", "2", "3", "4", "5", "6", "7", "8" };
 
-static const char *V_ICONE_APP[ICONEAPP_N] = {
-  "Original", "Fênix", "N verde-água", "TV laranja", "N pixel",
-  "Play tricolor", "Arco", "TV viva", "Clube retrô", "Arcade N",
-};
 static const char *V_FONTE_ORDEM_ADDON[] = { "Por qualidade", "Do addon" };
 static const char *V_TELA_ABERTURA[] = { "Cinema", "Detalhada" };
 static const char *V_ABERTURA_FUNDO[] = { "Desligado", "Arte", "Arte borrada" };
@@ -1650,7 +1643,7 @@ static const Opcao OPCOES[AJ_N] = {
   ESC("Fundo",                           V_FUNDO, 3),         // local: fundoLocal
   ESC("Opacidade do vidro",              V_VIDRO_OPAC, 5),    // local: vidroOpacLocal
   ESC("Vidro fosco",                     V_VIDRO_FOSCO, 3),   // local: vidroFoscoLocal
-  ESC("Ícone do app", V_ICONE_APP, ICONEAPP_N),
+  ACAO("Ícone do app"),   // retired, never shown
   ACAO("Discord"),
   ESC("Tamanho dos ajustes", V_TAMANHO_AJUSTES, 3),
   ESC("Esconder logo durante o trailer", V_LIGA, 2),
@@ -2461,7 +2454,7 @@ static const int SO_FORA[] = {
   AJ_EM_ENTRAR, AJ_EM_SAIR, AJ_PX_ENTRAR, AJ_PX_SERVIDOR, AJ_PX_SAIR, AJ_DESCANSO_FONTE, AJ_FONTE_PLUGINS_PERM,
   AJ_FONTE_REGEX_PADRAO, AJ_FONTE_REGEX_MODELO, AJ_FALHA_PROVEDORES, AJ_FALHA_PROVEDOR_ORDEM, AJ_FALHA_ADDONS,
   AJ_FALHA_ADDON_LIMITE, AJ_PROVEDORES_ESCOPO, AJ_LEG2_ATRASO, AJ_LEG2_RESTAURAR, AJ_NT_ORDEM, AJ_HDR_INTERFACE,
-  AJ_LIMPAR_CACHE, AJ_PERFIL_INFANTIL, AJ_NOVIDADES20,
+  AJ_LIMPAR_CACHE, AJ_PERFIL_INFANTIL, AJ_NOVIDADES20, AJ_APOIAR,
 };
 static int ehFixa(int op) {
   for (unsigned i = 0; i < sizeof FIXAS / sizeof *FIXAS; i++) if (FIXAS[i].op == op) return 1;
@@ -2747,10 +2740,6 @@ static void guiaEvento(const SDL_Event *e);
 static void guiaDesenhar(void);
 static void guiaAtualizar(float dt);
 static int guiaAberto;
-static int apoioAberto;   // painel com os QRs de "Apoiar o projeto" (ajustes_ux_apoio.inc)
-static void apoioAbrir(void);
-static void apoioEvento(const SDL_Event *e);
-static void apoioDesenhar(void);
 int  ajustes_opcao_em_foco(void) { return focoOp; }
 // Categoria mostrada na lista. Com o foco no indice ela e a categoria em foco
 // la; com o foco na lista, a do item.
@@ -3309,7 +3298,6 @@ int ajustes_cache_seek_mb(void) {
   int v = valor[AJ_CACHE_SEEK];
   return cacheSeekExiste() && v >= 0 && v < 4 ? MB[v] : 0;
 }
-int ajustes_icone_app(void) { return valor[AJ_ICONE_APP]; }
 int ajustes_logo_app(void) { int v = valor[AJ_LOGO_APP]; return v < 0 || v > 1 ? 0 : v; }
 int ajustes_abertura(void) { int v = valor[AJ_ABERTURA]; return v < 0 || v > 2 ? 0 : v; }
 // R4: estilo proprio da segunda legenda. -1 / 0 = segue a principal.
@@ -5971,7 +5959,7 @@ static int ajustesAplicarBlobBase(const char *json) {
 static int somenteDesteAparelho(int op) {
   if (ajLegendaPrincipal(op) || ajLegendaSecundaria(op)) return 1;
   if (op >= AJ_FALHA_PROVEDORES && op < AJ_N) return 1;
-  if (op == AJ_ICONE_APP || op == AJ_LOGO_APP || op == AJ_ABERTURA) return 1;
+  if (op == AJ_LOGO_APP || op == AJ_ABERTURA) return 1;
   switch (op) {
     // LAYOUT/APARELHO: nao sobem nem que o blob tenha a chave.
     // A regra que separa: se o valor descreve ESTA TV (RAM, painel, rede,
@@ -6157,7 +6145,7 @@ static int somenteDesteAparelho(int op) {
 // memoria, rede e idioma da interface ficam. Segredos nunca estao em valor[].
 static int soNaTv(int op) {
   switch (op) {
-    case AJ_ICONE_APP: case AJ_LOGO_APP: case AJ_ABERTURA:
+    case AJ_LOGO_APP: case AJ_ABERTURA:
     case AJ_IDIOMA: case AJ_FONTE_UI: case AJ_ANIM:
     case AJ_RESOLUCAO: case AJ_TEX_MB: case AJ_QUALIDADE_IMG: case AJ_GPU_EFEITOS:
     case AJ_MEDIDOR: case AJ_ENVIO_AUTO: case AJ_AVANCADAS: case AJ_ITENS_FILEIRA:
@@ -7513,7 +7501,6 @@ static int maisContar(int sec, char *resumo, size_t n) {
     int op = TELA[i].op;
     if (TELA[i].tipo != IT_OPC) continue;
     if ((op == AJ_PERFIL_PESQ || op == AJ_PERFIL_EDITAR) && !recomenda_ativo()) continue;
-    if (op == AJ_ICONE_APP && !apoiador_ativo()) continue;
     if (resumo && u + 4 < n && k < 6) {
       const char *r = i18n(rotuloOpcao(op));
       u += (size_t)snprintf(resumo + u, n - u, "%s%s", k ? ", " : "", r);
@@ -7529,8 +7516,6 @@ static int maisContar(int sec, char *resumo, size_t n) {
 // alcancada pelo cima/baixo.
 static int visivel(int i) {
   if (i >= 0 && i < AJ_N_TELA && TELA[i].tipo == IT_OPC && TELA[i].op == AJ_FALHA_ADDON_LIMITE) return 0;
-  if (i >= 0 && i < AJ_N_TELA && TELA[i].tipo == IT_OPC &&
-      TELA[i].op == AJ_ICONE_APP && !apoiador_ativo()) return 0;
   if (i < 0 || i >= AJ_N_TELA) return 0;
   if (TELA[i].tipo == IT_ROT) {
     int j;
@@ -7611,7 +7596,7 @@ static const char *ajudaOpcaoBase(int op) {
     return "Tamanho, fonte, cores, fundo e posição das legendas.";
   if (op >= AJ_LEG2_FONTE && op <= AJ_LEG2_RESTAURAR)
     return "Aparência só da segunda legenda. \"Igual à principal\" segue o estilo da principal, definido no player.";
-  if (op == AJ_ICONE_APP) return "Escolha uma marca alternativa para o Nuvio nesta TV. Um agradecimento a quem apoia o projeto.";
+
   if (inativa(op)) {
     if (op == AJ_VIDRO_CONTORNO) return "Ative a interface de vidro para ajustar o contorno.";
     if (op == AJ_FOCO_ACENTO) return "Ative a interface de vidro para pintar o foco com a cor de destaque.";
@@ -8062,7 +8047,6 @@ static const char *ajudaOpcaoBase(int op) {
     case AJ_AVISO_LEGAL: return "Aviso legal";
     case AJ_GUIA: return "O que o Nuvio faz, em 12 capítulos. Cada recurso diz onde fica e tem um atalho para ele.";
     case AJ_DICASCONTROLE: return "Dicas do controle";
-    case AJ_APOIAR: return "Se o Nuvio te ajuda e você quiser apoiar quem faz o app, aponte a câmera do celular para um dos códigos. É opcional: nada muda no app.";
     case AJ_WEB_AJUSTES: return "Abre uma página na rede de casa para mudar estes ajustes pelo navegador do computador ou do celular, com o efeito vendo-se na TV. As mudanças vão só para o perfil em uso. Ligue, abra o endereço abaixo na mesma rede e desligue quando terminar.";
     case AJ_LOG_REDE: return "Mostra o registro desta TV numa página da sua rede: abra o endereço abaixo no celular ou no computador, na mesma rede. Sem senhas nem chaves; endereços vão cortados no host. Desligue quando terminar.";
     case AJ_ENVIAR_LOG: return "Manda os últimos 200 KB do registro desta sessão (sem senhas nem chaves) para quem faz o app. Use quando algo estiver errado agora.";
@@ -8166,8 +8150,6 @@ static const char *efeitoOpcao(int op) {
       default: return NULL;
     }
   }
-  if (op == AJ_ICONE_APP)
-    return "O ícone na lista de apps da TV é o do pacote instalado e não muda: a troca vale dentro do app.";
   switch (op) {
     case AJ_FIL_LIMITE:
       return "Vale só nesta TV. Cada fileira a mais é um pedido a mais pela rede quando a Home monta.";
@@ -9604,7 +9586,6 @@ static int definirValorDireto(int op, int novo) {
     scrollY = velY = 0.0f;
     uxTopo = -1; uxCabLayout = 0;
   }
-  if (op == AJ_ICONE_APP) iconeapp_aplicar_plataforma();
   if (op == AJ_CW_FONTE || op == AJ_SALVOS_DEST || op == AJ_SOCIAL) desc_repetir();
   // A fonte decide so esta fileira: refaz-la, alem do ciclo completo (#244).
   if (op == AJ_CW_FONTE || op == AJ_CW_PROXIMO) desc_refazer_continuar();
@@ -9667,7 +9648,6 @@ void ajustes_evento(const SDL_Event *e) {
   pediuRelogio = 0;
   AJ_ESCALA_INI();
   if (guiaAberto) { guiaEvento(e); AJ_ESCALA_FIM(); return; }
-  if (apoioAberto) { apoioEvento(e); AJ_ESCALA_FIM(); return; }
   eventoTela(e);
   // FIM DA EDICAO DO LIMITE (issue #197): qualquer tecla que solte a linha
   // (OK, Voltar, cima/baixo, sair da tela) confirma a rajada. Sem rajada em
@@ -9771,7 +9751,6 @@ static void eventoTela(const SDL_Event *e) {
     if (focoOp == AJ_VER_REGISTRO) { registro_abrir(); return; }
     if (focoOp == AJ_GUIA) { guiaAbrir(); return; }
     if (focoOp == AJ_DICASCONTROLE) { pediuDicasControle = 1; return; }
-    if (focoOp == AJ_APOIAR) { apoioAbrir(); return; }
     if (focoOp == AJ_ADDONS) { pediuAddons = 1; return; }
     if (focoOp == AJ_PLUGINS) { pediuPlugins = 1; return; }
     if (focoOp == AJ_FILTROS_FONTES) { ffAbrir(); return; }
@@ -10730,7 +10709,7 @@ static AjPreview familiaPreviaOpcao(int op) {
       return AJPV_CONTA;
     case AJ_SALVOS_DEST: case AJ_TRAKT: case AJ_SIMKL: case AJ_DISCORD: case AJ_HIST_CONTA: case AJ_SOCIAL:
       return AJPV_RASTREIO;
-    case AJ_VERSAO_I: case AJ_ATUALIZAR: case AJ_ENVIAR_LOG: case AJ_GUIA: case AJ_DICASCONTROLE: case AJ_APOIAR:
+    case AJ_VERSAO_I: case AJ_ATUALIZAR: case AJ_ENVIAR_LOG: case AJ_GUIA: case AJ_DICASCONTROLE:
     case AJ_ENVIO_AUTO: case AJ_VER_REGISTRO: case AJ_LOG_REDE: case AJ_WEB_AJUSTES:
       return AJPV_ABOUT;
     case AJ_TMDB_LIGADO: case AJ_TMDB_IDIOMA: case AJ_TMDB_ARTE:
@@ -10841,7 +10820,6 @@ static void ajDesenharTudo(Uint32 agora) {
 
   // A modal de digitacao e a ultima: ela e sempre a pergunta mais recente da
   // tela, e tem de ficar por cima ate do cartao de vinculo.
-  if (apoioAberto) apoioDesenhar();
   if (teclado_aberto()) teclado_desenhar(agora);
 }
 
@@ -10859,7 +10837,7 @@ int ajustes_relogio_cabe(void) {
 int ajustes_relogio_navegavel(void) {
   DisEstado da = discord_estado();
   return ajustes_relogio_cabe() && !filAberta && !frAberta && !uxEditor &&
-         !guiaAberto && !apoioAberto && !riscoFolha &&
+         !guiaAberto && !riscoFolha &&
          da != DIS_PEDINDO && da != DIS_AGUARDANDO && da != DIS_ERRO;
 }
 
@@ -10970,7 +10948,6 @@ int ajustes_teste_op_por_chave(const char *chave) {
   return -1;
 }
 int ajustes_teste_op_atualizar(void) { return AJ_ATUALIZAR; }
-int ajustes_teste_op_icone(int escolha) { valor[AJ_ICONE_APP] = escolha; return AJ_ICONE_APP; }
 // O primeiro dos onze interruptores de "Notas no titulo" (consecutivos no enum).
 int ajustes_teste_primeira_nota_titulo(void) { return AJ_NT_IMDB; }
 int ajustes_teste_ordem_notas(void) { return AJ_NT_ORDEM; }
@@ -11030,7 +11007,7 @@ int ajustes_teste_quadro(const char *id) {
   uxCancelar(); uxAviso[0] = 0; uxRetornarOp = -1;
   memset(maisAberto, 0, sizeof maisAberto);
   scrollY = velY = 0; paginaA = 1;
-  filAberta = 0; riscoFolha = 0; apoioAberto = 0;
+  filAberta = 0; riscoFolha = 0;
   focarSecao(0); focoIndice = 1;
   ajArteFundoN = 12; ajMemFixa = 0; ajQuadroAddons = 0; ajQuadroPlugins = 0; ajVinculoTeste = 0;
   if (teclado_aberto()) { SDL_Event e = { 0 }; e.type = SDL_KEYDOWN; e.key.keysym.sym = SDLK_ESCAPE; teclado_evento(&e); }
@@ -11101,7 +11078,6 @@ int ajustes_teste_quadro(const char *id) {
     if (primeira < 0) return 0;
     focarOpcao(primeira);
   }
-  else if (!strcmp(id, "apoio-painel")) { ajArteFundoN = 12; focarOpcao(AJ_APOIAR); apoioAbrir(); }
   else if (!strncmp(id, "guia", 4)) { if (!ajustesTesteGuia(id)) return 0; }
   else if (!strcmp(id, "principal")) { focarOpcao(AJ_HOME_LAYOUT); }
   // 2.0 N1: logo e abertura. NUVIO_N1_LOGO / NUVIO_N1_ABERT escolhem o valor salvo.

@@ -515,15 +515,6 @@ static void ajcCenaMarca(int op) {
     ajc_progresso(250, 270, 140, k, 1);
     return;
   }
-  if (op == AJ_ICONE_APP) {   // a grade de apps da TV com o nosso em foco
-    int i;
-    for (i = 0; i < 6; i++) {
-      float x = 60 + i * 90;
-      if (i == 2) { ajc_ladrilho("aj_play", x + 36, 180, 72, 1, 1); ajc_foco(x, 144, 72, 72, 20, 1); }
-      else ajc_neutro(x, 144, 72, 72, 20, 0.8f);
-    }
-    return;
-  }
   ajc_ladrilho("aj_play", 250, 180, 96, 1, 1);
   ajc_ret(316, 150, 150 + 20 * f, 30, 8, 1, 1, 1, 0.9f);
   ajc_barra(316, 194, 110, 0.5f);
@@ -1147,7 +1138,7 @@ static void ajcCenaOpcao(int sec, int op) {
     case AJ_FUNDO: ajcCenaFundo(); return;
     case AJ_VIDRO: case AJ_VIDRO_CONTORNO: case AJ_VIDRO_OPAC: case AJ_VIDRO_FOSCO: case AJ_VIDRO_QUALIDADE: ajcCenaVidro(op); return;
     case AJ_FOCO_ACENTO: ajcCenaFocoAcento(op); return;
-    case AJ_LOGO_APP: case AJ_ABERTURA: case AJ_ICONE_APP: ajcCenaMarca(op); return;
+    case AJ_LOGO_APP: case AJ_ABERTURA: ajcCenaMarca(op); return;
     case AJ_FONTE_UI: case AJ_TAMANHO_UI: case AJ_TAMANHO_AJUSTES: ajcCenaTexto(op); return;
     case AJ_LAYOUT_AJUSTES: ajcCenaLayoutAjustes(op); return;
     case AJ_ANIM: case AJ_RELOGIO: case AJ_RELOGIO_12H: case AJ_ESMAECER: case AJ_DESCANSO_ESTILO: case AJ_DESCANSO_FONTE:

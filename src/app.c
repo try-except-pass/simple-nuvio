@@ -23,7 +23,6 @@
 #include "deeplink.h"
 #include "telefoneui.h"
 #include "descanso.h"
-#include "iconeapp.h"
 #include "logoapp.h"
 #include "registro.h"
 #include "entrada_texto.h"
@@ -99,7 +98,6 @@
 #include "salvospainel.h"
 #include "salvosintro.h"
 #include "dicascontrole.h"
-#include "apoio.h"
 #include "telemetria.h"
 #include "avisos.h"
 #include "ilha.h"
@@ -3542,8 +3540,6 @@ int app_iniciar(const char *dirArte) {
   stream_fit_fonte_metadados(fitRuntimeMeta);
   arranque_etapa("app_iniciar/home_iniciar");
   homePronta = home_iniciar(dirArte);
-  arranque_etapa("app_iniciar/apoio_dir");
-  apoio_dir(dirArte);
   if (!homePronta)
     printf("[app] sem arte no pacote: a home so aparece depois do primeiro sync\n");
   arranque_etapa("app_iniciar/menu_iniciar");
@@ -6537,8 +6533,7 @@ static void desenharTelas(Uint32 agora) {
     GfxRect fundo = { 0, 0, NV_TELA_W, NV_TELA_H };
     TxtLinha t, sb;
     gfx_cor(fundo, 0.0f, NV_COR_FUNDO_R, NV_COR_FUNDO_G, NV_COR_FUNDO_B, 1.0f);
-    // A ABERTURA com a marca do icone escolhido (apoiadores); com o Original,
-    // a tela de sempre, so com o texto.
+    // Opening screen with the app logo (logoapp.h).
     logoapp_marca((GfxRect){ (NV_TELA_W - 160.0f) * 0.5f, 260.0f, 160.0f, 160.0f }, 1.0f);
     t = txt_linha(TXT_TITULO2, "Preparando seu catálogo…", 255, 255, 255, 255);
     txt_desenhar(t, (NV_TELA_W - t.w) * 0.5f, 460.0f);

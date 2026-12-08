@@ -305,7 +305,7 @@ int main(void) {
     valor[AJ_AVANCADAS] = 1; assert(!visivel(ti));
     for (i = 0; i < AJ_N_TELA; i++) if (TELA[i].tipo == IT_OPC && uxAvancada(TELA[i].op)) assert(!visivel(i));
     valor[AJ_AVANCADAS] = 0;
-    for (i = 0; i < AJ_N_TELA; i++) if (TELA[i].tipo == IT_OPC && uxAvancada(TELA[i].op)) assert(visivel(i) || TELA[i].op == AJ_ICONE_APP);
+    for (i = 0; i < AJ_N_TELA; i++) if (TELA[i].tipo == IT_OPC && uxAvancada(TELA[i].op)) assert(visivel(i));
     focoIndice = 1; }   // focus on the index: the row rests (no hover)
   // 2.0.2: the index is a GRID. Top row: Buscar, Diferentes, Avancadas (one row,
   // each over a column); below, one column per group. Up/Down inside a column,
@@ -439,14 +439,6 @@ int main(void) {
     if(!strcmp(ajVisualIcone(op),"aj_settings-2"))fprintf(stderr,"Missing icon: %s\n",OPCOES[op].rotulo);
     assert(strcmp(ajVisualIcone(op), "aj_settings-2"));
   }
-
-  // Apoiar o projeto: OK abre o painel dos QRs, o foco fica na linha, Voltar e OK fecham.
-  assert(apoio_n() > 0);
-  focarOpcao(AJ_APOIAR); assert(!apoioAberto);
-  key(SDLK_RETURN); assert(apoioAberto && !uxEditor);
-  key(SDLK_DOWN); assert(apoioAberto && focoOp == AJ_APOIAR);   // setas nao andam por tras
-  key(SDLK_ESCAPE); assert(!apoioAberto && focoOp == AJ_APOIAR);
-  key(SDLK_RETURN); assert(apoioAberto); key(SDLK_RETURN); assert(!apoioAberto && focoOp == AJ_APOIAR);
 
   // Reabrir a tela preserva valores confirmados e não confirma rascunhos.
   int confirmado = valor[AJ_RELOGIO]; ajustes_encerrar(); ajustes_iniciar();

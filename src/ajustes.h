@@ -639,7 +639,6 @@ int   ajustes_efeitos_automaticos(void);
 float ajustes_suavizar_degrades(void); // Noise amplitude: Automatic 1, Strong 2, Off 0.
 int   ajustes_vidro_qualidade(void);   // 0 Automatica (frost + governor), 1 Desempenho (smoked glass, no blur), 2 Alta (frost)
 void  ajustes_teste_vidro_env(void);   // so capturas        // 1 = arte borrada atras do vidro
-int   ajustes_icone_app(void);
 // 2.0 (N1): 0 = Novo (default), 1 = Classico. Local to this TV.
 int   ajustes_logo_app(void);
 // 0 = Padrao, 1 = So esmaece, 2 = Direto. Local to this TV.

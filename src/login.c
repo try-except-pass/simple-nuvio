@@ -1,5 +1,4 @@
 #include "login.h"
-#include "iconeapp.h"
 #include "logoapp.h"
 #include "sessao.h"
 #include "nuvem.h"

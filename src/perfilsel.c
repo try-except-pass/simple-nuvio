@@ -12,7 +12,6 @@
 #include "ajustes.h"
 #include "sessao.h"
 #include "catalogo.h"
-#include "iconeapp.h"
 #include "cachearte.h"
 #include "ponteiro.h"
 #include "plrui.h"

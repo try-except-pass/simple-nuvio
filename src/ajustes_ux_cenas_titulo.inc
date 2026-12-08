@@ -702,25 +702,6 @@ static void ajcT_guia(void) {
   }
 }
 
-static void ajcT_apoiar(void) {
-  int i, j;
-  float s = ajc_fase(2.8f);
-  ajc_icone("aj_smartphone", 100, 190, 120, 0.9f);
-  ajc_ret(224, 40, 340, 270, 18, 1, 1, 1, 0.94f);
-  for (i = 0; i < 11; i++) for (j = 0; j < 11; j++) {
-    int fin = (i < 3 && j < 3) || (i > 7 && j < 3) || (i < 3 && j > 7);
-    if (fin) continue;
-    if ((i * 7 + j * 13 + i * j) % 3 == 0) ajc_ret(262 + i * 24, 72 + j * 20, 20, 16, 3, 0.08f, 0.09f, 0.11f, 1);
-  }
-  { static const int FX[3] = { 0, 8, 0 }, FY[3] = { 0, 0, 8 };
-    for (i = 0; i < 3; i++) {
-      ajc_ret(262 + FX[i] * 24, 72 + FY[i] * 20, 68, 56, 6, 0.08f, 0.09f, 0.11f, 1);
-      ajc_ret(268 + FX[i] * 24, 78 + FY[i] * 20, 56, 44, 4, 0.94f, 0.94f, 0.95f, 1);
-      ajc_ret(278 + FX[i] * 24, 88 + FY[i] * 20, 36, 24, 3, 0.08f, 0.09f, 0.11f, 1);
-    } }
-  ajc_acento_ret(240, 56 + 232 * s, 308, 4, 2, 0.9f);
-  ajc_icone("aj_heart", 600, 48, 32 + 6 * ajc_onda(1.2f), 0.9f);
-}
 static void ajcT_versao(void) {
   ajc_ladrilho("aj_tag", 100, 120, 80, 1, 1);
   ajc_vidro(180, 80, 340, 80, 40, 1);
@@ -841,7 +822,6 @@ static int ajcNovaTitulo(int sec, int op) {
     case AJ_VELOCIDADE: ajcT_velocidade(); return 1;
     case AJ_ESPACO: case AJ_TEX_MB: ajcT_memImg(op); return 1;
     case AJ_GUIA: ajcT_guia(); return 1;
-    case AJ_APOIAR: ajcT_apoiar(); return 1;
     case AJ_VERSAO_I: ajcT_versao(); return 1;
     case AJ_ATUALIZAR: ajcT_atualizar(); return 1;
     case AJ_VER_REGISTRO: ajcT_verRegistro(); return 1;

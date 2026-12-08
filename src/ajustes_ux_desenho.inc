@@ -1008,13 +1008,6 @@ static const char *ajEstadoAcao(int op) {
     return b;
   }
   if (op == AJ_GUIA) { snprintf(b, sizeof b, i18n("%d recursos"), guiaTotal()); return b; }
-  if (op == AJ_APOIAR) {
-    int i, u = 0;
-    b[0] = 0;
-    for (i = 0; i < apoio_n() && u < (int)sizeof b; i++)
-      u += snprintf(b + u, sizeof b - (size_t)u, "%s%s", i ? " · " : "", apoio_nome(apoio_qual(i)));
-    return b;
-  }
   return textoLeitura(op);
 }
 
@@ -1472,5 +1465,4 @@ static float ajEf(const char *icone, const char *s, float x, float y, float w, f
 #include "ajustes_ux_ilha.inc"
 #include "ajustes_ux_fileiras.inc"
 #include "ajustes_ux_guia.inc"
-#include "ajustes_ux_apoio.inc"
 #include "ajustes_ux_secoes.inc"

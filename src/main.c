@@ -84,7 +84,6 @@
 #include "perfiltv.h"
 #include "corviva.h"
 #include "catalogo.h"
-#include "iconeapp.h"
 #include "descoberta.h"
 #include "trakt.h"
 #include "player.h"
@@ -1317,12 +1316,6 @@ int main(int argc, char **argv) {
   // Ajustes tambem sao do USUARIO, nao do pacote.
   ajustes_dir(dirDados);
   ajustes_migrar_escopo();   // 2.1: cada perfil parte do que esta TV usa hoje (uma vez, com backup)
-  // Icone do app (apoiadores): a arte vem do pacote; o alias do launcher do
-  // Android e a abertura do .wgt seguem o que ficou gravado (idempotente).
-  iconeapp_iniciar(dirArte);
-  { char *g = dados_ler("iconeapp-arte.txt");   // art changed since last apply -> apply again
-    if (iconeapp_arte_mudou(iconeapp_atual(), g)) iconeapp_aplicar_plataforma();
-    free(g); }
   ajustes_idioma_auto_iniciar(aoMudarIdiomaAuto);
   // A estrutura persistida só pode ser comparada após carregar a configuração.
   homeestado_iniciar();

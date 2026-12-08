@@ -14,7 +14,6 @@
 #include "horafmt.h"
 #include "menu.h"
 #include "ilha.h"
-#include "iconeapp.h"
 #include "perfis.h"
 #include "tex_cache.h"
 #include "gfx.h"
