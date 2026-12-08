@@ -26,15 +26,15 @@ typedef struct { float x,y,w,h; } GfxRect;
 #define GETTERS(X) \
  X(ajustes_relogio_ligado) X(login_concluido) X(perfilsel_concluido) \
  X(player_aberto) X(player_mini_ativo) X(menu_aberto) X(spainel_aberto) \
- X(central_aberta) X(ilha_modal_aberto) X(registro_aberto) X(registro_envio_aberto) \
- X(estatvivo_aberto) X(spot_aberto) X(teclado_aberto) X(celb_aberto) X(avisos_aberto) \
+ X(central_aberta) X(ilha_modal_aberto) X(registro_aberto) \
+ X(spot_aberto) X(teclado_aberto) X(celb_aberto) X(avisos_aberto) \
  X(ctx_aberto) X(faixas_aberta) X(episodios_aberto) X(stream_folha_aberta) \
  X(guia_overlay_aberta) X(detail_aberto) X(detail_relogio_navegavel) \
  X(ajustes_relogio_navegavel) X(busca_relogio_navegavel) X(agendaui_menu_aberto) \
  X(vertudo_aberta) X(ajustes_relogio_cabe) X(detail_relogio_oculto) \
  X(sintro_aberto) \
- X(telemetria_aberto) X(agendaviso_aberto) \
- X(avisos_cartao_aberto) X(glem_cartao_aberto) \
+ X(agendaviso_aberto) \
+ X(glem_cartao_aberto) \
  X(pipintro_aberto) X(diagnostico_intro_aberto) \
  X(menu_relogio_cabe)
 #define DECLARE_GET(name) static int state_##name; static int name(void) { return state_##name; }

@@ -15,7 +15,6 @@
 #include "arranque.h"
 #include "celbotao.h"
 #include "central.h"
-#include "estatvivoui.h"
 #include "teclado.h"
 #include "ponteiro.h"
 #include "app.h"
@@ -80,7 +79,6 @@
 #include "salvospainel.h"
 #include "salvosintro.h"
 #include "dicascontrole.h"
-#include "telemetria.h"
 #include "avisos.h"
 #include "ilha.h"
 #include "ilhasalvar.h"
@@ -1398,7 +1396,6 @@ static void abrirProximoEpisodio(int t, int e, int apontar) {
   nv_perfil_sessao_destravar();
   // Consumir/adotar vem antes do encerramento: posplay_fechar e video_parar
   // so podem cancelar os trabalhos que ainda pertencem ao episodio antigo.
-  diagnostico_cancelar_vazao();
   player_encerrar();
   limparFonteVOD();
   if (!nv_perfil_sessao_atual(sessaoPerfil)) {
@@ -2092,7 +2089,6 @@ static void perfilEncerrarSessao(void) {
   // from the outgoing frame cannot activate under the destination profile.
   ponteiro_abrir_sessao();
   ctx_abrir_sessao();
-  estatvivo_fechar();
   celb_fechar();
   preparoInvalidar();
   proximopreparo_cancelar();
@@ -2491,7 +2487,7 @@ static int relogioFocoPermitido(void) {
       tela == TELA_LOGIN || tela == TELA_ESCOLHA_PERFIL ||
       player_aberto() || menu_aberto() ||
       spainel_aberto() || central_aberta() || ilha_modal_aberto() ||
-      registro_aberto() || registro_envio_aberto() || estatvivo_aberto() ||
+      registro_aberto() ||
       spot_aberto() || teclado_aberto() || celb_aberto() || avisos_aberto() ||
       ctx_aberto() || faixas_aberta() || episodios_aberto() ||
       stream_folha_aberta() || relogioCamadaAberta()) return 0;
@@ -2631,7 +2627,7 @@ void app_evento(const SDL_Event *e) {
       login_concluido() && perfilsel_concluido()) {
     SDL_Keycode k = e->key.keysym.sym;
     if (k == SDLK_F1 && !player_aberto()) {
-      menu_fechar(); ctx_abrir_sessao(); estatvivo_fechar();
+      menu_fechar(); ctx_abrir_sessao();
       detail_fechar_seco(); vertudo_fechar_seco();
       trocarTela(TELA_HOME); home_ir_topo(); return;
     }
@@ -2649,7 +2645,6 @@ void app_evento(const SDL_Event *e) {
       menu_fechar(); detail_fechar_seco(); vertudo_fechar_seco();
       trocarTela(TELA_AJUSTES); return;
     }
-    if (k == SDLK_F12 && player_aberto()) { estatvivo_abrir(); return; }
   }
   if (e->type == SDL_QUIT) { retomamorna_cancelar(); sair = 1; return; }
   if (dicascontrole_ocupado()) { dicascontrole_evento(e); return; }
@@ -2678,7 +2673,6 @@ void app_evento(const SDL_Event *e) {
   if (registro_evento(e)) return;
   // O painel de envio do registro (Ajustes > Enviar registro, ou o "Enviar
   // agora" do painel): modal, come o teclado enquanto aberto.
-  if (registro_envio_evento(e)) return;
   // A CENTRAL DE CONTROLE (central.h, CH+ segurado) e uma camada: aberta, come
   // o teclado todo, por cima do player, das folhas e das ilhas.
   if (central_aberta()) { central_evento(e); return; }
@@ -2687,8 +2681,6 @@ void app_evento(const SDL_Event *e) {
   // Com uma folha/aviso/overlay de pe ou foco no player que usa CIMA (barra,
   // "Pular abertura"), so o painel ABERTO come o teclado: o CIMA que o
   // focaria fica de quem esta na frente (a folha mora mais abaixo nesta fila).
-  if (estatvivo_evento(e, faixas_aberta() || episodios_aberto() || stream_folha_aberta() ||
-                        avisos_aberto() || player_cima_dele())) return;
   // O MODAL DA ILHA (ilha.h) e uma camada: aberto, come o teclado todo.
   if (ilha_evento(e)) return;
   // A CENTRAL DE AVISOS vem logo depois do painel de log: com o toast na tela
@@ -2755,7 +2747,6 @@ void app_evento(const SDL_Event *e) {
   // aparece uma unica vez e faz uma pergunta; qualquer coisa respondendo por
   // baixo dele moveria o foco de uma tela que a pessoa nem esta vendo.
   if (sintro_aberto()) { sintro_evento(e); return; }
-  if (telemetria_aberto()) { telemetria_evento(e); return; }
   if (agendaviso_aberto()) {
     agendaviso_evento(e);
     AgItem aviso;
@@ -2995,8 +2986,8 @@ static const char *homeTrailerBloqueio(void) {
   if (spainel_aberto()) return "saved-panel";
   if (menu_aberto() || ctx_aberto()) return "menu";
   if (vertudo_aberta()) return "see-all";
-  if (avisos_aberto() || avisos_cartao_aberto()) return "notices";
-  if (sintro_aberto() || telemetria_aberto()) return "intro";
+  if (avisos_aberto()) return "notices";
+  if (sintro_aberto()) return "intro";
   if (dicascontrole_ocupado()) return "whats-new";
   if (agendaviso_aberto()) return "update-notice";
   if (faixas_aberta() || episodios_aberto() || stream_folha_aberta()) return "sheet";
@@ -3028,7 +3019,6 @@ void app_atualizar(float dt, Uint32 agora) {
   { static int morno = -1; int ligado = ajustes_retomada_morna();
     if (morno != ligado) { morno = ligado; cacheboost_backend_morno(ligado); }
   }
-  if (player_aberto()) diagnostico_cancelar_vazao();
   // Login e escolha de perfil retornam cedo; a atividade da conta anterior
   // precisa sair antes deles, junto de qualquer modal/pedido ja enfileirado.
   ilhacart_validar_identidade();
@@ -3049,7 +3039,6 @@ void app_atualizar(float dt, Uint32 agora) {
   // OK segurado venceu (segurar.h, #387).
   segurar_quadro(agora);
   central_atualizar(dt, agora);
-  estatvivo_atualizar(agora);
   // OK na vitrine da tela de descanso (descanso.h): abre o titulo, so com a
   // Home na frente. Em outra tela o OK so acordou.
   { int k = descanso_pedido_abrir();
@@ -3265,19 +3254,12 @@ void app_atualizar(float dt, Uint32 agora) {
   // and profile choice, no player or title page on top).
   if (tela == TELA_HOME && homePronta && !player_aberto() && !detail_aberto() && !dicascontrole_ocupado()) {
     if (!diagnostico_intro_aberto()) {
-    if (!registro_aberto())
-      telemetria_primeira_vez();
     // LEMBRETE VENCIDO: o unico aviso que esta TV consegue dar. Ultimo da fila
     // pela mesma razao de todos os outros — dois cartoes juntos seria um por
     // cima do outro —, e sem consulta de rede nenhuma: o que ele mostra ja
     // esta em disco desde que o dono apertou "Lembrar-me".
-    if (!registro_aberto() && !sintro_aberto() && !telemetria_aberto())
+    if (!registro_aberto() && !sintro_aberto())
       agendaviso_mostrar_se_houver();
-    // O CARTAO DO CRASH, depois do lembrete e pelas mesmas regras: um cartao
-    // por vez, com a home de pe.
-    if (!registro_aberto() && !sintro_aberto() && !telemetria_aberto() &&
-        !agendaviso_aberto())
-      avisos_mostrar_se_houver();
     }
   }
 
@@ -3473,15 +3455,6 @@ void app_atualizar(float dt, Uint32 agora) {
   }
   if (tela == TELA_AJUSTES && ajustes_pediu_diagnostico()) {
     diagDaHome = 0;
-    trocarTela(TELA_DIAGNOSTICO);
-  }
-  // O ATALHO DO TESTE DE VELOCIDADE (Ajustes › Diagnóstico, logo abaixo do
-  // diagnostico): a mesma tela, ja no teste, sem apresentacao nem objetivo. O
-  // pedido vai ANTES da troca porque e diagnostico_iniciar quem o le. O Voltar
-  // do resultado sai da tela, e diagDaHome = 0 devolve a Ajustes.
-  if (tela == TELA_AJUSTES && ajustes_pediu_velocidade()) {
-    diagDaHome = 0;
-    diagnostico_abrir_velocidade();
     trocarTela(TELA_DIAGNOSTICO);
   }
   // O diagnóstico nasce em Ajustes; voltar deve devolver a pessoa ao mesmo
@@ -3737,7 +3710,6 @@ void app_atualizar(float dt, Uint32 agora) {
       if (!usouPreparo && preparoEmCurso(alvoPreparo, lembradaPreparo)) {
         preparoEspera = 1; preparoLembradaPlay = lembradaPreparo;
       }
-      diagnostico_cancelar_vazao();
       player_abrir(detail_indice(), NULL);
       episodioDoDetalhe();
       // CW direto (issue #93): o episodio que o card anunciava vale sobre o
@@ -4077,7 +4049,6 @@ void app_atualizar(float dt, Uint32 agora) {
     limparFonteVOD();
     novaGeracaoFonte();
     limparFontePendente();
-    diagnostico_cancelar_vazao();
     player_definir_motivo_inicio("");
     player_encerrar();
     if (detail_aberto()) detail_fechar_seco();
@@ -4123,7 +4094,6 @@ void app_atualizar(float dt, Uint32 agora) {
       // cwTocar: o Continuar assistindo reescreve o outro no quadro seguinte.
       // Consumida aqui uma unica vez; o titulo continua o da pagina aberta.
       consumirFolhaTocar(&t, &e);
-      diagnostico_cancelar_vazao();
       player_abrir(cat_indice_vivo(titulo, imdb),NULL);
       player_definir_episodio(t,e);
       stream_definir_atual(fonte);
@@ -4163,7 +4133,6 @@ void app_atualizar(float dt, Uint32 agora) {
       char imdb[64];
       const CatItem *ci = cat_item(titulo);
       snprintf(imdb, sizeof imdb, "%s", ci ? ci->imdb : "");
-      diagnostico_cancelar_vazao();
       player_encerrar(); player_abrir(cat_indice_vivo(titulo, imdb),NULL);
       player_definir_episodio(t,e);
       buscaNextAlvo[0] = 0;   // episodio escolhido na lista: a memoria do titulo, nao o Next
@@ -4316,7 +4285,6 @@ void app_atualizar(float dt, Uint32 agora) {
   sintro_atualizar(dt, agora);
   dicascontrole_home_livre(app_home_recebe_teclas(), dt);
   dicascontrole_atualizar(dt, agora);
-  telemetria_atualizar(dt, agora);
   agendaviso_atualizar(dt, agora);
   avisos_atualizar(dt, agora);
   if(tela==TELA_ADDONS) addonsui_atualizar(dt, agora);
@@ -4495,7 +4463,6 @@ static void desenharTelas(Uint32 agora) {
   // Legendas, estilo, carregando, erro) — e a folha de Fontes, que cresce
   // dela (streams.c) e por isso nao a esconde mais.
   if (player_aberto()) {
-    estatvivo_desenhar(agora);
     central_desenhar(agora); plrilha_desenhar(agora);
     if (episodios_aberto() && sinopse_aberta()) sinopse_desenhar();
   }
@@ -4517,8 +4484,8 @@ static void desenharTelas(Uint32 agora) {
 // ilha nao passam por aqui — eles aparecem em qualquer tela fora do player.
 static int spotVeuPronto;   // o veu do Spotlight ja esta na copia congelada
 static int relogioCamadaAberta(void) {
-  return sintro_aberto() || telemetria_aberto() ||
-      agendaviso_aberto() || avisos_cartao_aberto() ||
+  return sintro_aberto() ||
+      agendaviso_aberto() ||
       diagnostico_intro_aberto();
 }
 // FPS scenes need the Home to own the D-pad, not merely be underneath a modal.
@@ -4526,7 +4493,7 @@ int app_home_recebe_teclas(void) {
   return app_na_home() && !relogioCamadaAberta() &&
       !ctx_aberto() && !menu_aberto() && !spainel_aberto() && !vertudo_aberta() &&
       !central_aberta() && !ilha_modal_aberto() && !celb_aberto() && !spot_aberto() &&
-      !registro_aberto() && !registro_envio_aberto() && !estatvivo_aberto() &&
+      !registro_aberto() &&
       !avisos_aberto() && !teclado_aberto() && !texto_sistema_aberto() &&
       !faixas_aberta() && !episodios_aberto() && !stream_folha_aberta();
 }
@@ -4628,8 +4595,6 @@ void app_desenhar(Uint32 agora) {
   // desta atualizacao, e nada pode aparecer por cima dele.
   CAMADA_SE(sintro_aberto());
   if (!registro_aberto()) sintro_desenhar(agora);
-  CAMADA_SE(telemetria_aberto());
-  if (!registro_aberto()) telemetria_desenhar(agora);
   CAMADA_SE(agendaviso_aberto());
   if (!registro_aberto()) agendaviso_desenhar(agora);
   // A central so aparece com a pessoa DENTRO do app: no login e na escolha de

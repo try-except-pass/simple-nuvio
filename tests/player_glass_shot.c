@@ -36,7 +36,6 @@
 #include "trailer.h"
 #include "ilha.h"
 #include "ondever.h"
-#include "estatvivoui.h"
 void ponteiro_teste_toque(int ligado);
 #include <SDL2/SDL.h>
 #include <SDL2/SDL_image.h>
@@ -75,7 +74,6 @@ static Uint32 relogio = 100000;
 static void (*extra)(void);
 // Fundo desenhado ANTES do player (o video claro/escuro por tras do anel).
 static void (*fundo)(void);
-static void estatsDesenhar(void) { estatvivo_desenhar(relogio); }
 #ifndef FOSCO_ZERA
 #define FOSCO_ZERA() ((void)0)
 #endif
@@ -375,14 +373,6 @@ int main(int argc, char **argv) {
       salvar("fosco-audio"); FOSCO_N("fosco-audio");
       faixas_evento(&(SDL_Event){ .key = { .type = SDL_KEYDOWN, .keysym = { .sym = SDLK_ESCAPE } } });
       quadros(30);
-    }
-    if (quer(argc, argv, "fosco-stats")) {
-      player_shot_esconder();
-      estatvivo_abrir(); extra = estatsDesenhar;
-      FOSCO_ZERA();
-      quadros(60);
-      salvar("fosco-stats"); FOSCO_N("fosco-stats");
-      extra = NULL; estatvivo_fechar();
     }
     player_shot_video(0); simular(0, 0, "", 0, 0);
   }

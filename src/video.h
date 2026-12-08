@@ -237,10 +237,10 @@ int    video_terminou(void); // 1 depois do fim de fluxo (endOfStream) da fonte 
 int    video_conflito_recurso(void);
 static inline int video_recorte_fonte_trailer(void) { return video_recorte_fonte(); }
 
-// --- ESTATISTICAS AO VIVO (estatvivo.h) ---------------------------------------
+// --- PLAYBACK STATS (buffer, read by player.c) ---------------------------------------
 // O que a PLATAFORMA mede da reproducao atual, sem estimativa nenhuma: cada
 // alvo preenche so o que o pipeline dele de fato informa e deixa o resto em -1
-// (ou host vazio). A estimativa, quando ha, e de estatvivo.c, nunca daqui.
+// (ou host vazio). Nada aqui e estimado.
 //   webOS    bufferSeg (bufferRange do uMS menos a posicao); nada de bytes,
 //            conexoes nem quadros: o uMS nao conta.
 //   Android  bytes (lidos do socket em ParaleloDataSource.kt), bufferSeg

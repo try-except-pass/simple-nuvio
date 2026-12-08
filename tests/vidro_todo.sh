@@ -21,7 +21,6 @@ src/menu.c|gfx_vidro_material\(R, raioPx / R.h, TV_MIOLO_MIN, A\)
 src/homevazio.c|gfx_vidro_material\(p, 0.06f, GFX_VIDRO_DENS, alfa\)
 src/vertudo.c|gfx_vidro_material\(\(GfxRect\)\{px, py, pw, ph\}
 src/plrui.c|if \(ajustes_vidro\(\)\) gfx_vidro_painel\(r, 0.5f, 0.55f, a\)
-src/estatvivoui.c|if \(ajustes_vidro\(\)\) gfx_vidro_painel\(r, 18.0f / r.h
 '
 while IFS='|' read -r f re re2; do
   [ -z "$f" ] && continue

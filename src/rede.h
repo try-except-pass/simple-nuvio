@@ -357,45 +357,6 @@ char *rede_baixar_etag(const char *url, int segundos,
                        const char *const *cabecalhos, int *status,
                        char *etag, unsigned tamEtag);
 
-// VAZAO DE UM STREAM: baixa `url` a partir do byte `inicio` por ate
-// `segundos` (contados do PRIMEIRO BYTE do corpo, nao da conexao) ou
-// `maxBytes`, e JOGA OS BYTES FORA — nada e acumulado em memoria, que e o que
-// a TV nao tem. Existe para o teste de velocidade do diagnostico (vazao.h).
-//
-// `kbpsPorSegundo` recebe uma amostra por SEGUNDO INTEIRO de corpo (ate
-// `nMax`); um segundo em que nada chegou vale 0, e e justamente o trecho
-// ruim que a conta do "otimo" precisa ver. Medida mais curta que 1 s (o
-// arquivo acabou) vira uma amostra so. Devolve quantas amostras escreveu.
-//
-// `cabecalhos` como em rede_baixar_com (os proxyHeaders do addon); `final`
-// (opcional) recebe o endereco depois dos redirecionamentos. `cancelado` e
-// lido durante o recebimento.
-//
-// Tizen uses growing Range chunks, discarded in JavaScript and timed.
-// Each chunk contributes samples for its elapsed seconds. Fetch stops at
-// the chunk limit/deadline even if Range is ignored; bytes/kbps count only
-// consumed bytes, not the complete file. A CDN without CORS for the
-// origem do app (debrid) aparece como status 0 e erro -1: quem chama diz
-// "nao deu para medir pelo navegador", sem inventar numero.
-typedef struct {
-  int status;               // HTTP da resposta final; 0 = nenhuma resposta
-  int erro;                 // libcurl (0 = ok); -1 no Tizen: o navegador recusou
-  long long bytes;          // recebidos (e descartados)
-  unsigned long ms;         // do primeiro byte ao fim da medida
-  unsigned long esperaMs;   // do pedido ao primeiro byte
-  int cancelado;
-} RedeVazao;
-int rede_medir_vazao(const char *url, const char *const *cabecalhos, int segundos,
-                     long inicio, long long maxBytes, volatile int *cancelado,
-                     int *kbpsPorSegundo, int nMax, RedeVazao *res,
-                     char *final, unsigned tamFinal);
-// Prazo, em ms, para o PRIMEIRO byte do corpo (DNS, TLS, redirecionamentos e a
-// espera do servidor) nas proximas medidas; passado dele a medida desiste. 0
-// volta ao padrao (8 s). O ciclo completo baixa varias fontes em fila e uma
-// fonte parada nao pode segurar a fila inteira. So o libcurl honra (o XHR
-// sincrono do Tizen nao tem prazo).
-void rede_vazao_espera(unsigned long ms);
-
 // Registra quem OUVE os 401. Sem isto um token de sessao vencido era so uma
 // linha no log — o Trakt continuava "conectado" na tela enquanto toda
 // resposta voltava 401. O callback recebe a URL e decide se a recusa e dele.

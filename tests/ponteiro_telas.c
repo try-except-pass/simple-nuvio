@@ -410,7 +410,7 @@ static void testePainel(void) {
   spainel_fechar(); quadros(40);
 }
 
-static int lerDiag(void) { int m, l; diagnostico_teste_foco(&m, &l, NULL, NULL); return m * 10 + l; }
+static int lerDiag(void) { int m; diagnostico_teste_foco(&m, NULL); return m * 10; }
 static void testeDiagnostico(void) {
   static const Tela T = { diagnostico_evento, diagnostico_atualizar, diagnostico_desenhar };
   int n, d;

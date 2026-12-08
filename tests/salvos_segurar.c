@@ -12,11 +12,6 @@
 //   4. o menu NAO tem mais "Mais informações" (dono, 06/10/2026): a extensao
 //      de informacoes (ctxinfo.h) abre ao lado dele, a esquerda do painel, e
 //      o toque na linha continua abrindo o titulo.
-// E no atalho:
-//   5. Ajustes › Diagnóstico tem "Teste de velocidade" logo abaixo do
-//      diagnostico, e o OK nele e o pedido que app.c le;
-//   6. diagnostico_abrir_velocidade + diagnostico_iniciar abre direto no teste
-//      e o Voltar do resultado sai da tela.
 //
 // O Trakt NAO esta vinculado e "Onde o + salva" esta no padrao (Trakt): e o
 // caso que o menu do cartaz tratava como falha com a lista local ja escrita.
@@ -339,35 +334,6 @@ int main(int argc, char **argv) {
   confere("o toque na linha continua abrindo o titulo pelo IMDb",
           p && !strcmp(p, "tt3000004"));
   durante(w, 300);
-
-  printf("\natalho do teste de velocidade:\n");
-  naTela = 1;
-  AjusteBuscaResultado velocidade[4];
-  int nVelocidade = ajustes_buscar("Teste de velocidade", velocidade, 4);
-  confere("busca encontra somente o atalho do teste de velocidade",
-          nVelocidade == 1 && !strcmp(velocidade[0].titulo, i18n("Teste de velocidade")));
-  if (nVelocidade == 1) ajustes_abrir_opcao(velocidade[0].op);
-  ajustes_iniciar();
-  quadros(w, 10);
-  capturaAssentada(w, "ajustes-velocidade.png", 60);
-  toque(w, SDLK_RETURN);
-  confere("OK em \"Teste de velocidade\" e o pedido que app.c le",
-          ajustes_pediu_velocidade() == 1);
-  confere("e nao o do diagnostico", ajustes_pediu_diagnostico() == 0);
-
-  naTela = 2;
-  diagnostico_abrir_velocidade();
-  diagnostico_iniciar();
-  capturaAssentada(w, "diagnostico-velocidade.png", 30);
-  // Sem addons o teste termina em instantes (resultado "sem medida").
-  durante(w, 2500);
-  capturaAssentada(w, "diagnostico-velocidade-resultado.png", 10);
-  confere("aberto pelo atalho, ainda nao quer sair", !diagnostico_quer_sair());
-  toque(w, SDLK_ESCAPE);
-  confere("Voltar do resultado sai da tela (volta a Ajustes)", diagnostico_quer_sair());
-  diagnostico_iniciar();
-  confere("a abertura seguinte e a normal (sem sair sozinha)", !diagnostico_quer_sair());
-  diagnostico_encerrar();
 
   tex_encerrar();
   txt_encerrar();

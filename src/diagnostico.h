@@ -9,12 +9,6 @@ typedef enum {
 } DiagnosticoModo;
 
 void diagnostico_iniciar(void);
-// Pede que o PROXIMO diagnostico_iniciar abra direto no teste de velocidade,
-// sem apresentacao nem objetivo; o Voltar do resultado sai da tela. Chamar
-// antes de trocar para TELA_DIAGNOSTICO (o atalho de Ajustes, em app.c).
-void diagnostico_abrir_velocidade(void);
-// UI thread: stop an active speed test before opening playback/mini player.
-void diagnostico_cancelar_vazao(void);
 void diagnostico_recuperar_checkpoint(void);
 void diagnostico_evento(const SDL_Event *e);
 void diagnostico_atualizar(float dt, Uint32 agora);
@@ -30,8 +24,7 @@ void diagnostico_intro_atualizar(float dt, Uint32 agora);
 void diagnostico_intro_desenhar(Uint32 agora);
 int  diagnostico_quer_sair(void);
 void diagnostico_encerrar(void);
-// Testes do ponteiro (#99): o foco das setas (modo/linha do objetivo, botao
-// do resultado, botao do teste de velocidade); devolve o estado (0/1/2).
-int  diagnostico_teste_foco(int *modo, int *linha, int *botao, int *vzBotao);
+// Pointer tests (#99): arrow focus (mode, result button); returns the state (0/1/2).
+int  diagnostico_teste_foco(int *modo, int *botao);
 
 #endif

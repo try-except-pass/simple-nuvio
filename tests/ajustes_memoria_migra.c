@@ -52,10 +52,9 @@ int main(int argc, char **argv) {
   dispositivo(dir, sizeof dir);
   memcpy(valor, valorPadrao, sizeof valor);
   snprintf(dirAjustes, sizeof dirAjustes, "%s", dir);
-  ajustes_definir_envio_auto(0);
+  gravar();
   recarrega(dir);
   CHECK(valor[AJ_TEX_MB] == migrado); marca(temMarca);
-  CHECK(valor[AJ_ENVIO_AUTO] == 1);
   recarrega(dir); CHECK(valor[AJ_TEX_MB] == migrado);
   // A bare legacy zero is ambiguous; a nonzero value proves a choice.
   dispositivo(dir, sizeof dir);
@@ -88,7 +87,7 @@ int main(int argc, char **argv) {
   snprintf(dirAjustes, sizeof dirAjustes, "%s/absent", dir);
   CHECK(!definirValorDireto(AJ_TEX_MB, 0));
   snprintf(dirAjustes, sizeof dirAjustes, "%s", dir);
-  ajustes_definir_envio_auto(0);
+  gravar();
   recarrega(dir); CHECK(valor[AJ_TEX_MB] == migrado);
   // Opening, browsing and cancelling the memory selector is not a choice.
   dispositivo(dir, sizeof dir);

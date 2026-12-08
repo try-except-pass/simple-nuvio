@@ -326,7 +326,6 @@ static int segEd;           // escolhendo a area (o segmentado no acento)
 static int pausado;         // ↑ pausou: a lista nao anda
 static int foco = -1;       // linha em foco (indice em vis), pausado
 static int detalhe;         // a linha em foco aberta por inteiro
-static int focoEnviar;      // foco no "Enviar agora" do inspetor
 static int novas;           // linhas que chegaram desde a pausa
 static long marcaPausa;
 static int focoEtapa;       // Sistema com rastro de etapas: a etapa em foco
@@ -406,7 +405,7 @@ int registro_aberto(void) { return aberto; }
 
 static void abrir(void) {
   aberto = 1;
-  area = RG_TUDO; segEd = 0; pausado = 0; foco = -1; detalhe = 0; focoEnviar = 0;
+  area = RG_TUDO; segEd = 0; pausado = 0; foco = -1; detalhe = 0;
   novas = 0; focoEtapa = 0;
   fflush(stdout);   // o que este fio ja imprimiu entra no arquivo antes da leitura
   recarregar();
@@ -473,8 +472,6 @@ static void trocarArea(int d) {
   filtrar();
 }
 
-int registro_envio_aberto(void);
-int registro_envio_evento(const SDL_Event *e);
 
 int registro_evento(const SDL_Event *e) {
   int ehTecla = (e->type == SDL_KEYDOWN || e->type == SDL_KEYUP || e->type == SDL_TEXTINPUT);
@@ -518,21 +515,9 @@ int registro_evento(const SDL_Event *e) {
       if (ehOk(k)) { recarregar(); engolirSoltura(e); }
       return 1;
     }
-    if (focoEnviar) {
-      if (k == SDLK_LEFT || k == SDLK_UP) { focoEnviar = 0; segEd = 1; }
-      else if (ehOk(k)) {
-        aberto = 0;
-        registro_envio_abrir();
-        engolirSoltura(e);
-      }
-      return 1;
-    }
     if (segEd) {
       if (k == SDLK_LEFT) trocarArea(-1);
-      else if (k == SDLK_RIGHT) {
-        if (area == RG_N - 1) { segEd = 0; focoEnviar = 1; }
-        else trocarArea(1);
-      }
+      else if (k == SDLK_RIGHT) trocarArea(1);
       else if (ehOk(k) || k == SDLK_DOWN) { segEd = 0; engolirSoltura(e); }
       return 1;
     }
@@ -541,16 +526,12 @@ int registro_evento(const SDL_Event *e) {
       if (k == SDLK_UP) { if (focoEtapa > 0) focoEtapa--; else segEd = 1; }
       else if (k == SDLK_DOWN) { if (focoEtapa < n - 1) focoEtapa++; }
       else if (k == SDLK_LEFT) { segEd = 1; trocarArea(-1); }
-      else if (k == SDLK_RIGHT) focoEnviar = 1;
       return 1;
     }
     if (!pausado) {
       if (k == SDLK_UP || ehOk(k)) { if (nVis) pausar(nVis - 1); if (ehOk(k)) engolirSoltura(e); }
       else if (k == SDLK_LEFT) { segEd = 1; trocarArea(-1); }
-      else if (k == SDLK_RIGHT) {
-        if (area == RG_N - 1) focoEnviar = 1;
-        else { segEd = 1; trocarArea(1); }
-      }
+      else if (k == SDLK_RIGHT && area < RG_N - 1) { segEd = 1; trocarArea(1); }
       return 1;
     }
     // Pausado: ↑ ↓ andam de linha, ← → de pagina, OK abre/fecha o detalhe, e
@@ -566,7 +547,6 @@ int registro_evento(const SDL_Event *e) {
 }
 
 #include "registro_ilha.inc"
-#include "registro_envio.inc"
 
 // Leitura legal com as mesmas pecas de texto longo do painel de registro.
 static void legalPonteiro(int a, int b) { (void)a; (void)b; }
@@ -611,7 +591,7 @@ static void registro_desenharCorpo_(void) {
 void registro_teste_texto(const char *t) { regTesteTexto = t; regTesteSemFonte = 0; }
 void registro_teste_sem_fonte(int s) { regTesteSemFonte = s; }
 void registro_teste_estado(int a, int ed, int pausa, int focoLinha, int det, int nov) {
-  area = a; segEd = ed; focoEnviar = 0; focoEtapa = 0; filtrar();
+  area = a; segEd = ed; focoEtapa = 0; filtrar();
   if (pausa) { pausado = 1; foco = focoLinha < 0 ? nVis + focoLinha : focoLinha; detalhe = det; novas = nov; }
   else { pausado = 0; foco = -1; detalhe = 0; novas = 0; }
 }

@@ -17,9 +17,6 @@
 #include "idioma.h"
 #include "ajustes.h"
 #include "salvosintro.h"
-#include "registro.h"
-#include "regcodigo.h"
-#include "redesaude.h"
 #include <math.h>
 #include "agenda.h"
 #include "perfis.h"
@@ -64,15 +61,11 @@
 #define AV_MAX        40
 #define AV_VISTOS_ARQ "avisos-vistos.txt"
 #define AV_MARCA_ARQ  "sessao-viva.txt"
-#define AV_LOG_ANTERIOR "/tmp/nuvio-anterior.log"
-#define AV_REGISTRO_MAX (200 * 1024)
-// Envio AUTOMATICO (sessao anterior): no maximo 64 KB, cabeca + cauda (#203).
-#define AV_REGISTRO_AUTO_MAX (64 * 1024)
 // 20 s, nao 6 (dono, 20/09/2026: "teria que ficar mais tempo"). Quem esta
 // olhando um card do outro lado da tela leva um tempo para notar o canto.
 #define AV_TOAST_MS   20000.0f
 
-enum { AV_AGENDA, AV_CANAL, AV_CRASH };
+enum { AV_AGENDA, AV_CANAL };
 typedef struct {
   char id[72];
   int  tipo;
@@ -104,31 +97,9 @@ static int   vistosSujos;
 // Acoes entregues a app.c.
 static char pediuAbrir[24];
 
-// Crash da sessao anterior e envio do registro.
+// Previous session died (safe mode reads it).
 static int   crashDetectado;
 static char  crashQuando[40];
-static int   envioEstado;       // 0 nada, 1 enviando, 2 ok, 3 falhou
-// O RECIBO E O MOTIVO do ultimo envio MANUAL (o automatico so atualiza
-// envAuto*): o painel de envio do registro (registro.c) mostra o codigo, o
-// HTTP, o tamanho e, na falha, por que falhou — servidor, TV sem internet ou
-// prazo. Escritos pelo fio de envio, lidos pelo de desenho; inteiros e
-// strings curtas atras de `trava`.
-static int    envMotivo, envHttp, envLinhas, envPendenteRede;
-static long   envBytes;
-static time_t envQuando, envAutoQuando;
-static int    envAutoHttp;
-static char   envCodigo[8];
-static Uint32 envAutoProximo;
-static pthread_t fioEnvio;
-
-// O CARTAO DO CRASH, na reabertura: uma pergunta, dois botoes. Abre uma vez
-// por crash (a marca e o id do item, gravada em vistos ao fechar) quando a
-// home esta de pe e nenhum outro cartao esta na frente, como agendaviso.c.
-static int   cartao;            // 1 = aberto
-static int   cartaoFoco;        // 0 = Enviar, 1 = Agora nao
-static float cartaoA;
-static int   cartaoPendente;    // ha crash nao perguntado nesta sessao
-static char  cartaoId[72];
 
 // Canal do dono.
 static pthread_t fioCanal;
@@ -300,251 +271,6 @@ void avisos_sinal(const char *evento, float rssMb) {
   marcaEscrever(evento == NULL);
 }
 
-static int idHead(const char **cab, char *aut, size_t nAut, char *via, size_t nVia) {
-  char tok[3000];
-  if (sessao_token_copiar(tok, sizeof tok)) {
-    // Pela COPIA (#203): a renovacao reescreve o token em outro fio.
-    snprintf(aut, nAut, "Authorization: Bearer %s", tok);
-    memset(tok, 0, sizeof tok);
-    snprintf(via, nVia, "X-Nuvio-Auth: nuvio");
-  } else return 0;
-  cab[0] = aut; cab[1] = via; cab[2] = "Content-Type: application/json"; cab[3] = NULL;
-  return 1;
-}
-
-static void jsonEsc(char *dst, size_t tam, const char *s) {
-  size_t u = 0;
-  for (; *s && u + 7 < tam; s++) {
-    unsigned char c = (unsigned char)*s;
-    if (c == '"' || c == '\\') { dst[u++] = '\\'; dst[u++] = (char)c; }
-    else if (c == '\n') { dst[u++] = '\\'; dst[u++] = 'n'; }
-    else if (c == '\r') continue;
-    else if (c < 0x20) { u += (size_t)snprintf(dst + u, tam - u, "\\u%04x", c); }
-    else dst[u++] = (char)c;
-  }
-  dst[u] = 0;
-}
-
-static int extrairRegistroId(const char *json, char *dst, unsigned tam) {
-  const char *p, *q;
-  size_t n;
-  if (!dst || tam < 2) return 0;
-  dst[0] = 0;
-  if (!json) return 0;
-  p = strstr(json, "registro_id");
-  if (!p) p = strstr(json, "registroId");
-  if (!p) p = strstr(json, "\\\"id\\\"");
-  if (!p) return 0;
-  p = strchr(p, ':');
-  if (!p) return 0;
-  p++;
-  while (*p == ' ' || *p == '\t' || *p == '"') p++;
-  q = p;
-  while (*q && *q != '"' && *q != ',' && *q != '}' &&
-         (unsigned char)*q > 0x20) q++;
-  n = (size_t)(q - p);
-  if (!n || n >= tam) return 0;
-  // `"registro_id": null` NAO e recibo: e o Worker dizendo que nao gravou. Sem
-  // isto o "null" era copiado como id e o diagnostico mostrava "enviado".
-  if (n == 4 && !strncmp(p, "null", 4)) return 0;
-  memcpy(dst, p, n);
-  dst[n] = 0;
-  return 1;
-}
-
-int avisos_enviar_diagnostico(const char *execucao_id, const char *relatorio,
-                              char *registro_id, unsigned tam_registro_id) {
-  char aut[2200], via[40], *esc = NULL, *corpo = NULL, *resp = NULL;
-  const char *cab[5];
-  char url[300];
-  int status = 0, ok = 0;
-  size_t n;
-  if (registro_id && tam_registro_id) registro_id[0] = 0;
-  if (!execucao_id || !*execucao_id || !relatorio || !NV_REC_URL[0]) return 0;
-  if (!idHead(cab, aut, sizeof aut, via, sizeof via)) return 0;
-  n = strlen(relatorio);
-  esc = malloc(n * 2 + 8);
-  corpo = malloc(n * 2 + 640);
-  if (!esc || !corpo) goto fim;
-  jsonEsc(esc, n * 2 + 8, relatorio);
-  snprintf(corpo, n * 2 + 640,
-           "{\"versao\":\"%s\",\"plataforma\":\"%s\",\"execucao_id\":\"%s\",\"texto\":\"%s\"}",
-           NV_VERSAO,
-#if   defined(NV_LINUX_DESKTOP)
-           "linux-desktop",
-#else
-           "webos",
-#endif
-           execucao_id, esc);
-  snprintf(url, sizeof url, "%s/v1/registro", NV_REC_URL);
-  resp = rede_postar_st(url, 30, cab, corpo, &status);
-  if (status >= 200 && status < 300 && resp &&
-      extrairRegistroId(resp, registro_id, tam_registro_id)) ok = 1;
-  printf("[diagnostico] envio %s: HTTP %d%s\n", ok ? "confirmado" : "falhou", status,
-         ok ? "" : " (sem recibo desta execucao)");
-  fflush(stdout);
-fim:
-  free(resp);
-  free(corpo);
-  free(esc);
-  return ok;
-}
-
-// ENVIO MANUAL, pelos Ajustes (dono, 20/09/2026): o mesmo caminho do crash,
-// com o log DESTA sessao. `u` == &ATUAL escolhe a origem. No Tizen o log
-// atual e lido do localStorage no fio principal antes de o fio de envio
-// nascer (avisos_enviar_registro_atual); no LG o arquivo e o de sempre.
-static const int ATUAL = 1;
-// ENVIO AUTOMATICO (ajuste "Enviar registros sozinho", 20/09/2026): os mesmos
-// dois envios, sem botao. Nao mexem em envioEstado ao terminar, para a linha
-// "Enviar registro" dos Ajustes nao dizer "enviado" por algo que a pessoa
-// nao apertou.
-static const int AUTO_ATUAL = 2, AUTO_ANTERIOR = 3;
-static const char *agoraTexto(void) {
-  static char buf[40];
-  time_t t = time(NULL);
-  struct tm tmv;
-  localtime_r(&t, &tmv);
-  snprintf(buf, sizeof buf, "%04d-%02d-%02d %02d:%02d (manual)", tmv.tm_year + 1900, tmv.tm_mon + 1,
-           tmv.tm_mday, tmv.tm_hour, tmv.tm_min);
-  return buf;
-}
-static const char *agoraTextoAuto(const char *marca) {
-  static char buf[48];
-  time_t t = time(NULL);
-  struct tm tmv;
-#ifdef _WIN32
-  localtime_s(&tmv, &t);
-#else
-  localtime_r(&t, &tmv);
-#endif
-  snprintf(buf, sizeof buf, "%04d-%02d-%02d %02d:%02d (%s)", tmv.tm_year + 1900,
-           tmv.tm_mon + 1, tmv.tm_mday, tmv.tm_hour, tmv.tm_min, marca);
-  return buf;
-}
-#include "avisos_corte.inc"
-static unsigned ultimoHashAuto;   // so muda depois de um envio que o servidor aceitou
-static void *enviarRegistro(void *u) {
-  unsigned hAuto = 0;
-  static char aut[2200], via[40];
-  const char *cab[5];
-  char *texto = NULL, *corpo, *resp;
-  size_t nTexto = 0;
-  int status = 0;
-  int manual = (u == &ATUAL || u == &AUTO_ATUAL);
-  int automatico = (u == &AUTO_ATUAL || u == &AUTO_ANTERIOR);
-  int comAnterior = (u == &ATUAL);
-  { const char *arq = manual ? registro_arquivo() : (AV_LOG_ANTERIOR && AV_LOG_ANTERIOR[0] ? AV_LOG_ANTERIOR : "");
-    FILE *f = (arq && arq[0]) ? fopen(arq, "rb") : NULL;
-    if (f) {
-      size_t max = automatico ? AV_REGISTRO_AUTO_MAX : AV_REGISTRO_MAX;
-      FILE *ant = NULL;
-      char *cauda = NULL;
-      size_t nCauda = 0;
-      if (comAnterior) ant = fopen(AV_LOG_ANTERIOR, "rb");
-      if (ant) {
-        cauda = malloc(max / 4 + 1);
-        if (cauda) nCauda = lerRegistroCabecaCauda(ant, cauda, max / 4);
-        fclose(ant);
-        if (nCauda && !strstr(cauda, "[player]") && !strstr(cauda, "[video]") &&
-            !strstr(cauda, "[queda]")) { free(cauda); cauda = NULL; nCauda = 0; }
-      }
-      texto = malloc(max + nCauda + 64);
-      if (texto) nTexto = lerRegistroCabecaCauda(f, texto, max);
-      if (texto && nCauda && nTexto + 32 + nCauda < max + nCauda + 64) {
-        int m = snprintf(texto + nTexto, 48, "\n--- sessao anterior ---\n");
-        if (m > 0) {
-          memcpy(texto + nTexto + m, cauda, nCauda);
-          nTexto += (size_t)m + nCauda;
-          texto[nTexto] = 0;
-        }
-      }
-      free(cauda);
-      fclose(f);
-    } }
-  if (automatico && texto) nTexto = cortarCabecaCauda(texto, nTexto, AV_REGISTRO_AUTO_MAX);
-  // ENVIO AUTOMATICO SEM NOVIDADE NAO SOBE (#203). Parado no menu o log nao
-  // cresce, e a TV reenviava os mesmos 200 KB a cada 5 min: o D1 recebia
-  // ~2 GB/dia e as escritas atrasavam as outras rotas. Mesmo texto da ultima
-  // vez que subiu com sucesso = nada a fazer.
-  if (automatico && texto) {
-    size_t k;
-    hAuto = 2166136261u;
-    for (k = 0; k < nTexto; k++) hAuto = (hAuto ^ (unsigned char)texto[k]) * 16777619u;
-    if (hAuto == ultimoHashAuto) { free(texto); envioEstado = 0; return NULL; }
-  }
-  if (!idHead(cab, aut, sizeof aut, via, sizeof via)) {
-    if (!automatico) { pthread_mutex_lock(&trava); envMotivo = AVISOS_ENVIO_CONTA; envHttp = 0; pthread_mutex_unlock(&trava); }
-    free(texto); envioEstado = automatico ? 0 : 3; return NULL;
-  }
-  corpo = malloc(nTexto * 2 + 512);
-  if (!corpo) { free(texto); envioEstado = 3; return NULL; }
-  { char *esc = malloc(nTexto * 2 + 8);
-    if (!esc) { free(corpo); free(texto); envioEstado = 3; return NULL; }
-    jsonEsc(esc, nTexto * 2 + 8, texto ? texto : "");
-    snprintf(corpo, nTexto * 2 + 512,
-             "{\"versao\":\"%s\",\"plataforma\":\"%s\",\"quando\":\"%s\",\"texto\":\"%s\"}",
-             NV_VERSAO,
-#if   defined(NV_LINUX_DESKTOP)
-           "linux-desktop",
-#else
-             "webos",
-#endif
-             u == &AUTO_ATUAL ? agoraTextoAuto("auto") :
-             u == &AUTO_ANTERIOR ? agoraTextoAuto("anterior") :
-             manual ? agoraTexto() : crashQuando, esc);
-    free(esc); }
-  { long linhas = 0; size_t k;
-    for (k = 0; texto && k < nTexto; k++) if (texto[k] == '\n') linhas++;
-    if (!automatico) { pthread_mutex_lock(&trava); envBytes = (long)nTexto; envLinhas = (int)linhas; pthread_mutex_unlock(&trava); } }
-  free(texto);
-  { char url[300];
-    Uint32 t0 = SDL_GetTicks();
-    snprintf(url, sizeof url, "%s/v1/registro", NV_REC_URL);
-    resp = rede_postar_repetindo(url, 30, cab, corpo, &status, 3);
-    if (automatico && status >= 200 && status < 300) ultimoHashAuto = hAuto;
-    if (!automatico) {
-      char id[32], cod[8] = "";
-      int ok = status >= 200 && status < 300;
-      // O codigo: o do recibo quando o servidor ja manda ("codigo"), senao o
-      // derivado do registro_id (regcodigo.h) — os dois dao o mesmo.
-      if (ok && resp) {
-        const char *c = strstr(resp, "\"codigo\"");
-        if (c && (c = strchr(c, ':')) != NULL) {
-          int j = 0;
-          c++;
-          while (*c == ' ' || *c == '"') c++;
-          while (j < 6 && ((*c >= '0' && *c <= '9') || (*c >= 'A' && *c <= 'Z'))) cod[j++] = *c++;
-          cod[j] = 0;
-          if (j != 6) cod[0] = 0;
-        }
-        if (!cod[0] && extrairRegistroId(resp, id, sizeof id)) regcodigo_de_id(id, cod);
-      }
-      pthread_mutex_lock(&trava);
-      envHttp = status;
-      snprintf(envCodigo, sizeof envCodigo, "%s", cod);
-      envMotivo = ok ? AVISOS_ENVIO_OK
-                : status > 0 ? AVISOS_ENVIO_SERVIDOR
-                : rede_saude_offline() ? AVISOS_ENVIO_OFFLINE
-                : SDL_GetTicks() - t0 >= 29000u ? AVISOS_ENVIO_PRAZO : AVISOS_ENVIO_CONEXAO;
-      envPendenteRede = envMotivo == AVISOS_ENVIO_OFFLINE;
-      pthread_mutex_unlock(&trava);
-      if (cod[0]) {
-        char linha[48];
-        snprintf(linha, sizeof linha, "%s %ld\n", cod, (long)time(NULL));
-        dados_gravar("registro-codigo.txt", linha);
-      }
-    } else {
-      pthread_mutex_lock(&trava); envAutoQuando = time(NULL); envAutoHttp = status; pthread_mutex_unlock(&trava);
-    } }
-  free(corpo);
-  free(resp);
-  envioEstado = automatico ? 0 : (status >= 200 && status < 300) ? 2 : 3;
-  printf("[avisos] registro enviado%s: HTTP %d\n", automatico ? " (sozinho)" : "", status);
-  fflush(stdout);
-  return NULL;
-}
-
 // --- canal do dono ------------------------------------------------------------
 static int versaoMaior(const char *a, const char *b) {   // a > b ?
   int ma = 0, na = 0, pa = 0, mb = 0, nb = 0, pb = 0;
@@ -659,35 +385,6 @@ static void tvWebos(void) {
 void avisos_tv_linha(char *linha, size_t cap, char *modelo, size_t capModelo) {
   tvWebosLinha(linha, cap, modelo, capModelo);
 }
-// RELATO DE FALHA DE ARRANQUE (#317). Uma TV que cai antes de a home existir
-// nao vive o bastante para o envio automatico (e talvez nem tenha conta): na
-// abertura seguinte o arranque manda UMA vez o rastro e o relato de queda, por
-// /v1/registro/arranque (sem conta, com tetos no servidor; o mesmo que o vigia
-// do Android usa). SINCRONO e curto: `segundos` de teto, sem laco. Quem decide
-// SE manda (ajuste "Enviar registros sozinho") e arranque.c. Devolve 1 se o
-// servidor confirmou.
-int avisos_enviar_arranque(const char *relato, const char *tv, int segundos) {
-  char url[300], *esc, *corpo, *resp;
-  const char *cab[2] = { "Content-Type: application/json", NULL };
-  int status = 0, ok = 0;
-  size_t n;
-  if (!relato || !*relato || !NV_REC_URL[0]) return 0;
-  n = strlen(relato);
-  esc = malloc(n * 2 + 8);
-  corpo = malloc(n * 2 + 512);
-  if (!esc || !corpo) { free(esc); free(corpo); return 0; }
-  jsonEsc(esc, n * 2 + 8, relato);
-  snprintf(corpo, n * 2 + 512,
-           "{\"versao\":\"%s\",\"plataforma\":\"webos\",\"quando\":\"arranque queda\",\"tv\":\"%s\",\"texto\":\"%s\"}",
-           NV_VERSAO, tv ? tv : "webos", esc);
-  snprintf(url, sizeof url, "%s/v1/registro/arranque", NV_REC_URL);
-  resp = rede_postar_st(url, segundos, cab, corpo, &status);
-  ok = status >= 200 && status < 300;
-  printf("[arranque] relato de falha de arranque: HTTP %d\n", status);
-  fflush(stdout);
-  free(resp); free(corpo); free(esc);
-  return ok;
-}
 #endif
 
 void avisos_iniciar(void) {
@@ -729,17 +426,6 @@ void avisos_iniciar(void) {
     printf("[avisos] a sessao anterior (%s, %s) nao se despediu: marca presente; %s\n",
            v, crashQuando, sinal[0] ? sinal : "no last signal (old mark)");
     fflush(stdout);
-    { char id[72], tit[160], txt[420];
-      snprintf(id, sizeof id, "crash:%s", crashQuando);
-      snprintf(tit, sizeof tit, "%s", i18n("O app fechou sozinho"));
-      snprintf(txt, sizeof txt, i18n("Em %s o Nuvio parou sem avisar. Se quiser, envie o registro daquela sessão para ajudar a encontrar a causa."), crashQuando);
-      // SEM CARTAO E SEM TOAST NO ARRANQUE (dono, 23/09/2026: "tira a
-      // mensagem de enviar o log quando entra no app, ja temos os logs"). A
-      // queda fica so na lista de Avisos, em silencio; quem ligou o envio
-      // automatico continua mandando o registro anterior (avisos_envio_auto_passo).
-      pthread_mutex_lock(&trava);
-      (void)por(id, AV_CRASH, tit, txt, NULL);
-      pthread_mutex_unlock(&trava); }
   }
   marcaGravar();
   canalProximo = SDL_GetTicks() + 8000;   // depois da home, nao junto com ela
@@ -757,121 +443,9 @@ void avisos_iniciar(void) {
                    "Outlander — T7E9 · Unfinished Business", "tt3006802");
       novos += demoAviso("demo:canal", AV_CANAL, "Aviso do dono",
                    "Texto de exemplo do canal de avisos.", NULL);
-      novos += demoAviso("demo:crash", AV_CRASH, i18n("O app fechou sozinho"),
-                   "Em 2026-09-19 18:57 o Nuvio parou sem avisar. Se quiser, envie o registro daquela sessão para ajudar a encontrar a causa.", NULL);
       pthread_mutex_unlock(&trava);
       toast(novos);
-      cartaoPendente = 1; snprintf(cartaoId, sizeof cartaoId, "demo:crash");
-      if (!crashQuando[0]) snprintf(crashQuando, sizeof crashQuando, "2026-09-19 18:57");
     } }
-}
-
-void avisos_mostrar_se_houver(void) {
-  if (!cartaoPendente || cartao || aberto) return;
-  cartaoPendente = 0;
-  cartao = 1; cartaoFoco = 0;
-}
-int avisos_cartao_aberto(void) { return cartao; }
-
-static void cartaoFechar(void) {
-  cartao = 0;
-  pthread_mutex_lock(&trava);
-  marcarVisto(cartaoId);
-  { int i; for (i = 0; i < n; i++) if (!strcmp(itens[i].id, cartaoId)) itens[i].visto = 1; }
-  pthread_mutex_unlock(&trava);
-  vistosSujos = 1;
-}
-
-static void enviarAgora(void) {
-  if (envioEstado == 1) return;
-  if (!NV_REC_URL[0]) { envioEstado = 3; return; }
-  envioEstado = 1;
-  if (pthread_create(&fioEnvio, NULL, enviarRegistro, NULL) == 0) pthread_detach(fioEnvio);
-  else envioEstado = 3;
-}
-
-static int cartaoEvento(const SDL_Event *e) {
-  SDL_Keycode k = e->key.keysym.sym;
-  int sc = e->key.keysym.scancode;
-  if (e->type != SDL_KEYDOWN) return 1;
-  if (e->key.repeat) return 1;
-  if (k == SDLK_LEFT)  { cartaoFoco = 0; return 1; }
-  if (k == SDLK_RIGHT) { cartaoFoco = 1; return 1; }
-  if (k == SDLK_AC_BACK || k == SDLK_ESCAPE || k == SDLK_BACKSPACE || sc == NV_SCANCODE_BACK) { cartaoFechar(); return 1; }
-  if (k == SDLK_RETURN || k == SDLK_KP_ENTER || k == SDLK_SPACE) {
-    if (envioEstado == 2 || envioEstado == 3) { cartaoFechar(); return 1; }   // "Fechar" depois do envio
-    if (cartaoFoco == 0) enviarAgora();
-    else cartaoFechar();
-    return 1;
-  }
-  return 1;
-}
-
-// Botao do cartao: a PILULA DA TABELA (botoes.h). "Enviar registro" e o
-// primario (72 px, superficie cheia), "Agora nao" o secundario (56 px, so
-// contorno) — a hierarquia e escala e peso, nao uma segunda cor. Os dois se
-// alinham pela BASE. `ar/ag/ab` sobraram da assinatura antiga; a tabela le o
-// realce sozinha.
-static float botao(float x, float y, const char *rot, int foco, float a, float ar, float ag, float ab, int primario) {
-  float h = primario ? BOTAO_H_PRIMARIO : BOTAO_H_SECUNDARIO;
-  GfxRect r = { x, y + (BOTAO_H_PRIMARIO - h), botao_largura(rot, NULL, primario), h };
-  (void)ar; (void)ag; (void)ab;
-  botao_pilula(r, rot, NULL, foco ? 1.0f : 0.0f, primario, 0, a);
-  return r.w;
-}
-
-// PONTEIRO (#99). O cartao e uma camada; os botoes poem o foco pela MESMA
-// variavel das setas (cartaoFoco) e o OK do clique faz o resto. Depois do
-// envio so ha "Fechar", que qualquer OK aciona: o focar nao tem o que mexer.
-static void ponteiroCartao(int i, int b) {
-  (void)b;
-  if (!cartao || envioEstado != 0 || i < 0 || i > 1 || cartaoFoco == i) return;
-  cartaoFoco = i;
-}
-
-
-static void cartaoDesenhar(void) {
-  const float W = 980.0f, H = 336.0f;
-  float a = cartaoA, x = (NV_TELA_W - W) * 0.5f, y = (NV_TELA_H - H) * 0.5f + (1.0f - a) * 30.0f;
-  float ar, ag, ab, bx;
-  int alvos = cartao && a > 0.99f;
-  char txt[300];
-  if (cartao) ponteiro_camada();
-  if (a < 0.01f) return;
-  ajustes_acento(&ar, &ag, &ab);
-  gfx_cor((GfxRect){ 0, 0, NV_TELA_W, NV_TELA_H }, 0.0f, 0, 0, 0, 0.70f * a);
-  // Mantem a luz ambiente do cartao para dar profundidade sem tornar o estado
-  // de foco da acao um bloco saturado.
-  gfx_vidro_ou_solido((GfxRect){ x, y, W, H }, 28.0f / H, GFX_VIDRO_DENS_MODAL, a, 0.055f, 0.058f, 0.068f, 0.94f);
-  if (!ajustes_vidro()) gfx_luz_canto((GfxRect){ x, y, W, H }, 28.0f / H, W * 0.05f, -W * 0.15f, W * 0.5f, ar, ag, ab, 0.22f * a);
-  gfx_cor((GfxRect){ x + 56.0f, y + 56.0f, 56.0f, 56.0f }, 0.5f, 0.16f, 0.17f, 0.20f, a);
-  gfx_icone((GfxRect){ x + 69.0f, y + 69.0f, 30.0f, 30.0f }, "fluxo", 0.62f, 0.80f, 0.96f, a);
-  { TxtLinha t = txt_linha(TXT_TITULO3, i18n("O app fechou sozinho"), 246, 247, 252, 255);
-    txt_desenhar_alpha(t, x + 136.0f, y + 52.0f, a); }
-  snprintf(txt, sizeof txt, i18n("Em %s o Nuvio parou sem avisar. O registro daquela sessão (os últimos 200 KB do log, sem senhas nem chaves) ajuda a achar a causa. Quer enviar?"), crashQuando);
-  txt_bloco(TXT_BODY, txt, 200, 203, 210, x + 56.0f, y + 132.0f, W - 112.0f, 34.0f, a, 3);
-  bx = x + 56.0f;
-  if (envioEstado == 1) {
-    TxtLinha t = txt_linha(TXT_BODY, i18n("Enviando…"), 200, 203, 210, 255);
-    txt_desenhar_alpha(t, bx, y + H - 56.0f - BOTAO_H_PRIMARIO + 22.0f, a);
-  } else if (envioEstado == 2 || envioEstado == 3) {
-    TxtLinha t = txt_linha(TXT_BODY, envioEstado == 2 ? i18n("Registro enviado. Obrigado.") : i18n("Não foi possível enviar agora."),
-                           envioEstado == 2 ? 120 : 237, envioEstado == 2 ? 200 : 77, envioEstado == 2 ? 140 : 77, 255);
-    txt_desenhar_alpha(t, bx, y + H - 56.0f - BOTAO_H_PRIMARIO + 22.0f, a);
-    { float bw = botao_largura(i18n("Fechar"), NULL, 1), by = y + H - 56.0f - BOTAO_H_PRIMARIO;
-      if (alvos) ponteiro_alvo(x + W - 56.0f - bw, by, bw, BOTAO_H_PRIMARIO, ponteiroCartao, NULL, 0, 0);
-      botao(x + W - 56.0f - bw, by, i18n("Fechar"), 1, a, ar, ag, ab, 1); }
-  } else {
-    float by = y + H - 56.0f - BOTAO_H_PRIMARIO, bw;
-    if (alvos) ponteiro_alvo(bx, by, botao_largura(i18n("Enviar registro"), NULL, 1), BOTAO_H_PRIMARIO,
-                             ponteiroCartao, NULL, 0, 0);
-    bx += botao(bx, by, i18n("Enviar registro"), cartaoFoco == 0, a, ar, ag, ab, 1) + BOTAO_GAP;
-    bw = botao_largura(i18n("Agora não"), NULL, 0);
-    // O secundario e mais baixo e alinha pela base (ver botao).
-    if (alvos) ponteiro_alvo(bx, by + BOTAO_H_PRIMARIO - BOTAO_H_SECUNDARIO, bw, BOTAO_H_SECUNDARIO,
-                             ponteiroCartao, NULL, 1, 0);
-    botao(bx, by, i18n("Agora não"), cartaoFoco == 1, a, ar, ag, ab, 0);
-  }
 }
 
 void avisos_encerrar(void) {
@@ -905,7 +479,6 @@ static void colherLocais(void) {
 void avisos_atualizar(float dt, Uint32 agora) {
   static Uint32 ultColheita;
   entrada = anim_mola(entrada, aberto ? 1.0f : 0.0f, dt, NV_MOLA_TELA);
-  cartaoA = anim_mola(cartaoA, cartao ? 1.0f : 0.0f, dt, NV_MOLA_TELA);
   if (agora - ultColheita > 2000) { ultColheita = agora; colherLocais(); }
 #ifdef NV_LEVE
   canalProximo = agora + AV_CANAL_INTERVALO_MS;   // build de diagnostico: sem canal
@@ -921,7 +494,6 @@ void avisos_atualizar(float dt, Uint32 agora) {
   if (aberto && segurar_venceu(SDL_GetTicks(), okDesde, "avisos")) soltarOk(1);
   if (!aberto) okDesde = 0;
   if (vistosSujos && !aberto) vistosGravar();
-  avisos_envio_auto_passo(agora);
 }
 
 int  avisos_aberto(void) { return aberto; }
@@ -955,7 +527,7 @@ void avisos_abrir_sessao(void) {
 // setas. Trocar de linha solta um OK afundado, como a seta faz.
 static void ponteiroLinha(int i, int b) {
   (void)b;
-  if (!aberto || cartao || i == foco || i < 0 || i >= avisos_lista_linhas()) return;
+  if (!aberto || i == foco || i < 0 || i >= avisos_lista_linhas()) return;
   foco = i; okDesde = 0;
 }
 int avisos_teste_foco(void) { return aberto ? foco : -1; }
@@ -982,7 +554,6 @@ static void soltarOk(int longo) {
 int avisos_evento(const SDL_Event *e) {
   SDL_Keycode k;
   int sc;
-  if (cartao) return cartaoEvento(e);
   if (e->type == SDL_KEYUP && aberto && okDesde) {
     k = e->key.keysym.sym;
     if (k == SDLK_RETURN || k == SDLK_KP_ENTER || k == SDLK_SPACE)
@@ -1029,7 +600,6 @@ int avisos_evento(const SDL_Event *e) {
 static const char *icone(int tipo) {
   switch (tipo) {
     case AV_AGENDA: return "lembrete";
-    case AV_CRASH:  return "fluxo";
     default:        return "menu_settings";
   }
 }
@@ -1041,11 +611,11 @@ static const char *icone(int tipo) {
 // chegam varios juntos, ilha.c deixa o primeiro dizer o seu e junta os que
 // esperam num "N avisos novos" que abre esta lista — o mesmo toast de antes,
 // so que para o resto. A regra de "quando" continua aqui: so com a central
-// fechada e sem o cartao do crash na frente (avisos_desenhar).
+// fechada (avisos_desenhar).
 //
 // Os que tem para onde ir levam o MODAL da ilha (a pilula cresce, AZUL/CH+):
-// versao nova (Atualizar / Depois),
-// queda (Enviar registro / Agora não / Dispensar) e o aviso do dono (o texto
+// versao nova (Atualizar / Depois)
+// e o aviso do dono (o texto
 // inteiro; Fechar / Dispensar). Voltar recolhe sem mudar nada; "Dispensar"
 // tira o item da lista de vez (avisos_dispensar, avisodisp.h). O
 // episodio novo abre o modal do cartao de estreia (ilhacart.c), quando ele
@@ -1078,30 +648,6 @@ static void anunciarItem(const Aviso *it) {
         e.tecla = 1;
       }
       break; }
-    case AV_CRASH:
-      // O DONO TIROU O CARTAO DO ARRANQUE em 23/09 ("tira a mensagem de enviar
-      // o log quando entra no app, ja temos os logs") e aprovou este aviso em
-      // 02/10. As duas coisas cabem juntas assim: com o envio automatico
-      // ligado o registro ja foi (ou vai) sozinho e a ilha nao pergunta nada;
-      // desligado, ela diz uma vez, sem cartao, e AZUL leva ao envio.
-      if (ajustes_envio_auto()) return;
-      snprintf(txt, sizeof txt, "%s", i18n("O app fechou sozinho da última vez"));
-      e.tipo = ILHA_ERRO; e.prior = ILHA_P2; e.icone = "aj_triangle-alert"; e.ms = 9000u;
-      // O titulo do modal e a frase inteira (mockup do registro, quadro 14).
-      snprintf(m.titulo, sizeof m.titulo, "%s", txt);
-      snprintf(m.texto, sizeof m.texto, "%s", it->texto);
-      snprintf(m.icone, sizeof m.icone, "aj_triangle-alert");
-      m.tipo = ILHA_ERRO; m.nBotoes = 2;
-      snprintf(m.botao[0], sizeof m.botao[0], "%s", i18n("Enviar registro"));
-      snprintf(m.botaoIcone[0], sizeof m.botaoIcone[0], "aj_send");
-      snprintf(m.kicker, sizeof m.kicker, "%s", i18n("Aviso"));
-      m.cabecalho = 1;
-      snprintf(m.botao[1], sizeof m.botao[1], "%s", i18n("Agora não"));
-      m.nBotoes = 3;
-      snprintf(m.botao[2], sizeof m.botao[2], "%s", i18n("Dispensar"));
-      snprintf(m.botaoIcone[2], sizeof m.botaoIcone[2], "aj_x");
-      e.modal = &m;
-      break;
     default:
       // AV_CANAL: o aviso do dono (e os de idioma e modo seguro, que usam o
       // mesmo tipo). A pilula diz o titulo; o texto inteiro fica no modal.
@@ -1162,10 +708,7 @@ void avisos_ilha_acao(const char *chave, int botao) {
   const char *id;
   if (!chave || strncmp(chave, "av:", 3)) return;
   id = chave + 3;
-  if (!strncmp(id, "crash:", 6)) {
-    if (botao == 1) enviarAgora();
-    else if (botao == 3) { avisos_dispensar(id); return; }
-  } else if (botao == 2) {
+  if (botao == 2) {
     // O aviso do dono (e idioma, modo seguro): Fechar | Dispensar.
     avisos_dispensar(id);
     return;
@@ -1201,7 +744,7 @@ static int ehCanalExpansivel(int i) { return i >= 0 && i < n && itens[i].tipo ==
 // primeiro, a da aba Avisos do painel Social.
 static float larguraTextoAviso = 610.0f;
 static int temAcaoAviso(const Aviso *av) {
-  return av->tipo == AV_AGENDA || av->tipo == AV_CRASH;
+  return av->tipo == AV_AGENDA;
 }
 // A LINHA EM FOCO SEMPRE TEM A LINHA DE ACAO (06/10): e onde mora "Segure OK
 // para dispensar". Fora do foco so quem tem acao a desenha.
@@ -1303,8 +846,6 @@ void avisos_lista_desenhar_ptr(float x, float y0, float w, float a, int focoLinh
     else txt_bloco(TXT_ILHA_SUB, av->texto, 243, 242, 239, tx, y + 51.0f, tw, 25.0f, a * 0.62f, 2);
     switch (av->tipo) {
       case AV_AGENDA: acao = i18n("OK abre o título"); break;
-      case AV_CRASH:  acao = envioEstado == 1 ? i18n("Enviando…") : envioEstado == 2 ? i18n("Registro enviado. Obrigado.")
-                           : envioEstado == 3 ? i18n("Não foi possível enviar. OK tenta de novo.") : i18n("OK envia o registro"); break;
       default: break;
     }
     // Em foco, a acao ganha o segundo gesto: segurar OK dispensa (o menu na
@@ -1355,14 +896,6 @@ int avisos_lista_ok(int linha) {
   }
   switch (a.tipo) {
     case AV_AGENDA: snprintf(pediuAbrir, sizeof pediuAbrir, "%s", a.alvo); return 1;
-    case AV_CRASH:
-      if (envioEstado == 0 || envioEstado == 3) {
-        if (!NV_REC_URL[0]) { envioEstado = 3; return 0; }
-        envioEstado = 1;
-        if (pthread_create(&fioEnvio, NULL, enviarRegistro, NULL) == 0) pthread_detach(fioEnvio);
-        else envioEstado = 3;
-      }
-      return 0;
     default: return 0;
   }
 }
@@ -1478,14 +1011,14 @@ void avisos_desenhar(Uint32 agora) {
 static void avisos_desenharCorpo_(Uint32 agora) {
   (void)agora;
   float a = anim_clamp(entrada, 0.0f, 1.0f), dx;
-  if (toastPendente && !aberto && !cartao) {
+  if (toastPendente && !aberto) {
     toastPendente = 0;
     anunciarNaIlha();
   }
   // A CENTRAL ABERTA E UMA CAMADA (app.c nao chama camada para ela): o que
   // esta atras nao recebe o ponteiro, nem durante a entrada.
   if (aberto) ponteiro_camada();
-  if (a < 0.01f) { cartaoDesenhar(); return; }
+  if (a < 0.01f) return;
   dx = (1.0f - a) * 80.0f;
   gfx_cor((GfxRect){ 0, 0, NV_TELA_W, NV_TELA_H }, 0.0f, 0, 0, 0, 0.45f * a);
   // O painel continua com luz ambiente suave; os cartoes e controles adotam
@@ -1508,114 +1041,10 @@ static void avisos_desenharCorpo_(Uint32 agora) {
   // PONTEIRO (#99): as linhas so com o painel assentado, recortadas a janela
   // da lista, com o focar DA CENTRAL.
   avisos_lista_desenhar_ptr(AVP_X + dx + AVP_MARG - 22.0f, AVP_TOPO - rol, AVP_W - 2 * AVP_MARG + 44.0f, a, foco,
-                            aberto && !cartao && a > 0.99f ? ponteiroLinha : NULL,
+                            aberto && a > 0.99f ? ponteiroLinha : NULL,
                             AVP_TOPO - 8.0f, NV_TELA_H - 80.0f);
   gfx_sem_recorte();
   { TxtLinha t = txt_linha_corta(TXT_CAPTION2, i18n("↑ ↓ escolher · OK agir · Voltar fecha e marca tudo como lido"),
                                  140, 144, 154, 255, AVP_W - 2 * AVP_MARG);
     txt_desenhar_alpha(t, AVP_X + dx + AVP_MARG, NV_TELA_H - 62.0f, a * 0.85f); }
-  cartaoDesenhar();
 }
-
-// --- envio manual (Ajustes) ---------------------------------------------------
-int avisos_envio_estado(void) { return envioEstado; }
-// PASSO DO ENVIO AUTOMATICO, do laco principal. Com o ajuste ligado: uma vez
-// por sessao, o registro da sessao ANTERIOR (a que acabou, inclusive a que caiu),
-// com no maximo 64 KB. Nunca dois envios ao mesmo tempo, e nunca por cima de um
-// envio manual em curso.
-void avisos_envio_auto_passo(Uint32 agora) {
-  static int anteriorFeito;
-  // "O registro fica guardado e sai assim que a rede voltar" (painel de envio,
-  // TV sem internet): o envio manual que caiu por falta de rede sai sozinho
-  // no primeiro quadro com a rede de volta, com ou sem o envio automatico.
-  if (envPendenteRede && envioEstado != 1 && !rede_saude_offline()) {
-    envPendenteRede = 0;
-    avisos_enviar_registro_atual();
-    return;
-  }
-  if (!ajustes_envio_auto() || !NV_REC_URL[0] || envioEstado == 1) return;
-  if (!anteriorFeito) {
-    anteriorFeito = 1;
-    (void)agora;
-    { int tem;
-      { FILE *f = fopen(AV_LOG_ANTERIOR, "rb"); tem = f != NULL; if (f) fclose(f); }
-    if (tem) {
-      envioEstado = 1;
-      if (pthread_create(&fioEnvio, NULL, enviarRegistro, (void *)&AUTO_ANTERIOR) == 0) pthread_detach(fioEnvio);
-      else envioEstado = 0;
-    } }
-    return;
-  }
-  // UMA VEZ POR SESSAO (#203, dono). O registro desta sessao NAO sobe mais a
-  // cada poucos minutos: o log da sessao que acabou e o que sobe, uma vez, no
-  // proximo arranque (acima) — fim limpo, queda e TV desligada caem todos nesse
-  // caminho. "Enviar registro" (Ajustes) e o recibo de queda continuam.
-}
-
-void avisos_enviar_registro_atual(void) {
-  if (envioEstado == 1) return;
-  envQuando = time(NULL);
-  envCodigo[0] = 0; envHttp = 0;
-  if (!NV_REC_URL[0]) { envMotivo = AVISOS_ENVIO_INDISPONIVEL; envioEstado = 3; return; }
-  // Sem internet (redesaude.h) nem tenta: diz o porque e espera a rede voltar.
-  if (rede_saude_offline()) {
-    envMotivo = AVISOS_ENVIO_OFFLINE; envPendenteRede = 1; envioEstado = 3;
-    { FILE *f; const char *arq = registro_arquivo();
-      envBytes = 0; envLinhas = 0;
-      if (arq && (f = fopen(arq, "rb")) != NULL) {
-        fseek(f, 0, SEEK_END); envBytes = ftell(f); fclose(f);
-        if (envBytes > AV_REGISTRO_MAX) envBytes = AV_REGISTRO_MAX;
-      } }
-    return;
-  }
-  envMotivo = 0; envPendenteRede = 0;
-  fflush(stdout);   // o que este fio ja imprimiu entra no arquivo antes da leitura
-  envioEstado = 1;
-  if (pthread_create(&fioEnvio, NULL, enviarRegistro, (void *)&ATUAL) == 0) pthread_detach(fioEnvio);
-  else envioEstado = 3;
-}
-
-int avisos_envio_info(AvisosEnvio *o) {
-  char *s;
-  memset(o, 0, sizeof *o);
-  o->disponivel = NV_REC_URL[0] != 0;
-  pthread_mutex_lock(&trava);
-  o->estado = envioEstado; o->motivo = envMotivo; o->http = envHttp;
-  o->bytes = envBytes; o->linhas = envLinhas; o->quando = envQuando;
-  o->autoQuando = envAutoQuando; o->autoHttp = envAutoHttp;
-  o->pendenteRede = envPendenteRede;
-  snprintf(o->codigo, sizeof o->codigo, "%s", envCodigo);
-  pthread_mutex_unlock(&trava);
-  o->autoProximoMs = envAutoProximo;
-  s = dados_ler("registro-codigo.txt");
-  if (s) {
-    long t = 0;
-    char c[8] = "";
-    if (sscanf(s, "%7s %ld", c, &t) == 2 && strlen(c) == 6) {
-      snprintf(o->ultimoCodigo, sizeof o->ultimoCodigo, "%s", c);
-      o->ultimoCodigoQuando = (time_t)t;
-    }
-    free(s);
-  }
-  return o->estado;
-}
-
-#ifdef AVISOS_TESTE_ENVIO
-// A queda da sessao anterior na ilha, como o arranque a anunciaria.
-void avisos_teste_queda(const char *texto) {
-  Aviso a;
-  memset(&a, 0, sizeof a);
-  snprintf(a.id, sizeof a.id, "teste:crash");
-  a.tipo = AV_CRASH;
-  snprintf(a.titulo, sizeof a.titulo, "%s", i18n("O app fechou sozinho"));
-  snprintf(a.texto, sizeof a.texto, "%s", texto);
-  anunciarItem(&a);
-}
-void avisos_teste_envio(int estado, int motivo, int http, const char *codigo, long bytes, int linhas) {
-  envioEstado = estado; envMotivo = motivo; envHttp = http; envBytes = bytes; envLinhas = linhas;
-  envQuando = time(NULL);
-  snprintf(envCodigo, sizeof envCodigo, "%s", codigo ? codigo : "");
-  envPendenteRede = motivo == AVISOS_ENVIO_OFFLINE;
-}
-void avisos_teste_envio_auto(long haSeg, int http) { envAutoQuando = time(NULL) - haSeg; envAutoHttp = http; envAutoProximo = SDL_GetTicks() + 240000u; }
-#endif

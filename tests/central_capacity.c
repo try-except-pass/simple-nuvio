@@ -49,7 +49,6 @@ int main(void) {
   }
   // The production viewport scroll must retain focus, including Edit and live stats.
   editando = 0;
-  central_teste_estatisticas(1);
   central_teste_tocando("Playing", "1080p");
   assert(altura(1) <= CC_TETO);
   {

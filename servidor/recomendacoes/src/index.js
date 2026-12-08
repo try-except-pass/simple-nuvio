@@ -9,7 +9,6 @@
 // O QUE ELE NAO GUARDA, de proposito: token (so o SHA-256, e por 10 min),
 // e-mail, IP. A identidade e um identificador estavel e um nome de exibicao.
 
-import { codigoRegistro } from "./codigo.js";
 import { rotaTrailerImdb, rotaTrailerYoutube } from "./trailer.js";
 import { rotaNoticia, rotaNoticiaImg } from "./noticia.js";
 import { rotaAmigos, limpezaAmigos, despublicar, garantirPerfil, avatarPublico, limitar, seloDe, mesmaConta } from "./amigos.js";
@@ -791,131 +790,11 @@ async function rotaVisto(env, quem, corpo) {
   return json({ ok: 1, n: r.meta?.changes || 0 });
 }
 
-// REGISTRO DE UMA SESSAO QUE MORREU (avisos.h no cliente). So chega quando a
-// pessoa aperta "Enviar registro": o app nunca manda sozinho. O texto ja vem
-// sem credencial (rede_url_publica no cliente) e e cortado aqui em 200 KB de
-// qualquer jeito; fica 30 dias e sai na limpeza diaria.
-// #203: tetos por origem. Automatico ("(auto)", "(anterior)") 64 KB; manual
-// 256 KB (a pessoa apertou "Enviar", e quem le e o dono). Acima do teto o texto
-// NAO e recusado: fica a cabeca e a cauda, com uma linha dizendo quanto saiu.
-const REGISTRO_MAX_AUTO = 64 * 1024;
-const REGISTRO_MAX = 256 * 1024;
-const REGISTRO_CORPO_MAX = 2 * 1024 * 1024;   // corpo cru acima disto: 413
-const REGISTRO_DEDUP_JANELA = 24 * 3600;
-// codigoRegistro (o codigo de seis caracteres do recibo): ver src/codigo.js.
-// RETENCAO (#203): o D1 chegou a 6 GB de 10 GB com logs de 150 KB. Logs comuns
-// ficam 4 dias; so o registro de arranque (pessoa 'arranque:%', o vigia do APK
-// sem conta, poucos e pequenos) fica 30.
-const REGISTRO_RETENCAO = 4 * 24 * 3600;
-const REGISTRO_RETENCAO_ARRANQUE = 30 * 24 * 3600;
-const REGISTRO_LOTE = 200;
-const REGISTRO_LOTES_MAX = 40;
-// ENVIO AUTOMATICO NAO EMPILHA (#203). A TV manda o log "(auto)" a cada 1-5 min
-// e cada envio virava uma linha nova de ate 200 KB: 13,7 mil linhas e 2 GB por
-// dia, quase tudo o mesmo trecho repetido. Um "(auto)" da MESMA pessoa/versao/
-// plataforma dentro desta janela e a mesma sessao: o texto novo (a cauda mais
-// recente) substitui o anterior. "(anterior)", manual e crash continuam
-// inserindo, que sao os que o dono le.
-const REGISTRO_AUTO_JANELA = 15 * 60;
-// Cabeca + cauda: o comeco do log (versao, identidade, arranque) e o fim (o que
-// deu errado) valem mais que o meio. Corta em quebra de linha para nao deixar
-// meia linha.
-export function cortarRegistro(texto, max) {
-  if (texto.length <= max) return texto;
-  const cab = Math.floor(max / 4), cau = max - cab - 64;
-  let a = texto.lastIndexOf("\n", cab);
-  if (a < cab / 2) a = cab;
-  let b = texto.indexOf("\n", texto.length - cau);
-  if (b < 0 || b > texto.length - cau / 2) b = texto.length - cau;
-  return texto.slice(0, a) + "\n... " + (b - a) + " bytes omitidos ...\n" + texto.slice(b + 1);
-}
-async function rotaRegistro(env, quem, corpo) {
-  const versao = String(corpo?.versao || "").slice(0, 32);
-  const plataforma = String(corpo?.plataforma || "").slice(0, 16);
-  const quando = String(corpo?.quando || "").slice(0, 40);
-  const automatico = /\((auto|anterior)\)$/.test(quando);
-  const texto = cortarRegistro(String(corpo?.texto || ""), automatico ? REGISTRO_MAX_AUTO : REGISTRO_MAX);
-  const t = agora();
-  let res = null;
-  // IGUAL AO QUE JA ESTA NO D1 = NADA A GRAVAR (#203): devolve o recibo da linha
-  // existente. Comparacao exata do texto (mais forte que um hash e sem coluna nova).
-  const igual = await env.DB.prepare(
-    "SELECT id FROM registro WHERE criado > ? AND pessoa = ? AND length(texto) = ? AND texto = ? LIMIT 1"
-  ).bind(t - REGISTRO_DEDUP_JANELA, quem.id, texto.length, texto).first();
-  if (igual?.id) res = { meta: { last_row_id: igual.id } };
-  if (!res && /\(auto\)$/.test(quando)) {
-    const ant = await env.DB.prepare(
-      "SELECT id FROM registro WHERE criado > ? AND pessoa = ? AND plataforma = ? AND versao = ? " +
-      "AND quando LIKE '%(auto)' ORDER BY criado DESC LIMIT 1"
-    ).bind(t - REGISTRO_AUTO_JANELA, quem.id, plataforma, versao).first();
-    if (ant?.id) {
-      await env.DB.prepare("UPDATE registro SET texto = ?, quando = ?, criado = ? WHERE id = ?")
-        .bind(texto, quando, t, ant.id).run();
-      res = { meta: { last_row_id: ant.id } };
-    }
-  }
-  if (!res) res = await env.DB.prepare(
-    "INSERT INTO registro (pessoa, versao, plataforma, quando, texto, criado) VALUES (?, ?, ?, ?, ?, ?)"
-  ).bind(quem.id, versao, plataforma, quando, texto, t).run();
-  // RECIBO: a TV (avisos_enviar_diagnostico -> extrairRegistroId) so da o
-  // envio por concluido se o corpo trouxer o id da linha gravada; sem ele o
-  // registro dizia "HTTP 200 (sem recibo desta execucao)" com o envio feito.
-  // execucao_id volta ecoado para a TV casar o recibo com a execucao dela.
-  const recibo = { ok: 1, bytes: texto.length, registro_id: res?.meta?.last_row_id ?? null };
-  if (recibo.registro_id != null) recibo.codigo = codigoRegistro(recibo.registro_id);
-  const exec = String(corpo?.execucao_id ?? "").replace(/[^\w-]/g, "").slice(0, 64);
-  if (exec) recibo.execucao_id = exec;
-  return json(recibo);
-}
-
-const ARRANQUE_MAX = 64 * 1024;
-const ARRANQUE_DIA = 300;
-let arranqueMemo = null;
-async function rotaArranque(req, env) {
-  const bruto = await req.text();
-  if (bruto.length > 2 * ARRANQUE_MAX) return erro("grande demais", 413);
-  let corpo = {};
-  try { corpo = JSON.parse(bruto.trim() || "{}"); } catch { return erro("json invalido", 400); }
-  // A contagem varria ~14 mil linhas de `registro` por envio. Guarda-se o
-  // resultado por 60 s neste isolate (o teto e de protecao, nao de precisao);
-  // a migracao 014 ainda a torna uma leitura so de indice.
-  const t0 = agora();
-  if (!arranqueMemo || arranqueMemo.db !== env.DB || t0 - arranqueMemo.em >= 60) {
-    const n = await env.DB.prepare(
-      "SELECT COUNT(*) AS n FROM registro WHERE pessoa LIKE 'arranque:%' AND criado > ?"
-    ).bind(t0 - 24 * 3600).first();
-    arranqueMemo = { db: env.DB, em: t0, n: n?.n || 0 };
-  }
-  if (arranqueMemo.n >= ARRANQUE_DIA) return erro("limite diario", 429);
-  arranqueMemo.n++;
-  const tv = String(corpo?.tv || "?").replace(/[^\w.:-]/g, "").slice(0, 64) || "?";
-  let texto = String(corpo?.texto || "");
-  if (texto.length > ARRANQUE_MAX) texto = texto.slice(texto.length - ARRANQUE_MAX);
-  return rotaRegistro(env, { id: "arranque:" + tv }, { ...corpo, texto, execucao_id: "" });
-}
-
 async function rotaApagar(env, quem, corpo) {
   const id = parseInt(corpo?.id, 10);
   if (!Number.isInteger(id)) return erro("sem id", 400);
   await env.DB.prepare("DELETE FROM rec WHERE id = ? AND para = ?").bind(id, quem.id).run();
   return json({ ok: 1 });
-}
-
-export async function limparRegistro(env, t) {
-  const passos = [
-    ["DELETE FROM registro WHERE id IN (SELECT id FROM registro WHERE criado < ? AND pessoa NOT LIKE 'arranque:%' LIMIT ?)",
-      t - REGISTRO_RETENCAO],
-    ["DELETE FROM registro WHERE id IN (SELECT id FROM registro WHERE criado < ? AND pessoa LIKE 'arranque:%' LIMIT ?)",
-      t - REGISTRO_RETENCAO_ARRANQUE],
-  ];
-  let n = 0;
-  for (const [sql, limite] of passos) {
-    while (n < REGISTRO_LOTES_MAX) {
-      n++;
-      const r = await env.DB.prepare(sql).bind(limite, REGISTRO_LOTE).run();
-      if ((r.meta?.changes || 0) < REGISTRO_LOTE) break;
-    }
-  }
 }
 
 export default {
@@ -936,31 +815,6 @@ export default {
     if (rota === "/tv" || rota.startsWith("/tv/") || rota === "/v1/proxy") {
       if (!env.TV) return erro("site da tv em outro endereco", 404);
       return env.TV.fetch(req);
-    }
-
-    // REGISTRO DE ARRANQUE SEM CONTA (#266). A TV Android que nao passa da
-    // tela preta nao tem sessao para assinar o envio; o vigia do APK
-    // (ArranqueVigia.kt) manda o fim do log por aqui. Sem token, entao com
-    // tetos proprios: texto ate 64 KB, pessoa "arranque:<marca>" e no maximo
-    // ARRANQUE_DIA envios por dia no total (o D1 ja encheu uma vez).
-    if (rota === "/v1/registro/arranque" && req.method === "POST") return rotaArranque(req, env);
-
-    // BUILD DE DIAGNOSTICO (#77, 20/09/2026): uma TV que nao chega nem ao
-    // login nao tem sessao nem Trakt para assinar o envio, e o dono pediu uma
-    // build que manda o registro sozinha. Ela vem com o token DIAG_TOKEN
-    // (segredo do worker) e so pode fazer ISTO: gravar registro sob a pessoa
-    // "diag:<marca da TV>". Nenhuma outra rota aceita esse token.
-    if (rota === "/v1/registro" && req.method === "POST" &&
-        (req.headers.get("x-nuvio-auth") || "").toLowerCase() === "diagnostico") {
-      const aut = req.headers.get("authorization") || "";
-      const token = aut.startsWith("Bearer ") ? aut.slice(7).trim() : "";
-      if (!env.DIAG_TOKEN || !token || token !== env.DIAG_TOKEN) return erro("nao autenticado", 401);
-      let corpo = {};
-      const bruto = (await req.text()).trim();
-      if (bruto.length > REGISTRO_CORPO_MAX) return erro("corpo grande", 413);
-      try { corpo = JSON.parse(bruto || "{}"); } catch { return erro("json invalido", 400); }
-      const tv = String(corpo?.tv || "?").replace(/[^\w.:-]/g, "").slice(0, 64);
-      return rotaRegistro(env, { id: "diag:" + tv }, corpo);
     }
 
     // TRAILER NA SAMSUNG (#136): a pergunta ao IMDb (que exige Referer) e a
@@ -1027,7 +881,6 @@ export default {
     let corpo = {};
     if (req.method === "POST") {
       const cru = (await req.text()).trim();
-      if (rota === "/v1/registro" && cru.length > REGISTRO_CORPO_MAX) return erro("corpo grande", 413);
       // Diario: corpo limitado (64 KB; 128 KB so na importacao do Letterboxd).
       if (rota.startsWith("/v1/diario") &&
           cru.length > (rota === "/v1/diario/letterboxd" ? DIARIO_CORPO_MAX_LB : DIARIO_CORPO_MAX))
@@ -1083,7 +936,6 @@ export default {
     // Resposta direta a uma rec recebida (social.js; exige migracao-007).
     if (rota === "/v1/rec/resposta" && req.method === "POST")
       return rotaRecResposta(env, quem, corpo, h, limitar, limparTexto);
-    if (rota === "/v1/registro" && req.method === "POST")   return rotaRegistro(env, quem, corpo);
 
     // Diario por perfil, cofre e Letterboxd (diario.js; exige migracao-011).
     const dia = await rotaDiario(rota, req.method, env, quem, corpo, url, h);
@@ -1111,10 +963,6 @@ export default {
       ...limpezaAmigos(env, t),
       ...limpezaSocial(env, t),
     ]);
-    // `registro` em pedacos (#203): um DELETE unico de milhares de linhas de
-    // 150 KB segura o unico escritor do D1. 4 dias para o comum, 30 para
-    // 'arranque:%'; cada passo apaga ate 200 por id, com teto de passos.
-    await limparRegistro(env, t);
     try { await env.DB.prepare("DELETE FROM ident_hora WHERE hora < ?").bind(t - 30 * 86400).run(); } catch {}
   },
 };

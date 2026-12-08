@@ -586,42 +586,6 @@ static void ajcT_qualImg(void) {
   }
   ajc_icone("aj_memory-stick", 320, 328, 22, 0.6f);
 }
-static void ajcT_medidor(void) {
-  int v = (int)(ajcValor(AJ_MEDIDOR) + 0.5f), i;
-  ajc_tv(100, 24, 440, 247, 1);
-  ajc_ret(106, 30, 428, 235, 10, 0.075f, 0.082f, 0.102f, 1);
-  ajc_cartaz(112, 36, 416, 223, 4, 0.5f);
-  if (v <= 0) {   // desligado: so a hora
-    ajc_vidro(268, 48, 104, 30, 15, 1);
-    ajcT_txtc("20:30", 16, 1, 296, 54, 243, 242, 239, 0.95f);
-  } else if (v == 1) {   // minimo: o fps na linha da hora
-    ajc_vidro(240, 48, 160, 30, 15, 1);
-    ajcT_txtc("20:30", 16, 1, 258, 54, 243, 242, 239, 0.95f);
-    ajc_ret(326, 58, 3, 12, 1.5f, 1, 1, 1, 0.4f);
-    ajcT_txtAcento("60", 16, 340, 54, 1);
-  } else if (v == 2) {   // menor: segunda linha
-    ajc_vidro(240, 48, 160, 60, 18, 1);
-    ajcT_txtc("20:30", 16, 1, 290, 54, 243, 242, 239, 0.95f);
-    ajcT_txtAcento("60 fps", 14, 262, 82, 1);
-    ajcT_txtc("12 ms", 14, 1, 336, 82, 243, 242, 239, 0.8f);
-  } else {   // grande: o painel
-    ajc_vidro(150, 44, 340, 200, 18, 1);
-    ajcT_txtAcento("60", 40, 172, 56, 1);
-    ajcT_txtc("fps", 16, 1, 232, 78, 243, 242, 239, 0.7f);
-    ajcT_txtc("12 ms", 16, 1, 172, 112, 243, 242, 239, 0.9f);
-    ajcT_txtc("310 MB", 16, 1, 172, 134, 243, 242, 239, 0.9f);
-    for (i = 0; i < 14; i++) {
-      float hh = 24 + 70 * fabsf(sinf(i * 0.9f + ajc_t() * 1.2f));
-      ajc_ret(278 + i * 15, 224 - hh, 10, hh, 3, 1, 1, 1, 0.3f);
-      if (i == 13) ajc_acento_ret(278 + i * 15, 224 - hh, 10, hh, 3, 1);
-    }
-  }
-  for (i = 0; i < 4; i++) {
-    if (i == v) ajc_acento_ret(238 + i * 44, 316, 36, 8, 4, 1);
-    else ajc_ret(238 + i * 44, 316, 36, 8, 4, 1, 1, 1, 0.18f);
-  }
-  ajc_icone("aj_gauge", 80, 320, 24, 0.7f);
-}
 static void ajcT_diagnostico(void) {
   static const char *IC[4] = { "aj_file-text", "aj_server", "aj_image", "aj_clock" };
   static const char *MS[4] = { "40 ms", "210 ms", "95 ms", "18 ms" };
@@ -639,22 +603,6 @@ static void ajcT_diagnostico(void) {
   }
   ajc_ladrilho("aj_shield-check", 570, 290, 52, n >= 4, n >= 4 ? 1.0f : 0.5f);
   ajc_ladrilho("aj_sliders-horizontal", 570, 190, 52, 0, n >= 4 ? 1.0f : 0.6f);
-}
-static void ajcT_velocidade(void) {
-  float f = ajc_onda(3.2f);
-  char b[16];
-  snprintf(b, sizeof b, "%d", 20 + (int)(f * 60));
-  ajc_anel(190, 170, 96, 0.2f + 0.7f * f, 1);
-  ajcT_txtcVivo(b, 54, 1, 190 - ajcLarguraViva(b, 54, 1) * 0.5f, 130, 243, 242, 239, 1);
-  ajcT_txtc("Mb/s", 20, 1, 190 - ajcLargura("Mb/s", 20, 1) * 0.5f, 196, 243, 242, 239, 0.7f);
-  ajc_icone("aj_arrow-down", 190, 280 + 4 * f, 26, 0.5f + 0.5f * f);
-  ajc_neutro(370, 80, 230, 70, 16, 1);
-  ajc_icone("aj_film", 404, 115, 30, 0.9f);
-  ajcT_txtc("12 GB", 28, 1, 440, 98, 243, 242, 239, 0.95f);
-  ajc_neutro(370, 170, 230, 70, 16, 1);
-  ajc_icone("aj_tv-minimal-play", 404, 205, 30, 0.9f);
-  ajcT_txtc("2 GB", 28, 1, 440, 188, 243, 242, 239, 0.95f);
-  ajc_foco(370, 80 + 90 * (float)ajc_passo(2.0f, 2), 230, 70, 16, 1);
 }
 static void ajcT_memImg(int op) {
   static const int MB[7] = { 0, 96, 160, 240, 300, 400, 512 };
@@ -728,41 +676,6 @@ static void ajcT_verRegistro(void) {
   ajc_ladrilho("aj_scroll-text", 574, 44, 40, 1, 1);
   ajc_icone("aj_eye", 320, 316, 26, 0.6f);
 }
-static void ajcT_enviarLog(int op) {
-  float f = ajc_fase(2.8f);
-  int i, auto_ = op == AJ_ENVIO_AUTO;
-  float k = auto_ ? ajcLig(op) : 1.0f;
-  if (!auto_) {   // um envio, agora: o botao apertado, o arquivo vai para a nuvem
-    int fim = f > 0.85f;
-    ajc_ladrilho("aj_send", 90, 100, 76, 1, 0.6f + 0.4f * ajc_onda(1.4f));
-    ajc_neutro(190, 70, 150, 110, 16, 1);
-    ajc_icone("aj_file-text", 265, 110, 44, 0.9f);
-    ajcT_txtc("200 KB", 16, 1, 265 - ajcLargura("200 KB", 16, 1) * 0.5f, 144, 243, 242, 239, 0.85f);
-    ajc_ret(360, 124, 120, 3, 1.5f, 1, 1, 1, 0.2f);
-    for (i = 0; i < 3; i++) {
-      float u = f * 1.2f - i * 0.12f;
-      if (u > 0 && u < 1) ajc_bolinha(360 + 120 * u, 125, 9, C.ar, C.ag, C.ab, 1);
-    }
-    ajc_ladrilho(fim ? "aj_circle-check" : "aj_cloud", 540, 125, 80, fim, 1);
-    ajc_icone("aj_shield-check", 190, 250, 30, 0.6f);
-    ajc_barra(230, 246, 220, 0.3f);
-    ajc_barra(230, 262, 150, 0.2f);
-    return;
-  }
-  // automatico: o ciclo (relogio girando) e varios envios ao longo do tempo
-  ajc_icone("aj_rotate-cw", 320, 110, 100, 0.25f + 0.65f * k);
-  ajc_icone("aj_clock", 320, 110, 44, 0.3f + 0.6f * k);
-  ajc_ret(60, 250, 520, 3, 1.5f, 1, 1, 1, 0.2f);
-  for (i = 0; i < 4; i++) {
-    float x = 90 + i * 150;
-    int on = k > 0.5f && (i < 1 + (int)(f * 4.0f));
-    ajc_ladrilho(on ? "aj_circle-check" : "aj_cloud", x, 250, 48, on, 0.35f + 0.65f * (on ? 1.0f : k));
-    ajc_icone("aj_file-text", x, 190, 26, 0.3f + 0.5f * k);
-  }
-  if (k < 0.5f) ajc_icone("aj_x", 320, 110, 60, 0.85f);
-  ajcChaveCanto(k);
-}
-
 static int ajcNovaTitulo(int sec, int op) {
   (void)sec;
   switch (op) {
@@ -805,14 +718,11 @@ static int ajcNovaTitulo(int sec, int op) {
     case AJ_LEG_CONTORNO_COR:
       ajcT_leg2(op); return 1;
     case AJ_QUALIDADE_IMG: ajcT_qualImg(); return 1;
-    case AJ_MEDIDOR: ajcT_medidor(); return 1;
     case AJ_DIAGNOSTICO: ajcT_diagnostico(); return 1;
-    case AJ_VELOCIDADE: ajcT_velocidade(); return 1;
     case AJ_ESPACO: case AJ_TEX_MB: ajcT_memImg(op); return 1;
     case AJ_GUIA: ajcT_guia(); return 1;
     case AJ_VERSAO_I: ajcT_versao(); return 1;
     case AJ_VER_REGISTRO: ajcT_verRegistro(); return 1;
-    case AJ_ENVIAR_LOG: case AJ_ENVIO_AUTO: ajcT_enviarLog(op); return 1;
     default: return 0;
   }
 }

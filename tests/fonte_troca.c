@@ -26,7 +26,6 @@ static void rebuild_cw(void) {
   rebuilt++;
 }
 static void consumirFolhaTocar(int *t, int *e) { (void)t; (void)e; }
-static void diagnostico_cancelar_vazao(void) {}
 static void switch_source(void) {
 #include "fonte_troca_app.inc"
 }

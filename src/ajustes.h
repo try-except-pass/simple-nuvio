@@ -36,7 +36,6 @@ int  ajustes_pediu_addons(void);
 int  ajustes_pediu_dicascontrole(void); // Settings > About and help
 int  ajustes_pediu_diagnostico(void);
 // OK em "Teste de velocidade" (Ajustes › Diagnóstico). Lido e zerado pelo app.c.
-int  ajustes_pediu_velocidade(void);
 // Itens da barra lateral que a pessoa pode esconder (#162). 1 = aparece.
 int  ajustes_menu_explorar(void);
 int  ajustes_menu_agenda(void);
@@ -144,9 +143,6 @@ int ajustes_proximo_auto(void);
 int ajustes_proximo_contagem(void);
 // Pula os creditos sozinho, so com inicio e fim reais do marcador (desligado de fabrica).
 int ajustes_pular_creditos(void);
-// Medidor de desempenho na ilha do relogio (desempenho.h): Desempenho desta TV,
-// local. 0 = desligado, 1 = Minimo, 2 = Menor, 3 = Grande (DS_* de desempenho.h).
-int ajustes_medidor_desempenho(void);
 // 1 = ao mandar Reproduzir, ABRIR A FOLHA DE FONTES em vez de escolher
 // sozinho. Padrao 0: quem nunca entrou em Ajustes continua com a escolha
 // automatica de sempre.
@@ -428,7 +424,6 @@ static inline const char *ajustes_fonte_selo(int fonte) {
 int   ajustes_fonte_biblioteca(void);
 enum { AJ_CWF_AMBAS = 0, AJ_CWF_CONTA = 1, AJ_CWF_TRAKT = 2, AJ_CWF_SIMKL = 3 };
 // Envio automatico do registro (Sobre). 1 = ligado.
-int   ajustes_envio_auto(void);
 // Forca da vinheta do fundo do titulo, 0..1 (1 = a medida do web).
 float ajustes_detalhe_veu(void);
 int   ajustes_trailer_auto(void);      // trailer mudo no fundo da pagina de titulo
@@ -455,7 +450,6 @@ int   ajustes_trailer_qualidade(void); // teto em linhas (1080/720/480); 0 = a m
 const char *ajustes_trailer_audio(void);  // "" auto (idioma da UI), "~" original, ou codigo ISO
 int   ajustes_trailer_fonte(void);     // TRF_* de trailerfonte.h; 0 = automatico
 float ajustes_trailer_zoom(void);      // ampliacao do trailer (1.0 = quadro inteiro)
-void  ajustes_definir_envio_auto(int ligado);
 // Fonte do destaque (ARTEHERO_*) e "Destaque com outra arte", gravados na hora.
 void  ajustes_definir_destaque(int fonte, int diferente);
 // homeImdbRatingsVisibility: 0 SHOW_ALL, 1 HIDE_ALL
@@ -543,9 +537,6 @@ int   ajustes_menu_cartaz_simples(void); // 0 On (default, enriched card), 1 Off
 int   ajustes_mural_titulos(void);      // #521: 1 = nome dentro do ladrilho do Mural
 int   ajustes_ep_tamanho(void);
 // #338: tamanho de abertura das Estatisticas ao vivo (EV_TAM_*); -1 = o ultimo usado.
-int   ajustes_estat_tamanho(void);
-int   ajustes_estat_lado(void);                 // 0 Direita, 1 Esquerda
-void  ajustes_definir_estat_lado(int esquerda);
 int   ajustes_leg2_junto(void);
 int   ajustes_leg2_tamanho(void);
 int   ajustes_leg2_cor(void);

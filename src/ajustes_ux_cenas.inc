@@ -1072,10 +1072,10 @@ static void ajcCenaDesempenho(int op) {
     ajc_barra(60, 220, 160, 0.5f);
     return;
   }
-  // medidor / diagnostico / velocidade: um velocimetro e o grafico de quadros
+  // diagnostico: um velocimetro e o grafico de quadros
   { float f = ajc_onda(3.0f);
     ajc_anel(170, 180, 80, 0.3f + 0.6f * f, 1);
-    ajcTexto(op == AJ_VELOCIDADE ? "Mb/s" : "fps", 18, 1, 152, 170, 0.9f);
+    ajcTexto("fps", 18, 1, 152, 170, 0.9f);
     for (i = 0; i < 14; i++) {
       float hh = 30 + 60 * fabsf(sinf(i * 0.9f + ajc_t() * 1.5f));
       ajc_ret(320 + i * 20, 260 - hh, 12, hh, 3, 1, 1, 1, 0.35f);
@@ -1166,7 +1166,7 @@ static void ajcCenaCategoria(int sec) {
     case AJS_FONTES: ajcCenaAddons(AJ_ADDONS); return;
     case AJS_IDIOMAS: ajcCenaLegenda(AJ_LEG_LINGUA); return;
     case AJS_CONTAS: ajcCenaPerfis(-1); return;
-    case AJS_DESEMPENHO: ajcCenaDesempenho(AJ_MEDIDOR); return;
+    case AJS_DESEMPENHO: ajcCenaDesempenho(AJ_DIAGNOSTICO); return;
     default: ajcCenaIcone(-1, sec); return;
   }
 }

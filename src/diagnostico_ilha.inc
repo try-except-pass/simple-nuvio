@@ -1,5 +1,5 @@
 // DIAGNOSTICO, TESTE DE VELOCIDADE E APRESENTACAO NO GLASS UI (mockup de
-// Ajustes, quadros "diagnostico*" e "velocidade", aprovado em 03/10). As
+// Ajustes, quadros "diagnostico*", aprovado em 03/10). As
 // telas viram ilhas sobre a arte, com as pecas de Ajustes (ajustes_ui_*). Os
 // numeros sao os mesmos de antes; so o desenho mudou. Incluido em
 // diagnostico.c antes de diagnostico_desenhar.
@@ -17,9 +17,6 @@ static float dgCapsCom(TxtEstilo e, const char *s, float track, float x, float y
   return txt_tracking(e, up, r, g, b, x, y, a, track);
 }
 static float ajCapsDg(const char *s, float x, float y) { return dgCapsCom(TXT_AJ_CAPS13, s, 1.82f, x, y, 243, 242, 239, 0.45f); }
-static float ajCapsCor(const char *s, float x, float y, float r, float g, float b) {
-  return dgCapsCom(TXT_MINI, s, 2.1f, x, y, (int)(r * 255), (int)(g * 255), (int)(b * 255), 1);
-}
 static float dgX0(void) { return 48.0f + ajustes_rail_largura_fixa(); }
 
 static TxtLinha dgT(TxtEstilo e, const char *s) { return txt_linha(e, s, DG_TX); }
@@ -55,18 +52,6 @@ static void dgBarra(GfxRect r, float pct, int animado, Uint32 agora) {
     if (x0 < r.x) x0 = r.x;
     if (x1 > r.x + w) x1 = r.x + w;
     if (x1 - x0 > 1.0f) gfx_cor((GfxRect){ x0, r.y, x1 - x0, r.h }, 0.5f, 1, 1, 1, 0.22f);
-  }
-}
-static void dgLinha(float x0, float y0, float x1, float y1, float esp, float r, float g, float b, float a) {
-  float dx = x1 - x0, dy = y1 - y0, len = sqrtf(dx * dx + dy * dy);
-  int n, i;
-  if (len < 1.0f) return;
-  n = (int)ceilf(len / 40.0f);
-  for (i = 0; i < n; i++) {
-    float ax = x0 + dx * i / n, ay = y0 + dy * i / n, bx = x0 + dx * (i + 1) / n, by = y0 + dy * (i + 1) / n;
-    float halo = 2.0f;
-    GfxRect q = { fminf(ax, bx) - halo, fminf(ay, by) - halo, fabsf(bx - ax) + 2 * halo, fabsf(by - ay) + 2 * halo };
-    gfx_rect(q, 0, GFX_LINHA, esp / q.h, ((bx - ax) * (by - ay) < 0.0f) ? 1.0f : 0.0f, 0, halo / q.h, r, g, b, a);
   }
 }
 // "Rotulo ...... valor" com fio de 7% (.stat do mockup).
@@ -106,7 +91,7 @@ static void dgApresentacao(int primeiraAbertura) {
   y += 150 + 28;
   y += dgBloco(TXT_AJ_TEXTO, "O app lê manifestos e catálogos, testa artes e fontes de vídeo e compara o caminho de carregamento desta TV.",
                x, y, m.w - 112, 30, 0.62f, 2) + 18;
-  y += ajustes_ui_ef("aj_triangle-alert", i18n("Haverá testes de rede e consumo de dados. O relatório técnico será enviado automaticamente ao suporte."),
+  y += ajustes_ui_ef("aj_triangle-alert", i18n("Haverá testes de rede e consumo de dados."),
                      x, y, m.w - 112);
   y += 30;
   { TxtLinha n = dgT(TXT_ILHA_GENERO, "Não altera assistidos, histórico, progresso ou scrobbling.");
@@ -140,7 +125,7 @@ static void dgObjetivo(void) {
   ajustes_ui_ilha(e, 36, 0);
   y = e.y + 42;
   y += dgTitulo("Desempenho desta TV", "Diagnóstico e otimização", TXT_ILHA_TITULO, x, y, w);
-  y += 8 + dgBloco(TXT_AJ_SUB, "Teste os addons, artes e fontes desta TV; o relatório é enviado ao suporte.", x, y + 8, w, 26.6f, 0.55f, 2);
+  y += 8 + dgBloco(TXT_AJ_SUB, "Teste os addons, artes e fontes desta TV", x, y + 8, w, 26.6f, 0.55f, 2);
   y += 34;
   { TxtLinha t = dgT(TXT_AJ_SECAO, "Objetivo"), d2 = dgT(TXT_ILHA_GENERO, "Esquerda e direita escolhem o objetivo");
     txt_desenhar(t, x, y); txt_desenhar_alpha(d2, x + w - d2.w, y + t.h - d2.h - 2, 0.42f); y += t.h + 16; }
@@ -149,8 +134,8 @@ static void dgObjetivo(void) {
     GfxRect c = { x + i * (cw + 16), y, cw, 126 };
     int sel = focoModo == i;
     ponteiro_alvo(c.x, c.y, c.w, c.h, ponteiroModo, ponteiroModo, i, 0);
-    if (sel && !focoLinha) ajustes_ui_foco_linha(c, 26);
-    else ajustes_ui_neutro(c, 26, sel ? 0.14f : 0.05f);
+    if (sel) ajustes_ui_foco_linha(c, 26);
+    else ajustes_ui_neutro(c, 26, 0.05f);
     { TxtLinha t = dgT(TXT_AJ_NOME, i ? "Desempenho" : "Qualidade");
       float tx = c.x + 26;
       if (sel) { gfx_cor((GfxRect){ tx, c.y + 26 + t.h * 0.5f - 4, 8, 8 }, 0.5f, ar, ag, ab, 1); tx += 18; }
@@ -171,11 +156,8 @@ static void dgObjetivo(void) {
     txt_desenhar(t, x, y + 8);
   }
   { float by = e.y + e.h - 42 - 18 - 16 - 60, bx = x;
-    { float bw = ajustes_ui_botao(i18n("Iniciar diagnóstico"), "aj_activity", bx, by, !focoLinha);
-      ponteiro_alvo(bx, by, bw, 60, ponteiroLinhaObj, NULL, 0, 0);
-      bx += bw + 12; }
-    { float bw = ajustes_ui_botao(i18n("Teste de velocidade"), "aj_gauge", bx, by, focoLinha);
-      ponteiro_alvo(bx, by, bw, 60, ponteiroLinhaObj, NULL, 1, 0); }
+    { float bw = ajustes_ui_botao(i18n("Iniciar diagnóstico"), "aj_activity", bx, by, 1);
+      ponteiro_alvo(bx, by, bw, 60, ponteiroIniciar, NULL, 0, 0); }
     { TxtLinha t = dgTC(TXT_ILHA_APOIO, i18n("Até 3 títulos, 6 fontes e 12 imagens; limite de 8 minutos"), w);
       txt_desenhar_alpha(t, x, by + 60 + 16, 0.45f); } }
   // Como funciona
@@ -195,20 +177,14 @@ static void dgObjetivo(void) {
     ajCapsDg(k, x + 78, cy - (18 + 4 + h) * 0.5f);
     txt_bloco(TXT_AJ_ITEM, i18n(PASSOS[i]), 243, 242, 239, x + 78, cy - (18 + 4 + h) * 0.5f + 22, w - 78, 29.4f, 0.88f, 2);
   }
-  { float h2 = 0, yb = dr.y + dr.h - 42;
-    float a1 = txt_bloco(TXT_AJ_ESTADO, i18n("O relatório compacto é guardado localmente e só fica como enviado após confirmação do servidor."), 0, 0, 0, 0, -4000, w - 64, 24.65f, 0, 3);
-    h2 = 28 + 24.65f;
-    yb -= h2;
-    ajustes_ui_ef("aj_eye", i18n("Não altera assistidos, histórico, progresso ou scrobbling."), x, yb, w);
-    yb -= 10 + a1 + 28;
-    ajustes_ui_ef("aj_file-text", i18n("O relatório compacto é guardado localmente e só fica como enviado após confirmação do servidor."), x, yb, w); }
+  ajustes_ui_ef("aj_eye", i18n("Não altera assistidos, histórico, progresso ou scrobbling."), x, dr.y + dr.h - 42 - 28 - 24.65f, w);
 }
 
 // --- ESTADO 1: EM ANDAMENTO ----------------------------------------------------
 static void dgAndamento(Uint32 agora) {
   static const char *const ETAPAS[6] = {
     "Sondando manifestos, catálogos e fontes", "Medindo cada fonte de arte", "Artes com o cache frio",
-    "Artes com o perfil atual", "Artes com o perfil candidato", "Gravando e enviando o relatório",
+    "Artes com o perfil atual", "Artes com o perfil candidato", "Relatório",
   };
   int fase = atomic_load(&d.fase), feito = atomic_load(&d.feitos), total = atomic_load(&d.total), i;
   float pct, ar, ag, ab;
@@ -337,15 +313,6 @@ static void dgResultado(void) {
     for (k = 1; k < PTV_N_FONTES; k++) { ok += d.fonte[k].ok; fal += d.fonte[k].falhas; }
     snprintf(v, sizeof v, i18n("%d ok · %d falhas"), ok, fal);
     y += dgStat("Artes", v, x, y, w); }
-  { const char *rel = atomic_load(&d.enviando) ? "enviando…" : d.envioFalhou ? "guardado; envio falhou"
-                    : d.enviado ? "enviado ao suporte" : "guardado localmente";
-    TxtLinha k = dgT(TXT_AJ_ESTADO, "Relatório");
-    TxtLinha r = d.envioFalhou ? txt_linha(TXT_AJ_ESTADO, rel, 229, 83, 75, 255) : d.enviado ? txt_linha(TXT_AJ_ESTADO, rel, 76, 195, 138, 255) : dgT(TXT_AJ_ESTADO, rel);
-    gfx_cor((GfxRect){ x, y, w, 1 }, 0, 1, 1, 1, 0.07f);
-    txt_desenhar_alpha(k, x, y + 13, 0.45f);
-    txt_desenhar(r, x + w - r.w, y + 13);
-    if (d.envioFalhou) dgPonto(x + w - r.w - 17, y + 13 + r.h * 0.5f, DG_VERM);
-    else if (d.enviado) dgPonto(x + w - r.w - 17, y + 13 + r.h * 0.5f, DG_VERDE); }
   // Artes por fonte
   ajustes_ui_ilha(tr, 32, 0);
   x = tr.x + 34; w = tr.w - 68; y = tr.y + 30;
@@ -497,215 +464,3 @@ static void dgResultado(void) {
       float dw = ajustes_ui_dicas(k, l, 3, 0, 0, 0);
       ajustes_ui_dicas(k, l, 3, NV_TELA_W - 40 - dw, by + 15, 1); } }
 }
-
-// --- TESTE DE VELOCIDADE ----------------------------------------------------------
-static void dgVazaoResultado(Uint32 agora) {
-  GfxRect e = { dgX0(), 112, 900, NV_TELA_H - 152 }, dr;
-  float x = e.x + 44, w = e.w - 88, y, ar, ag, ab;
-  char a[200], b[32], c[32];
-  int nf = atomic_load(&vz.nFonte), i;
-  (void)agora;
-  ajustes_acento(&ar, &ag, &ab);
-  ajustes_ui_ilha(e, 36, 0);
-  y = e.y + 44;
-  snprintf(a, sizeof a, "%s · %s", i18n("Teste de velocidade"), i18n("Desempenho desta TV"));
-  y += dgTitulo(a, "Tamanho de arquivo que toca sem parar nesta TV", TXT_ILHA_TITULO, x, y, w);
-  y += 30;
-  vazao_fmt_mbps(b, sizeof b, vz.resumo.medianaKbps, sepDecimal());
-  vazao_fmt_mbps(c, sizeof c, vz.resumo.p20Kbps, sepDecimal());
-  { TxtLinha n = dgT(TXT_AJ_NUM110, b), u = dgT(TXT_AJ_TIT28, "Mbps"), p;
-    snprintf(a, sizeof a, i18n("pior trecho %s Mbps"), c);
-    p = dgT(TXT_AJ_TEXTO, a);
-    txt_desenhar(n, x, y);
-    txt_desenhar_alpha(u, x + n.w + 14, y + n.h * 0.8f - u.h, 0.6f);
-    txt_desenhar_alpha(p, x + n.w + 14 + u.w + 18, y + n.h * 0.8f - p.h, 0.5f);
-    y += n.h * 0.9f + 30; }
-  { float cw = (w - 16) * 0.5f;
-    int k;
-    for (k = 0; k < 2; k++) {
-      int kb = k ? vz.resumo.maximoKbps : vz.resumo.otimoKbps;
-      GfxRect cr = { x + k * (cw + 16), y, cw, 200 };
-      char gb[16], ep[16], mb[16];
-      ajustes_ui_neutro(cr, 16, 0.04f);
-      if (k) ajustes_ui_kicker("Máximo", cr.x + 24, cr.y + 24, 1);
-      else ajCapsCor("Ótimo", cr.x + 24, cr.y + 24, ar, ag, ab);
-      vazao_fmt_gb(gb, sizeof gb, vazao_gb(kb, VAZAO_FILME_S), sepDecimal());
-      vazao_fmt_gb(ep, sizeof ep, vazao_gb(kb, VAZAO_EPISODIO_S), sepDecimal());
-      snprintf(a, sizeof a, "%s GB", gb);
-      { TxtLinha n = dgT(TXT_ILHA_TITULO, a); txt_desenhar(n, cr.x + 24, cr.y + 24 + 26); }
-      snprintf(a, sizeof a, i18n("por filme de 2 h · %s GB por episódio"), ep);
-      { TxtLinha l = dgTC(TXT_AJ_ESTADO, a, cw - 48); txt_desenhar_alpha(l, cr.x + 24, cr.y + 24 + 26 + 50, 0.6f); }
-      vazao_fmt_mbps(mb, sizeof mb, kb, sepDecimal());
-      snprintf(a, sizeof a, i18n(k ? "Até %s Mbps toca, mas pode pausar quando a rede cai."
-                                   : "Arquivos de até %s Mbps tocam sem parar, mesmo nos piores trechos."), mb);
-      txt_bloco(TXT_ILHA_GENERO, a, 243, 242, 239, cr.x + 24, cr.y + 24 + 26 + 50 + 34, cw - 48, 23, 0.45f, 2);
-    }
-    y += 200 + 34; }
-  ajustes_ui_kicker("Filme de 2 h · tamanho do arquivo", x, y, 1);
-  y += 18 + 16;
-  { double go = vazao_gb(vz.resumo.otimoKbps, VAZAO_FILME_S), gm = vazao_gb(vz.resumo.maximoKbps, VAZAO_FILME_S);
-    double esc = 40.0;
-    char so[16], sm[16], se[16];
-    TxtLinha l;
-    while (gm > esc * 0.9) esc *= 2;
-    gfx_cor((GfxRect){ x, y, w, 14 }, 0.5f, 1, 1, 1, 0.07f);
-    gfx_recorte(x, y, w, 14);
-    gfx_cor((GfxRect){ x, y, (float)(w * gm / esc) + 7, 14 }, 0.5f, DG_AMBAR, 0.75f);
-    gfx_cor((GfxRect){ x, y, (float)(w * go / esc), 14 }, 0.5f, DG_VERDE, 0.75f);
-    gfx_sem_recorte();
-    vazao_fmt_gb(so, sizeof so, go, sepDecimal()); vazao_fmt_gb(sm, sizeof sm, gm, sepDecimal());
-    snprintf(se, sizeof se, "%.0f GB", esc);
-    y += 14 + 10;
-    l = dgT(TXT_ILHA_HORA, "0"); txt_desenhar_alpha(l, x, y, 0.45f);
-    l = dgT(TXT_ILHA_HORA, se); txt_desenhar_alpha(l, x + w - l.w, y, 0.45f);
-    l = txt_linha(TXT_AJ_CHIP, so, 76, 195, 138, 255); txt_desenhar(l, x + (float)(w * go / esc) - l.w * 0.5f, y);
-    l = txt_linha(TXT_AJ_CHIP, sm, 232, 184, 74, 255); txt_desenhar(l, x + (float)(w * gm / esc) - l.w * 0.5f, y);
-    y += 44; }
-  { static const char *const L[3] = { "toca sem parar", "pode pausar", "acima do máximo" };
-    float lx = x;
-    for (i = 0; i < 3; i++) {
-      TxtLinha l = dgT(TXT_ILHA_HORA, L[i]);
-      if (i == 0) gfx_cor((GfxRect){ lx, y + (l.h - 10) * 0.5f, 10, 10 }, 0.3f, DG_VERDE, 1);
-      else if (i == 1) gfx_cor((GfxRect){ lx, y + (l.h - 10) * 0.5f, 10, 10 }, 0.3f, DG_AMBAR, 1);
-      else gfx_cor((GfxRect){ lx, y + (l.h - 10) * 0.5f, 10, 10 }, 0.3f, 1, 1, 1, 0.12f);
-      txt_desenhar_alpha(l, lx + 18, y, 0.5f);
-      lx += 18 + l.w + 22;
-    }
-    y += 18 + 22; }
-  dgBloco(TXT_ILHA_APOIO, "Filme de 2 h e episódio de 45 min; o tamanho do arquivo aparece no nome da fonte.", x, y, w, 22, 0.42f, 2);
-  { int lista[VB_N], n = vazBotoes(lista);
-    float bx = x, by = e.y + e.h - 40 - 60;
-    if (vz.botao >= n) vz.botao = n - 1;
-    for (i = 0; i < n; i++) {
-      float bw = ajustes_ui_botao(i18n(VB_ROTULO[lista[i]]), i == 0 ? "aj_rotate-cw" : NULL, bx, by, i == vz.botao);
-      ponteiro_alvo(bx, by, bw, 60, ponteiroBotaoVaz, NULL, i, 0);
-      bx += bw + 12;
-    }
-    snprintf(a, sizeof a, i18n("%d de %d tentadas · %d segundos"), nf, vz.tentadas, vz.nAmostra);
-    { TxtLinha t = dgTC(TXT_ILHA_APOIO, a, x + w - bx - 10); txt_desenhar_alpha(t, x + w - t.w, by + (60 - t.h) * 0.5f, 0.45f); } }
-  // VAZAO POR FONTE
-  dr = (GfxRect){ e.x + e.w + 24, 40, 0, NV_TELA_H - 80 };
-  dr.w = NV_TELA_W - 40 - dr.x;
-  ajustes_ui_ilha(dr, 36, 0);
-  x = dr.x + 40; w = dr.w - 80; y = dr.y + 40;
-  ajustes_ui_kicker("Vazão por fonte", x, y, 1);
-  y += 26;
-  y += dgBloco(TXT_AJ_SUB, "Baixa por 8 s até 3 fontes de servidores diferentes, começando no meio do arquivo; os dados são descartados.",
-               x, y, w, 27.5f, 0.62f, 2) + 26;
-  { float H = 300, mx = 10, p20 = vz.resumo.p20Kbps / 1000.0f;
-    int f, s, nseg = 0, linhas[4] = { 10, 20, 30, 40 };
-    static const float COR[3][4] = { { -1, 0, 0, 1 }, { 0.953f, 0.949f, 0.937f, 0.75f }, { 0.953f, 0.949f, 0.937f, 0.4f } };
-    for (f = 0; f < nf && f < 3; f++) for (s = 0; s < vz.fonte[f].n; s++) {
-      if (vz.fonte[f].kbps[s] / 1000.0f > mx) mx = vz.fonte[f].kbps[s] / 1000.0f;
-      if (vz.fonte[f].n > nseg) nseg = vz.fonte[f].n; }
-    mx = ceilf(mx * 1.15f / 10.0f) * 10.0f;
-    if (nseg < 2) nseg = 2;
-    for (i = 0; i < 4; i++) if (linhas[i] < mx) {
-      float ly = y + H - H * linhas[i] / mx;
-      char t[8]; TxtLinha l;
-      snprintf(t, sizeof t, "%d", linhas[i]);
-      gfx_cor((GfxRect){ x, ly, w, 1 }, 0, 1, 1, 1, 0.07f);
-      l = dgT(TXT_AJ_MINI14, t); txt_desenhar_alpha(l, x, ly - 6 - l.h, 0.35f);
-    }
-    if (p20 > 0) {
-      float ly = y + H - H * p20 / mx, dx;
-      TxtLinha l;
-      snprintf(a, sizeof a, i18n("pior trecho %s Mbps"), c);
-      l = txt_linha(TXT_AJ_MINI12, a, 245, 200, 76, 255);
-      for (dx = 0; dx < w; dx += 11) gfx_cor((GfxRect){ x + dx, ly, 5, 1 }, 0, 0.961f, 0.784f, 0.298f, 0.7f);
-      txt_desenhar(l, x + w - l.w, ly - 8 - l.h);
-    }
-    for (f = nf < 3 ? nf - 1 : 2; f >= 0; f--) {
-      const VazFonte *vf = &vz.fonte[f];
-      float px = x, py = y + H, cr = COR[f][0], cg = COR[f][1], cb = COR[f][2], ca = COR[f][3];
-      if (cr < 0) { cr = ar; cg = ag; cb = ab; }
-      for (s = 0; s < vf->n; s++) {
-        float nx = x + w * (s + 1) / (float)nseg, ny = y + H - H * (vf->kbps[s] / 1000.0f) / mx;
-        dgLinha(px, py, nx, ny, f == 0 ? 1.75f : 1.25f, cr, cg, cb, ca);
-        px = nx; py = ny;
-      }
-    }
-    for (i = 0; i <= 4; i++) {
-      char t[8]; TxtLinha l; float tx = x + w * i / 4.0f;
-      snprintf(t, sizeof t, "%d s", nseg * i / 4);
-      l = dgT(TXT_AJ_MINI14, t);
-      txt_desenhar_alpha(l, i == 0 ? tx : i == 4 ? tx - l.w : tx - l.w * 0.5f, y + H + 6, 0.38f);
-    }
-    y += H + 26 + 14;
-    { float lx = x;
-      for (f = 0; f < nf && f < 3; f++) {
-        char mb[16]; TxtLinha l;
-        float cr = COR[f][0], cg = COR[f][1], cb = COR[f][2], ca = COR[f][3];
-        if (cr < 0) { cr = ar; cg = ag; cb = ab; ca = 1; }
-        vazao_fmt_mbps(mb, sizeof mb, vz.fonte[f].r.medianaKbps, sepDecimal());
-        snprintf(a, sizeof a, i18n("Fonte %d · %s Mbps"), f + 1, mb);
-        l = dgT(TXT_ILHA_HORA, a);
-        gfx_cor((GfxRect){ lx, y + (l.h - 10) * 0.5f, 10, 10 }, 0.3f, cr, cg, cb, ca);
-        txt_desenhar_alpha(l, lx + 17, y, 0.5f);
-        lx += 17 + l.w + 18;
-      } }
-    y += 18 + 34; }
-  { TxtLinha t = dgT(TXT_AJ_SECAO, "Add-ons e fontes");
-    txt_desenhar(t, x, y);
-    ajCapsDg("Resposta de cada add-on", x + t.w + 12, y + t.h - 16);
-    y += t.h + 10;
-    gfx_cor((GfxRect){ x, y, w, 1 }, 0, 1, 1, 1, 0.08f);
-    y += 6; }
-  { int maiorMs = 1, linha = 0;
-    for (i = 0; i < vz.nAddon; i++) if (vz.addon[i].medido && vz.addon[i].ms > maiorMs) maiorMs = vz.addon[i].ms;
-    for (i = 0; i < vz.nAddon && linha < 5 && y + 52 < dr.y + dr.h - 30; i++) {
-      const VazAddon *va = &vz.addon[i];
-      char val[96];
-      float fr = (float)va->ms / maiorMs;
-      TxtLinha n, t;
-      if (!va->medido) continue;
-      linha++;
-      n = dgTC(TXT_ILHA_ITEM, addons_nome(i), 170);
-      txt_desenhar(n, x, y + 14 + (24 - n.h) * 0.5f);
-      { float bx = x + 188, bw = w - 188 - 218;
-        gfx_cor((GfxRect){ bx, y + 22, bw, 8 }, 0.5f, 1, 1, 1, 0.07f);
-        if (va->ok) {
-          if (fr < 0.4f) gfx_cor((GfxRect){ bx, y + 22, bw * fr, 8 }, 0.5f, DG_VERDE, 0.85f);
-          else if (fr < 0.8f) gfx_cor((GfxRect){ bx, y + 22, bw * fr, 8 }, 0.5f, DG_AMBAR, 0.85f);
-          else gfx_cor((GfxRect){ bx, y + 22, bw * fr, 8 }, 0.5f, DG_VERM, 0.85f);
-        } }
-      if (va->ok) snprintf(val, sizeof val, i18n("%d ms · %d fontes"), va->ms, va->fontes);
-      else if (va->http) snprintf(val, sizeof val, i18n("HTTP %d"), va->http);
-      else snprintf(val, sizeof val, "%s", i18n("falhou"));
-      t = dgTC(TXT_ILHA_GENERO, val, 200);
-      txt_desenhar_alpha(t, x + w - t.w, y + 14 + (24 - t.h) * 0.5f, 0.6f);
-      y += 52;
-      gfx_cor((GfxRect){ x, y - 1, w, 1 }, 0, 1, 1, 1, 0.06f);
-    } }
-}
-
-// O resto do teste de velocidade (rodando, sem medida, ciclo completo): os
-// paineis de sempre, dentro das ilhas.
-static void dgVazaoGenerico(Uint32 agora) {
-  GfxRect e = { dgX0(), 112, 900, NV_TELA_H - 152 }, dr = { 0, 112, 0, NV_TELA_H - 152 };
-  float ar, ag, ab;
-  int ve = atomic_load(&vz.estado);
-  ajustes_acento(&ar, &ag, &ab);
-  dr.x = e.x + e.w + 24; dr.w = NV_TELA_W - 40 - dr.x;
-  e.h -= 84;
-  dgCabecalho(i18n("Teste de velocidade"), i18n("Desempenho desta TV"));
-  ajustes_ui_ilha(e, 36, 0);
-  ajustes_ui_ilha(dr, 36, 0);
-  desenharVazaoResumo(e, ar, ag, ab, agora);
-  if (vz.ciclo != VCM_RAPIDO) desenharCicloRanking(dr, ar, ag, ab);
-  else desenharVazaoOrigem(dr, ar, ag, ab);
-  if (ve != 1) {
-    int lista[VB_N], n = vazBotoes(lista), i;
-    float bx = e.x, by = NV_TELA_H - 40 - 60;
-    if (vz.botao >= n) vz.botao = n - 1;
-    for (i = 0; i < n; i++) {
-      float bw = ajustes_ui_botao(i18n(VB_ROTULO[lista[i]]), NULL, bx, by, i == vz.botao);
-      ponteiro_alvo(bx, by, bw, 60, ponteiroBotaoVaz, NULL, i, 0);
-      bx += bw + 12;
-    }
-  } else {
-    const char *k[1] = { "Voltar" }, *l[1] = { "Cancelar" };
-    ajustes_ui_dicas(k, l, 1, e.x, NV_TELA_H - 40 - 45, 1);
-  }
-}
-

@@ -41,7 +41,6 @@
 #include "perftv.h"
 #include "vertudo.h"
 #include "ctxmenu.h"
-#include "estatvivoui.h"
 #include "gputempo.h"
 #include "text.h"
 #include "marco.h"
@@ -69,7 +68,6 @@
 #include "sync.h"
 #include "app.h"
 #include "registro.h"
-#include "desempenho.h"
 #include "avisos.h"
 #include "seguro.h"
 #include "video.h"
@@ -124,7 +122,6 @@ static void perfTvFrame(Uint32 now, double ms) {
 static const char *perfTvScreen(void) {
   const char *screen = app_tela_nome();
   if (ctx_aberto()) return "context-menu";
-  if (player_aberto() && (estatvivo_aberto() || estatvivo_fixado())) return "stats-panel";
   if (!strcmp(screen, "menu")) return "menu";
   if (!strcmp(screen, "ajustes")) return "settings";
   if (player_aberto()) return player_controles_visiveis() ? "player-overlay" : "player";
@@ -1140,7 +1137,6 @@ int main(int argc, char **argv) {
 #endif
   rede_discord_ca(discordCa);
   rede_preparar();
-  arranque_enviar();   // #317: se a sessao anterior morreu no arranque, conta isso ao servidor (1x)
   // NIVEL DE GPU (gpunivel.h): le GL_*, marca a GPU fraca no perfil e decide
   // o nivel de partida ANTES de tex_iniciar, que tira o perfil do aparelho.
   gpun_iniciar(dw, dh);
@@ -1622,11 +1618,6 @@ int main(int argc, char **argv) {
     // Filme pausado (dono, Nuvio_GO): veu de 60% aos 2 min e, 1 min depois, a mesma tela de descanso de fora do player.
     esmaecer_estilo(ajustes_descanso_estilo());
     esmaecer_pausado(player_aberto());
-    // #338: com trailer tocando (destaque da Home ou pagina do titulo) o medidor
-    // some da ilha; volta quando ele para (desempenho.h). trailer_medidor
-    // esconde tambem na PAUSA da tela cheia nativa: la trailer_tocando fica
-    // preso em 1 e sem o !trailer_pausado o medidor nao voltava (rev. 205).
-    desempenho_trailer(trailer_medidor_esconde());
     // #422: trailer tocando na pagina do titulo tambem e alguem assistindo. So
     // no titulo: o destaque da Home troca de trailer sem parar e a tela nunca
     // escureceria. Trailer em TELA CHEIA pausado e parado (trailer_pausado so
@@ -1820,10 +1811,6 @@ int main(int argc, char **argv) {
           if (d) { while ((de = readdir(d)) != NULL) if (de->d_name[0] != '.') threads++; closedir(d); } }
         printf("[perf] tela=%s cpu=%.0f%% threads=%d catalogo=%d fileiras=%d destaque=%d\n",
                app_tela_nome(), pct, threads, cat_n(), cat_n_fileiras(), home_hero_total()); }
-      // O medidor de desempenho na tela (desempenho.h) le os mesmos numeros.
-      desempenho_amostra((float)(quadros * 1000.0 / (double)(agora - ultRelato)), (float)pior, janks,
-                         quentes, (float)(bytesQ / 1048576.0), pend, tex_despejos, tex_despejos_quentes,
-                         (float)rssMB());
       avisos_sinal(NULL, (float)rssMB());   // batida: no maximo 1 a cada 60 s
       seguro_batida(SDL_GetTicks() / 1000); // confirma mudancas arriscadas depois de 3 min
       corviva_gravar_se_preciso(0);          // corviva.txt: no maximo 1 a cada 20 s

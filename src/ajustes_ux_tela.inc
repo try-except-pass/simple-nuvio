@@ -87,7 +87,7 @@ static const Item TELA[] = {
     ROT("Imagem e desempenho"),
       OPC(AJ_RESOLUCAO), OPC(AJ_GPU_EFEITOS), OPC(AJ_AMPLIAR_UI), OPC(AJ_AMPLIACAO_ALGO), OPC(AJ_AMPLIACAO_NITIDEZ),
       OPC(AJ_QUALIDADE_IMG), OPC(AJ_NAV_RAPIDA), OPC(AJ_TEX_MB), OPC(AJ_ESPACO),
-      OPC(AJ_DIAGNOSTICO), OPC(AJ_VELOCIDADE),
+      OPC(AJ_DIAGNOSTICO),
 
   SEC("Barra lateral", "Posição, tamanho e itens do menu", "aj_layout-dashboard"),
     ROT("Barra lateral"),
@@ -120,7 +120,7 @@ static const Item TELA[] = {
       OPC(AJ_WEB_AJUSTES), OPC(AJ_AVISO_LEGAL),
     ROTS("App", ""), OPC(AJ_VERSAO_I),
     ROTS("Registro", "para quem faz o app"),
-      OPC(AJ_VER_REGISTRO), OPC(AJ_ENVIAR_LOG), OPC(AJ_LOG_REDE),
+      OPC(AJ_VER_REGISTRO), OPC(AJ_LOG_REDE),
 };
 #define AJ_N_TELA (int)(sizeof TELA / sizeof *TELA)
 #define AJ_MAX_SECOES 16

@@ -68,11 +68,6 @@ int main(void) {
   assert(mkdtemp(dir));
   ajustes_dir(dir);
   nl = 0;
-  ajustes_definir_envio_auto(0);                 // central
-  ajustes_definir_envio_auto(1);
-  ajlog_vazar_tudo();
-  assert(nl == 1 || nl == 0);                     // voltou ao inicio: nada, ou uma linha
-  nl = 0;
   { int antes = valor[op];
     assert(ajustes_rapido_passo(op, 1));         // central (painel rapido)
     ajlog_vazar_tudo();

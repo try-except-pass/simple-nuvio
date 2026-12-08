@@ -2456,7 +2456,7 @@
   T("HR · Hrvatska", "HR · Hrvatska"),
   T("HTTP %d", "HTTP %d"),
   T("HU · Magyarország", "HU · Magyarország"),
-  T("Haverá testes de rede e consumo de dados. O relatório técnico será enviado automaticamente ao suporte.", "Es folgen Netzwerktests und Datenverbrauch. Der technische Bericht wird automatisch an den Support gesendet."),
+  T("Haverá testes de rede e consumo de dados.", "Es folgen Netzwerktests und Datenverbrauch."),
   T("Hebraico", "Hebräisch"),
   T("Hello · Action", "Hello · Action"),
   T("Herói", "Held"),

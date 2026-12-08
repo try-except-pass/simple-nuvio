@@ -27,7 +27,7 @@ mkdir -p "$LOGS/asan" "$LOGS/thread"
 TSAN_TESTS="audsync autosync cacheboost capmkv capmkv_url_longa cateps_corrida
 colhash_corrida desc_iniciar_corrida fontecache legenda2
 legref legsync rede_pedido
-sessao_corrida streamfit streamfit_diagnostico streamfit_passiva
+sessao_corrida streamfit streamfit_passiva
 sync_resumo_corrida vistoep_corrida"
 
 # Mesmas exclusoes de tools/testa-tudo.sh: precisam de arte/GL, levantam

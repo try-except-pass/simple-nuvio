@@ -13,14 +13,6 @@
 #include "menu.h"
 #include "text.h"
 #include "tex_cache.h"
-// Render the real consent modal offline, without enabling its Tizen startup gate.
-#define telemetria_primeira_vez consent_unused_startup
-#define telemetria_aberto consent_unused_open
-#define telemetria_evento consent_unused_event
-#define telemetria_atualizar consent_unused_update
-#define telemetria_desenhar consent_draw
-#define telemetria_teste_foco consent_unused_focus
-#include "../src/telemetria.c"
 #include <SDL2/SDL_image.h>
 #include <assert.h>
 #include <stdio.h>
@@ -142,23 +134,6 @@ int main(int argc, char **argv) {
   printf("static: captures=%d passes=%d over five frames\n", captures, passes);
   check(captures == 0 && passes == 0,
         "static backdrop reuse budget");
-  // Home captures first; the consent veil must enter the later modal capture,
-  // including on subsequent frames while the modal remains open: those may
-  // reuse that capture (its own slot), so they must match the first frame.
-  entrada = 1.0f;
-  size_t bytes = (size_t)width * height * 4;
-  unsigned char *first = malloc(bytes), *again = malloc(bytes);
-  assert(first && again);
-  for (int i = 0; i < 3; i++) {
-    frame(220, 0, 0);
-    int before = gfx_vidro_capturas, diff = 0;
-    consent_draw(13520);
-    glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, i ? again : first);
-    for (size_t p = 0; i && p < bytes; p++) diff |= first[p] != again[p];
-    check(i ? !diff : gfx_vidro_capturas > before, "consent veil invalidates Home backdrop before modal glass");
-  }
-  free(first); free(again);
-  shot(argv[2], "modal");
   for (int i = 0; i < 5; i++) frame(380 + i, 0, 1);
   shot(argv[2], "trailer");
   // A changing backdrop must never reuse the previous frame's source.

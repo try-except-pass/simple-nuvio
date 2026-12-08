@@ -22,7 +22,6 @@ done
 # 2) Known surfaces must call the shared helper (file|regex).
 need='
 src/plrui.c|gfx_vidro_material
-src/telemetria.c|gfx_vidro_material
 src/teclado.c|gfx_vidro_material
 src/celbotao.c|gfx_vidro_material
 src/ajustes_ux_desenho.inc|gfx_vidro_material

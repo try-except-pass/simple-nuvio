@@ -22,7 +22,6 @@ agenda_geometry	falha
 aiostream_instances	falha
 ajustes_aviso_legal	ok
 ajustes_creditos	falha
-ajustes_envio_auto	ok
 ajustes_escala_migra	falha
 ajustes_escopo	falha
 ajustes_failover	falha
@@ -54,7 +53,6 @@ arabe_negrito_padrao	falha
 arabe_texto	falha
 arabe_ui	ok
 armazenamento	falha
-arranque_pendente	ok
 arranque_vazio	ok
 arte676	ok
 arte_metahub	ok
@@ -231,7 +229,6 @@ detalheglass_rev4	falha
 detalheglass_review	falha
 detmaisglass	falha
 detrotulo	ok
-diag_agregado	ok
 diagnostico	falha
 diagnostico_dispatch	ok
 diagnostico_persistencia	falha
@@ -288,10 +285,6 @@ escala_ancoras	falha
 escala_upcoming	falha
 esmaecer	ok
 espaco	falha
-estatvivo	ok
-estatvivo_cabe	falha
-estatvivo_geom	falha
-estatvivo_ui	falha
 expandebotao	ok
 extplayer_decisao	falha
 extras-hero	falha
@@ -407,9 +400,7 @@ idiomaauto	ok
 idiomaorig_cache	falha
 idiomaorig_chave_ordem	ok
 idiomaorig_sem_rede	ok
-ilha_medidor_trailer	falha
 ilha_pedidos	ok
-ilha_relogio_largura	falha
 ilha_voo	falha
 ilha_voo_cw	falha
 ilhacart_identidade	ok
@@ -469,8 +460,6 @@ manifesto_wait	ok
 mapa	ok
 marcastream	ok
 marcastream_logo	ok
-medidor_migra	falha
-medidor_trailer	ok
 memlog	ok
 menu_avatar	falha
 menu_geometry	falha
@@ -640,7 +629,6 @@ redesaude	ok
 redeurl	ok
 redeurl_log	ok
 reduzir	ok
-regcodigo	ok
 regex_campo	ok
 regex_entrada	ok
 regexjs_dotall	ok
@@ -714,11 +702,8 @@ stream_mp4	falha
 stream_parser	ok
 stream_retry	ok
 streamfit	ok
-streamfit_diagnostico	ok
-streamfit_paralelo	ok
 streamfit_parser	ok
 streamfit_passiva	ok
-streamfit_redirect_range	ok
 streamfit_sheet	falha
 streams_idade	ok
 subtitle_fallback_bold	falha
@@ -812,7 +797,6 @@ ui720b	falha
 ui_sizing	falha
 usbmodal_ok	ok
 usbsonda	ok
-vazao	ok
 velocidade	falha
 versao_208	falha
 vertfileira	falha

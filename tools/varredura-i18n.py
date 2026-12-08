@@ -29,8 +29,8 @@ RAIZ = pathlib.Path(__file__).resolve().parent.parent
 DESENHO = ("txt_linha", "txt_linha_corta", "txt_linha_familia",
            "txt_linha_corta_familia", "txt_bloco", "txt_bloco_dir",
            "txt_tracking",
-           # Os atalhos do registro do app (registro_ilha.inc, registro_envio.inc,
-           # desempenho.c, telemetria.c): todos passam o texto por txt_linha /
+           # Os atalhos do registro do app (registro_ilha.inc):
+           # todos passam o texto por txt_linha /
            # txt_bloco / txt_tracking, que traduzem.
            "rgT", "rgTC", "rgTT", "rgBloco", "rgKicker", "rgK2", "rgCaps",
            "rgStat", "rgCartNota", "rgBotao", "rgKbdTexto", "rgCabecalho",
@@ -636,7 +636,7 @@ def varrer():
     arquivos = sorted(src.glob("*.c")) + [
         src / nome for nome in ("ajustes_ux_tela.inc", "ajustes_ux_interacao.inc",
                                 "ajustes_ux_desenho.inc", "ajustes_ux_ilha.inc",
-                                "registro_ilha.inc", "registro_envio.inc") if (src / nome).exists()
+                                "registro_ilha.inc",) if (src / nome).exists()
     ]
     for arq in sorted(arquivos):
         if arq.name == "idioma.c":

@@ -256,7 +256,7 @@ static int ajCenaSecao(int op) {
     case AJ_EM_ENTRAR: case AJ_EM_SAIR: case AJ_PX_ENTRAR: case AJ_PX_SERVIDOR: case AJ_PX_SAIR:
       return AJC_CON_SERVIDORES;
 case AJ_AMPLIAR_UI: case AJ_AMPLIACAO_ALGO: case AJ_AMPLIACAO_NITIDEZ: case AJ_HDR_INTERFACE: case AJ_RESOLUCAO: case AJ_QUALIDADE_IMG: case AJ_GPU_EFEITOS: case AJ_NAV_RAPIDA: return AJC_DES_TELA;
-    case AJ_MEDIDOR: case AJ_DIAGNOSTICO: case AJ_VELOCIDADE: return AJC_DES_DIAG;
+    case AJ_DIAGNOSTICO: return AJC_DES_DIAG;
     case AJ_GUIA: return AJC_SOB_GUIA;
     case AJ_VERSAO_I: return AJC_SOB_APP;
     default: return -1;
@@ -1109,32 +1109,16 @@ static void ajcDesTela(int A) {
                             CICON("aj_zap", 570, 290, 18, 0.9f); }
   ajcFoco(AJ_NAV_RAPIDA, 300, 176, 304, 148, 22);
 }
-// Diagnostico: a Home com o medidor no canto, o teste de velocidade e o
-// diagnostico.
+// Diagnostico: a Home com o cartao do diagnostico.
 static void ajcDesDiag(int A) {
   int i;
   ajPreviaHomeArte(ajc.x, ajc.y, 640 * ajc.s, A);
   gfx_cor(CR(0, 0, 640, 360), 22.0f / 360, 0.031f, 0.031f, 0.039f, 0.45f); // vidro-ok: Ajustes preview mock
-  if (valor[AJ_MEDIDOR] != 0) {
-    CVID(20, 20, 150, 52, 16);
-    ajcTxt("60 fps", 14, 1, 34, 28, 0, 1);
-    for (i = 0; i < 10; i++) gfx_cor(CR(34 + i * 12, 60 - (i % 3) * 3 - 4, 8, (i % 3) * 3 + 4), 0.2f, ajc.ar, ajc.ag, ajc.ab, 0.8f);
-  }
-  ajcFoco(AJ_MEDIDOR, 20, 20, 150, 52, 16);
   CVID(36, 200, 250, 132, 22);
   CICON("aj_stethoscope", 56, 216, 24, 0.9f);
   ajcTxt(rotuloOpcao(AJ_DIAGNOSTICO), 12, 1, 92, 220, 180, 1);
   for (i = 0; i < 3; i++) { CICON("aj_check", 56, 258 + i * 22, 16, 0.85f); CBAR(82, 262 + i * 22, 120 - i * 20, 0.5f); }
   ajcFoco(AJ_DIAGNOSTICO, 36, 200, 250, 132, 22);
-  CVID(354, 160, 250, 172, 22);
-  for (i = 0; i < 25; i++) {
-    float an = 3.1416f + i * 3.1416f / 24, cx = 479 + cosf(an) * 84, cy = 270 + sinf(an) * 84;
-    gfx_cor(CR(cx - 4, cy - 4, 8, 8), 0.5f, i < 17 ? ajc.ar : 1, i < 17 ? ajc.ag : 1, i < 17 ? ajc.ab : 1, i < 17 ? 1.0f : 0.15f);
-  }
-  { TxtLinha l = txt_linha(ajEstiloPxS(30 * ajc.s, 1), "86", AJ_TX); txt_desenhar(l, CX(479) - l.w * 0.5f, CY(236)); }
-  ajcTxt("Mbps", 11, 0, 464, 276, 0, 0.6f);
-  ajcTxt(rotuloOpcao(AJ_VELOCIDADE), 11, 1, 374, 302, 210, 0.85f);
-  ajcFoco(AJ_VELOCIDADE, 354, 160, 250, 172, 22);
 }
 
 // --- SOBRE E AJUDA --------------------------------------------------------------------

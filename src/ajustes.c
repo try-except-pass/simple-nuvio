@@ -2363,14 +2363,14 @@ static const struct { int op, v; } FIXAS[] = {
   { AJ_FONTE_MANUAL, 1 }, { AJ_FONTE_AUTO, 0 }, { AJ_FONTE_TEXTO, 0 }, { AJ_RAIL, 0 }, { AJ_RAIL_MODERNA, 0 },
   { AJ_PS_FUNDO, 0 }, { AJ_NOME_ADDON, 1 }, { AJ_SUFIXO_TIPO, 1 }, { AJ_CW_OK, 2 }, { AJ_CW_FONTE, 0 },
   { AJ_CW_FURTHEST, 0 }, { AJ_CW_NAO_EXIBIDOS, 0 }, { AJ_CW_ORDEM, 0 }, { AJ_DET_DATA_CHEIA, 0 }, { AJ_ANIM, 0 },
-  { AJ_TEMA, -1 }, { AJ_COR_LOGO, 0 }, { AJ_ENVIO_AUTO, 1 }, { AJ_TMDB_LIGADO, 0 }, { AJ_TMDB_BASICO, 0 },
+  { AJ_TEMA, -1 }, { AJ_COR_LOGO, 0 }, { AJ_TMDB_LIGADO, 0 }, { AJ_TMDB_BASICO, 0 },
   { AJ_TMDB_FICHA, 0 }, { AJ_TMDB_DATAS, 0 }, { AJ_TMDB_ELENCO, 0 }, { AJ_TMDB_PROD, 1 }, { AJ_TMDB_REDES, 1 },
   { AJ_TMDB_EPS, 1 }, { AJ_TMDB_TRAILERS, 1 }, { AJ_TMDB_MAIS, 0 }, { AJ_TMDB_COL, 1 }, { AJ_TMDB_CW, 0 },
   { AJ_MDB_LIGADO, 1 }, { AJ_MENU_EXPLORAR, 1 }, { AJ_MENU_AGENDA, 1 }, { AJ_MENU_PERFIL, 1 }, { AJ_P2P_LIGADO, 1 },
   { AJ_DET_SO_CINEMETA, 1 }, { AJ_NT_IMDB, 0 }, { AJ_NT_TOMATES, 1 }, { AJ_NT_AUDIENCIA, 1 }, { AJ_NT_META, 1 },
   { AJ_NT_METAUSER, 1 }, { AJ_NT_TRAKT, 1 }, { AJ_NT_TMDB, 1 }, { AJ_NT_LETTER, 1 }, { AJ_NT_MAL, 1 },
   { AJ_NT_EBERT, 1 }, { AJ_NT_SCORE, 1 }, { AJ_SELOS_CORES, 1 }, { AJ_RELOGIO, 0 },
-  { AJ_MEDIDOR, 0 }, { AJ_FUNDO, 2 }, { AJ_CACHE_SEEK, 0 }, { AJ_JF_LIGADO, 1 }, { AJ_LEG2_POS, 0 },
+  { AJ_FUNDO, 2 }, { AJ_CACHE_SEEK, 0 }, { AJ_JF_LIGADO, 1 }, { AJ_LEG2_POS, 0 },
   { AJ_LEG2_TAMANHO, 0 }, { AJ_LEG2_COR, 0 }, { AJ_LEG2_FUNDO, 0 }, { AJ_LEG2_BORDA, 0 }, { AJ_FONTE_PRIORIDADE, 3 },
   { AJ_FONTE_HDR, 2 }, { AJ_LOGO_APP, 0 }, { AJ_ABERTURA, 0 }, { AJ_ESMAECER, 3 },
   { AJ_MANTER_VIDEO, 1 }, { AJ_DESCANSO_ESTILO, 0 }, { AJ_RELOGIO_12H, 0 }, { AJ_TAM_MAX, 0 }, { AJ_TAM_MIN, 0 },
@@ -2379,7 +2379,7 @@ static const struct { int op, v; } FIXAS[] = {
   { AJ_FONTE_ORDEM_USO, 2 }, { AJ_FONTE_TOCAR_CONFERINDO, 0 }, { AJ_CW_PROXIMO, 0 },
   { AJ_BUSCA_ORIGEM, 1 }, { AJ_P2P_LIMITE, 0 }, { AJ_P2P_DESTINO, 0 }, { AJ_FONTE_ORDEM_ADDON, 1 },
   { AJ_TELA_ABERTURA, 0 }, { AJ_BUFFER, 0 }, { AJ_ABAS_ESTILO, 1 }, { AJ_RETOMADA_MORNA, 0 }, { AJ_MANTER_PRAZO, 0 },
-  { AJ_ESTAT_TAMANHO, 0 }, { AJ_ESTAT_LADO, 0 }, { AJ_ABERTURA_ADDON, 1 }, { AJ_ABERTURA_FUNDO, 1 },
+  { AJ_ABERTURA_ADDON, 1 }, { AJ_ABERTURA_FUNDO, 1 },
   { AJ_FONTE_IDIOMA_AUDIO, 0 }, { AJ_AUD_LINGUA2, 0 }, { AJ_LEG2_FONTE, 0 },
   { AJ_LEG2_OPACIDADE, 0 }, { AJ_LEG2_POSICAO, 0 }, { AJ_LEG2_NEGRITO, 0 }, { AJ_LEG2_COR_BORDA, 0 },
   { AJ_ABERTURA_ESTILO, 0 }, { AJ_TITULO_FIL, 0 }, { AJ_FOCO_ACENTO, 0 }, { AJ_ARTE_TOM, 0 }, { AJ_NT_EP, 0 },
@@ -2413,6 +2413,8 @@ static const int SO_FORA[] = {
   AJ_PLAYER_EXTERNO, AJ_PLAYER_ANIME,   // external player, retired
   AJ_PLUGINS,   // JavaScript plugins, retired
   AJ_PLR_CLASSIF,   // parental guide, retired
+  // speed test, performance meter, live stats and log upload, retired
+  AJ_VELOCIDADE, AJ_MEDIDOR, AJ_ESTAT_TAMANHO, AJ_ESTAT_LADO, AJ_ENVIAR_LOG, AJ_ENVIO_AUTO,
   // custom poster providers, retired
   AJ_POSTER_PROV, AJ_POSTER_INST, AJ_POSTER_TOKEN, AJ_POSTER_EXTRA, AJ_POSTER_CHAVE, AJ_POSTER_MODELO,
   AJ_POSTER_TESTAR, AJ_ADDON_POSTER,
@@ -2586,8 +2588,6 @@ static int pediuDicasControle;
 int ajustes_pediu_dicascontrole(void) { int v = pediuDicasControle; pediuDicasControle = 0; return v; }
 static int pediuDiagnostico;
 int ajustes_pediu_diagnostico(void) { int v = pediuDiagnostico; pediuDiagnostico = 0; return v; }
-static int pediuVelocidade;
-int ajustes_pediu_velocidade(void) { int v = pediuVelocidade; pediuVelocidade = 0; return v; }
 
 // O FOCO E UM ITEM DE TELA[], nao uma opcao: um grupo recolhivel tambem
 // recebe foco. `focoOp` e o derivado que o resto do arquivo le (ajuda, efeito,
@@ -2781,7 +2781,6 @@ int ajustes_pular_resumo(void)        { return lig(AJ_PULAR_RESUMO); }
 int ajustes_proximo_auto(void)        { return lig(AJ_PROXIMO_AUTO); }
 int ajustes_proximo_contagem(void)    { int n = valor[AJ_PROXIMO_CONTAGEM]; return n < 1 ? 1 : n > 60 ? 60 : n; }
 int ajustes_pular_creditos(void)      { return lig(AJ_PULAR_CREDITOS); }
-int ajustes_medidor_desempenho(void)  { return valor[AJ_MEDIDOR]; }
 int ajustes_fonte_manual(void)        { return lig(AJ_FONTE_MANUAL); }
 int ajustes_fonte_primeira(void)      { return ajustes_fonte_prioridade() == 3 || valor[AJ_FONTE_AUTO] == 1; }
 int ajustes_fonte_prioridade(void) { int v = valor[AJ_FONTE_PRIORIDADE]; return v < 0 || v > 3 ? 0 : v; }
@@ -3069,18 +3068,6 @@ int ajustes_trailer_zoom_tpk(void) { return lig(AJ_TRAILER_ZOOM_TPK); }   // 1 =
 int ajustes_legenda_sync_audio(void) { return 0; }   // escondida fora do Android
 int ajustes_legenda_forcada_auto(void) { return lig(AJ_LEG_FORCADA); }   // #287, padrao Ligado
 // #338: -1 = lembrar o ultimo tamanho; 0..2 = Completo, Compacto, Minimo.
-int ajustes_estat_tamanho(void) {
-  int v = valor[AJ_ESTAT_TAMANHO];
-  return v >= 1 && v <= 3 ? v - 1 : -1;
-}
-// 0 = Direita (padrao), 1 = Esquerda.
-int ajustes_estat_lado(void) { return valor[AJ_ESTAT_LADO] == 1; }
-void ajustes_definir_estat_lado(int esquerda) {
-  int v = esquerda ? 1 : 0;
-  if (valor[AJ_ESTAT_LADO] == v) return;
-  valor[AJ_ESTAT_LADO] = v;
-  AJ_COM_ORIGEM(AJLOG_CENTRAL, gravar());
-}
 int ajustes_buffer_preset(void) {
   int v = valor[AJ_BUFFER];
   return v >= 0 && v < 4 ? v : 0;
@@ -3478,7 +3465,6 @@ const char *ajustes_trailer_audio(void) {
   return (v > 0 && v < nTrAud) ? TRAUD_COD[v] : "";
 }
 int   ajustes_trailer_fonte(void)     { int v = valor[AJ_TRAILER_FONTE]; return (v >= 0 && v < nValores(AJ_TRAILER_FONTE)) ? v : 0; }
-int  ajustes_envio_auto(void)         { return lig(AJ_ENVIO_AUTO); }
 int  ajustes_menu_explorar(void)      { return lig(AJ_MENU_EXPLORAR); }
 int  ajustes_menu_agenda(void)        { return lig(AJ_MENU_AGENDA); }
 int  ajustes_menu_perfil(void)        { return lig(AJ_MENU_PERFIL); }
@@ -3509,7 +3495,6 @@ static int focoTrailerMigrar(int antigo) {
   return (lig(AJ_EXPANDIR) || valor[AJ_LANDSCAPE] == 0) ? AJ_TRAILER_CARTAZ_CHEIA
                                                        : AJ_TRAILER_CARTAZ_DESLIGADO;
 }
-void ajustes_definir_envio_auto(int ligado) { valor[AJ_ENVIO_AUTO] = ligado ? 0 : 1; AJ_COM_ORIGEM(AJLOG_CENTRAL, gravar()); }
 // ARTE DO DESTAQUE ESCOLHIDA PELO DIAGNOSTICO, e so depois de a pessoa ver a
 // proposta na tela e apertar OK no botao (diagnostico.c): nunca sozinho. Os
 // dois ajustes sao locais (ver somenteDesteAparelho), entao nao ha blob de conta para
@@ -4185,7 +4170,7 @@ static void ajustesDirBase(const char *dir) {
     return;
   }
   { int viuIdioma = 0, viuAuto = 0, idiomaGravado = IDIOMA_EN, autoGravado = 0;
-    int medidorAntigo = -1, viuMedidor = 0, resAntiga = -1, viuRes = 0, prazoAntigo = -1, viuEspera = 0;
+    int resAntiga = -1, viuRes = 0, prazoAntigo = -1, viuEspera = 0;
     int focoAntigo = -1, viuFoco = 0;
     int sinopseAntiga = -1, sinopseQuatro = -1, viuSinopse = 0;
     int dtsSaidaAntiga = -1, dtsModoAntigo = -1, viuDtsTpk = 0;
@@ -4246,7 +4231,6 @@ static void ajustesDirBase(const char *dir) {
     // O MEDIDOR ERA LIGA/DESLIGA ("medidorDesempenhoLocal", V_LIGA: 0 = ligado)
     // e virou a forma na ilha (V_MEDIDOR). Ligado continua visivel: Grande, o
     // painel inteiro de antes; desligado continua desligado.
-    if (!strcmp(chave, "medidorDesempenhoLocal")) { medidorAntigo = v; continue; }
     // "Espera pelos add-ons" ganhou Instantaneo/15 s/30 s (#202): o indice de
     // antes (3 s, 5 s, 8 s, Todos) vira o da lista nova.
     if (!strcmp(chave, "fontePrazoLocal")) { prazoAntigo = v; continue; }
@@ -4278,7 +4262,6 @@ static void ajustesDirBase(const char *dir) {
       // Valor fora da faixa (arquivo de outra versao, ou editado a mao) cai no
       // padrao em vez de indexar fora do vetor.
       valor[i] = limita(i, v);
-      if (i == AJ_MEDIDOR) viuMedidor = 1;
       if (i == AJ_RESOLUCAO) viuRes = 1;
       if (i == AJ_FONTE_PRAZO) viuEspera = 1;
       if (i == AJ_FOCO_TRAILER) viuFoco = 1;
@@ -4305,7 +4288,6 @@ static void ajustesDirBase(const char *dir) {
     int p = pct[leg2TamanhoAntigo];
     valor[AJ_LEG2_TAMANHO] = p ? 1 + (p - TXT_LEG_PCT_MIN) / 10 : 0;
   }
-  if (!viuMedidor && medidorAntigo >= 0) valor[AJ_MEDIDOR] = medidorAntigo == 0 ? 3 : 0;
   if (!viuRes && resAntiga >= 0) {
     valor[AJ_RESOLUCAO] = res_migrar(resAntiga);
     printf("[ajustes] resolucao da interface: resolucao_ui %d -> resolucaoUi %d\n", resAntiga, valor[AJ_RESOLUCAO]);
@@ -4366,31 +4348,6 @@ static void ajustesDirBase(const char *dir) {
         dados_apagar(RES_ARQ_RECUO); dados_apagar(RES_ARQ_AUTO);
       }
       dados_gravar(RES_ARQ_MIGRADA, "1\n");
-      gravar();
-    } }
-  // MIGRACAO UNICA (1.5.1, #149): religa o envio automatico. Ate a 1.5.0 a
-  // abertura da tela de Ajustes desligava o envio e a gravacao seguinte
-  // levava o "desligado" ao disco — quem o tem no arquivo, na maioria, nao
-  // escolheu isso. O dono decidiu religar uma vez. A unica recusa que se sabe
-  // distinguir e o "nao" do cartao de consentimento do Tizen
-  // (telemetria-perguntado.txt = 0): essa fica. A marca mora ao lado do
-  // ajustes.txt, e o gravar() abaixo e quem avisa o IDBFS no Tizen.
-  { char marca[640];
-    FILE *m;
-    snprintf(marca, sizeof marca, "%s/envio-151.txt", dirAjustes);
-    m = fopen(marca, "r");
-    if (m) fclose(m);
-    else {
-      char *resp = dados_ler("telemetria-perguntado.txt");
-      int disseNao = resp && resp[0] == '0';
-      free(resp);
-      if (!disseNao && valor[AJ_ENVIO_AUTO] != 0) {
-        valor[AJ_ENVIO_AUTO] = 0;
-        printf("[ajustes] envio automatico religado (migracao unica do #149)\n");
-        fflush(stdout);
-      }
-      m = fopen(marca, "w");
-      if (m) { fputs("1\n", m); fclose(m); }
       gravar();
     } }
   // MIGRACAO UNICA (2.0.3, dono): o tamanho dos Ajustes volta ao padrao de 80%
@@ -6019,19 +5976,6 @@ static const char *textoLeitura(int op) {
   if (op == AJ_FONTE_PLUGINS_PERM) return frResumo(1);
   if (op == AJ_FONTE_REGEX_PADRAO) return frRegexTexto();
   if (op == AJ_CURADORIA_URL) return curadoria_url()[0] ? curadoria_url() : i18n("Não configurado");
-  if (op == AJ_ENVIAR_LOG) {
-    static char b[48];
-    AvisosEnvio env;
-    switch (avisos_envio_info(&env)) {
-      case 1:  return i18n("enviando…");
-      case 2:
-        // O codigo fica na linha ate a sessao acabar (mockup quadro 9).
-        if (env.codigo[0]) { snprintf(b, sizeof b, i18n("enviado · %s"), env.codigo); return b; }
-        return i18n("enviado. Obrigado.");
-      case 3:  return i18n("não foi possível enviar");
-      default: return i18n("OK envia");
-    }
-  }
   if (op == AJ_VER_REGISTRO)
     return i18n("ou botão vermelho");
   if (op == AJ_VERSAO_I) return AJ_VERSAO;
@@ -6663,8 +6607,6 @@ static const char *ajudaOpcaoBase(int op) {
     case AJ_AVANCADAS: return "Mostra, em todas as categorias, as opções técnicas marcadas como Avançado. Vale só para esta TV.";
     case AJ_LOGO_TRAILER: return "Para TVs OLED: não deixa a logo parada na tela enquanto o trailer toca.";
     case AJ_TRAILER_ZOOM_TPK: return "Amplia a imagem do trailer e libera os modos de recorte e zoom da proporção no player; em algumas TVs Samsung pode deixar a tela preta ou mostrar a tela inicial da TV.";
-    case AJ_ESTAT_TAMANHO: return "Tamanho com que as Estatísticas ao vivo abrem pela Central de controle. Completo mostra todas as medidas; Compacto, as principais; Mínimo, uma linha fina. Lembrar o último reabre como você deixou. Com o painel aberto, OK troca o tamanho, Esquerda/Direita trocam o lado e Baixo fixa o painel no tamanho escolhido. Vale só nesta TV.";
-    case AJ_ESTAT_LADO: return "O lado do player onde as Estatísticas ao vivo ficam, com a mesma margem das listas de Áudio e Legendas. Direita é o padrão. Com o painel aberto, Esquerda/Direita trocam o lado. Vale só nesta TV.";
     case AJ_BUFFER: return "Quanto vídeo o app guarda à frente. Automático é o de sempre; 64, 128 ou 256 MB ajudam arquivos 4K pesados e caem sozinhos se faltar memória na TV. No webOS vale para a conversão de DTS e Dolby Vision. Vale a partir do próximo vídeo.";
     case AJ_FONTE_IDIOMA_AUDIO: return "Na escolha automática, fontes com o seu Idioma do áudio ou áudio duplo passam na frente na mesma resolução. Não é filtro: sem elas, a melhor das outras toca.";
     case AJ_CACHE_SEEK: return "Com retomada rápida, guarda só o último título por até 3 horas. Trocar de perfil ou pouco espaço apagam o trecho.";
@@ -6681,18 +6623,14 @@ static const char *ajudaOpcaoBase(int op) {
     case AJ_TEX_MB: return "Quanta memória o cache de imagens pode usar. Automático escolhe pela RAM da TV. Um valor acima do que esta TV suporta é reduzido ao máximo dela — o painel ao lado mostra o teto em vigor.";
     case AJ_VERSAO_I: return "Versão do aplicativo. Esta informação não pode ser alterada.";
     case AJ_VER_REGISTRO: return "Abre o registro do app por cima desta tela, ao vivo: o mesmo painel do botão vermelho do controle, para quem não tem esse botão.";
-    case AJ_MEDIDOR: return "Mostra quadros por segundo, o pior quadro e a memória dentro da ilha do relógio, atualizados a cada 3 s. Mínimo fica na linha da hora, Menor ganha uma segunda linha e Grande abre o painel completo. Quando a ilha mostra um aviso, o medidor se recolhe e volta depois.";
     case AJ_AVISO_LEGAL: return "Aviso legal";
     case AJ_GUIA: return "O que o Nuvio faz, em 12 capítulos. Cada recurso diz onde fica e tem um atalho para ele.";
     case AJ_DICASCONTROLE: return "Dicas do controle";
     case AJ_WEB_AJUSTES: return "Abre uma página na rede de casa para mudar estes ajustes pelo navegador do computador ou do celular, com o efeito vendo-se na TV. As mudanças vão só para o perfil em uso. Ligue, abra o endereço abaixo na mesma rede e desligue quando terminar.";
     case AJ_LOG_REDE: return "Mostra o registro desta TV numa página da sua rede: abra o endereço abaixo no celular ou no computador, na mesma rede. Sem senhas nem chaves; endereços vão cortados no host. Desligue quando terminar.";
-    case AJ_ENVIAR_LOG: return "Manda os últimos 200 KB do registro desta sessão (sem senhas nem chaves) para quem faz o app. Use quando algo estiver errado agora.";
-    case AJ_ENVIO_AUTO: return "Ligado, o app manda o registro sozinho: o da sessão anterior ao abrir e o desta a cada minuto. Sem senhas nem chaves; serve para achar o que trava a Samsung. Desligue quando quiser.";
     case AJ_DIAGNOSTICO: return "Testa manifestos, fontes e artes dos addons, mede os tempos e aplica um perfil seguro de Qualidade ou Desempenho. O teste não marca títulos como assistidos.";
     case AJ_MENU_EXPLORAR: case AJ_MENU_GUIA: case AJ_MENU_AGENDA: case AJ_MENU_PERFIL: case AJ_MENU_GALERIA:
       return "Desligado, o item some da barra lateral. Nada é apagado: ligue de novo para ele voltar.";
-    case AJ_VELOCIDADE: return "Mede a velocidade dos seus addons e das fontes nesta TV e diz até quantos GB por filme e por episódio tocam sem travar. Não muda nenhum ajuste.";
 
     // --- Integracoes
     case AJ_TMDB_LIGADO: return "O TMDB enriquece títulos com sinopse, elenco com foto, ficha técnica e trailers. Desligar corta tudo isso de uma vez.";
@@ -6838,8 +6776,6 @@ static const char *beneficioProprio(int op) {
     case AJ_FONTE_PRIORIDADE: return "O critério da escolha automática: equilíbrio, qualidade ou começar rápido.";
     case AJ_FONTE_PRAZO: return "Quanto tempo o Nuvio espera os add-ons antes de escolher.";
     case AJ_TELA_ABERTURA: return "O que aparece enquanto o vídeo abre: a arte do título ou os detalhes da fonte.";
-    case AJ_ESTAT_TAMANHO: return "Completo, Compacto ou Mínimo: o tamanho das estatísticas ao vivo no player.";
-    case AJ_ESTAT_LADO: return "Direita ou Esquerda: o lado do player onde as estatísticas ao vivo ficam.";
     case AJ_SAIDA_PLAYER: return "O filme pode ficar na ilha do relógio para você voltar depois.";
     case AJ_LEG_FORCADA: return "Placas e falas em outra língua aparecem; o resto, não.";
     case AJ_BUSCA_CINEMETA: return "A busca também consulta o Cinemeta se o catálogo do Nuvio falhar.";
@@ -8249,7 +8185,6 @@ static void eventoTela(const SDL_Event *e) {
     if (focoOp == AJ_LIMPAR_CACHE) {
       return;
     }
-    if (focoOp == AJ_ENVIAR_LOG) { registro_envio_abrir(); return; }
     if (focoOp == AJ_AVISO_LEGAL) { registro_legal_abrir(); return; }
     if (focoOp == AJ_VER_REGISTRO) { registro_abrir(); return; }
     if (focoOp == AJ_GUIA) { guiaAbrir(); return; }
@@ -8279,7 +8214,6 @@ static void eventoTela(const SDL_Event *e) {
       return;
     }
     if (focoOp == AJ_HERO_CATALOGOS) { if (!inativa(focoOp)) hcAbrir(); return; }
-    if (focoOp == AJ_VELOCIDADE) { pediuVelocidade = 1; return; }
     // O primeiro OK so arma (ver pedeConfirmacao); o segundo age.
     if (pedeConfirmacao(focoOp) && sairArmado != focoOp) { sairArmado = focoOp; return; }
     sairArmado = 0;

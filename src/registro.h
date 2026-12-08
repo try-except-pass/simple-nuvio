@@ -70,20 +70,4 @@ int registro_legal_aberto(void);
 // 1 depois que o painel foi aberto por Ajustes uma vez (o "NOVO" da linha).
 int  registro_ja_aberto(void);
 
-// O PAINEL DE ENVIO DO REGISTRO (Ajustes > Sobre e ajuda > Enviar registro, e
-// o "Enviar agora" do painel): ilha modal com o fim do log, o andamento, o
-// CODIGO de seis caracteres do recibo (regcodigo.h) ou o motivo da falha
-// (servidor, TV sem internet, prazo). Abrir ja dispara o envio, menos sem
-// internet: ai so explica e espera a rede (avisos.h).
-void registro_envio_abrir(void);
-int  registro_envio_aberto(void);
-int  registro_envio_evento(const SDL_Event *e);   // 1 = consumido
-void registro_envio_desenhar(void);
-// Teste do ponteiro (#99): 0 = "Tentar de novo", 1 = "Fechar" (no erro).
-int  registro_envio_teste_foco(void);
-// O fim do log em mono, numa caixa (o "pacote" do mockup): a previa da linha
-// "Enviar registro" no inspetor de Ajustes e a esquerda do painel de envio.
-// `n` = quantas linhas; `rotDir` e o texto a direita do nome do arquivo.
-void registro_pacote(float x, float y, float w, float h, int n, const char *rotDir, float a);
-
 #endif

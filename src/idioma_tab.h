@@ -2456,7 +2456,7 @@
   { "HR · Hrvatska", "HR · Hrvatska" },
   { "HTTP %d", "HTTP %d" },
   { "HU · Magyarország", "HU · Magyarország" },
-  { "Haverá testes de rede e consumo de dados. O relatório técnico será enviado automaticamente ao suporte.", "There will be network tests and data usage. The technical report will be sent automatically to support." },
+  { "Haverá testes de rede e consumo de dados.", "There will be network tests and data usage." },
   { "Hebraico", "Hebrew" },
   { "Hello · Action", "Hello · Action" },
   { "Herói", "Hero" },

@@ -4,7 +4,6 @@ static int island;
 #include "../src/streams.c"
 #undef player_aberto
 int ui_test_player_open(void) { return island; }
-#include "estatvivoui.h"
 #include "dados.h"
 #include "tex_cache.h"
 #include <SDL2/SDL_image.h>
@@ -91,8 +90,6 @@ int main(int argc, char **argv) {
       assert(y >= FOLHA_TOPO - .01f && y + linhaH[i] <= folhaBase + .01f);
     }
     island = 0;
-    float stats[4]; estatvivo_retangulo(EV_TAM_COMPLETO, 0, stats);
-    assert((stats[0] + stats[2]) * .85f <= 1920 && (stats[1] + stats[3]) * .85f < 1080);
     printf("Sources: %d full rows at 100%%, %d at 85%%; every focused row fits, including player island\n", rows100, rows85);
     gfx_escala_sair(.8f);
     TxtLinha meta = txt_linha(TXT_HERO_META, "metadata", 255, 255, 255, 255);
