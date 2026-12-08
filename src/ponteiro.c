@@ -409,6 +409,10 @@ static PonteiroRolagemFn arrRolagem, inRolagem;
 static float inX, inY;
 static void (*entregarToque)(const SDL_Event *);
 static int porToque;   // 1 durante focar/ativar disparados por dedo
+#ifdef NV_WINDOWS
+static PonteiroAlvo mouseArrasto;
+static int mouseArrastando;
+#endif
 
 int ponteiro_toque(void) { return porToque; }
 int ponteiro_tem_toque(void) { return toqueDisponivel; }
@@ -694,6 +698,12 @@ int ponteiro_evento(const SDL_Event *e, void (*entregar)(const SDL_Event *)) {
       if (tremorDaSeta(agora)) return 1;
       ultimoMov = agora;
       reaparecer();
+#ifdef NV_WINDOWS
+      if (mouseArrastando) {
+        if (e->motion.state & SDL_BUTTON_LMASK) { alvoPorToque(&mouseArrasto, 0, 1); return 1; }
+        mouseArrastando = 0;   // released outside the window
+      }
+#endif
       mover();
       return 1;
 
@@ -718,6 +728,14 @@ int ponteiro_evento(const SDL_Event *e, void (*entregar)(const SDL_Event *)) {
         int i = ponteiro_achar(v, n, px, py);
         rastro("clique", i >= 0 ? &v[i] : NULL, n);
         ativarPendente.ok = 0;
+#ifdef NV_WINDOWS
+        // A held mouse button drags like a finger: act now and on every move.
+        if (i >= 0 && v[i].arrasta && v[i].ativar) {
+          mouseArrasto = v[i]; mouseArrastando = 1;
+          alvoPorToque(&mouseArrasto, 1, 1);
+          return 1;
+        }
+#endif
         if (i >= 0 && v[i].ativar) { guardar(&ativarPendente, &v[i]); return 1; }
         // Alvo sem nenhuma das duas funcoes e um ANTEPARO: o corpo de uma folha
         // absorve o clique no vazio em vez de deixa-lo cair no fundo que fecha.
@@ -742,6 +760,9 @@ int ponteiro_evento(const SDL_Event *e, void (*entregar)(const SDL_Event *)) {
         voltarPendente = 0; tecla(entregar, SDL_KEYUP, SDLK_AC_BACK); return 1;
       }
       if (e->button.button != SDL_BUTTON_LEFT) return 1;
+#ifdef NV_WINDOWS
+      if (mouseArrastando) { mouseArrastando = 0; return 1; }
+#endif
       if (engolirCliqueSolto) { engolirCliqueSolto = 0; return 1; }
       if (okPendente) { okPendente = 0; tecla(entregar, SDL_KEYUP, SDLK_RETURN); }
       if (ativarPendente.ok) {
@@ -839,6 +860,10 @@ void ponteiro_quadro(Uint32 agora) {
   nLista[escreve] = 0;
   listaRolagem[escreve] = NULL;
   if (!inRolagem) inerciaQuadro(agora);
+#ifdef NV_WINDOWS
+  // Holding still keeps the scrub open; the player seeks once after release.
+  if (mouseArrastando) alvoPorToque(&mouseArrasto, 0, 1);
+#endif
   // No webOS o relogio proprio so vale com SDL_webOSCursorVisibility: e ela
   // que apaga a seta do sistema junto (esconder). Sem ela, desligar o hover
   // aqui deixaria a seta na tela sem funcionar; ai fica o sono do sistema,

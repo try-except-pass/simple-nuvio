@@ -3033,7 +3033,11 @@ void player_evento(const SDL_Event *e) {
   // de pausar. Agora a casca manda a tecla Pause do teclado (keyCode 19 ->
   // SDLK_PAUSE) e o C trata como o que e. SDLK_AUDIOPLAY/STOP cobrem o SDL que
   // mapeia teclas de midia (Mac; LG, se o firmware entregar — nao verificado).
-  if (k == SDLK_PAUSE || k == SDLK_AUDIOPLAY) {
+  if (k == SDLK_PAUSE || k == SDLK_AUDIOPLAY
+#ifdef NV_WINDOWS
+      || (k == SDLK_SPACE && !player_carregando())   // Space pauses whatever has focus
+#endif
+     ) {
     alternarTocando(); botao = PLR_PLAY; barraFoco = 0; skipFoco = 0;
     acordar(); return;
   }
