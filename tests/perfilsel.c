@@ -25,9 +25,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include "nvtmp.h"
-static int servidoresTrocas, sessoesEncerradas;
+static int sessoesEncerradas;
 static void encerrarSessao(void) { sessoesEncerradas++; }
-void servidores_perfil_trocou(void) { servidoresTrocas++; } // not linked here
 void plugins_perfil_mudou(void) {}     // plugins.c is not linked here
 
 // --- pasta de dados de mentira ----------------------------------------------
@@ -238,11 +237,11 @@ static void etapaUm(void) {
   // Reopening the same profile intentionally starts a fresh session, including
   // player teardown and personal-server reload; old publications are rejected.
   { uint64_t anterior = perfis_sessao_geracao();
-    int encerradas = sessoesEncerradas, trocas = servidoresTrocas;
+    int encerradas = sessoesEncerradas;
     perfis_definir_ativo(2);
     assert(perfis_ativo() == 2 && !perfis_sessao_atual(anterior));
     assert(!perfis_sessao_travar(anterior));
-    assert(sessoesEncerradas == encerradas + 1 && servidoresTrocas == trocas + 1); }
+    assert(sessoesEncerradas == encerradas + 1); }
 
   // G2) ADDONS DO PRINCIPAL. O perfil 2 tem a marca da conta: le os do 1 com o
   //     ajuste local ligado ou desligado. O perfil 3 NAO tem a marca: so o

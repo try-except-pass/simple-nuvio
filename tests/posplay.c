@@ -637,8 +637,6 @@ int main(void) {
     esp[0].episodio = 1; esp[1].episodio = 2;
     cat_definir(&u, 1); cat_definir_episodios(0, esp, 2);
     player_abrir(0, NULL); player_definir_episodio(0, 1);
-    extras_teste_progresso(u.imdb, 0, 21, 0, 2);
-    assert(extras_proximo_episodio(&t, &e) && t == 0 && e == 2);
 
     posplay_fechar(); aquecer(3600, 1);
     posplay_atualizar(.016f, 1000, 3450, 3600, 1, 0, 1);

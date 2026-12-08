@@ -45,7 +45,6 @@ int main(void) {
   // History arrives after opening: S1 watched, S2E1..8 watched, next S2E9.
   for (int i = 0; i < 20; i++)
     vistoep_definir(c.imdb, eps[i].temporada, eps[i].episodio, i < 18);
-  extras_teste_progresso(c.imdb, 18, 20, 2, 9);
   sincronizarEpisodioPadrao(); alvo(2, 9); ancora(2, 9);
   abrir(); alvo(2, 9); ancora(2, 9); // Local history also seeds reopening.
 
@@ -59,7 +58,6 @@ int main(void) {
   // Fully watched starts at S1E1 even after browsing season 2.
   for (int i = 0; i < 20; i++)
     vistoep_definir(c.imdb, eps[i].temporada, eps[i].episodio, 1);
-  extras_teste_progresso(c.imdb, 20, 20, 0, 0);
   abrir(); alvo(1, 1); ancora(1, 1);
 
   // Resume still takes priority; use an unwatched, partially played episode.

@@ -210,7 +210,7 @@ int main(void) {
   nivel = 0; botao = 0; saindo = 0;
   e.type = SDL_KEYDOWN; e.key.keysym.sym = SDLK_UP;
   detail_evento(&e);
-  assert(!detail_pediu_social() && !saindo && nivel == 0 && botao == 0);
+  assert(!saindo && nivel == 0 && botao == 0);
   // Back never carries a menu request.
   nivel = 0; e.key.keysym.sym = SDLK_ESCAPE; detail_evento(&e);
   assert(saindo && !detail_pediu_menu());

@@ -252,7 +252,7 @@ int main(int argc, char **argv) {
     const char *json = "{\"collections\":["
       "{\"id\":\"exclusiva\",\"title\":\"So removido\",\"folders\":[{\"id\":\"f1\",\"title\":\"F1\",\"sources\":[{\"addonId\":\"removido\",\"type\":\"movie\",\"catalogId\":\"top\"}]}]},"
       "{\"id\":\"mista\",\"title\":\"Mista\",\"folders\":[{\"id\":\"f2\",\"title\":\"F2\",\"sources\":[{\"addonId\":\"removido\",\"type\":\"movie\",\"catalogId\":\"top\"},{\"addonId\":\"vivo\",\"type\":\"movie\",\"catalogId\":\"top\"},{\"provider\":\"tmdb\",\"tmdbSourceType\":\"DISCOVER\"}]}]},"
-      "{\"id\":\"trakt\",\"title\":\"Trakt\",\"folders\":[{\"id\":\"f3\",\"title\":\"F3\",\"sources\":[{\"provider\":\"trakt\",\"traktListId\":1234,\"mediaType\":\"MOVIE\"}]}]}]}";
+      "{\"id\":\"trakt\",\"title\":\"Trakt\",\"folders\":[{\"id\":\"f3\",\"title\":\"F3\",\"sources\":[{\"provider\":\"tmdb\",\"tmdbSourceType\":\"DISCOVER\"}]}]}]}";
     fil_definir_perfil(4); perfilLista = 4; conta(1, 1); reconciliar();
     colfileiras_receber(json); colfileiras_sincronizar(); assert(col_n() == 3);
     fil_definir_hero_fonte("collection_exclusiva");

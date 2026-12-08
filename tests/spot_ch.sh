@@ -15,8 +15,6 @@ with tempfile.TemporaryDirectory(prefix='spot-ch-', dir=os.environ.get('TMPDIR')
     c.write_text('''#include <SDL.h>
 #include "layout.h"
 #include <assert.h>
-enum { TELA_HOME, TELA_GUIA };
-static int tela = TELA_HOME;
 #define SPOT_TECLA_VOZ   SDLK_F6
 #define SPOT_TECLA_ABRIR SDLK_F5
 ''' + source[start:end] + '''
@@ -25,23 +23,18 @@ int main(void) {
   SDL_Keycode simbolos[] = { SDLK_F5, SDLK_F6, 0 };
   int quero[] = { 1, 1, 0 };
   for (int i = 0; simbolos[i]; i++) {
-    for (int guia = 0; guia <= 1; guia++) {
-      SDL_Event e = {0};
-      e.type = SDL_KEYDOWN; tela = guia;
-      e.key.keysym.sym = simbolos[i];
-      assert(abre(&e) == quero[i]);
-    }
+    SDL_Event e = {0};
+    e.type = SDL_KEYDOWN;
+    e.key.keysym.sym = simbolos[i];
+    assert(abre(&e) == quero[i]);
   }
-  for (int guia = 0; guia <= 1; guia++) {
-    for (int tipo = 0; tipo <= 1; tipo++) {
-      int quero = guia ? 0 : 1;
-      for (int sc = 0; sc < 2; sc++) {
-        SDL_Event e = {0};
-        e.type = tipo ? SDL_KEYUP : SDL_KEYDOWN; tela = guia;
-        e.key.keysym.scancode = sc ? (SDL_Scancode)NV_SCANCODE_CH_DOWN
-                                   : (SDL_Scancode)NV_SCANCODE_YELLOW;
-        assert(abre(&e) == (tipo ? 0 : quero));
-      }
+  for (int tipo = 0; tipo <= 1; tipo++) {
+    for (int sc = 0; sc < 2; sc++) {
+      SDL_Event e = {0};
+      e.type = tipo ? SDL_KEYUP : SDL_KEYDOWN;
+      e.key.keysym.scancode = sc ? (SDL_Scancode)NV_SCANCODE_CH_DOWN
+                                 : (SDL_Scancode)NV_SCANCODE_YELLOW;
+      assert(abre(&e) == !tipo);
     }
   }
   return 0;
@@ -50,5 +43,5 @@ int main(void) {
     binary = Path(tmp) / 't'
     subprocess.run(['cc', str(c), '-Isrc', '-I/usr/include/SDL2', '-o', str(binary)], check=True)
     subprocess.run([str(binary)], check=True)
-    print('PASS spotAtalho: CH- abre como AMARELA, menos no guia e no keyup')
+    print('PASS spotAtalho: CH- abre como AMARELA, menos no keyup')
 PY

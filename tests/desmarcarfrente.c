@@ -40,7 +40,6 @@ static void serieLonga(void) {
     eps[i].temporada = 1; eps[i].episodio = i + 1;
   }
   cat_definir_episodios(0, eps, 300);
-  extras_teste_progresso(SILO, 300, 300, 0, 0);
   // Frente com 300 vistos; depois so os ultimos 44; ate aqui nos dois sentidos.
   for (int caso = 0; caso < 4; caso++) {
     int primeiro = caso == 1 ? 257 : 1, v = caso == 3;
@@ -71,7 +70,6 @@ static void serieLonga(void) {
 }
 static void limiteLapides(void) {
   const int total = VISTONAO_MAX + 100;
-  extras_teste_progresso(SILO, total, total, 0, 0);
   for (int modo = 0; modo < 3; modo++) {
     vistoep_esquecer();
     vistonao_gesto(SILO, NULL, 0, 1);
@@ -110,7 +108,7 @@ static void limiteLapides(void) {
 }
 int main(void) {
   CatItem c = {0}; CatEp eps[30] = {0}; TgEp graf[30]; TgDados d;
-  int i, pos, vistos, exibidos, t = 0, e = 0;
+  int i, pos, t = 0, e = 0;
   snprintf(c.imdb, sizeof c.imdb, "%s", SILO);
   snprintf(c.tipo, sizeof c.tipo, "series");
   c.nTemporadas = 3;
@@ -121,7 +119,6 @@ int main(void) {
     vistoep_definir(SILO, eps[i].temporada, eps[i].episodio, i < 29);
   }
   cat_definir_episodios(0, eps, 30);
-  extras_teste_progresso(SILO, 29, 30, 3, 10);
   vistoep_lapides(vistonao_barra, vistonao_gesto);
   unsigned rev = vistoep_revisao();
   abrir(); pos = opcaoFrente(); CHECK(pos >= 0);
@@ -148,8 +145,7 @@ int main(void) {
   CHECK(d.t[tgraf_coluna(&d, 1)].vistos == 10);
   CHECK(d.t[tgraf_coluna(&d, 2)].vistos == 5);
   CHECK(d.t[tgraf_coluna(&d, 3)].vistos == 0);
-  CHECK(extras_progresso_serie(&vistos, &exibidos) && vistos == 15 && exibidos == 30);
-  CHECK(extras_proximo_episodio(&t, &e) && t == 2 && e == 6);
+  CHECK(vistoep_primeiro_nao_visto(SILO, &t, &e) && t == 2 && e == 6);
   abrir(); CHECK(opcaoFrente() < 0); // so anteriores vistos: nao oferece
   vistoep_definir(SILO, 3, 9, 1);
   abrir(); pos = opcaoFrente(); CHECK(pos >= 0 && vmVisto == 1);

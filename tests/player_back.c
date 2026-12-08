@@ -15,9 +15,9 @@ static void reset(void) {
   app_evento(&release);
   aberto = visivel = 1; anim = 1.0f;
   saindo = pediuSair = esperandoFonte = erroFonte = comVideo = 0;
-  canalSessao = skipFoco = barraFoco = scrubbing = 0;
+  skipFoco = barraFoco = scrubbing = 0;
   buffering = 0;
-  pausao_fechar(); posplay_fechar(); reacao_fechar(); intro_desligar();
+  pausao_fechar(); posplay_fechar(); intro_desligar();
 }
 
 int main(int argc, char **argv) {

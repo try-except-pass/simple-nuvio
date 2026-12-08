@@ -5,9 +5,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 export MSYS_NO_PATHCONV=1
+. tools/ctr.sh
 SDK_URL=https://github.com/openlgtv/buildroot-nc4/releases/download/webos-a38c582/arm-webos-linux-gnueabi_sdk-buildroot-x86_64.tar.gz
-docker build --platform linux/amd64 --build-arg SDK_URL="$SDK_URL" -t nuvio-webos-sdk tools/
-docker build --platform linux/amd64 -t nuvio-lg -f tools/docker/lg.Dockerfile tools/docker
+ctr_build --platform linux/amd64 --build-arg SDK_URL="$SDK_URL" -t nuvio-webos-sdk tools/
+ctr_build --platform linux/amd64 -t nuvio-lg -f tools/docker/lg.Dockerfile tools/docker
 c=$(docker create -w /work nuvio-lg bash -c '
   set -e
   export NUVIO_BUILD_JOBS=$(nproc) NUVIO_ARES_PACKAGE=$(command -v ares-package)

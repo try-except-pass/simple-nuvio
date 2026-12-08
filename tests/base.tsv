@@ -81,7 +81,6 @@ autosync	ok
 autosync_corpus	falha
 avaliar21_pngs	falha
 avisodisp	ok
-avisos_corte	ok
 bibfonte	ok
 bibfonte_baseline	falha
 bibfonte_refresh	ok
@@ -207,7 +206,6 @@ detail_ep_fonte_trava	ok
 detail_ep_fonte_vazio	falha
 detail_epcard	falha
 detail_epinfo	falha
-detail_episode_evidence	ok
 detail_episode_review	ok
 detail_eps	falha
 detail_eps_repede	ok

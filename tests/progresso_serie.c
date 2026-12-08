@@ -2,7 +2,6 @@
 // desmarcar pelo menu (cenario do Silo no log da TCL, 08/10 15:58).
 #include "vistoep.h"
 #include "temporadas_grafico.h"
-#include "extras.h"
 #include <SDL2/SDL.h>
 #include <stdio.h>
 #include <string.h>
@@ -40,23 +39,10 @@ int main(int argc, char **argv) {
   CHECK(vistosTemp(id, 2) == 8);
   CHECK(vistosTemp(id, 3) == 7);
   CHECK(vistoep_contar(id) == 25);
-  // O contador do hero (extras_progresso_serie) tem de seguir o mapa.
+  // O contador do hero (vistoep_ajustar_vistos) tem de seguir o mapa.
   CHECK(vistoep_ajustar_vistos(trakt, base, vistoep_contar(id), 30) == 25);
   CHECK(vistoep_ajustar_vistos(trakt, base, 40, 30) == 30);
   CHECK(vistoep_ajustar_vistos(2, 27, 0, 30) == 0);
-  // BOTAO PRINCIPAL / PROXIMO: depois do fetch, o Trakt diz que o proximo e S2E8
-  // (S2E1-7 vistos). O dono desmarca S2E7 sem reabrir a pagina.
-  { int pt = 0, pe = 0;
-    for (t = 1; t <= 3; t++) for (e = 1; e <= 10; e++)
-      vistoep_definir(id, t, e, t == 1 || (t == 2 && e <= 7));
-    extras_teste_progresso(id, 17, 30, 2, 8);
-    CHECK(extras_ep_visto(2, 7) == 1);
-    CHECK(extras_proximo_episodio(&pt, &pe) && pt == 2 && pe == 8);
-    lote[0].temporada = 2; lote[0].episodio = 7;
-    vistoep_aplicar(id, lote, 1, 0, envio, &ja);
-    CHECK(extras_ep_visto(2, 7) == 0);
-    CHECK(extras_proximo_episodio(&pt, &pe) && pt == 2 && pe == 7);
-  }
   // CHAVES: o id de contexto "tt:S:E" e o id puro sao a MESMA serie; nunca
   // entradas duplicadas (a suspeita de 60 entradas era vistoep_n global).
   { const char *outra = "tt2707408:1:1";

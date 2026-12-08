@@ -61,7 +61,7 @@ assert '  desenharFocoRelogio(R, raio, A);' in Path('src/ilha.c').read_text()
 assert app.index('ilhacart_validar_identidade();', app.index('void app_evento(')) < app.index('if (relogioFocoEvento(e))', app.index('void app_evento('))
 assert 'relogioFocoPedir(relogioPedidoPagina());' in app
 assert 'relogioFocoPedir(vertudo_pediu_relogio());' in app
-assert 'int pedido = detail_pediu_relogio();' in app
+assert 'relogioFocoPedir(detail_pediu_relogio());' in app
 main = Path('src/main.c').read_text()
 window = main[main.index('if (e.type == SDL_WINDOWEVENT) {'):]
 assert window.index('app_evento(&e);') < window.index('ponteiro_evento(&e, app_evento);')

@@ -6,7 +6,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 export MSYS_NO_PATHCONV=1
-docker build -q -t nuvio-linux -f tools/docker/linux.Dockerfile tools/docker >/dev/null
+. tools/ctr.sh
+ctr_build -q -t nuvio-linux -f tools/docker/linux.Dockerfile tools/docker >/dev/null
 mkdir -p build/testes
 c=$(docker create -w /work -v nuvio-ccache:/ccache nuvio-linux \
       bash -c "mkdir -p build/testes; git init -q . && git add -A >/dev/null 2>&1; $1")

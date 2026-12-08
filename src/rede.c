@@ -1389,27 +1389,6 @@ char *rede_postar(const char *url, int segundos, const char *const *cab,
 }
 
 
-// GET EM FLUXO (guia de TV, M4/M9): o corpo vai em pedacos para `cb` e nada
-// fica na memoria — e o que deixa um XMLTV de centenas de MB ou uma M3U de 20
-// mil canais passar numa TV de 1,5 GB. Ver rede.h.
-typedef struct {
-  int (*cb)(const char *, size_t, void *);
-  void *u;
-  long long n, max;
-  int cortou, limitou;
-} Fluxo;
-static size_t receberFluxo(void *dados, size_t tam, size_t qtd, void *u) {
-  Fluxo *f = u;
-  size_t bytes;
-  if (tam && qtd > SIZE_MAX / tam) return 0;
-  bytes = tam * qtd;
-  if (redeCancelLocal && *redeCancelLocal) { redeCancelouLocal = 1; return 0; }
-  if (f->max > 0 && f->n + (long long)bytes > f->max) { f->limitou = 1; return 0; }
-  f->n += (long long)bytes;
-  if (bytes && !f->cb((const char *)dados, bytes, f->u)) { f->cortou = 1; return 0; }
-  return bytes;
-}
-
 // Set once at startup, before the network threads begin.
 void rede_discord_ca(const char *caminho) {
   snprintf(discordCa, sizeof discordCa, "%s", caminho ? caminho : "");

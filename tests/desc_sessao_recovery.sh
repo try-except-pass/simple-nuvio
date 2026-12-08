@@ -9,7 +9,7 @@ from pathlib import Path
 import sys
 s = Path('src/app.c').read_text()
 start = s.index('  if (tela == TELA_ESCOLHA_PERFIL && perfilsel_concluido() &&') if '  // Recover every logged-in screen' not in s else s.index('  if (sessao_logada() &&', s.index('  // Recover every logged-in screen'))
-end = s.index('  // Os vinculos de Trakt', start)
+end = s.index('\n  if (tela == TELA_ESCOLHA_PERFIL) {', start)
 Path(sys.argv[1]).write_text(s[start:end])
 PY
 cc -DNV_DESC_MIN_MS=1000ull -DCAT_ESPERA_SILENCIO_MS=300 -DCAT_ESPERA_MIN_MS=600 \

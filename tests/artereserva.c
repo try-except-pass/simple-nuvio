@@ -77,23 +77,6 @@ char *rede_baixar_st(const char *url, int segundos, const char *const *cab, int 
   return r;
 }
 
-// Trakt: chave publica e busca por id sao dubles, como o /find acima.
-static const char *respostaTrakt = NULL;
-static int temChaveTrakt = 1;
-static char ultimaUrlTrakt[300];
-static int pedidosTrakt;
-int trakt_cabecalhos_publicos(const char **cab, char *k, size_t nK) {
-  if (!temChaveTrakt) return 0;
-  snprintf(k, nK, "trakt-api-key: X");
-  cab[0] = "trakt-api-version: 2"; cab[1] = k; cab[2] = NULL;
-  return 1;
-}
-char *rede_baixar_com(const char *url, int segundos, const char *const *cab) {
-  (void)segundos; (void)cab;
-  pedidosTrakt++;
-  snprintf(ultimaUrlTrakt, sizeof ultimaUrlTrakt, "%s", url);
-  return respostaTrakt ? strdup(respostaTrakt) : NULL;
-}
 
 // AniList e POST (GraphQL). Duble como os outros.
 static const char *respostaPost = NULL;
@@ -254,22 +237,7 @@ int main(void) {
   OK(arte_fonte_resolver("https://nuvio.invalid/arte/tmdb/w1280/tt9999999", s, sizeof s) == -1, "virtual TMDB desconhecido falha");
   OK(arte_fonte_resolver("https://nuvio.invalid/arte/tmdb/w9999/tt0111161", s, sizeof s) == -1, "tamanho fora da escada");
   OK(arte_fonte_resolver("https://nuvio.invalid/arte/tmdb/w1280/12345", s, sizeof s) == -1, "virtual sem tt");
-  // Formato MEDIDO com curl em 22/09 (/search/imdb/tt0111161?extended=full,images).
-  respostaTrakt = "[{\"type\":\"movie\",\"movie\":{\"ids\":{\"imdb\":\"tt0111161\"},"
-    "\"images\":{\"logo\":[\"media.trakt.tv/images/movies/000/000/234/logos/medium/l.png.webp\"],"
-    "\"fanart\":[\"media.trakt.tv/images/movies/000/000/234/fanarts/medium/d0.jpg.webp\"],"
-    "\"poster\":[]}}}]";
-  OK(arte_fonte_resolver("https://nuvio.invalid/arte/trakt/medium/tt0111161", s, sizeof s) == 1 &&
-     !strcmp(s, "https://media.trakt.tv/images/movies/000/000/234/fanarts/medium/d0.jpg.webp"), "virtual Trakt -> fanart");
-  OK(strstr(ultimaUrlTrakt, "api.trakt.tv/search/imdb/tt0111161?") != NULL &&
-     strstr(ultimaUrlTrakt, "images") != NULL, "virtual Trakt pede a busca por id com imagens");
-  OK(arte_fonte_resolver("https://nuvio.invalid/arte/trakt/full/tt0111161", s, sizeof s) == 1 &&
-     !strcmp(s, "https://media.trakt.tv/images/movies/000/000/234/fanarts/full/d0.jpg.webp"), "virtual Trakt full");
-  respostaTrakt = "[{\"type\":\"movie\",\"movie\":{\"images\":{\"fanart\":[]}}}]";
-  OK(arte_fonte_resolver("https://nuvio.invalid/arte/trakt/medium/tt1", s, sizeof s) == -1, "fanart vazio falha");
-  temChaveTrakt = 0; respostaTrakt = NULL;
   arte_fonte_cache_limpar();
-  OK(arte_fonte_resolver("https://nuvio.invalid/arte/trakt/medium/tt0111161", s, sizeof s) == -1, "sem chave do Trakt falha");
   chave = "";
   OK(arte_fonte_resolver("https://nuvio.invalid/arte/tmdb/w1280/tt0111161", s, sizeof s) == -1, "sem chave do TMDB falha");
   // MEMORIA DO RESOLVEDOR (resolve_ms de 408-640 ms na C9): a segunda
@@ -277,7 +245,7 @@ int main(void) {
   arte_fonte_cache_limpar();
   arte_fonte_cache_relogio(relogioFalso);
   agoraFalso = 1000;
-  chave = "CHAVE"; temChaveTrakt = 1;
+  chave = "CHAVE"; 
   resposta = "{\"movie_results\":[{\"id\":278,\"backdrop_path\":\"/fundo.jpg\"}],\"tv_results\":[]}";
   pedidos = 0;
   OK(arte_fonte_resolver("https://nuvio.invalid/arte/tmdb/w1280/tt0111161", s, sizeof s) == 1 && pedidos == 1, "memoria: primeira vai a rede");
@@ -286,12 +254,6 @@ int main(void) {
      !strcmp(s, "https://image.tmdb.org/t/p/w1280/fundo.jpg") && pedidos == 1, "memoria: repeticao sem rede");
   OK(arte_fonte_resolver("https://nuvio.invalid/arte/tmdb/original/tt0111161", s, sizeof s) == 1 &&
      !strcmp(s, "https://image.tmdb.org/t/p/original/fundo.jpg") && pedidos == 1, "memoria: outro tamanho, mesma consulta");
-  respostaTrakt = "[{\"movie\":{\"images\":{\"fanart\":[\"media.trakt.tv/f/medium/a.jpg.webp\"]}}}]";
-  pedidosTrakt = 0;
-  OK(arte_fonte_resolver("https://nuvio.invalid/arte/trakt/medium/tt0111161", s, sizeof s) == 1 && pedidosTrakt == 1, "memoria: fonte e parte da chave");
-  respostaTrakt = NULL;
-  OK(arte_fonte_resolver("https://nuvio.invalid/arte/trakt/full/tt0111161", s, sizeof s) == 1 &&
-     !strcmp(s, "https://media.trakt.tv/f/full/a.jpg.webp") && pedidosTrakt == 1, "memoria: Trakt full sai da medium guardada");
   // Negativa: a API respondeu sem fundo -> vale 5 min, depois pergunta de novo.
   resposta = "{\"movie_results\":[],\"tv_results\":[]}";
   pedidos = 0;

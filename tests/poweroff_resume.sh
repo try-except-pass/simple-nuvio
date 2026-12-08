@@ -20,13 +20,12 @@ pathlib.Path(sys.argv[1]).write_text(source)
 PY
 cc "${flags[@]}" -Dtrakt_enfeitar_lote=nv_test_enrich -Dtrakt_enfeitar_lote_sessao=nv_test_enrich_session -c "$work/discovery.c" -o "$work/discovery.o"
 cc "${flags[@]}" -Dfsync=nv_test_fsync -Drename=nv_test_rename -c src/dados.c -o "$work/data.o"
-cc "${flags[@]}" -Drede_postar_st=nv_base_rede_postar_st -c src/rede.c -o "$work/network.o"
 sources=()
 for source in src/*.c src/dts/*.c; do
-  case "$source" in src/main.c|src/player.c|src/video.c|src/descoberta.c|src/dados.c|src/rede.c) continue;; esac
+  case "$source" in src/main.c|src/player.c|src/video.c|src/descoberta.c|src/dados.c) continue;; esac
   sources+=("$source")
 done
-cc "${flags[@]}" "${sources[@]}" tests/poweroff_resume.c "$work/player.o" "$work/video.o" "$work/discovery.o" "$work/data.o" "$work/network.o" \
+cc "${flags[@]}" "${sources[@]}" tests/poweroff_resume.c "$work/player.o" "$work/video.o" "$work/discovery.o" "$work/data.o" \
   -o "$work/test" -L/usr/lib/x86_64-linux-gnu -lSDL2 -lSDL2_image -lSDL2_ttf -lz -lGLESv2 -lEGL -lm -lpthread -ldl
 for mode in periodic background cadence; do
   mkdir "$work/$mode"
