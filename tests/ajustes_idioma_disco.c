@@ -125,19 +125,19 @@ int main(void) {
   escrever(caminho, "idioma 0\n");
   reiniciarIdioma();
   ajustes_dir(dir);
-  assert(valor[AJ_IDIOMA] == 1 && ajustes_idioma() == IDIOMA_PT);
+  assert(valor[AJ_IDIOMA] == 1 && ajustes_idioma() == IDIOMA_PTPT);
   ajustes_aplicar_blob("{\"features\":{\"tmdb_settings\":{"
     "\"tmdb_language\":{\"type\":\"string\",\"value\":\"ro-RO\"}}}}");
-  assert(ajustes_idioma() == IDIOMA_PT);          // a conta nao desfaz a escolha
+  assert(ajustes_idioma() == IDIOMA_PTPT);        // a conta nao desfaz a escolha
   assert(valor[AJ_IDIOMA] == 1);
   escrever(caminho, "idioma 1\n");
   reiniciarIdioma();
   ajustes_dir(dir);
   assert(valor[AJ_IDIOMA] == 2 && ajustes_idioma() == IDIOMA_EN);
-  escrever(caminho, "idioma 7\nidiomaAutoLocal 0\n");
+  escrever(caminho, "idioma 7\nidiomaAutoLocal 0\n");   // removed language
   reiniciarIdioma();
   ajustes_dir(dir);
-  assert(valor[AJ_IDIOMA] == 8 && ajustes_idioma() == IDIOMA_ES);   // marca 0 = manual
+  assert(valor[AJ_IDIOMA] == 1 + IDIOMA_EN && ajustes_idioma() == IDIOMA_EN);
 
   // #509: migrating trailer sound must preserve language on disk and reload.
   for (i = 0; i < 3; i++) {
@@ -147,139 +147,51 @@ int main(void) {
       "idioma 0\nidiomaAutoLocal 1\ntrailerDetalheSomLocal 0\n");
     reiniciarIdioma();
     ajustes_dir(dir);
-    assert(ajustes_idioma() == IDIOMA_PT);
-    assert(linhaDoArquivo(caminho, "idioma") == IDIOMA_PT);
+    assert(ajustes_idioma() == IDIOMA_PTPT);
+    assert(linhaDoArquivo(caminho, "idioma") == 12);
     assert(linhaDoArquivo(caminho, "idiomaAutoLocal") == (i == 2));
     assert(linhaDoArquivo(caminho, "trailerDetalheSomLocal") == 1);
     assert(ajustes_trailer_som());
     reiniciarIdioma();
     ajustes_dir(dir);
-    assert(ajustes_idioma() == IDIOMA_PT);
+    assert(ajustes_idioma() == IDIOMA_PTPT);
     assert((valor[AJ_IDIOMA] == 0) == (i == 2));
     assert(ajustes_trailer_som());
   }
 
   // (3) AUTOMATICO: o gravado e o ultimo resolvido (a TV abre nele), e a
-  // conta corrige quando chega. Ordem: tmdb_language, depois legenda.
+  // conta corrige quando chega.
   escrever(caminho, "idioma 2\nidiomaAutoLocal 1\nidiomaFonteLocal 3\n");
   reiniciarIdioma();
   ajustes_dir(dir);
-  assert(valor[AJ_IDIOMA] == 0 && ajustes_idioma() == IDIOMA_RO);
+  assert(valor[AJ_IDIOMA] == 0 && ajustes_idioma() == IDIOMA_EN);
   ajustes_aplicar_blob("{\"features\":{\"tmdb_settings\":{"
     "\"tmdb_language\":{\"type\":\"string\",\"value\":\"pt-BR\"}}}}");
-  assert(ajustes_idioma() == IDIOMA_PT);
+  assert(ajustes_idioma() == IDIOMA_PTPT);
   assert(valor[AJ_IDIOMA] == 0);                  // continua automatico
-  assert(!strcmp(contaTmdbLing, "pt-BR"));
-  // Em disco: idioma em vigor, marca de automatico ligada e a fonte (tmdb = 0).
-  assert(linhaDoArquivo(caminho, "idioma") == IDIOMA_PT);
+  assert(linhaDoArquivo(caminho, "idioma") == 12);
   assert(linhaDoArquivo(caminho, "idiomaAutoLocal") == 1);
   assert(linhaDoArquivo(caminho, "idiomaFonteLocal") == IDA_TMDB);
-  // O mesmo blob de novo nao muda nada (sem laco de re-resolucao).
-  ajustes_aplicar_blob("{\"features\":{\"tmdb_settings\":{"
-    "\"tmdb_language\":{\"type\":\"string\",\"value\":\"pt-BR\"}}}}");
-  assert(ajustes_idioma() == IDIOMA_PT);
-  // Sem tmdb_language (nulo), o idioma de legenda decide.
-  ajustes_aplicar_blob("{\"features\":{\"tmdb_settings\":{"
-    "\"tmdb_language\":{\"type\":\"string\",\"value\":null}},"
-    "\"player_settings\":{\"subtitle_preferred_language\":"
-    "{\"type\":\"string\",\"value\":\"ukr\"}}}}");
-  assert(ajustes_idioma() == IDIOMA_UK);
-  assert(linhaDoArquivo(caminho, "idiomaFonteLocal") == IDA_LEGENDA);
-  // Sem nenhum dos dois, cai no locale da TV e depois no ingles.
-  strcpy(sistemaLoc, "fr-FR");
-  ajustes_aplicar_blob("{\"features\":{\"player_settings\":{"
-    "\"subtitle_preferred_language\":{\"type\":\"string\",\"value\":\"none\"}}}}");
-  assert(ajustes_idioma() == IDIOMA_FR);
-  assert(linhaDoArquivo(caminho, "idiomaFonteLocal") == IDA_SISTEMA);
-  sistemaLoc[0] = 0;
-  ajustes_aplicar_blob("{\"features\":{\"player_settings\":{"
-    "\"subtitle_preferred_language\":{\"type\":\"string\",\"value\":\"\"}}}}");
-  assert(ajustes_idioma() == IDIOMA_EN);
 
-  // (4) Que veio da CONTA no arranque anterior: no proximo, ajustes_dir + o
-  // ultimo resolvido, e o locale da TV nao o derruba antes de o blob chegar.
-  escrever(caminho, "idioma 3\nidiomaAutoLocal 1\nidiomaFonteLocal 1\n");
-  reiniciarIdioma();
-  ajustes_dir(dir);
-  setenv("NUVIO_LOCALE", "en-US", 1);
-  ajustes_idioma_auto_iniciar(NULL);
-  assert(ajustes_idioma() == IDIOMA_UK);          // da legenda da conta, guardado
-  assert(idiomaFonteGravada == IDA_LEGENDA);
-  // Ja o que veio da TV e refeito no arranque (a TV pode ter mudado de lingua).
-  escrever(caminho, "idioma 3\nidiomaAutoLocal 1\nidiomaFonteLocal 2\n");
-  reiniciarIdioma();
-  ajustes_dir(dir);
-  setenv("NUVIO_LOCALE", "de-DE", 1);
-  ajustes_idioma_auto_iniciar(NULL);
-  assert(ajustes_idioma() == IDIOMA_DE);
-
-  // (5) A ESCOLHA MANUAL GANHA E DESLIGA O AUTOMATICO; "Automático" religa.
-  escrever(caminho, "idioma 2\nidiomaAutoLocal 1\nidiomaFonteLocal 0\n");
-  reiniciarIdioma();
-  ajustes_dir(dir);
-  strcpy(contaTmdbLing, "es-419");
-  idiomaResolver(0);
-  assert(ajustes_idioma() == IDIOMA_ES);
-  valor[AJ_IDIOMA] = 1 + IDIOMA_DE;               // a pessoa escolheu Deutsch
+  // (4) Manual choice wins, survives a restart; "Automático" turns it back on.
+  valor[AJ_IDIOMA] = 1 + IDIOMA_EN;
   idiomaEscolhido();
   gravar();
-  assert(ajustes_idioma() == IDIOMA_DE);
-  assert(linhaDoArquivo(caminho, "idioma") == IDIOMA_DE);
+  assert(linhaDoArquivo(caminho, "idioma") == 1);
   assert(linhaDoArquivo(caminho, "idiomaAutoLocal") == 0);
-  ajustes_aplicar_blob("{\"features\":{\"tmdb_settings\":{"
-    "\"tmdb_language\":{\"type\":\"string\",\"value\":\"fr\"}}}}");
-  assert(ajustes_idioma() == IDIOMA_DE);          // a conta nao mexe mais
   reiniciarIdioma();
-  ajustes_dir(dir);                               // e sobrevive ao reinicio
-  assert(valor[AJ_IDIOMA] == 1 + IDIOMA_DE && ajustes_idioma() == IDIOMA_DE);
-  valor[AJ_IDIOMA] = 0;                           // escolheu "Automático" de novo
-  strcpy(contaTmdbLing, "fr");
+  ajustes_dir(dir);
+  assert(valor[AJ_IDIOMA] == 1 + IDIOMA_EN && ajustes_idioma() == IDIOMA_EN);
+  valor[AJ_IDIOMA] = 0;
+  strcpy(contaTmdbLing, "pt");
   idiomaEscolhido();
-  gravar();
-  assert(ajustes_idioma() == IDIOMA_FR);          // resolve na hora
-  assert(linhaDoArquivo(caminho, "idiomaAutoLocal") == 1);
-  // A escolha manual atravessa o blob de layout da conta sem ser reescrita:
-  // "idioma" e local e nunca sobe.
+  assert(ajustes_idioma() == IDIOMA_PTPT);
   assert(somenteDesteAparelho(AJ_IDIOMA));
 
-  // (6) OS 22 DE 2026-09. O numero gravado no disco e o IDIOMA_* (os antigos
-  // nao mudam de lugar), e a escolha manual de qualquer um sobrevive ao reinicio.
-  escrever(caminho, "idioma 27\nidiomaAutoLocal 0\n");
-  reiniciarIdioma();
-  ajustes_dir(dir);
-  assert(valor[AJ_IDIOMA] == 1 + IDIOMA_JA && ajustes_idioma() == IDIOMA_JA);
-  escrever(caminho, "idioma 29\nidiomaAutoLocal 0\n");
-  reiniciarIdioma();
-  ajustes_dir(dir);
-  assert(ajustes_idioma() == IDIOMA_ZHTW);
-  escrever(caminho, "idioma 31\nidiomaAutoLocal 0\n");       // outside the append-only language range
-  reiniciarIdioma();
-  ajustes_dir(dir);
-  assert(ajustes_idioma() == IDIOMA_EN);
-  // Automatico com a conta em portugues de Portugal, chines tradicional e norueguês.
-  escrever(caminho, "");
-  reiniciarIdioma();
-  ajustes_dir(dir);
-  strcpy(contaTmdbLing, "pt-PT");   idiomaResolver(0);   assert(ajustes_idioma() == IDIOMA_PTPT);
-  strcpy(contaTmdbLing, "zh-Hant"); idiomaResolver(0);   assert(ajustes_idioma() == IDIOMA_ZHTW);
-  strcpy(contaTmdbLing, "zh");      idiomaResolver(0);   assert(ajustes_idioma() == IDIOMA_ZHCN);
-  strcpy(contaTmdbLing, "nb");      idiomaResolver(0);   assert(ajustes_idioma() == IDIOMA_NO);
-  strcpy(contaTmdbLing, "");        strcpy(contaLegLing, "gre"); idiomaResolver(0);
-  assert(ajustes_idioma() == IDIOMA_EL);
-  // "Da interface" no idioma dos metadados: o codigo que o TMDB entende, um por
-  // idioma (o bokmal e "nb", nao "no"; o portugues do Brasil e o europeu diferem).
-  { static const char *const TMDB[IDIOMA_N] = {
-      "pt-BR", "en-US", "ro-RO", "uk-UA", "ru-RU", "fr-FR", "de-DE", "es-ES", "it-IT",
-      "nl-NL", "pl-PL", "tr-TR", "pt-PT", "sv-SE", "da-DK", "nb-NO", "cs-CZ", "sk-SK",
-      "sl-SI", "hu-HU", "lt-LT", "bs-BA", "sr-RS", "bg-BG", "el-GR", "id-ID", "vi-VN",
-      "ja-JP", "zh-CN", "zh-TW", "ar-SA" };
-    int i;
-    valor[AJ_TMDB_IDIOMA] = 0;
-    for (i = 0; i < IDIOMA_N; i++) {
-      valor[AJ_IDIOMA] = 1 + i;
-      assert(ajustes_idioma() == i);
-      assert(!strcmp(ajustes_tmdb_idioma(), TMDB[i]));
-    } }
+  // "Da interface" no idioma dos metadados.
+  valor[AJ_TMDB_IDIOMA] = 0;
+  valor[AJ_IDIOMA] = 1 + IDIOMA_EN;   assert(!strcmp(ajustes_tmdb_idioma(), "en-US"));
+  valor[AJ_IDIOMA] = 1 + IDIOMA_PTPT; assert(!strcmp(ajustes_tmdb_idioma(), "pt-PT"));
   // A lista do "Idioma dos metadados" cresceu no fim: os 14 indices antigos
   // continuam apontando para os mesmos codigos.
   valor[AJ_IDIOMA] = 1 + IDIOMA_EN;
@@ -436,9 +348,6 @@ int main(void) {
   valor[AJ_IDIOMA] = 1 + IDIOMA_EN;
   idiomaEscolhido();
   assert(!strcmp(i18n(V_TMDB_LING[33]), "Spanish (Latin America)"));
-  valor[AJ_IDIOMA] = 1 + IDIOMA_ES;
-  idiomaEscolhido();
-  assert(!strcmp(i18n(V_TMDB_LING[33]), "Español (Latinoamérica)"));
 
   unlink(caminho);
   { char tmp[700]; snprintf(tmp, sizeof tmp, "%s/ajustes.tmp", dir); unlink(tmp); }

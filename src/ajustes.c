@@ -954,22 +954,11 @@ static const char *V_ASPTRAIL[]  = { "Zoom cinema", "Zoom leve", "Zoom ultra", "
 // modulo: 0 Automatico, 1 Apple, 2 IMDb, 3 YouTube — nao reordenar.
 static const char *V_TRAILFONTE[] = { "Automático", "Apple TV", "IMDb", "YouTube" };
 // Nomes NATIVOS, sem i18n: quem trocou para um idioma que nao le precisa achar o seu.
-// A ordem e a de IDIOMA_* (idiomacod.h) e a do valor gravado: so acrescentar no fim.
-// EXCECAO: o primeiro rotulo, "Automático", e o unico que passa por i18n (os
-// demais sao nativos de proposito). Ele nao e um idioma: valor[AJ_IDIOMA] e o
-// INDICE DESTA LISTA (0 = automatico, 1 + IDIOMA_* = escolha manual), e o que
-// vai para o disco e outra coisa (ver "IDIOMA AUTOMATICO" mais abaixo).
-static const char *V_IDIOMA[]    = { "Automático", "Português (Brasil)", "English", "Română", "Українська", "Русский",
-                                     "Français", "Deutsch", "Español",
-                                     // Os 22 de 2026-09, na ordem de IDIOMA_IT... IDIOMA_ZHTW. Os tres
-                                     // ultimos (日本語, 简体中文, 繁體中文) so desenham porque text.c manda
-                                     // a linha para a fonte de reserva CJK (ver fonteDe).
-                                     "Italiano", "Nederlands", "Polski", "Türkçe", "Português (Portugal)",
-                                     "Svenska", "Dansk", "Norsk", "Čeština", "Slovenčina", "Slovenščina",
-                                     "Magyar", "Lietuvių", "Bosanski", "Srpski", "Български", "Ελληνικά",
-                                     "Bahasa Indonesia", "Tiếng Việt", "日本語", "简体中文", "繁體中文",
-                                     // IDIOMA_AR: text.c junta as letras (bidi.c) na fonte arabe.
-                                     "العربية" };
+// A ordem depois de "Automático" e a de IDIOMA_* (idiomacod.h). "Automático" e o
+// unico que passa por i18n: nao e um idioma. valor[AJ_IDIOMA] e o INDICE DESTA
+// LISTA (0 = automatico, 1 + IDIOMA_* = escolha manual); o que vai para o disco e
+// outra coisa (ver "IDIOMA AUTOMATICO" mais abaixo).
+static const char *V_IDIOMA[]    = { "Automático", "Português (Portugal)", "English" };
 static const char *V_ANIM[]      = { "Completas", "Reduzidas", "Automático" };
 static const char *V_FONTE_UI[]  = { "Inter", "LG Display", "Droid Sans",
                                      "Montserrat", "Roboto",
@@ -1112,8 +1101,8 @@ static const char *V_TMDB_LING[] = {
 };
 _Static_assert(sizeof V_TMDB_LING / sizeof *V_TMDB_LING == 34,
                "V_TMDB_LING casa com ESC(..., 34), W_TMDB_LING e L[] de ajustes_tmdb_idioma");
-_Static_assert(sizeof V_IDIOMA / sizeof *V_IDIOMA == IDIOMA_N + 1,
-               "V_IDIOMA: \"Automático\" e um rotulo por IDIOMA_* de idiomacod.h");
+_Static_assert(sizeof V_IDIOMA / sizeof *V_IDIOMA == IDIOMA_PT + 1,
+               "V_IDIOMA: \"Automático\" e um rotulo por idioma selecionavel");
 // Preenchido em rotulosDeIdioma(), no arranque: os nomes saem de linguas.c em
 // vez de serem uma segunda lista escrita a mao aqui. LING_MAX_OPC e folga: se
 // linguas.c crescer, o excedente simplesmente nao aparece — melhor que ler
@@ -1420,7 +1409,7 @@ static const Opcao OPCOES[AJ_N] = {
   NUM("Arredondamento",             0, 40, 1, " dp"),   // posterCardCornerRadiusDp
   ESC("Qualidade da imagem",        V_QUALIMG, 3),
 
-  ESC("Idioma do app",              V_IDIOMA, IDIOMA_N + 1),
+  ESC("Idioma do app",              V_IDIOMA, IDIOMA_PT + 1),
   ESC("Animações",                  V_ANIM, 3),
   ESC("Resolução da interface",     V_RESOLUCAO, 4),
   ESC("Cor de destaque",            V_TEMA, AJ_N_TEMAS_OPC),  // selected_theme (+4 locais)
@@ -2853,8 +2842,8 @@ int ajustes_fonte_repor(void) {
 // ajustes_idioma(), que devolve sempre um IDIOMA_*: o RESOLVIDO no automatico,
 // o escolhido no manual.
 //
-// DISCO (ajustes.txt). O numero do idioma continua sendo o que sempre foi:
-//   idioma N           IDIOMA_* em vigor (no automatico, o ultimo resolvido:
+// DISCO (ajustes.txt). O numero do idioma e o da lista antiga (idiomacod.h):
+//   idioma N           idioma em vigor (no automatico, o ultimo resolvido:
 //                      e o que a TV mostra no arranque, antes da conta chegar)
 //   idiomaAutoLocal 1  automatico ligado. Ausente = escolha manual.
 //   idiomaFonteLocal N IDA_* de onde o automatico tirou o idioma. Serve so para
@@ -3620,39 +3609,7 @@ const char *ajustes_tmdb_idioma(void) {
   // "Da interface" resolve AQUI, na hora de perguntar, e nao na gravacao:
   // trocar o idioma do app tem de refletir sem tocar neste ajuste.
   if (!L[v]) {
-    switch (ajustes_idioma()) {
-      case IDIOMA_EN: return "en-US";
-      case IDIOMA_RO: return "ro-RO";
-      case IDIOMA_UK: return "uk-UA";
-      case IDIOMA_RU: return "ru-RU";
-      case IDIOMA_FR: return "fr-FR";
-      case IDIOMA_DE: return "de-DE";
-      case IDIOMA_ES: return "es-ES";
-      case IDIOMA_IT: return "it-IT";
-      case IDIOMA_NL: return "nl-NL";
-      case IDIOMA_PL: return "pl-PL";
-      case IDIOMA_TR: return "tr-TR";
-      case IDIOMA_PTPT: return "pt-PT";
-      case IDIOMA_SV: return "sv-SE";
-      case IDIOMA_DA: return "da-DK";
-      case IDIOMA_NO: return "nb-NO";    // o TMDB chama o bokmal de "nb"
-      case IDIOMA_CS: return "cs-CZ";
-      case IDIOMA_SK: return "sk-SK";
-      case IDIOMA_SL: return "sl-SI";
-      case IDIOMA_HU: return "hu-HU";
-      case IDIOMA_LT: return "lt-LT";
-      case IDIOMA_BS: return "bs-BA";
-      case IDIOMA_SR: return "sr-RS";
-      case IDIOMA_BG: return "bg-BG";
-      case IDIOMA_EL: return "el-GR";
-      case IDIOMA_ID: return "id-ID";
-      case IDIOMA_VI: return "vi-VN";
-      case IDIOMA_JA: return "ja-JP";
-      case IDIOMA_ZHCN: return "zh-CN";
-      case IDIOMA_ZHTW: return "zh-TW";
-      case IDIOMA_AR: return "ar-SA";
-      default:        return "pt-BR";
-    }
+    return ajustes_idioma() == IDIOMA_EN ? "en-US" : ajustes_idioma() == IDIOMA_PTPT ? "pt-PT" : "pt-BR";
   }
   return L[v];
 }
@@ -4213,10 +4170,10 @@ static void ajustesDirBase(const char *dir) {
     }
     if (sscanf(linha, "%63s %d", chave, &v) != 2) continue;
     if (!strcmp(chave, "notaTituloOrdem")) { valor[AJ_NT_ORDEM] = v == 1; continue; }
-    // O idioma nao passa pelo laco: o numero do disco e um IDIOMA_*, e o
-    // indice da lista da tela e outro (ver "IDIOMA AUTOMATICO").
+    // O idioma nao passa pelo laco: o numero do disco nao e o indice da lista
+    // da tela (ver "IDIOMA AUTOMATICO").
     if (!strcmp(chave, "idioma")) {
-      if (v >= 0 && v < IDIOMA_N) { idiomaGravado = v; viuIdioma = 1; }
+      if (v >= 0 && v < IDIOMA_DISCO_N) { idiomaGravado = idioma_de_disco(v); viuIdioma = 1; }
       continue;
     }
     if (!strcmp(chave, "idiomaAutoLocal")) { autoGravado = v == 1; viuAuto = 1; continue; }
@@ -4554,8 +4511,8 @@ static int gravarBase(void) {
     if (!CHAVE[i] || CHAVE[i][0] == '-') continue;
     if (OPCOES[i].tipo == OP_LEITURA || OPCOES[i].tipo == OP_ACAO) continue;
     if (i == AJ_IDIOMA) {
-      // O numero do disco e o IDIOMA_* em vigor; a marca diz se e automatico.
-      fprintf(f, "%s %d\n", CHAVE[i], ajustes_idioma());
+      // O idioma em vigor, no numero do disco; a marca diz se e automatico.
+      fprintf(f, "%s %d\n", CHAVE[i], idioma_para_disco(ajustes_idioma()));
       fprintf(f, "idiomaAutoLocal %d\n", valor[i] == 0);
       fprintf(f, "idiomaFonteLocal %d\n", idiomaFonteGravada);
       continue;
@@ -9178,7 +9135,7 @@ int ajustes_teste_quadro(const char *id) {
   valor[AJ_TEMA] = tema; valor[AJ_VIDRO] = vidro;
   ajustes_teste_vidro_env();   // the defaults above would drop NUVIO_SHOT_VIDRO_FOSCO / _OPAC
   valor[AJ_IDIOMA] = IDIOMA_PT + 1;
-  // NUVIO_SHOT_IDIOMA=N (IDIOMA_*: 1 en, 4 ru, 6 de...): o quadro sai nesse idioma.
+  // NUVIO_SHOT_IDIOMA=N (IDIOMA_*: 0 pt-PT, 1 en, 2 pt-BR): o quadro sai nesse idioma.
   if (getenv("NUVIO_SHOT_IDIOMA") && *getenv("NUVIO_SHOT_IDIOMA")) valor[AJ_IDIOMA] = atoi(getenv("NUVIO_SHOT_IDIOMA")) + 1;
   // NUVIO_SHOT_LAYOUT=2 (HOME_LAYOUT_*): the owner's Dinamica layout, whose menu
   // pill sits in the Settings corner (with NUVIO_SHOT_MENU in the capture).

@@ -145,13 +145,13 @@ int main(int argc, char **argv) {
   aberta = 1; anim = 1.0f; source = 0;
 
   if (getenv("NUVIO_SHOT_ABASTOPO")) {
-    static const int idiomas[] = {IDIOMA_PT, IDIOMA_DE, IDIOMA_RU};
-    static const char *cod[] = {"pt", "de", "ru"};
+    static const int idiomas[] = {IDIOMA_PT, IDIOMA_PTPT, IDIOMA_EN};
+    static const char *cod[] = {"pt", "ptpt", "en"};
     for (int k = 0; k < 3; k++) {
       char config[600];
       snprintf(config,sizeof config,"%s/ajustes.txt",getenv("NUVIO_DADOS"));
       FILE *f=fopen(config,"w"); assert(f);
-      fprintf(f,"idioma %d\n",idiomas[k]); fclose(f);
+      fprintf(f,"idioma %d\n",idioma_para_disco(idiomas[k])); fclose(f);
       ajustes_dir(getenv("NUVIO_DADOS"));
       ajustes_definir_abas_estilo(VT_AB_TOPO);
       assert(estiloAbas()==VT_AB_TOPO);

@@ -93,7 +93,7 @@ int main(int argc, char **argv) {
     if (strcmp(argv[2], "empty")) cloud = strdup("{\"version\":1,\"selected_theme\":\"WHITE\",\"features\":{\"layout_settings\":{\"hero_section_enabled\":{\"type\":\"boolean\",\"value\":true}},\"future\":{\"untouched\":42}}}");
     cycle();
     valor[AJ_TEMA] = webEdit ? 1 : AJ_TEMA_DINAMICA;
-    valor[AJ_HOME_LAYOUT] = 2; valor[AJ_IDIOMA] = 4;
+    valor[AJ_HOME_LAYOUT] = 2; valor[AJ_IDIOMA] = 2;
     valor[AJ_HERO] = 1; valor[AJ_PULAR_ABERTURA] = 0;
     valor[AJ_LEG_LINGUA] = 3; valor[AJ_LEG2_COR] = 2;
     valor[AJ_FONTE_UI] = 1; valor[AJ_RESOLUCAO] = RES_4K;
@@ -148,7 +148,7 @@ int main(int argc, char **argv) {
     login(); cycle();
     for (int i = 0; i < AJ_N; i++) if (ajustePortavel(i) && !ajLegendaPrincipal(i))
       check(valor[i] == expected[i], CHAVE[i]);
-    check(valor[AJ_TEMA] == expected[AJ_TEMA] && valor[AJ_HOME_LAYOUT] == expected[AJ_HOME_LAYOUT] && valor[AJ_IDIOMA] == 4, "appearance/layout/language restored");
+    check(valor[AJ_TEMA] == expected[AJ_TEMA] && valor[AJ_HOME_LAYOUT] == expected[AJ_HOME_LAYOUT] && valor[AJ_IDIOMA] == 2, "appearance/layout/language restored");
     check(valor[AJ_HERO] == expected[AJ_HERO] && valor[AJ_PULAR_ABERTURA] == 0, "player/home settings restored");
     check(valor[AJ_LEG_LINGUA] == 3 && valor[AJ_LEG2_COR] == 2 && player_leg_estilo()->tamanho == 160, "subtitle languages and both styles restored");
     check(valor[AJ_FONTE_UI] == 1, "interface font restored");

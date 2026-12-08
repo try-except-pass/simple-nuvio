@@ -3,86 +3,41 @@
 
 ESTRUTURA. idioma_tab.h e a tabela mestra: { chave em portugues, ingles },
 ORDENADA por strcmp dos BYTES DECODIFICADOS (aspas = 0x22, \\n = 0x0A — nao o
-texto literal com a barra). As 28 irmas (idioma_ro.h, uk, ru, fr, de, es, it,
-nl, pl, tr, ptpt, sv, da, no, cs, sk, sl, hu, lt, bs, sr, bg, el, id, vi, ja,
-zhcn, zhtw) tem UMA linha por entrada da mestra, na MESMA ordem:
-T("chave pt", "traducao").
-O compilador descarta a chave (macro T); ela existe para o revisor humano ler
-a linha inteira e para este script conferir que o alinhamento nao escorregou.
+texto literal com a barra). idioma_ptpt.h (portugues europeu) tem UMA linha por
+entrada da mestra, na MESMA ordem: T("chave pt", "traducao"). O compilador
+descarta a chave (macro T); ela existe para o revisor humano ler a linha inteira
+e para este script conferir que o alinhamento nao escorregou.
 
-O QUE CONFERE (sai com codigo 1 no primeiro defeito de qualquer idioma):
-  1. mesma quantidade de entradas em todas as tabelas;
+O QUE CONFERE (sai com codigo 1 se houver defeito):
+  1. mesma quantidade de entradas nas duas tabelas;
   2. a mestra esta em ordem estrita de strcmp (fora de ordem = idioma.c
      DESLIGA a traducao inteira, em silencio);
-  3. a chave de cada linha das irmas e IDENTICA a da mestra, na mesma posicao;
+  3. a chave de cada linha e IDENTICA a da mestra, na mesma posicao;
   4. mesmos marcadores printf (%s %d %.1f %% ...) NA MESMA ORDEM que a chave —
      o codigo passa os argumentos na ordem do portugues;
-  5. nenhum valor vazio;
+  5. valor vazio cai no ingles;
   6. mesmo numero de \\n que a chave (quebra de linha e layout);
   7. o valor e UTF-8 valido e nao tem barra solta / aspa sem escape;
   8. mesmos espacos na borda que a chave (" carregados" e uma chave de
      verdade: o espaco da frente separa de um numero desenhado antes);
-  9. as linguas de escrita NAO latina (uk, ru, bg: cirilico; el: grego; ja: kana
-     ou kanji; zhcn, zhtw: hanzi) tem de conter a propria escrita, salvo o que
-     e nome proprio, sigla ou formato (VERBATIM abaixo) ou igual a chave/ao
-     ingles — texto em alfabeto latino ali e traducao que ficou por fazer;
- 10. as linguas latinas NAO podem ter cirilico, e TODA lingua so pode usar
-     caracteres que o app consegue desenhar. Cobertura medida no cmap dos TTF
-     embarcados (deploy/app/fonts, lido aqui mesmo, sem dependencia externa):
-       - a InterDisplay (Regular, Medium e Bold) e a fonte de ULTIMO RECURSO de
-         text.c em qualquer plataforma: latim estendido, vietnamita, grego e
-         cirilico TEM de estar nela;
-       - ja e zh: o que a Inter nao tem tem de estar na fonte CJK embarcada
-         (DroidSansFallback-Subset.ttf), a unica que existe no WASM da Samsung.
-     Um caractere sem nenhuma das duas reprova. `--cobertura` imprime, alem
-     disso, o que cada familia de interface (Montserrat, Roboto, Atkinson) nao
-     tem: ali text.c troca a linha para a Inter, e o relatorio diz quantas.
+  9. so caracteres que a InterDisplay (fonte de ultimo recurso) desenha.
 
 Uso:
     python3 tools/idiomas.py                 # confere tudo
-    python3 tools/idiomas.py --sincronizar   # reescreve as irmas com as chaves
-                                             # da mestra (entrada nova = vazia,
-                                             # que o passo 5 recusa)
-    python3 tools/idiomas.py --revisao ro    # pt | en | ro lado a lado
-    python3 tools/idiomas.py --cobertura     # cobertura de glifos por fonte
+    python3 tools/idiomas.py --sincronizar   # reescreve idioma_ptpt.h com as
+                                             # chaves da mestra (nova = vazia)
+    python3 tools/idiomas.py --revisao ptpt  # pt | en | pt-PT lado a lado
 """
 import re, sys, pathlib
 
 RAIZ = pathlib.Path(__file__).resolve().parent.parent
 SRC = RAIZ / "src"
-# Na ordem de IDIOMA_* (idiomacod.h). O nome do arquivo e idioma_<cod>.h.
-IDIOMAS = ("ro", "uk", "ru", "fr", "de", "es", "it", "nl", "pl", "tr", "ptpt", "sv",
-           "da", "no", "cs", "sk", "sl", "hu", "lt", "bs", "sr", "bg", "el", "id",
-           "vi", "ja", "zhcn", "zhtw", "ar")
-CIRILICOS = ("uk", "ru", "bg")
-NAO_LATINOS = CIRILICOS + ("el", "ja", "zhcn", "zhtw", "ar")
-CJK = ("ja", "zhcn", "zhtw")
-# Escrita que cada lingua nao latina tem de mostrar em toda traducao "de verdade".
-ESCRITA = {
-    "uk": "[\u0400-\u04ff]", "ru": "[\u0400-\u04ff]", "bg": "[\u0400-\u04ff]",
-    "el": "[\u0370-\u03ff\u1f00-\u1fff]",
-    "ja": "[\u3040-\u30ff\u3400-\u9fff]",
-    "zhcn": "[\u3400-\u9fff]", "zhtw": "[\u3400-\u9fff]",
-    "ar": "[\u0600-\u06ff]",
-}
+IDIOMAS = ("ptpt",)
 FONTES = RAIZ / "deploy" / "app" / "fonts"
-FONTE_CJK = "DroidSansFallback-Subset.ttf"
-# A fonte arabe embarcada (tools/fonte-arabe.py): a unica no WASM da Samsung.
-FONTE_ARABE = "NotoSansArabic-Regular-Subset.ttf"
 
 LIT = r'"((?:[^"\\]|\\.)*)"'
 LINHA_MESTRA = re.compile(r'^\s*\{\s*' + LIT + r'\s*,\s*' + LIT + r'\s*\},?\s*$')
 LINHA_IRMA = re.compile(r'^\s*T\(\s*' + LIT + r'\s*,\s*' + LIT + r'\s*\),?\s*$')
-# Valores sem cirilico que sao intencionais no uk/ru: os que nao sao igual ao
-# ingles nem a chave. "S%dE%d" e o formato de temporada/episodio que o mundo todo
-# le assim (a chave e T%dE%d, do portugues).
-VERBATIM = {"Watchlist Trakt", "S%dE%d", "S%d:E%d", "%s S%dE%d", "%s — S%dE%d%s%s",
-            "S%dE%d  ·  %s%s%.22s", "S%dE%d · %s", "S%dE%d%s%s", "Português (Brasil)",
-            "Português (Portugal)", "Français",
-            # Nome de produto, sigla ou formato que a lingua escreve em latim mesmo:
-            "Spotlight 4:3", "SF", "Logo",
-            # "X de Y" que o japones e o chines escrevem com barra ("3 / 8"):
-            "%.1f / %d MB · %d%%", "%d / %d", "%d / 8", "%s  ·  %d / %d"}
 SIMPLES = {"n": 10, "t": 9, "r": 13, "0": 0, '"': 34, "\\": 92, "'": 39}
 
 def decodificar(s):
@@ -211,7 +166,6 @@ def conferir():
             # 5. vazio
             # An empty value is a known untranslated row; the runtime uses English.
             if not bv.strip():
-                if cod == "ar": erro("%s:%d: traducao arabe vazia" % (arq, m))
                 bv = decodificar(en); val = en
             # 4. marcadores, na ordem
             if marcadores(bk) != marcadores(bv):
@@ -220,21 +174,13 @@ def conferir():
             if (len(val) - len(val.lstrip()), len(val) - len(val.rstrip())) != \
                (len(pt) - len(pt.lstrip()), len(pt) - len(pt.rstrip())):
                 erro("%s:%d: espacos na borda diferem de %r: %r" % (arq, m, pt, val))
-            # 9. a escrita propria (cirilico, grego, kana/hanzi)
-            if cod in ESCRITA and not re.search(ESCRITA[cod], val) \
-               and val not in (pt, en) and val not in VERBATIM:
-                erro("%s:%d: sem a escrita da lingua e diferente da chave e do ingles: %r -> %r" % (arq, m, pt, val))
             # 6. quebras de linha
             if bk.count(b"\n") != bv.count(b"\n"):
                 erro("%s:%d: numero de \\n difere: %r -> %r" % (arq, m, pt, val))
-    # 10. cobertura de fonte: a Inter (3 pesos) e o ultimo recurso; ja/zh cai na CJK.
+    # 9. cobertura de fonte: a Inter (3 pesos) e o ultimo recurso de text.c.
     fontes = {f.name: cmap_ttf(f) for f in sorted(FONTES.glob("*.ttf"))}
     inter = [fontes[n] for n in sorted(fontes) if n.startswith("InterDisplay-")]
-    cjk = fontes.get(FONTE_CJK)
-    arabe = fontes.get(FONTE_ARABE)
-    if arabe is None: erro("fonts: falta %s (fonte arabe embarcada)" % FONTE_ARABE)
     if len(inter) != 3: erro("fonts: esperava os 3 pesos da InterDisplay, achei %d" % len(inter))
-    if cjk is None: erro("fonts: falta %s (fonte CJK embarcada, unica no WASM da Samsung)" % FONTE_CJK)
     for cod in IDIOMAS:
         usados = {}
         for n, pt, val in ler_irma(cod):
@@ -245,13 +191,8 @@ def conferir():
             for ch in t:
                 if ch >= " " and ch not in k and ch not in usados: usados[ch] = n
         for ch, n in sorted(usados.items()):
-            if "\u0400" <= ch <= "\u04ff" and cod not in CIRILICOS:
-                erro("idioma_%s.h:%d: cirilico (%r) numa tabela que nao e cirilica" % (cod, n, ch))
             if all(ord(ch) in c for c in inter): continue
-            if cod in CJK and cjk is not None and ord(ch) in cjk: continue
-            if cod == "ar" and arabe is not None and ord(ch) in arabe: continue
-            erro("idioma_%s.h:%d: U+%04X (%s) nao existe na Inter%s" %
-                 (cod, n, ord(ch), ch, " nem em " + FONTE_CJK if cod in CJK else ""))
+            erro("idioma_%s.h:%d: U+%04X (%s) nao existe na Inter" % (cod, n, ord(ch), ch))
     return mestra, erros
 
 def sincronizar():
@@ -275,23 +216,7 @@ def revisao(cod):
     for (n, pt, en), (m, _k, val) in zip(mestra, irma):
         print("%s\n   en: %s\n   %s: %s" % (pt, en, cod, val))
 
-def cobertura():
-    """Por lingua e por familia: quantos caracteres da traducao a fonte nao tem."""
-    fontes = {f.name: cmap_ttf(f) for f in sorted(FONTES.glob("*.ttf"))}
-    regulares = [n for n in fontes if n.endswith("Regular.ttf") or n == FONTE_CJK]
-    print("%-6s %5s  %s" % ("lingua", "chars", "  ".join(n.split("-")[0][:12] for n in regulares)))
-    for cod in IDIOMAS:
-        usados = set()
-        for n, pt, val in ler_irma(cod):
-            try: t = decodificar(val).decode("utf-8"); k = decodificar(pt).decode("utf-8")
-            except Exception: continue
-            usados |= {ch for ch in t if ch >= " " and ch not in k}
-        print("%-6s %5d  %s" % (cod, len(usados), "  ".join(
-            "%*d" % (len(n.split("-")[0][:12]), sum(1 for ch in usados if ord(ch) not in fontes[n]))
-            for n in regulares)))
-
 if __name__ == "__main__":
-    if "--cobertura" in sys.argv: cobertura(); sys.exit(0)
     if "--sincronizar" in sys.argv: sincronizar(); sys.exit(0)
     if "--revisao" in sys.argv: revisao(sys.argv[sys.argv.index("--revisao") + 1]); sys.exit(0)
     mestra, erros = conferir()

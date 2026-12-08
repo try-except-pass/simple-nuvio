@@ -235,11 +235,11 @@ static void shots(const char *out) {
         for (int f=0; f<n && dicascontrole_aberto(); f++) {
           frame();
           if (spainel_aberto()||spot_aberto()||central_aberta()||ctx_aberto()||menu_aberto()) compAbriu = 1;
-          if (idi!=0 && idi!=IDIOMA_DE) continue;
+          if (idi!=IDIOMA_PT && idi!=IDIOMA_EN) continue;
           char nome[160];
-          if (f==72) { snprintf(nome,sizeof nome,"%s-%s-tip-%d-tecla",modes[m],idi==0?"pt":"de",p+1); capture(out,nome); }
-          if (f==iAberto) { snprintf(nome,sizeof nome,"%s-%s-tip-%d-aberto",modes[m],idi==0?"pt":"de",p+1); capture(out,nome); }
-          if (f==216) { snprintf(nome,sizeof nome,"%s-%s-tip-%d-legenda",modes[m],idi==0?"pt":"de",p+1); capture(out,nome); }
+          if (f==72) { snprintf(nome,sizeof nome,"%s-%s-tip-%d-tecla",modes[m],idi==IDIOMA_PT?"pt":"en",p+1); capture(out,nome); }
+          if (f==iAberto) { snprintf(nome,sizeof nome,"%s-%s-tip-%d-aberto",modes[m],idi==IDIOMA_PT?"pt":"en",p+1); capture(out,nome); }
+          if (f==216) { snprintf(nome,sizeof nome,"%s-%s-tip-%d-legenda",modes[m],idi==IDIOMA_PT?"pt":"en",p+1); capture(out,nome); }
         }
         assert(compAbriu);
         assert(!spainel_aberto() && !spot_aberto() && !central_aberta() && !ctx_aberto() && !menu_aberto());

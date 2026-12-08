@@ -84,9 +84,7 @@ static void confere(const char *onde, const char *veio, const char *quer) {
 
 int main(int argc, char **argv) {
   static const struct { int lg; const char *tecla; } ROTULO[] = {
-    { IDIOMA_EN, "space" }, { IDIOMA_DE, "Leertaste" }, { IDIOMA_RU, "пробел" },
-    { IDIOMA_UK, "пробіл" }, { IDIOMA_JA, "スペース" }, { IDIOMA_ZHCN, "空格" },
-    { IDIOMA_PL, "spacja" }, { IDIOMA_NL, "spatie" },
+    { IDIOMA_EN, "space" }, { IDIOMA_PTPT, "espaço" },
   };
   size_t i;
 
@@ -103,9 +101,9 @@ int main(int argc, char **argv) {
     puts("spacing legacy: ok"); return 0;
   }
   if (argc > 1 && !strcmp(argv[1], "flow-i18n")) {
-    const int langs[] = { IDIOMA_PT, IDIOMA_EN, IDIOMA_JA, IDIOMA_ZHCN, IDIOMA_ZHTW };
-    const char *names[] = { "Fluxo de capas", "Cover Flow", "カバーフロー", "封面流", "封面流" };
-    for (int l = 0; l < 5; l++) {
+    const int langs[] = { IDIOMA_PT, IDIOMA_EN, IDIOMA_PTPT };
+    const char *names[] = { "Fluxo de capas", "Cover Flow", "Fluxo de capas" };
+    for (int l = 0; l < 3; l++) {
       valor[AJ_IDIOMA] = langs[l] + 1;
       confere("flow chip", i18n("Fluxo de capas"), names[l]);
     }
@@ -136,8 +134,8 @@ int main(int argc, char **argv) {
     snprintf(onde, sizeof onde, "rotulo tecla (%s)", idioma_iso(ROTULO[i].lg));
     confere(onde, i18n("espaço"), ROTULO[i].tecla);
   }
-  valor[AJ_IDIOMA] = IDIOMA_DE + 1;
-  confere("tema \"space\" (de)", i18n(mapa_tema_nome("space")), "Weltraum");
+  valor[AJ_IDIOMA] = IDIOMA_EN + 1;
+  confere("tema \"space\" (en)", i18n(mapa_tema_nome("space")), "space");
   puts("espaco: tudo certo");
   return 0;
 }

@@ -43,7 +43,7 @@ static int recoveryStage(const char *dir, const char *stage) {
     }
     valor[AJ_RESOLUCAO] = RES_4K; valor[AJ_VIDRO] = 0;
     valor[AJ_GPU_EFEITOS] = 1; valor[AJ_TEMA] = AJ_TEMA_DINAMICA;
-    valor[AJ_IDIOMA] = 4; valor[AJ_PROVEDORES_ESCOPO] = 1;
+    valor[AJ_IDIOMA] = 2; valor[AJ_PROVEDORES_ESCOPO] = 1;
     valor[AJ_DET_TRAILER_SOM] = 1; // Retired setting; only unified trailer sound is configurable.
     valor[AJ_PLAYER_EXTERNO] = 2; valor[AJ_PLAYER_ANIME] = 3; // Uninstalled package asks on reopening.
     // Save every scalar plus the extra records written by gravar().
@@ -150,10 +150,10 @@ static int recoveryStage(const char *dir, const char *stage) {
       check(bibliotecaFonteEscolhida && memoriaEscolhida, "explicit choice markers restored");
       // Partial blobs never reset missing shared/device keys or stores.
       ajustes_aplicar_blob("{\"features\":{\"hero_section_enabled\":true}}");
-      check(valor[AJ_RESOLUCAO] == RES_4K && valor[AJ_IDIOMA] == 4, "partial blob preserves absent keys");
+      check(valor[AJ_RESOLUCAO] == RES_4K && valor[AJ_IDIOMA] == 2, "partial blob preserves absent keys");
       sessao_sair(); sync_esquecer_usuario();
       memcpy(valor, valorPadrao, sizeof valor); login(); cycle();
-      check(valor[AJ_RESOLUCAO] == RES_4K && valor[AJ_IDIOMA] == 4, "logout/login restores same TV");
+      check(valor[AJ_RESOLUCAO] == RES_4K && valor[AJ_IDIOMA] == 2, "logout/login restores same TV");
       check(!strcmp(fil_chave(0), "org.test_series_new") && fil_limite_gravado() == 3, "logout keeps shared order and device quota");
       char *before = ajustesExtras(); assert(before);
       sync_proteger_ajustes_locais(); cycle();

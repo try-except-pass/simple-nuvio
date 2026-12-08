@@ -1,5 +1,5 @@
 // OS NOMES DOS BOTOES DA CENTRAL CABEM (centrallista.c): todos os 22 itens do
-// catalogo, nao so os de fabrica, nos 30 idiomas, na fonte da TV (Montserrat) e na Inter de fabrica,
+// catalogo, nao so os de fabrica, nos 3 idiomas, na fonte da TV (Montserrat) e na Inter de fabrica,
 // no degrau menor que botao() usa antes de cortar (15 px). Precisa de GL
 // (a medida passa pelo rasterizador de texto), por isso a janela escondida.
 #include "central.h"

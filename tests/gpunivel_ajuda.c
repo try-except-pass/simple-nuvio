@@ -37,6 +37,6 @@ int main(void) {
   }
   gpun_teste_reiniciar();
   assert(!strcmp(ajudaOpcao(AJ_VIDRO), ajudaOpcaoBase(AJ_VIDRO)));
-  puts("gpunivel_ajuda: 13 opcoes, 30 idiomas, minimos/leves automaticos e manual ok");
+  puts("gpunivel_ajuda: 13 opcoes, 3 idiomas, minimos/leves automaticos e manual ok");
   return 0;
 }

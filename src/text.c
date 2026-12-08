@@ -488,19 +488,13 @@ static float corpoAtual(int style) {
 // DroidSansFallback nao tem arabe. A TV traz arquivo separado para cada
 // familia de escrita, e e por isso que a escolha e por faixa de codepoint.
 //
-// CJK TEM TRES VARIANTES, e a que vale e a do IDIOMA DA INTERFACE: o mesmo hanzi
-// (骨, 直, 値) tem forma de japones, de chines simplificado e de tradicional, e a
-// fonte de sistema errada nao da tofu, da o desenho de outra lingua. ESC_CJK e o
-// padrao (japones primeiro, que era o unico), ESC_CJK_SC e ESC_CJK_TC entram
-// quando a interface esta em chines simplificado/tradicional.
-//
 // CADA ESCRITA TEM UMA LISTA de fontes (RES_CAND), em ordem de preferencia, e a
 // linha vai para a primeira que a desenha INTEIRA — ou, se nenhuma desenha, para
 // a que deixa menos caracteres de fora. A lista unica de antes escolhia "o
 // primeiro arquivo que existe": a LG_Display_JP existe em toda LG e nao tem 303
 // dos hanzi simplificados, entao um titulo chines saia em quadradinhos com a
 // DroidSansFallback (que os tem) logo ali ao lado.
-typedef enum { ESC_CJK, ESC_CJK_SC, ESC_CJK_TC, ESC_ARABE, ESC_TAILANDES, ESC_CIRILICO_ETC, ESC_N } Escrita;
+typedef enum { ESC_CJK, ESC_ARABE, ESC_TAILANDES, ESC_CIRILICO_ETC, ESC_N } Escrita;
 #define RES_CAND 9
 static TTF_Font *reservasCam[TXT_NCAM][ESC_N][RES_CAND][TXT_NFONTES];
 static unsigned char reservaFalhouCam[TXT_NCAM][ESC_N][RES_CAND][TXT_NFONTES];
@@ -659,12 +653,6 @@ static int faltantes(TTF_Font *fonte, const char *s, Uint32 *primeiro) {
   return n;
 }
 
-// A variante CJK que a INTERFACE pede (ver Escrita).
-static Escrita variacaoCjk(void) {
-  int lg = ajustes_idioma();
-  return lg == IDIOMA_ZHCN ? ESC_CJK_SC : lg == IDIOMA_ZHTW ? ESC_CJK_TC : ESC_CJK;
-}
-
 // A fonte de reserva de `e` que melhor desenha `s`, na lista da escrita: a
 // primeira que desenha tudo, ou a que deixa menos de fora. NULL se nenhuma abriu.
 static TTF_Font *reservaDe(Escrita e, TxtEstilo estilo, const char *s) {
@@ -691,11 +679,10 @@ static TTF_Font *reservaDe(Escrita e, TxtEstilo estilo, const char *s) {
 // olha TODOS os caracteres — e nao so o primeiro fora do ASCII — o custo de uma
 // linha acentuada e um TTF_GlyphIsProvided por caractere, por chamada. Numa TV
 // ARM com 300 linhas na tela isso e dezenas de milhares de consultas por
-// quadro. A resposta so muda com a fonte (familia, estilo), com a variante CJK
-// (idioma da interface) e com o texto, entao cabe numa tabela direta chaveada
-// pelo hash do texto, como a do i18n. ASCII puro nem entra: sai na varredura.
+// quadro. A resposta so muda com a fonte (familia, estilo) e com o texto, entao
+// cabe numa tabela direta chaveada pelo hash do texto, como a do i18n. ASCII puro nem entra: sai na varredura.
 #define FD_MEM 512
-static struct { unsigned long long h; unsigned n; unsigned char fam, estilo, var, cam; TTF_Font *f; } fdMem[FD_MEM];
+static struct { unsigned long long h; unsigned n; unsigned char fam, estilo, cam; TTF_Font *f; } fdMem[FD_MEM];
 // LARGURA MEDIDA, GUARDADA (#191). larguraLinha (abaixo) e TTF_SizeUTF8, que
 // passa o texto inteiro pelo HarfBuzz; txt_bloco mede CADA prefixo de CADA
 // paragrafo e txt_linha_corta mede cada corte, e isso a cada quadro. Nativo
@@ -703,11 +690,11 @@ static struct { unsigned long long h; unsigned n; unsigned char fam, estilo, var
 // mais lento) na tela de login com o painel de novidades, 88% do tempo em
 // larguraLinha -> hb_shape, c-max 20 ms contra 3 ms da 1.5.3 (que media pela
 // linha rasterizada e guardada). Na TV (QE65Q80A, registro 11855) c-max 300 ms
-// e 3-5 FPS. A resposta so muda com o texto, a fonte e a variante CJK, e a
+// e 3-5 FPS. A resposta so muda com o texto e a fonte, e a
 // tabela e esquecida junto com a de fonteDe.
 #define LG_MEM 4096
 #define LG_VIAS 4
-static struct { unsigned long long h; unsigned n; unsigned char fam, estilo, enf, var, ok, cam; int w; unsigned uso; } lgMem[LG_MEM];
+static struct { unsigned long long h; unsigned n; unsigned char fam, estilo, enf, ok, cam; int w; unsigned uso; } lgMem[LG_MEM];
 static unsigned lgRelogio;
 // COBERTURA DAS FORMAS ARABES (bidi.c). Um bit por codepoint de FB50-FEFF, por
 // fonte: "ja perguntei" e "tem". Chaveado pelo ponteiro da fonte, esquecido junto
@@ -829,13 +816,12 @@ static TTF_Font *fonteDe(TxtFamilia familia, TxtEstilo estilo, const char *s) {
     if (!*p) return principal;              // ASCII puro: o caminho de quase toda linha
     for (p = (const unsigned char *)s; *p; p++, n++) { h ^= *p; h *= 1099511628211ull; } }
   slot = (unsigned)(h % FD_MEM);
-  { const unsigned char var = (unsigned char)variacaoCjk();
-    if (fdMem[slot].f && fdMem[slot].h == h && fdMem[slot].n == n && fdMem[slot].fam == familia &&
-        fdMem[slot].estilo == estilo && fdMem[slot].var == var && fdMem[slot].cam == camada)
+  { if (fdMem[slot].f && fdMem[slot].h == h && fdMem[slot].n == n && fdMem[slot].fam == familia &&
+        fdMem[slot].estilo == estilo && fdMem[slot].cam == camada)
       return fdMem[slot].f;
     r = fonteDeLento(familia, estilo, s, principal);
     fdMem[slot].h = h; fdMem[slot].n = n; fdMem[slot].fam = (unsigned char)familia;
-    fdMem[slot].estilo = (unsigned char)estilo; fdMem[slot].var = var; fdMem[slot].f = r;
+    fdMem[slot].estilo = (unsigned char)estilo; fdMem[slot].f = r;
     fdMem[slot].cam = (unsigned char)camada;
     return r; }
 }
@@ -861,7 +847,6 @@ static TTF_Font *fonteDeLento(TxtFamilia familia, TxtEstilo estilo, const char *
   }
   if (!cp) return principal;
   e = escritaDe(cp);
-  if (e == ESC_CJK) e = variacaoCjk();
   r = reservaDe(e, estilo, s);
   return r ? r : principal;
 }
@@ -1002,7 +987,7 @@ int txt_bidi_legenda(TxtFamilia familia, TxtEstilo estilo, const char *in, char 
 // mede.
 const char *txt_fonte_da_linha(TxtFamilia familia, TxtEstilo estilo, const char *s) {
   static char buf[640];
-  static const char *NOME[ESC_N] = { "CJK", "CJK-sc", "CJK-tc", "arabe", "tailandes", "resto" };
+  static const char *NOME[ESC_N] = { "CJK", "arabe", "tailandes", "resto" };
   camadaAtualizar();
   TTF_Font *f = (s && estilo >= 0 && estilo < TXT_NFONTES) ? fonteDe(familia, estilo, s) : NULL;
   if (!f) return NULL;
@@ -1369,22 +1354,6 @@ int txt_iniciar(const char *dirRecursos, float escala) {
                                  "/system/fonts/NotoSansCJK-Regular.ttc",
                                  "/system/fonts/NotoSansCJKjp-Regular.otf",
                                  cjkEmbarcada, NULL },
-      /* ESC_CJK_SC (zh-CN) */ { "/usr/share/fonts/DroidSansFallback.ttf",
-                                 "/usr/share/fonts/LG_Display-Regular.ttf",
-                                 "/System/Library/Fonts/Hiragino Sans GB.ttc",
-                                 "/System/Library/Fonts/STHeiti Light.ttc",
-                                 "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
-                                 "/system/fonts/NotoSansCJK-Regular.ttc",
-                                 "/system/fonts/NotoSansSC-Regular.otf",
-                                 cjkEmbarcada, NULL },
-      /* ESC_CJK_TC (zh-TW) */ { "/usr/share/fonts/LG_Display_HK-Regular.ttf",
-                                 "/usr/share/fonts/DroidSansFallback.ttf",
-                                 "/usr/share/fonts/LG_Display-Regular.ttf",
-                                 "/System/Library/Fonts/STHeiti Light.ttc",
-                                 "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
-                                 "/system/fonts/NotoSansCJK-Regular.ttc",
-                                 "/system/fonts/NotoSansTC-Regular.otf",
-                                 cjkEmbarcada, NULL },
       /* ESC_ARABE          */ { arabeEmbarcada,
                                  "/usr/share/fonts/DroidNaskh-Regular.ttf",
                                  "/usr/share/fonts/LG_Display_Urdu.ttf",
@@ -1725,15 +1694,12 @@ static TxtLinha linhaCache(TxtEstilo estilo, const char *s, int r, int g, int b,
   } else snprintf(pre, sizeof pre, "T%d|", (int)(*trk * 100.0f + (*trk < 0 ? -0.5f : 0.5f)));
 
   char chave[288];
-  // A VARIANTE CJK entra na chave: o mesmo hanzi tem forma de japones, de chines
-  // simplificado e de tradicional (ver Escrita), e trocar o idioma da interface
-  // nao pode devolver a textura da lingua anterior.
   if (camada)
-    snprintf(chave, sizeof chave, "%sE%dF%d:%d:%d:%d:%d|%02x%02x%02x|%.226s", pre, (int)(escCam * 100.0f + 0.5f), pisoCam[camada],
-             (int)familia, (int)estilo, enfase & 3, (int)variacaoCjk(), r & 255, g & 255, b & 255, s);
+    snprintf(chave, sizeof chave, "%sE%dF%d:%d:%d:%d|%02x%02x%02x|%.226s", pre, (int)(escCam * 100.0f + 0.5f), pisoCam[camada],
+             (int)familia, (int)estilo, enfase & 3, r & 255, g & 255, b & 255, s);
   else
-    snprintf(chave, sizeof chave, "%s%d:%d:%d:%d|%02x%02x%02x|%.232s", pre, (int)familia,
-             (int)estilo, enfase & 3, (int)variacaoCjk(), r & 255, g & 255, b & 255, s);
+    snprintf(chave, sizeof chave, "%s%d:%d:%d|%02x%02x%02x|%.232s", pre, (int)familia,
+             (int)estilo, enfase & 3, r & 255, g & 255, b & 255, s);
 
   // Hash da chave para evitar o strcmp em quase todas as entradas: a busca
   // roda para CADA linha de CADA quadro, e comparar 288 bytes centenas de
@@ -1938,7 +1904,6 @@ static int larguraLinha(TxtEstilo estilo, const char *s, TxtFamilia familia,
                         int enfase) {
   unsigned long long h = 1469598103934665603ull;
   unsigned n = 0, slot;
-  unsigned char var;
   int w;
   camadaAtualizar();
   importadasAtualizar();
@@ -1954,11 +1919,10 @@ static int larguraLinha(TxtEstilo estilo, const char *s, TxtFamilia familia,
   // 3379) — milhares de medidas a cada 2 s; nos Ajustes, 26% do desenho em
   // larguraLinha -> TTF_SizeUTF8, sem nenhuma limpeza da tabela no meio.
   { unsigned base = (unsigned)(h % (LG_MEM / LG_VIAS)) * LG_VIAS, k, velha = base;
-    var = (unsigned char)variacaoCjk();
     for (k = base; k < base + LG_VIAS; k++) {
       if (lgMem[k].ok && lgMem[k].h == h && lgMem[k].n == n &&
           lgMem[k].fam == familia && lgMem[k].estilo == estilo &&
-          lgMem[k].enf == (unsigned char)enfase && lgMem[k].var == var &&
+          lgMem[k].enf == (unsigned char)enfase &&
           lgMem[k].cam == (unsigned char)camada) {
         lgMem[k].uso = ++lgRelogio;
         return lgMem[k].w;
@@ -1970,7 +1934,7 @@ static int larguraLinha(TxtEstilo estilo, const char *s, TxtFamilia familia,
   w = larguraLinhaMedir(estilo, s, familia, enfase);
   lgMem[slot].h = h; lgMem[slot].n = n; lgMem[slot].fam = (unsigned char)familia;
   lgMem[slot].estilo = (unsigned char)estilo; lgMem[slot].enf = (unsigned char)enfase;
-  lgMem[slot].var = var; lgMem[slot].w = w; lgMem[slot].ok = 1;
+  lgMem[slot].w = w; lgMem[slot].ok = 1;
   lgMem[slot].uso = ++lgRelogio;
   lgMem[slot].cam = (unsigned char)camada;
   return w;

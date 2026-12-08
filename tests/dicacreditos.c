@@ -54,7 +54,7 @@ static void savePng(const char *dir, const char *phase) {
   for (int y = 0; y < 1080; y++)
     memcpy((char *)surface->pixels + y * surface->pitch, pixels + (1079 - y) * 1920 * 4, 1920 * 4);
   snprintf(path, sizeof path, "%s/%s-%s-%s%s.png", dir, phase,
-           kind ? "series" : "movie", language == IDIOMA_EN ? "en" : "de",
+           kind ? "series" : "movie", language == IDIOMA_EN ? "en" : "pt",
            scale > 1 ? "-ui150" : "");
   assert(IMG_SavePNG(surface, path) == 0);
   printf("PNG %s\n", path);
@@ -102,12 +102,12 @@ int main(int argc, char **argv) {
         hints = 0;
         posplay_desenhar(1000, 0);
         assert(hints == 1);
-        if (s != 1 && kind < 2 && (language == IDIOMA_EN || language == IDIOMA_DE))
+        if (s != 1 && kind < 2 && (language == IDIOMA_EN || language == IDIOMA_PTPT))
           savePng(argv[1], argv[2]);
       }
     }
   }
-  printf("%s: 31 languages, 3 islands/states, 3 UI scales; %d violations\n",
+  printf("%s: 3 languages, 3 islands/states, 3 UI scales; %d violations\n",
          failures ? "FAIL" : "PASS", failures);
   tex_encerrar(); txt_encerrar(); gfx_encerrar();
   SDL_GL_DeleteContext(context); SDL_DestroyWindow(window); SDL_Quit();

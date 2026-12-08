@@ -21,7 +21,7 @@ static void addonFake(void) {
 int main(int argc, char **argv) {
   assert(argc == 3);
   const char *dir = argv[1], *out = argv[2];
-  const int idiomas[] = {IDIOMA_PT, IDIOMA_DE, IDIOMA_RU};
+  const int idiomas[] = {IDIOMA_PT, IDIOMA_PTPT, IDIOMA_EN};
   const char *cod[] = {"pt", "de", "ru"};
   const char *syn[] = {
     "Durante uma viagem por uma cidade desconhecida, uma jovem descobre cartas que revelam a história de sua família. Com a ajuda de um velho amigo, ela precisa reconstruir o passado e decidir em quem confiar antes que os segredos mudem para sempre o seu futuro.",

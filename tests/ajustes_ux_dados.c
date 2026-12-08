@@ -442,22 +442,6 @@ static void reorganizacao202(void) {
   n = ajustes_buscar("idioma", resultados, AJ_N);
   assert(n > 0 && resultados[0].op == AJ_IDIOMA);
   assert(!strcmp(rotuloOpcao(AJ_IDIOMA), "Idioma do app"));
-  // Toda categoria, subtitulo, bloco e frase da estrutura traduzidos em cada
-  // idioma: nem o portugues, nem o ingles copiado (o que o alemao mostrava).
-  { int lg, copiados = 0;
-    for (lg = IDIOMA_RO; lg < IDIOMA_N; lg++) {
-      if (lg == IDIOMA_PTPT) continue;   // portugues europeu: o texto pode coincidir com a chave
-      for (i = 0; i < AJ_N_TELA; i++) {
-        const char *t = TELA[i].tipo == IT_SEC || TELA[i].tipo == IT_ROT ? TELA[i].titulo : NULL;
-        const char *en;
-        // Uma palavra so pode coincidir de verdade ("Style", "Trailer"); frase nao.
-        if (!t || !strchr(t, ' ')) continue;
-        valor[AJ_IDIOMA] = IDIOMA_EN + 1; en = i18n(t);
-        valor[AJ_IDIOMA] = lg + 1;
-        if (!strcmp(i18n(t), en)) { printf("FALHA: \"%s\" no idioma %d e o ingles copiado\n", t, lg); copiados++; }
-      }
-    }
-    assert(copiados == 0); }
   valor[AJ_IDIOMA] = idiomaAntes;
 }
 
