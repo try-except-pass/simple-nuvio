@@ -24,7 +24,6 @@ static void ep(int t, int e, int visto) {
   eps[nEps].temporada = (short)t; eps[nEps].episodio = (short)e;
   eps[nEps].visto = (signed char)visto; nEps++;
 }
-}
 
 int main(void) {
   TgDados d;
