@@ -17,7 +17,6 @@ static uint64_t nv_perfil_sessao_ler(void) { return 1; }
 static CatItem probe, sobSemente;
 static int idx, arteFixaPoster, sobFioVivo, sobIndice;
 static char arteFixa[NV_ARTE_URL_MAX];
-static const char *custom, *preview;
 static int fundoAddon, logoAddon;
 static const char *arteDeViva(int i);
 static const char *poster = "https://image.tmdb.org/t/p/w342/recommendation-poster.jpg";
@@ -40,7 +39,6 @@ int ajustes_fundo_addon(void) { return fundoAddon; }
 int ajustes_logo_addon(void) { return logoAddon; }
 int ajustes_hero_fonte(void) { return ARTEHERO_AUTO; }
 int ajustes_hero_arte_diferente(void) { return 0; }
-const char *trocaarte_previa_fundo(void) { return preview; }
 int tex_falhou(const char *url) { (void)url; return 0; }
 #define DESC_URL_LIDA (NV_ARTE_URL_MAX + 1)
 #include "arte_recomendacao.inc"
@@ -50,9 +48,6 @@ static void verify(int ok, const char *what) {
   checks++;
   if (!ok) failures++;
   printf("%s  %s\n", ok ? "ok" : "FAIL", what);
-}
-static const char *customArt(const char *id) {
-  return !strcmp(id, probe.imdb) ? custom : NULL;
 }
 static void reset(const char *backdrop) {
   memset(&probe, 0, sizeof probe);
@@ -64,8 +59,8 @@ static void reset(const char *backdrop) {
   if (backdrop) snprintf(probe.backdrop, sizeof probe.backdrop, "%s", backdrop);
   snprintf(probe.backdropCatalogo, sizeof probe.backdropCatalogo, "%s", probe.backdrop);
   idx = 0; arteFixa[0] = 0; arteFixaPoster = 0;
-  custom = preview = NULL; fundoAddon = logoAddon = 0;
-  artehero_definir_escolha(NULL, NULL); artehero_definir_falhou(NULL); artehero_qualidade(1);
+  fundoAddon = logoAddon = 0;
+  artehero_definir_falhou(NULL); artehero_qualidade(1);
 }
 static const char *metadata(const char *backdrop) {
   static char json[4096];
@@ -106,15 +101,6 @@ int main(void) {
   snprintf(probe.backdrop, sizeof probe.backdrop, "https://example.invalid/different-photo.jpg");
   verify(!strcmp(arteDe(0), initial), "genuine opening backdrop stays frozen after later enrichment");
   verify(!arteDetalheEhPoster(0), "real landscape is never classified as a temporary poster");
-
-  reset(poster);
-  custom = "https://example.invalid/chosen-landscape.jpg";
-  artehero_definir_escolha(customArt, NULL);
-  snprintf(initial, sizeof initial, "%s", arteDe(0));
-  verify(!strcmp(initial, custom), "explicit custom artwork wins over the recommendation seed");
-  verify(!arteDetalheEhPoster(0), "custom landscape classification follows the selected URL");
-  completarRaso(&probe, metadata(landscape), "movie");
-  verify(!strcmp(arteDe(0), custom), "late metadata cannot replace user-chosen artwork");
 
   reset("");
   snprintf(initial, sizeof initial, "%s", arteDe(0));
@@ -180,8 +166,6 @@ int main(void) {
   snprintf(probe.poster, sizeof probe.poster, "https://example.invalid/new-poster.jpg");
   verify(!strcmp(arteDe(0), initial) && arteDetalheEhPoster(0),
          "replaced poster metadata cannot reclassify the frozen old portrait as a landscape");
-  preview = "https://example.invalid/preview.jpg";
-  verify(!strcmp(arteDe(0), preview) && !arteDetalheEhPoster(0), "artwork preview still overrides frozen art as a backdrop");
 
   printf("arte_recomendacao: %d checks %s\n", checks, failures ? "FAILED" : "passed");
   return failures ? 1 : 0;

@@ -28,7 +28,6 @@
 #include <SDL2/SDL.h>
 #include <SDL2/SDL_image.h>
 #include "gl_compat.h"
-#include "posterprov.h"
 #include <string.h>
 #include <assert.h>
 
@@ -102,7 +101,6 @@ static void ajusta(void) {
   fclose(a);
   ajustes_dir(dirDados);
   artehero_fundo_addon(ajustes_fundo_addon());
-  posterprov_preferir_addon(ajustes_poster_addon());
   col_arte_conta(ajustes_col_arte_conta());
   ajustes_teste_vidro_env();   // NUVIO_SHOT_VIDRO_OPAC=60|92: low/high glass opacity
 }

@@ -13,8 +13,6 @@ void fontepref_definir_perfil(int perfil);
 // Mesma razao: a legenda escolhida a mao (legmemoria.h, 2.0.3) e por perfil.
 void legmem_definir_perfil(int perfil);
 void audiomem_definir_perfil(int perfil);
-// Mesma razao (arteescolha.h nao puxa SDL, mas fica no mesmo molde).
-void arteesc_definir_perfil(int perfil);
 // Mesma razao: ajustes.h puxa SDL. O ajuste "Usar os addons do perfil
 // principal" (Ajustes > Conta), ver perfis_ativo_addons.
 int ajustes_addons_do_principal(void);
@@ -491,7 +489,6 @@ void perfis_carregar_ativo(void) {
   fontepref_definir_perfil(ativo);
   legmem_definir_perfil(ativo);
   audiomem_definir_perfil(ativo);
-  arteesc_definir_perfil(ativo);
   lerCache();
 }
 
@@ -509,7 +506,6 @@ void perfis_definir_ativo(int indice) {
   fontepref_definir_perfil(indice);
   legmem_definir_perfil(indice);
   audiomem_definir_perfil(indice);
-  arteesc_definir_perfil(indice);
   escolhido = 1;
   gravado = 1;
   snprintf(linha, sizeof linha, "%d\n", indice);

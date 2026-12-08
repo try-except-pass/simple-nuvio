@@ -7,7 +7,7 @@ trap 'rm -rf "$work"' EXIT
 flags=(-O1 -g -Isrc -I/usr/include -I/usr/include/SDL2
   -ffunction-sections -fdata-sections -Wno-deprecated-declarations -Wno-macro-redefined)
 cc "${flags[@]}" src/catalogo.c src/progresso.c src/focus.c src/ajustes.c \
-  src/posterprov.c src/redeurl.c src/colecoes.c src/js.c src/catordem.c \
+  src/redeurl.c src/colecoes.c src/js.c src/catordem.c \
   src/fileiras.c src/artehero.c src/corviva.c src/cwordem.c src/cwretido.c \
   src/curadoria.c tests/i616.c tests/amigosfil_stub.c \
   -DCURADORIA_TESTE -ffunction-sections -fdata-sections -Wl,--gc-sections -o "$work/home"

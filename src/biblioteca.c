@@ -63,7 +63,6 @@
 //      ao topo empurra o cabecalho para fora da tela na primeira descida.
 #include "menu.h"
 #include "biblioteca.h"
-#include "posterprov.h"
 #include "contalib.h"
 #include "salvos.h"
 #include "artemetahub.h"
@@ -982,7 +981,7 @@ static void menuNaCelula(int i) {
       int nc = colunas(), r = i / nc, c = i % nc;
       float x = bibX() + c * passoColuna() + (BIB_CARD_W - w) * 0.5f;
       float y = gradeY() + r * passoLinha() - scrollY + (BIB_POSTER_H - h) * 0.5f;
-      const char *arte = posterprov_card_addon(ci->origem, ci->imdb, ci->tmdb, ci->tipo, ci->poster);
+      const char *arte = ci->poster;
       ctx_abrir_cartaz(idx, (GfxRect){ x, y, w, h }, arte);
     } else ctx_abrir(idx);
   }
@@ -1611,7 +1610,7 @@ static void desenhaCartaz(const CatItem *ci, GfxRect base, float f, float a,
   float bw = base.w * esc, bh = base.h * esc;
   GfxRect card = { base.x - (bw - base.w) * 0.5f, base.y - (bh - base.h) * 0.5f, bw, bh };
   float raio = raioPx(14.0f * esc, card.w, card.h);
-  const char *arte = ci ? posterprov_card_addon(ci->origem, ci->imdb, ci->tmdb, ci->tipo, ci->poster) : NULL;
+  const char *arte = ci ? ci->poster : NULL;
   if (arte && !arte[0]) arte = NULL;
   // O teto de decodificacao sai da largura pedida: a do cartaz EM FOCO (238),
   // para a arte nao amolecer quando ele sobe.
@@ -1870,7 +1869,7 @@ static void desenhaLinhaTitulo(const CatItem *ci, float y, float f, float a) {
   float xProgDir = xNotaIni - BIB_COL_PROG_GAP;
   GfxRect mini = { r.x + BIB_LIN_PAD, y + (BIB_LIN_H - BIB_LIN_MINI_H) * 0.5f,
                    BIB_LIN_MINI_W, BIB_LIN_MINI_H };
-  const char *arte = ci ? posterprov_card_addon(ci->origem, ci->imdb, ci->tmdb, ci->tipo, ci->poster) : NULL;
+  const char *arte = ci ? ci->poster : NULL;
   if (arte && !arte[0]) arte = NULL;
   GLuint tex = arte ? tex_obter_larg(arte, BIB_LIN_MINI_W) : 0;
   float raioMini = raioPx(8.0f, mini.w, mini.h);
@@ -2298,8 +2297,7 @@ static void biblioteca_desenhar_(Uint32 agora) {
         if (i >= nCelulas) break;
         const CatItem *ci = estado() == EST_ITENS
           ? (lst_item(i, &tmp) ? &tmp : NULL) : itemFiltro(filtro[i], &tmp);
-        const char *cam = ci ? posterprov_card_addon(ci->origem, ci->imdb,
-                          ci->tmdb, ci->tipo, ci->poster) : NULL;
+        const char *cam = ci ? ci->poster : NULL;
         pediu = tex_lookahead_pedir(cam, exibicao == VIS_LISTA ? 96 : (int)(BIB_CARD_W * gfx_escala_txt()));
       }
     }
@@ -2318,8 +2316,7 @@ static void biblioteca_desenhar_(Uint32 agora) {
           CatItem tmp;
           const CatItem *ci = estado() == EST_ITENS
             ? (lst_item(i, &tmp) ? &tmp : NULL) : itemFiltro(filtro[i], &tmp);
-          const char *cam = ci ? posterprov_card_addon(ci->origem, ci->imdb,
-                            ci->tmdb, ci->tipo, ci->poster) : NULL;
+          const char *cam = ci ? ci->poster : NULL;
           if (tex_lookahead_pedir(cam, exibicao == VIS_LISTA ? 96 : (int)(BIB_CARD_W * gfx_escala_txt())))
             break;
         }

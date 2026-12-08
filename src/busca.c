@@ -29,7 +29,6 @@
 #include "menu.h"
 #include "busca.h"
 #include "addons.h"
-#include "posterprov.h"
 #include "idioma.h"
 #include "gfx.h"
 #include "text.h"
@@ -1038,7 +1037,7 @@ static int menuNoResultado(void) {
   if (!ci) return 0;
   // "Melhor resultado" mostra o backdrop deitado; o cartaz em pe usa o poster.
   arte = itemFoco.rect.w > itemFoco.rect.h ? itemFoco.arte
-       : posterprov_card_addon(ci->origem, ci->imdb, ci->tmdb, ci->tipo, ci->poster);
+       : ci->poster;
   if (!arte || !arte[0]) arte = itemFoco.arte;
   registrarConsulta();
   return ctxlista_abrir(itemFoco.indice, itemFoco.rect, arte);
@@ -1836,7 +1835,7 @@ static void desenhaResultados(Uint32 agora) {
         float tx, ty, bloco;
         if (!ci->backdrop[0]) art.w = art.h * 2.0f / 3.0f;
         if (buTelefone()) art.w = fminf(art.w, fmaxf(1.0f, (t.w - 68.0f) * 0.45f));
-        buArte(art, posterprov_card_formato(ci->origem, ci->imdb, ci->tmdb, ci->tipo, url, ci->backdrop[0] != 0),
+        buArte(art, url,
                14.0f, 1.0f);
         tx = art.x + art.w + 28.0f;
         { float tw = t.x + t.w - tx - 26.0f;
@@ -1897,7 +1896,7 @@ static void desenhaResultados(Uint32 agora) {
           if (f > 0.01f)
             gfx_rect((GfxRect){ p.x - 16, p.y - 4, p.w + 32, p.h + 40 }, 0, GFX_SOMBRA, 1.0f, 0, 0, 0.5f,
                      0, 0, 0, 0.50f * f);
-          { const char *arte = posterprov_card_addon(ci->origem, ci->imdb, ci->tmdb, ci->tipo, ci->poster);
+          { const char *arte = ci->poster;
             if (!arte[0]) arte = ci->backdrop[0] ? ci->backdrop : NULL;
             GLuint tex = arte ? tex_obter_larg(arte, p.w) : 0;
             float aArte = revela_arte(&revRes[r][c], tex != 0, agora);

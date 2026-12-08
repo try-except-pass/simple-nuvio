@@ -14,7 +14,6 @@ void fil_definir_perfil(int p) { (void)p; }
 void fontepref_definir_perfil(int p) { (void)p; }
 void legmem_definir_perfil(int p) { (void)p; }
 void audiomem_definir_perfil(int p) { (void)p; }
-void arteesc_definir_perfil(int p) { (void)p; }
 void plugins_perfil_mudou(void) {}
 void servidores_perfil_trocou(void) {}
 int ajustes_addons_do_principal(void) { return 0; }

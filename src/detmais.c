@@ -46,7 +46,6 @@ const char *detmais_rotulo(int acao) {
   switch (acao) {
     case DMAIS_TRAILER:    return "Assistir trailer";
     case DMAIS_EXPLORAR:   return "Explorar a partir daqui";
-    case DMAIS_ARTE:       return "Trocar arte";
     case DMAIS_SINOPSE:    return "Ler sinopse";
   }
   return "";
@@ -57,7 +56,6 @@ const char *detmais_icone(int acao) {
   switch (acao) {
     case DMAIS_TRAILER:    return "aj_clapperboard";
     case DMAIS_EXPLORAR:   return "aj_compass";
-    case DMAIS_ARTE:       return "arte";
     case DMAIS_SINOPSE:    return "aj_file-text";
   }
   return "";

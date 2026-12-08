@@ -21,7 +21,7 @@ cc ${flags[@]+"${flags[@]}"} src/catalogo.c src/progresso.c src/cwordem.c src/cw
   -o ${TMPDIR:-/tmp}/nuvio-cwremover-tests -O1 -g \
   -Wall -Wno-deprecated-declarations -Wno-macro-redefined -Wno-unused-function
 ${TMPDIR:-/tmp}/nuvio-cwremover-tests
-cc ${flags[@]+"${flags[@]}"} src/catalogo.c src/progresso.c src/focus.c src/ajustes.c src/posterprov.c src/redeurl.c src/colecoes.c src/js.c src/metaprov.c src/catordem.c src/fileiras.c src/artehero.c src/cwordem.c src/cwretido.c src/fonteregra.c src/regexjs.c src/ajlog.c src/curadoria.c tests/cwremover_home.c tests/amigosfil_stub.c \
+cc ${flags[@]+"${flags[@]}"} src/catalogo.c src/progresso.c src/focus.c src/ajustes.c src/redeurl.c src/colecoes.c src/js.c src/metaprov.c src/catordem.c src/fileiras.c src/artehero.c src/cwordem.c src/cwretido.c src/fonteregra.c src/regexjs.c src/ajlog.c src/curadoria.c tests/cwremover_home.c tests/amigosfil_stub.c \
   -Isrc -DCURADORIA_TESTE -o ${TMPDIR:-/tmp}/nuvio-cwremover-home-tests -O1 -g -ffunction-sections -fdata-sections \
   -ffunction-sections -fdata-sections -Wl,--gc-sections -I/usr/include -I/usr/include/SDL2 \
   -L/usr/lib/x86_64-linux-gnu -lSDL2 -Wno-deprecated-declarations -Wno-macro-redefined

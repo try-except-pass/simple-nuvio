@@ -59,7 +59,6 @@ arranque_vazio	ok
 arte676	ok
 arte_metahub	ok
 arte_recomendacao	ok
-arteescolha	ok
 artefalta	ok
 artefontes	ok
 artehero	falha
@@ -594,13 +593,9 @@ ponteiro_telas	falha
 ponteiro_webos	ok
 posplay	ok
 posplay_recuo	ok
-poster566	ok
-poster_modelo_longo	falha
 poster_url_longa	ok
 posterfluido	ok
-posterprov	falha
-posterserv	ok
-posterserv_build	falha
+posteraddon	falha
 poweroff_resume	ok
 pr536_fixes	falha
 pr536_review	falha

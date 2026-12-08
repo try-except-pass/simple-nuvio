@@ -43,22 +43,6 @@ static void czNumero(const char *fmt, float v, float x, float y, float px) {
   snprintf(b, sizeof b, fmt, v);
   ajcTexto(b, px, 1, x, y, 1.0f);
 }
-static void czDigita(const char *t, float px, float x, float y, float frac, float a) {
-  char b[48];
-  int n = (int)strlen(t), k = (int)(frac * n + 0.5f);
-  if (k > n) k = n;
-  if (k > 46) k = 46;
-  if (k <= 0) return;
-  memcpy(b, t, (size_t)k);
-  b[k] = 0;
-  ajcTextoVivo(b, px, 0, x, y, a);
-}
-static float czFracDigitar(float periodo) {
-  float f;
-  if (ajc_reduzido()) return 1.0f;
-  f = ajc_fase(periodo) / 0.6f;
-  return f > 1.0f ? 1.0f : f;
-}
 static void czPontos(float x, float y, int n, int total, float a) {
   int i;
   for (i = 0; i < total; i++) {
@@ -69,14 +53,6 @@ static void czPontos(float x, float y, int n, int total, float a) {
 static void czCampo(float x, float y, float w, const char *icone, float a) {
   ajc_vidro(x, y, w, 44, 12, a);
   ajc_icone(icone, x + 24, y + 22, 20, 0.9f * a);
-}
-// Os selos que um servico de posteres poe no proprio cartaz.
-static void czSelosPoster(float x, float y, float w, float h, float a) {
-  if (a < 0.01f) return;
-  ajc_ret(x + w - 38, y + 8, 30, 16, 5, 0.96f, 0.77f, 0.18f, a);
-  ajc_icone_tinta("aj_star", x + w - 23, y + 16, 11, a);
-  ajcSelo("4K", x + 8, y + h - 54, 10, 0, a);
-  ajcSelo("HDR", x + 8, y + h - 30, 10, 0, a);
 }
 static void czPuzzle(float cx, float cy, float d, float a) {
   ajc_ladrilho("aj_puzzle", cx, cy, d, 0, a);
@@ -309,20 +285,6 @@ static int ajcNovaCartazes(int sec, int op) {
       ajcChaveCanto(k);
       return 1;
     }
-    case AJ_POSTER_PROV: {   // o cartaz ganha notas, selos e faixa do servico escolhido
-      static const char *S[4] = { "", "SpatialPosters", "RPDB", "URL" };
-      int v = (int)(ajcValor(op) + 0.5f), i;
-      float on = v > 0 ? 1.0f : 0.0f;
-      ajc_cartaz(70, 36, 180, 270, 1, 1);
-      czSelosPoster(70, 36, 180, 270, on);
-      if (on > 0.5f) {
-        ajc_acento_ret(70, 250, 180, 30, 0, 0.95f);
-        czNumero("%.0f", 10, 154, 253, 16);
-      }
-      ajc_ladrilho("aj_x", 335, 70, 36, v == 0, 1);
-      for (i = 1; i < 4; i++) ajcSelo(S[i], 310, 70 + i * 52 - 12, 14, i == v ? 1.0f : 0.0f, 1);
-      return 1;
-    }
     case AJ_FANART_CHAVE: {   // a chave digitada abre a fonte fanart.tv para o fundo
       float p = czPulso(5.0f), f = ajc_reduzido() ? 1.0f : czLimita(ajc_fase(5.0f) / 0.4f);
       ajcSelo("fanart.tv", 60, 54, 15, 1, 1);
@@ -332,89 +294,6 @@ static int ajcNovaCartazes(int sec, int op) {
       ajc_ladrilho("aj_check", 525, 105, 36, 1, p);
       ajc_cartaz(60, 190, 540, 110, 1, 0.3f);
       ajc_veu(60, 190, 540, 110, 0, 0.6f);
-      return 1;
-    }
-    case AJ_POSTER_INST: {   // o campo do endereco sendo preenchido; o servidor responde
-      float f = czFracDigitar(4.0f), p = czPulso(4.0f);
-      czCampo(40, 70, 400, "aj_globe", 1);
-      czDigita("https://p.app", 15, 80, 83, f, 1);
-      ajc_ladrilho("aj_server", 520, 92, 56, 1, 1);
-      ajc_cartaz(290, 170, 90, 135, 3, p);
-      czSelosPoster(290, 170, 90, 135, p);
-      ajc_barra(60, 200, 150, 0.4f);
-      return 1;
-    }
-    case AJ_POSTER_TOKEN: {   // a senha do servico: pontinhos e escudo
-      int n = ajc_reduzido() ? 12 : ajc_passo(0.25f, 13);
-      ajc_vidro(60, 90, 380, 52, 12, 1);
-      ajc_icone("aj_key-round", 90, 116, 22, 0.9f);
-      czPontos(126, 116, n, 12, 1);
-      ajc_ladrilho("aj_shield-check", 520, 116, 56, 1, 1);
-      ajc_barras(60, 200, 320, 3, 0.8f);
-      return 1;
-    }
-    case AJ_POSTER_EXTRA: {   // parametros extras: pecas que se juntam ao fim da URL
-      static const char *P[3] = { "?a=1", "&b=2", "&c=3" };
-      int i, n = ajc_reduzido() ? 3 : 1 + ajc_passo(0.9f, 3);
-      ajc_vidro(40, 70, 560, 44, 12, 1);
-      ajc_barra(66, 89, 250, 0.5f);
-      for (i = 0; i < 3; i++) {
-        float x = 324 + i * 86;
-        if (i < n) ajcSelo(P[i], x, 78, 13, 1, 1);
-        else ajc_ret(x, 78, 74, 25, 12, 1, 1, 1, 0.08f);
-      }
-      ajc_ladrilho("aj_plus", 320, 190, 56, 1, 1);
-      ajc_cartaz(380, 150, 90, 135, 3, 1);
-      czSelosPoster(380, 150, 90, 135, 1);
-      return 1;
-    }
-    case AJ_POSTER_CHAVE: {   // chave do RPDB
-      int n = ajc_reduzido() ? 12 : ajc_passo(0.25f, 13);
-      ajcSelo("RPDB", 60, 54, 15, 1, 1);
-      ajc_vidro(60, 100, 380, 52, 12, 1);
-      ajc_icone("aj_key-round", 90, 126, 22, 0.9f);
-      czPontos(126, 126, n, 12, 1);
-      ajc_cartaz(480, 70, 100, 150, 5, 1);
-      czSelosPoster(480, 70, 100, 150, czLimita((float)n / 12.0f));
-      return 1;
-    }
-    case AJ_POSTER_MODELO: {   // o modelo: o espaco {id} e trocado pelo codigo de cada titulo
-      float p = czPulso(4.0f);
-      ajc_vidro(40, 70, 560, 50, 12, 1);
-      ajcTexto("https://img.app/", 15, 0, 62, 85, 0.9f);
-      ajc_acento_ret(236, 80, 56, 30, 8, 1);
-      ajcTextoTinta("{id}", 15, 1, 246, 85, 1);
-      ajcTexto(".jpg", 15, 0, 300, 85, 0.9f);
-      ajc_icone("aj_arrow-down", 264, 150, 24, 0.8f);
-      ajcSelo("tt0111161", 200, 176, 14, p > 0.5f ? 1.0f : 0.0f, 1);
-      ajc_cartaz(480, 150, 90, 135, 2, 0.4f + 0.6f * p);
-      return 1;
-    }
-    case AJ_POSTER_TESTAR: {   // o teste: baixa um cartaz de amostra e termina com o visto
-      float f = ajc_reduzido() ? 1.0f : czLimita(ajc_fase(4.0f) / 0.6f);
-      ajc_cartaz(240, 40, 150, 225, 4, 1);
-      czSelosPoster(240, 40, 150, 225, f >= 1.0f ? 1.0f : 0.0f);
-      if (f < 1.0f) {
-        ajc_ret(240, 40, 150, 225, 10, 0.075f, 0.082f, 0.102f, 0.7f);
-        ajc_anel(315, 152, 34, f, 1);
-      } else {
-        ajc_bolinha(390, 56, 40, C.ar, C.ag, C.ab, 1);
-        ajc_icone_tinta("aj_check", 390, 56, 24, 1);
-      }
-      ajc_ladrilho("aj_zap", 130, 152, 56, 1, 1);
-      return 1;
-    }
-    case AJ_ADDON_POSTER: {   // o cartaz do addon fica; o servico entra so nos outros
-      float k = ajcLig(op);
-      int i;
-      for (i = 0; i < 4; i++) {
-        float x = 50 + i * 140;
-        ajc_cartaz(x, 90, 110, 165, i == 0 ? 3 : i + 1, 1);
-        czSelosPoster(x, 90, 110, 165, i == 0 ? 1.0f - k : 1.0f);
-      }
-      czPuzzle(144, 104, 30, 1);
-      ajc_foco(50, 90, 110, 165, 9, k);
-      ajcChaveCanto(k);
       return 1;
     }
     case AJ_ADDON_FUNDO: {   // o fundo do destaque e o que o addon manda, nao o da fonte

@@ -64,7 +64,6 @@
 #include "corviva.h"
 #include "fundo.h"
 #include "curadoria.h"
-#include "posterprov.h"
 #include "rede.h"
 #include "seekr.h"
 #include "selospacote.h"
@@ -260,7 +259,7 @@ typedef enum {
   // P2P experimental (p2p.h). No fim pelo mesmo motivo: valor[] e CHAVE[] sao
   // posicionais.
   AJ_P2P_LIGADO, AJ_P2P_URL, AJ_P2P_TESTAR,
-  // Posteres personalizados (posterprov.h). No fim pelo mesmo motivo.
+  // Retired: custom poster providers (slots kept).
   AJ_POSTER_PROV, AJ_POSTER_INST, AJ_POSTER_TOKEN, AJ_POSTER_EXTRA,
   AJ_POSTER_CHAVE, AJ_POSTER_MODELO, AJ_POSTER_TESTAR,
   // Layout da home (Moderna / Padrao / Dinamica). No fim pelo mesmo motivo.
@@ -883,8 +882,7 @@ static const char *V_LIVETV_MODO[] = { "A (padrão)", "B (sem seleção de faixa
 // Troca do destaque: 0 = a arte nova entra colada na velha, de lado; 1 = o
 // esvanecimento de antes.
 static const char *V_HERO_TRANSICAO[] = { "Deslizar", "Esmaecer" };
-// Provedor dos posteres personalizados. O INDICE e o gravado ("posterProvLocal")
-// e o PP_* de posterprov.h: so acrescentar no fim.
+// Retired custom poster providers.
 static const char *V_POSTER_PROV[] = { "Desligado", "SpatialPosters", "RPDB", "Modelo próprio" };
 // LAYOUT DA HOME. O INDICE e o gravado (homeLayoutLocal) e o HOME_LAYOUT_* de
 // ajustes.h: 0 = Moderna (a de sempre, e o padrao), 1 = Padrao, 2 = Dinamica.
@@ -1514,8 +1512,7 @@ static const Opcao OPCOES[AJ_N] = {
   ESC("Servidor P2P (experimental)",     V_LIGA, 2),   // local: p2pLocal
   ACAO("Endereço do servidor P2P"),
   ACAO("Testar servidor P2P"),
-  // POSTERES PERSONALIZADOS (posterprov.h). Desligado de fabrica. LOCAL: o web
-  // nao tem esta escolha e o servico e por aparelho/rede.
+  // Retired: custom poster providers.
   ESC("Pôsteres personalizados",         V_POSTER_PROV, 4),   // local: posterProvLocal
   ACAO("Endereço do SpatialPosters"),
   ACAO("Token do SpatialPosters"),
@@ -2293,12 +2290,6 @@ static int  nValores(int op);
 // Definida junto da leitura do arquivo, bem abaixo; declarada aqui porque o
 // setter de "onde o + salva" grava na hora e vem antes dela.
 static int inativa(int op);
-static void pstAplicar(void);
-static void pstCarregar(void);
-static void pstDefinir(int op, const char *texto);
-static void pstAtivar(int op);
-static void pstTesteRecolher(void);
-static const char *pstTexto(int op);
 static void uxNotificar(const char *s);
 static int gravar(void);
 static int dePerfil(int i);
@@ -2362,7 +2353,7 @@ static const struct { int op, v; } PADROES_TV[] = {
   { AJ_BUSCA_CARTAZ_PCT, 140 }, { AJ_BUSCA_ESPACO_PCT, 50 }, { AJ_RELOGIO_PCT, 140 }, { AJ_VIDRO_OPAC, 3 }, { AJ_VIDRO_FOSCO, 0 },
   { AJ_DET_BLUR_NAO_VISTOS, 0 }, { AJ_EP_TAMANHO, 0 }, { AJ_TMDB_ARTE, 1 }, { AJ_EXPANDIR_ATRASO, 5 }, { AJ_BORDA_FOCO, 1 },
   { AJ_SOMBRA_FOCO, 1 }, { AJ_LARGURA_DP, 92 }, { AJ_HERO_FUNDO, 6 }, { AJ_HERO_ARTE_DIF, 0 }, { AJ_DET_TRAILER_AUTO, 1 },
-  { AJ_HERO_TRAILER_SOM, 0 }, { AJ_LOGO_TRAILER, 0 }, { AJ_ADDON_POSTER, 0 }, { AJ_ADDON_FUNDO, 0 }, { AJ_HERO_TRAILER_ESPERA, 100 },
+  { AJ_HERO_TRAILER_SOM, 0 }, { AJ_LOGO_TRAILER, 0 }, { AJ_ADDON_FUNDO, 0 }, { AJ_HERO_TRAILER_ESPERA, 100 },
   { AJ_NAV_RAPIDA, 0 }, { AJ_TEX_MB, 4 }, { AJ_AVANCADAS, 0 },   // V_LIGA: 0 = ligado (dono, 2026-10-28)
 };
 // Nuvio_GO (dono): opcoes que SAIRAM da tela e valem FIXAS. Aplicado depois de ler o arquivo, a conta e o perfil,
@@ -2422,6 +2413,9 @@ static const int SO_FORA[] = {
   AJ_PLAYER_EXTERNO, AJ_PLAYER_ANIME,   // external player, retired
   AJ_PLUGINS,   // JavaScript plugins, retired
   AJ_PLR_CLASSIF,   // parental guide, retired
+  // custom poster providers, retired
+  AJ_POSTER_PROV, AJ_POSTER_INST, AJ_POSTER_TOKEN, AJ_POSTER_EXTRA, AJ_POSTER_CHAVE, AJ_POSTER_MODELO,
+  AJ_POSTER_TESTAR, AJ_ADDON_POSTER,
 };
 static int ehFixa(int op) {
   for (unsigned i = 0; i < sizeof FIXAS / sizeof *FIXAS; i++) if (FIXAS[i].op == op) return 1;
@@ -3456,7 +3450,6 @@ int   ajustes_trailer_hero_vetado(void) {
 // mudo de qualquer jeito (trailerfonte_com_som).
 int   ajustes_trailer_som(void)       { return lig(AJ_HERO_TRAILER_SOM); }
 int   ajustes_hero_deslizar(void)     { return valor[AJ_HERO_TRANSICAO] == 0; }
-int   ajustes_poster_addon(void)      { return lig(AJ_ADDON_POSTER); }
 int   ajustes_fundo_addon(void)       { return lig(AJ_ADDON_FUNDO); }
 int   ajustes_logo_addon(void)        { return lig(AJ_ADDON_LOGO); }
 int   ajustes_col_arte_conta(void)    { return lig(AJ_COL_ARTE_CONTA); }
@@ -4162,7 +4155,6 @@ static void ajustesDirBase(const char *dir) {
   fonteregra_carregar();
   fanartCarregar();
   seekrCarregar();
-  pstCarregar();
   fontefalha_dir(dirAjustes);
   ajustes_provedores_abrir_sessao();
   // ANTES DO LACO, e nao so no fim (#129): limita() confere as duas linhas de
@@ -4543,7 +4535,6 @@ static void ajustesDirBase(const char *dir) {
   // O teto de imagens escolhido vale desde o arranque, nao so quando a tela
   // de Ajustes e aberta. tex_iniciar ja rodou (main.c); isto so o corrige.
   if (valor[AJ_TEX_MB] > 0) tex_definir_orcamento_mb(ajustes_tex_mb());
-  pstAplicar();
   legenda2_atualizar_offset_manual(ajustes_leg2_atraso());
   ajSombraSync();   // o que veio do disco nao e mudanca de ninguem
 }
@@ -4647,319 +4638,8 @@ static int gravarBase(void) {
   legenda2_atualizar_offset_manual(ajustes_leg2_atraso());
   // Provedor de poster ou idioma da interface mudaram? So reconfigura se a
   // configuracao final for outra (reconfigurar zera a memoria de falhas).
-  pstAplicar();
   return 1;
 }
-
-
-// POSTERES PERSONALIZADOS (posterprov.h). Os campos moram em posteres.txt
-// (chave=valor por linha) na pasta de dados: por aparelho, como fanart.txt e
-// p2p.txt. O provedor escolhido mora em ajustes.txt (posterProvLocal).
-//
-// NADA DISTO VAI PARA O LOG NEM PARA A TELA POR INTEIRO: o token e a chave
-// aparecem mascarados ("····abcd"), como a chave do fanart.tv.
-static char pstInst[PP_INSTANCIA_MAX], pstToken[PP_TOKEN_MAX + 1], pstExtra[PP_EXTRA_MAX + 1];
-static char pstChave[PP_CHAVE_MAX], pstModelo[PP_MODELO_MAX];
-// Ultima recusa de um campo digitado (0 = nenhuma); aviso imediato e linha "Testar".
-enum { PST_OK = 0, PST_TOKEN_RUIM, PST_INST_RUIM, PST_EXTRA_RUIM, PST_CHAVE_RUIM, PST_MODELO_RUIM,
-       PST_MODELO_LONGO };
-static int pstAviso;
-
-static const char *pstCodigoLingua(void) {
-  static const char *L[] = { "pt", "en", "ro", "uk", "ru", "fr", "de", "es" };
-  int i = ajustes_idioma();
-  return (i >= 0 && i < 8) ? L[i] : "pt";
-}
-// Copia sem estourar `n` (e sem o aviso de truncamento do snprintf).
-static void pstCopia(char *dst, size_t n, const char *src) {
-  size_t k = src ? strlen(src) : 0;
-  if (k >= n) k = n - 1;
-  if (k) memcpy(dst, src, k);
-  dst[k] = 0;
-}
-static void pstAplicar(void) {
-  PosterProvCfg c;
-  memset(&c, 0, sizeof c);
-  c.prov = valor[AJ_POSTER_PROV];
-  pstCopia(c.instancia, sizeof c.instancia, pstInst);
-  pstCopia(c.token, sizeof c.token, pstToken);
-  pstCopia(c.extra, sizeof c.extra, pstExtra);
-  pstCopia(c.chave, sizeof c.chave, pstChave);
-  pstCopia(c.modelo, sizeof c.modelo, pstModelo);
-  pstCopia(c.lang, sizeof c.lang, pstCodigoLingua());
-  if (memcmp(&c, posterprov_cfg(), sizeof c)) posterprov_configurar(&c);
-}
-static void pstSalvar(void) {
-  char b[PP_INSTANCIA_MAX + PP_TOKEN_MAX + PP_EXTRA_MAX + PP_CHAVE_MAX + PP_MODELO_MAX + 64];
-  if (!pstInst[0] && !pstToken[0] && !pstExtra[0] && !pstChave[0] && !pstModelo[0]) {
-    dados_apagar("posteres.txt");
-    return;
-  }
-  snprintf(b, sizeof b, "inst=%s\ntoken=%s\nextra=%s\nchave=%s\nmodelo=%s\n",
-           pstInst, pstToken, pstExtra, pstChave, pstModelo);
-  dados_gravar("posteres.txt", b);
-}
-static void pstCarregar(void) {
-  char *t = dados_ler("posteres.txt"), *p, *fim;
-  char v[PP_MODELO_MAX + 8];
-  pstInst[0] = pstToken[0] = pstExtra[0] = pstChave[0] = pstModelo[0] = 0;
-  for (p = t; p && *p; p = fim ? fim + 1 : NULL) {
-    char *eq;
-    size_t n;
-    fim = strchr(p, '\n');
-    n = fim ? (size_t)(fim - p) : strlen(p);
-    eq = memchr(p, '=', n);
-    if (!eq) continue;
-    { size_t nv = n - (size_t)(eq + 1 - p);
-      if (nv >= sizeof v) continue;
-      memcpy(v, eq + 1, nv); v[nv] = 0;
-      if (nv && v[nv - 1] == '\r') v[nv - 1] = 0; }
-    // Reaplica as MESMAS validacoes de quando se digita: arquivo editado a mao
-    // ou de outra versao nao pode virar URL torta.
-    if (!strncmp(p, "inst=", 5)) { if (!posterprov_normalizar_instancia(v, pstInst, sizeof pstInst)) pstInst[0] = 0; }
-    else if (!strncmp(p, "token=", 6)) { if (!posterprov_extrair_token(v, pstToken, sizeof pstToken, NULL, 0)) pstToken[0] = 0; }
-    else if (!strncmp(p, "extra=", 6)) { if (!posterprov_extra_normalizar(v, pstExtra, sizeof pstExtra)) pstExtra[0] = 0; }
-    else if (!strncmp(p, "chave=", 6)) { pstCopia(pstChave, sizeof pstChave, v); }
-    else if (!strncmp(p, "modelo=", 7)) { if (posterprov_modelo_valido(v)) pstCopia(pstModelo, sizeof pstModelo, v); }
-  }
-  free(t);
-}
-// O que a pessoa digitou/colou num campo. Vazio apaga.
-static void pstDefinir(int op, const char *texto) {
-  char b[PP_MODELO_MAX + 8], inst[PP_INSTANCIA_MAX];
-  size_t i = 0, k, nTexto = texto ? strlen(texto) : 0;
-  pstAviso = PST_OK;
-  while (texto && (texto[i] == ' ' || texto[i] == '\t')) i++;
-  pstCopia(b, sizeof b, texto ? texto + i : "");
-  k = strlen(b);
-  while (k && (b[k - 1] == ' ' || b[k - 1] == '\t')) b[--k] = 0;
-  switch (op) {
-    case AJ_POSTER_INST:
-      if (!b[0]) pstInst[0] = 0;
-      else if (!posterprov_normalizar_instancia(b, pstInst, sizeof pstInst)) { pstAviso = PST_INST_RUIM; goto recusado; }
-      break;
-    case AJ_POSTER_TOKEN:
-      // Aceita o manifest colado inteiro: o host vira a instancia.
-      if (!posterprov_extrair_token(b, pstToken, sizeof pstToken, inst, sizeof inst)) { pstAviso = PST_TOKEN_RUIM; goto recusado; }
-      if (inst[0]) pstCopia(pstInst, sizeof pstInst, inst);
-      break;
-    case AJ_POSTER_EXTRA:
-      if (!posterprov_extra_normalizar(b, pstExtra, sizeof pstExtra)) { pstAviso = PST_EXTRA_RUIM; goto recusado; }
-      break;
-    case AJ_POSTER_CHAVE: {
-      PosterProvCfg c;
-      char u[PP_URL_MAX];
-      memset(&c, 0, sizeof c);
-      c.prov = PP_RPDB;
-      pstCopia(c.chave, sizeof c.chave, b);
-      if (b[0] && !posterprov_montar_url(&c, "tt0111161", 0, "movie", u, sizeof u)) { pstAviso = PST_CHAVE_RUIM; goto recusado; }
-      pstCopia(pstChave, sizeof pstChave, b);
-      break; }
-    case AJ_POSTER_MODELO:
-      // Sintaxe certa mas endereco pronto acima de PP_URL_MAX: aviso de tamanho,
-      // nao o de sintaxe (que mandaria corrigir o que esta certo).
-      if (b[0] && !posterprov_modelo_cabe(b)) {
-        pstAviso = posterprov_modelo_valido(b) ? PST_MODELO_LONGO : PST_MODELO_RUIM;
-        goto recusado;
-      }
-      pstCopia(pstModelo, sizeof pstModelo, b);
-      break;
-  }
-  pstSalvar();
-  pstAplicar();
-  printf("[poster] modelo salvo (n=%zu)\n", nTexto);
-  fflush(stdout);
-  return;
-recusado:
-  { static const char *motivos[] = { "", "token invalido", "instancia invalida", "parametros invalidos",
-                                   "chave invalida", "sintaxe invalida", "endereco pronto longo demais" };
-    char url[96];
-    // Sem esquema pode ser a chave nua: rede_url_publica a devolveria inteira.
-    const char *publica = (!strncmp(b, "http://", 7) || !strncmp(b, "https://", 8)) ? b : "";
-    printf("[poster] modelo recusado: %s (n=%zu) %s\n", motivos[pstAviso], nTexto,
-           posterprov_redigir(publica, url, sizeof url));
-    fflush(stdout); }
-  uxNotificar(pstTexto(AJ_POSTER_TESTAR));
-}
-
-// "TESTAR POSTERES": baixa o cartaz de um filme conhecido. Um cartaz frio e
-// montado no servidor (medido ~3 s na instancia publica), entao o prazo e de
-// 20 s e a TV nao pode parar de desenhar: um fio por vez, recolhido em
-// ajustes_atualizar (mesmo desenho do teste do servidor P2P).
-static pthread_t pstFio;
-static int pstFioVivo;
-static _Atomic int pstTeste;            // 0 nunca, 1 testando, 2 pronto, 3 fio acabou
-enum { PST_T_OK = 0, PST_T_CONFIG, PST_T_SEM_RESPOSTA, PST_T_NAO_IMAGEM };
-static int pstTesteRes;
-static long pstTesteKB, pstTesteMs;
-static void *pstTesteFio(void *u) {
-  PosterProvCfg c = *posterprov_cfg();
-  char url[PP_URL_MAX];
-  long n = 0;
-  (void)u;
-  if (!posterprov_montar_url(&c, "tt0111161", 278, "movie", url, sizeof url)) {
-    pstTesteRes = PST_T_CONFIG;
-  } else {
-    Uint32 t0 = SDL_GetTicks();
-    char *r = rede_baixar_bin(url, 20, &n);
-    pstTesteMs = (long)(SDL_GetTicks() - t0);
-    pstTesteKB = (n + 512) / 1024;
-    if (!r || n <= 512) pstTesteRes = PST_T_SEM_RESPOSTA;
-    else {
-      const unsigned char *b0 = (const unsigned char *)r;
-      int img = (b0[0] == 0xFF && b0[1] == 0xD8) || (b0[0] == 0x89 && b0[1] == 'P') ||
-                (b0[0] == 'R' && b0[1] == 'I' && b0[2] == 'F' && b0[3] == 'F');
-      pstTesteRes = img ? PST_T_OK : PST_T_NAO_IMAGEM;
-    }
-    free(r);
-  }
-  atomic_store_explicit(&pstTeste, 3, memory_order_release);
-  return NULL;
-}
-static void pstTesteIniciar(void) {
-  if (pstFioVivo) return;
-  pstAviso = PST_OK;
-  pstAplicar();
-  atomic_store_explicit(&pstTeste, 1, memory_order_release);
-  if (pthread_create(&pstFio, NULL, pstTesteFio, NULL) != 0) {
-    pstTesteRes = PST_T_SEM_RESPOSTA;
-    atomic_store_explicit(&pstTeste, 2, memory_order_release);
-    return;
-  }
-  pstFioVivo = 1;
-}
-static void pstTesteRecolher(void) {
-  if (pstFioVivo && atomic_load_explicit(&pstTeste, memory_order_acquire) == 3) {
-    pthread_join(pstFio, NULL);
-    pstFioVivo = 0;
-    atomic_store_explicit(&pstTeste, 2, memory_order_release);
-  }
-}
-static const char *pstMascara(const char *seg) {
-  static char m[24];
-  size_t n = strlen(seg);
-  if (!n) return i18n("Não configurado");
-  snprintf(m, sizeof m, "····%s", n > 4 ? seg + n - 4 : "");
-  return m;
-}
-static const char *pstTexto(int op) {
-  static char buf[96];
-  switch (op) {
-    case AJ_POSTER_INST:
-      return pstInst[0] ? pstInst : i18n("Instância pública");
-    case AJ_POSTER_TOKEN:  return pstMascara(pstToken);
-    case AJ_POSTER_EXTRA:  return pstExtra[0] ? pstExtra : i18n("Nenhum");
-    case AJ_POSTER_CHAVE:  return pstMascara(pstChave);
-    case AJ_POSTER_MODELO:
-      if (!pstModelo[0]) return i18n("Não configurado");
-      return posterprov_redigir(pstModelo, buf, sizeof buf);   // so o host
-    default: break;
-  }
-  // AJ_POSTER_TESTAR
-  switch (pstAviso) {
-    case PST_TOKEN_RUIM:  return i18n("token inválido (até 400 letras, números e _ . ~ = -)");
-    case PST_INST_RUIM:   return i18n("endereço inválido");
-    case PST_EXTRA_RUIM:  return i18n("parâmetros inválidos (fmt, format, config e c não valem)");
-    case PST_CHAVE_RUIM:  return i18n("chave inválida");
-    case PST_MODELO_RUIM: return i18n("modelo inválido: use http(s):// e {imdb}, {imdb_id}, {tmdb}, {tmdb_id}, {id}, {type} ou {tipo_tmdb}");
-    case PST_MODELO_LONGO: return i18n("modelo longo demais: o endereço pronto passa de 2048 caracteres");
-    default: break;
-  }
-  { int e = atomic_load_explicit(&pstTeste, memory_order_acquire);
-    if (e == 0) return i18n("OK testa");
-    if (e == 1 || e == 3) return i18n("testando…");
-    switch (pstTesteRes) {
-      case PST_T_OK:
-        snprintf(buf, sizeof buf, i18n("funcionou · %ld KB em %ld ms"), pstTesteKB, pstTesteMs);
-        return buf;
-      case PST_T_CONFIG:       return i18n("configuração incompleta ou grande demais");
-      case PST_T_NAO_IMAGEM:   return i18n("respondeu, mas não é uma imagem");
-      default:                 return i18n("sem resposta do serviço");
-    } }
-}
-// Teclado de cada campo. O TOKEN e o MODELO sao longos: usam o teclado LONGO.
-static const char *PST_ALFA_INST   = "abcdefghijklmnopqrstuvwxyz0123456789.:-/_";
-static const char *PST_ALFA_TOKEN  =
-  "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.~=-:/";
-static const char *PST_ALFA_EXTRA  = "abcdefghijklmnopqrstuvwxyz0123456789=&_.,-%";
-static const char *PST_ALFA_CHAVE  =
-  "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-";
-// O modelo leva a chave do servico no caminho: caixa mista e os sinais que
-// uma URL aceita. So minusculas baixava a caixa da chave (#390).
-static const char *PST_ALFA_MODELO =
-  "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789:/.-_?=&{}%~+,;!*@$()";
-static void pstAtivar(int op) {
-  if (inativa(op)) return;
-  switch (op) {
-    case AJ_POSTER_INST:
-      stCampo = op;
-      teclado_abrir_com("Endereço do SpatialPosters", "Ex.: posters.meudominio.com ou 192.168.1.5:3000. Vazio usa a pública.",
-                        PP_INSTANCIA_MAX - 1, PST_ALFA_INST, pstInst[0] ? pstInst : NULL);
-      break;
-    case AJ_POSTER_TOKEN:
-      // O token NAO volta para o campo (a modal fica na tela e a tela vira foto).
-      stCampo = op;
-      teclado_abrir_com("Token do SpatialPosters", "Token ou endereço do manifest (…/c/TOKEN/manifest.json). Vazio apaga.",
-                        PP_TOKEN_MAX, PST_ALFA_TOKEN, NULL);
-      break;
-    case AJ_POSTER_EXTRA:
-      stCampo = op;
-      teclado_abrir_com("Parâmetros do SpatialPosters", "Ex.: bs=vetro&side=right. Vazio apaga.",
-                        PP_EXTRA_MAX, PST_ALFA_EXTRA, pstExtra[0] ? pstExtra : NULL);
-      break;
-    case AJ_POSTER_CHAVE:
-      stCampo = op;
-      teclado_abrir_com("Chave do RPDB", "Sua chave em ratingposterdb.com. Vazio apaga.",
-                        PP_CHAVE_MAX - 1, PST_ALFA_CHAVE, NULL);
-      break;
-    case AJ_POSTER_MODELO:
-      stCampo = op;
-      teclado_abrir_com("Modelo de URL dos pôsteres", "Ex.: https://meu.servidor/{type}/{imdb}.jpg. Vazio apaga.",
-                        PP_MODELO_MAX - 1, PST_ALFA_MODELO, pstModelo[0] ? pstModelo : NULL);
-      break;
-    case AJ_POSTER_TESTAR:
-      pstTesteIniciar();
-      break;
-  }
-}
-#ifdef AJUSTES_TESTE
-// #390: "Modelo de URL dos posteres" pelo caminho de verdade — a modal do
-// campo, o texto que chega do celular, pstDefinir, posteres.txt e a leitura de
-// volta. Devolve o aviso (PST_OK = 0) e o modelo relido em `lido`.
-void teclado_teste_sistema(const char *t);
-void teclado_teste_foco(int f, int c);
-const char *ajustes_teste_poster_aviso(void) { return uxAviso; }
-void ajustes_teste_poster_definir(int campo, const char *texto) {
-  pstDefinir(AJ_POSTER_INST + campo, texto);
-}
-int ajustes_teste_poster_modelo(const char *colado, char *lido, size_t n) {
-  valor[AJ_POSTER_PROV] = PP_MODELO;
-  pstAtivar(AJ_POSTER_MODELO);
-  if (!teclado_aberto()) return -1;
-  uxAviso[0] = 0;
-  teclado_teste_sistema(colado);
-  teclado_teste_foco(0, 0);
-  { SDL_Event e = {0}; int i;
-    e.type = SDL_KEYDOWN;
-    e.key.keysym.sym = SDLK_DOWN;
-    for (i = 0; i < 20; i++) teclado_evento(&e);
-    e.key.keysym.sym = SDLK_RIGHT; teclado_evento(&e); teclado_evento(&e);
-    e.key.keysym.sym = SDLK_RETURN; teclado_evento(&e); }
-  if (teclado_aberto()) return -1;
-  ajustes_atualizar(0.016f, SDL_GetTicks());
-  teclado_esquecer();
-  pstModelo[0] = 0;
-  pstCarregar();
-  snprintf(lido, n, "%s", pstModelo);
-  return pstAviso;
-}
-// So a leitura de posteres.txt (o que outra versao gravou), sem digitar nada.
-void ajustes_teste_poster_recarregar(char *lido, size_t n) {
-  pstModelo[0] = 0;
-  pstCarregar();
-  snprintf(lido, n, "%s", pstModelo);
-}
-#endif
 
 
 // IDIOMA AUTOMATICO — o resto (estado e regra: ver ajustes_idioma e idiomaauto.h).
@@ -6339,7 +6019,6 @@ static const char *textoLeitura(int op) {
   if (op == AJ_FONTE_PLUGINS_PERM) return frResumo(1);
   if (op == AJ_FONTE_REGEX_PADRAO) return frRegexTexto();
   if (op == AJ_CURADORIA_URL) return curadoria_url()[0] ? curadoria_url() : i18n("Não configurado");
-  if (op >= AJ_POSTER_INST && op <= AJ_POSTER_TESTAR) return pstTexto(op);
   if (op == AJ_ENVIAR_LOG) {
     static char b[48];
     AvisosEnvio env;
@@ -6543,14 +6222,6 @@ static int inativa(int op) {
     case AJ_NT_METAUSER: case AJ_NT_TMDB: case AJ_NT_LETTER: case AJ_NT_MAL:
     case AJ_NT_EBERT: case AJ_NT_SCORE:
       return !extras_mdblist_tem_chave();
-    // Cada campo so vale para o provedor dele; o teste, para qualquer um ligado.
-    case AJ_POSTER_INST: case AJ_POSTER_TOKEN: case AJ_POSTER_EXTRA:
-      return valor[AJ_POSTER_PROV] != PP_SPATIAL;
-    case AJ_POSTER_CHAVE:  return valor[AJ_POSTER_PROV] != PP_RPDB;
-    case AJ_POSTER_MODELO: return valor[AJ_POSTER_PROV] != PP_MODELO;
-    case AJ_POSTER_TESTAR: return valor[AJ_POSTER_PROV] == PP_DESLIGADO;
-    // Sem servico de posteres o cartaz ja e o do addon: nao ha o que escolher.
-    case AJ_ADDON_POSTER:  return valor[AJ_POSTER_PROV] == PP_DESLIGADO;
     // A unica troca do logo do addon e a "Arte localizada" do TMDB.
     case AJ_ADDON_LOGO:    return !ajustes_tmdb_ligado() || !ajustes_tmdb_arte();
     default: return 0;
@@ -6703,8 +6374,6 @@ static const char *ajudaOpcaoBase(int op) {
       return extras_mdblist_tem_chave()
         ? "Ative MDBList para mostrar esta nota."
         : "Esta nota vem do MDBList e precisa da chave dele na sua conta Nuvio.";
-    if (op == AJ_ADDON_POSTER)
-      return "Sem Pôsteres personalizados ligado o pôster já é o que o addon manda. Escolha um serviço para decidir quem vence.";
     if (op == AJ_ADDON_LOGO)
       return "O logo do addon só é trocado pela Arte localizada do TMDB. Ative TMDB e Arte localizada para escolher.";
     // #238: estas cinco caiam na frase da profundidade, que nao tem nada a ver
@@ -6719,9 +6388,6 @@ static const char *ajudaOpcaoBase(int op) {
       return "Ative Relógio na tela: sem ele o player não tem para onde minimizar.";
     if (op == AJ_MANTER_VIDEO)
       return "Só vale com Ao sair do player em Voltar para a home e o Relógio na tela ligado.";
-    if (op == AJ_POSTER_INST || op == AJ_POSTER_TOKEN || op == AJ_POSTER_EXTRA ||
-        op == AJ_POSTER_CHAVE || op == AJ_POSTER_MODELO || op == AJ_POSTER_TESTAR)
-      return "Este campo vale para outro serviço. Escolha o serviço em Pôsteres personalizados.";
     if (op == AJ_PROF_BORDA || op == AJ_PROF_BRILHO || op == AJ_PROF_COBERTURA ||
         op == AJ_PROF_POSTERS || op == AJ_PROF_CW || op == AJ_PROF_EPS ||
         op == AJ_PROF_ELENCO || op == AJ_PROF_TRAILERS)
@@ -6806,7 +6472,6 @@ static const char *ajudaOpcaoBase(int op) {
     case AJ_HERO_TRAILER_SOM: return "Ligado: os trailers que tocam sozinhos — destaque, cartaz em foco e página do título — saem com som. Desligado: tocam sem som.";
     case AJ_DET_TRAILER_SOM: return "Ligado: o trailer que toca sozinho na página do título sai com som. Desligado: toca sem som; OK abre em tela cheia com som.";
     case AJ_HERO_TRAILER_ESPERA: return "Quanto tempo o destaque fica parado num título antes de trocar a arte pelo trailer.";
-    case AJ_ADDON_POSTER: return "Com um serviço de pôsteres ligado, o título que veio de um catálogo de addon fica com o pôster que o próprio addon manda, e o serviço só entra nos outros (Continuar assistindo, listas do Trakt, pôster genérico do Cinemeta). Sem o serviço, o pôster já é o do addon.";
     case AJ_ADDON_FUNDO: return "O card deitado, o destaque e a página do título usam o fundo que o addon manda no catálogo, mesmo com outro Background do hero ou com Destaque com outra arte. O addon que não manda fundo cai na fonte escolhida. A arte escolhida à mão em Trocar arte continua valendo mais.";
     case AJ_ADDON_LOGO: return "O logo do título que o addon manda não é trocado pelo logo traduzido do TMDB (Arte localizada) ao abrir o título. O addon que não manda logo continua recebendo o do TMDB.";
     case AJ_SELOS_CORES: return "Na lista de fontes, cada selo (4K, HDR, Dolby, codec, serviço) ganha a cor do seu tipo, como no pacote de selos do Nuvio. Desligado, os selos ficam brancos.";
@@ -6932,13 +6597,6 @@ static const char *ajudaOpcaoBase(int op) {
     case AJ_PERFIL_PESQ: return "Desligado por padrão. Ligado, outras pessoas do Nuvio podem te achar pelo apelido e ver o que você escolher mostrar: bio, gêneros favoritos, foto e o que assistiu recentemente. Nunca aparecem e-mail, conta, addons nem aparelho. Desligar apaga o perfil do servidor na hora.";
     case AJ_PERFIL_EDITAR: return "Apelido, bio, gêneros e o que mostrar no perfil; a atividade compartilhada só com amigos (desligada por padrão); pedidos de amizade recebidos e a lista de bloqueados.";
     case AJ_CURADORIA_URL: return "A fileira Herói mostra um único cartão do tamanho da fileira. Com este endereço, o título vem da curadoria do Nuvio Legacy (um JSON com imdb e texto); sem resposta, o primeiro título da fileira. Vazio desliga.";
-    case AJ_POSTER_PROV: return "Troca os cartazes retrato por um pronto de um serviço externo, com notas, selos 4K/HDR e faixa Top 10 no próprio cartaz. SpatialPosters (instância pública ou a sua), RPDB (com chave) ou um modelo de URL seu. Só cartazes de card: o destaque e os fundos não mudam. Se o serviço não responde, volta ao cartaz normal.";
-    case AJ_POSTER_INST: return "Endereço da instância do SpatialPosters. Vazio usa a pública (spatial-posters.vercel.app), que é gratuita e compartilhada; para muitos cartazes, rode a sua com Docker.";
-    case AJ_POSTER_TOKEN: return "Opcional. Token de configuração do SpatialPosters, ou o endereço do manifest colado inteiro. Um token completo costuma ter mais de 500 letras e não cabe aqui; prefira os parâmetros curtos ao lado ou os padrões da sua instância.";
-    case AJ_POSTER_EXTRA: return "Opcional. Ajustes curtos do cartaz, no formato do SpatialPosters, por exemplo bs=vetro&side=right (selo de vidro, faixa à direita). O idioma da interface já vai sozinho.";
-    case AJ_POSTER_CHAVE: return "Sua chave do RPDB (ratingposterdb.com). Fica só nesta TV e nunca aparece nos registros.";
-    case AJ_POSTER_MODELO: return "Endereço com {imdb}, {tmdb}, {type} (movie ou series) e {tipo_tmdb} (movie ou tv), por exemplo https://meu.servidor/{type}/{imdb}.jpg. Quem não tiver o dado que o modelo pede fica com o cartaz normal.";
-    case AJ_POSTER_TESTAR: return "Baixa o cartaz de um filme conhecido com a configuração atual e mostra se deu certo. O primeiro cartaz de cada título é montado no servidor e pode levar alguns segundos.";
     case AJ_COLECAO_EXIBICAO: return "Vale para coleções sem escolha própria neste perfil. Automático mantém a exibição original. Em Exibição, escolha Padrão para seguir este ajuste novamente.";
     case AJ_MURAL_TITULOS: return "Ligado (padrão): cada ladrilho do Mural mostra o nome do título. Desligado: o nome fica só no painel da direita. Vale só nesta TV.";
     case AJ_HOME_LAYOUT: return "Moderna: destaque atrás das fileiras. Padrão: destaque num banner no topo. Dinâmica: estilo Apple TV, com destaques grandes e Top 10.";
@@ -8659,7 +8317,6 @@ static void eventoTela(const SDL_Event *e) {
                         299, CUR_ALFA_URL, curadoria_url()[0] ? curadoria_url() : NULL);
       return;
     }
-    if (focoOp >= AJ_POSTER_INST && focoOp <= AJ_POSTER_TESTAR) { pstAtivar(focoOp); return; }
     if (focoOp == AJ_SAIR) {
       // Sair apaga a sessao do disco. Chega aqui so no SEGUNDO OK (ver
       // pedeConfirmacao, acima): o primeiro arma e a linha diz o que o
@@ -8701,7 +8358,6 @@ void ajustes_atualizar(float dt, Uint32 agora) {
   valor[AJ_FONTE_REGEX_MODELO] = fonteregra_modelo_atual();   // espelho do padrao (#202)
   valor[AJ_PERFIL_INFANTIL] = perfil_infantil_ativo() ? 0 : 1;
   pfVigiar();
-  pstTesteRecolher();
   skTesteRecolher();
   spRecolher();
   if (teclado_aberto()) teclado_atualizar(dt, agora);
@@ -8724,7 +8380,6 @@ void ajustes_atualizar(float dt, Uint32 agora) {
         protegerLocais();
         uxNotificar(e < 0 ? "Regex inválida: ignorada" : "Ajuste salvo nesta TV.");
       }
-      else if (stCampo >= AJ_POSTER_INST && stCampo <= AJ_POSTER_MODELO) pstDefinir(stCampo, teclado_texto());
       if (r == TECLADO_PRONTO) stCampo = 0;
     } else if (r == TECLADO_CANCELOU) {
       if (stCampo == PF_CAMPO) pfPinCancelado();

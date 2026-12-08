@@ -25,7 +25,6 @@
 #include "menu.h"
 #include "explorar.h"
 #include "mapa.h"
-#include "posterprov.h"
 #include "catalogo.h"
 #include "descoberta.h"
 #include "tex_cache.h"
@@ -144,7 +143,7 @@ static GfxRect crescer(GfxRect r, float s) {
 
 // Cartaz com esqueleto enquanto a arte nao chega; `f` e o foco (0..1).
 static void cartaz(const MapaObra *obra, GfxRect r, float f, float a) {
-  const char *url = posterprov_card(obra->imdb, obra->tmdb, obra->tipo, obra->poster);
+  const char *url = obra->poster;
   float largura=EX_TEX_LARG;
   GLuint t = url && url[0] ? tex_obter_larg(url, largura) : 0;
   float raio = 10.0f / r.w;

@@ -10,7 +10,6 @@
 //
 // A regra, uma so e com nome: id do IMDb ("tt...") corta no primeiro ':'; todo
 // outro id e "<prefixo>:<id>" e corta no SEGUNDO ':' ("tmdb:t1399", "kitsu:41370").
-// Mesma regra que arteesc_chave (arteescolha.c) ja usava sozinha.
 //
 // LIMITE, dito: um id com mais de dois segmentos que NAO seja episodio
 // ("cs:channel:hash") seria cortado em "cs:channel". Canal nao passa por aqui

@@ -26,7 +26,6 @@
 #include "biblioteca.h"
 #include "detail_acoes.h"
 #include "focoprof.h"
-#include "posterprov.h"
 #include "episodios.h"
 #include "fontepref.h"
 #include "idioma.h"
@@ -66,7 +65,6 @@ static TituloTempo detalheTempo;
 #include "textogate.h"
 #include "layout.h"
 #include "corviva.h"
-#include "trocaarte.h"
 #include "telefoneui.h"
 #include "detmais.h"
 #include "catalogo.h"
@@ -309,11 +307,6 @@ static float animFoco[N_SECOES][N_ITENS];
 static float scrollSec[N_SECOES];    // rolagem HORIZONTAL de cada fileira
 static float scrollY = 0.0f;         // rolagem VERTICAL do documento
 static float corpoAlpha(float entrada) { return detalheRetrato() ? entrada : pg; }
-// No telefone o documento ja aparece no topo; a grade de arte precisa ser
-// a unica camada de conteudo durante a entrada e a saida tambem.
-static int corpoSobArte(void) {
-  return telefoneui_ativo() && trocaarte_visivel() > 0.005f;
-}
 static int corpoOculto(int serie) {
   return !detalheRetrato() && !serie && pg <= .01f && scrollY < 1.0f;
 }
@@ -1203,10 +1196,6 @@ static const char *logoDe(int i) {
 }
 static const char *arteDeViva(int i);
 static const char *arteDe(int i) {
-  // "TROCAR ARTE" ABERTA (#142): a pagina mostra a previa ja carregada da
-  // miniatura em foco — e o que faz a Cor viva e o veu seguirem a escolha
-  // antes do OK, sem caminho proprio.
-  if (i == idx) { const char *pv = trocaarte_previa_fundo(); if (pv) return pv; }
   // Congelada, MAS NAO PRESA A UM 404: a url da fonte escolhida pode ser
   // virtual (TMDB/Trakt pelo id, artereserva.h) e so se sabe se ela existe
   // depois do download. Falhou, solta e escolhe de novo (cai na seguinte).
@@ -1266,7 +1255,6 @@ static int arteDetalheEhPoster(int i) {
   const CatItem *c = cat_item(i);
   // Congelado junto com a arte: a resposta descreve a url guardada, nao a
   // que o enriquecimento pode ter posto no catalogo depois.
-  if (i == idx && trocaarte_previa_fundo()) return 0;   // previa: sempre fundo
   if (i == idx && arteFixa[0]) return arteFixaPoster;
   { const char *u = arteDeViva(i);
     int r = c && c->poster[0] && u && !strcmp(u, c->poster);
@@ -1397,7 +1385,6 @@ static void abrirInterno(const HomeItem *it) {
   // fronteira de episodio e descartam o resto; serieaud_abrir/seriefrases_abrir
   // limpam a marca sozinhos.
   seriefrases_fechar();
-  trocaarte_fechar();
   audTempVista = -1; frasesAberta = 0;
   item = *it;
   aberto = 1; saindo = 0; nivel = 0; botao = 0; focoSinopse = 0;
@@ -1747,8 +1734,8 @@ const char *detail_transicao(void) {
 int detail_relogio_oculto(void) { return aberto && carro && !carCheia && nivel == 0; }
 int detail_pediu_relogio(void) { int p = pediuRelogio; pediuRelogio = 0; return p; }
 int detail_relogio_navegavel(void) {
-  return aberto && !saindo && !sinopse_aberta() && !corpoSobArte() &&
-         !trailer_cheia() && !trocaarte_aberto() &&
+  return aberto && !saindo && !sinopse_aberta() &&
+         !trailer_cheia() &&
          !detmais_aberto() && !episodios_menu_aberto() &&
          !trailerCinema.oculta;
 }
@@ -2271,14 +2258,6 @@ static const char *rotuloLembrar(void) {
 // Instante em que o dono ligou o lembrete, para o despertador tocar inteiro
 // no quadro seguinte ao OK. 0 = nao houve troca nesta sessao.
 static Uint32 lembreteEm;
-// "TROCAR ARTE" (#142): linha da ilha "Mais opcoes" (detmais.h). So
-// filme e serie com id — e o id que guarda a escolha (arteescolha.h), e canal
-// e evento nao tem backdrop de fonte nenhuma para escolher.
-static int temArte(void) {
-  const CatItem *ci = cat_item(idx);
-  if (!ci || (!ci->imdb[0] && ci->tmdb <= 0)) return 0;
-  return !strcmp(ci->tipo, "movie") || !strcmp(ci->tipo, "series");
-}
 // "ASSISTIR TRAILER" (#234): a primeira linha da ilha "Mais opcoes". So
 // existe quando ha trailer para tocar (fonte conhecida na ordem do ajuste, ou
 // um trailer do YouTube onde o navegador e o caminho) — sem fonte o botao some
@@ -2299,13 +2278,12 @@ static int temExplorar(void) {
   return !strcmp(ci->tipo, "movie") || !strcmp(ci->tipo, "series");
 }
 // "MAIS OPCOES" (dono, 06/10/2026: "muitos botoes na pagina de titulos"): o
-// trailer, o Explorar, o Trocar arte e o Recomendar sairam da linha e moram
+// trailer, o Explorar e o Recomendar sairam da linha e moram
 // na ilha do circular "..." (detmais.h), o ULTIMO da linha. Ele so existe
 // quando ha ao menos uma delas — senao seria um botao que abre nada.
 static void maisDisponiveis(int d[DMAIS_N]) {
   d[DMAIS_TRAILER] = temTrailer();
   d[DMAIS_EXPLORAR] = temExplorar();
-  d[DMAIS_ARTE] = temArte();
   { const char *sin = sinopseDe(idx);
     d[DMAIS_SINOPSE] = sin && sin[0]; }
 }
@@ -2340,7 +2318,7 @@ static int nBotoes(void) {
 // acoes e do detail que apertou, e o roteador pode trocar de titulo antes de
 // consumir o pedido.
 enum { ACAO_PRIMARIO = 0, ACAO_LISTA = 1, ACAO_ASSISTIDO = 2, ACAO_FONTES = 3,
-       ACAO_INICIO = 4, ACAO_LEMBRAR = 6, ACAO_ARTE = 7,
+       ACAO_INICIO = 4, ACAO_LEMBRAR = 6,
        ACAO_TRAILER = 8, ACAO_EXPLORAR = 9, ACAO_MAIS = 10 };
 static int acaoEm(int n) {
   if (n == 0) return ACAO_PRIMARIO;
@@ -2467,10 +2445,6 @@ static void executarMais(int dm) {
     // O roteador (app.c) fecha a pagina e abre a toca neste titulo.
     trailer_fechar();
     pedExplorar = 1;
-  } else if (dm == DMAIS_ARTE) {
-    // A tela de escolha come o teclado ate fechar (topo de detail_evento).
-    trailer_fechar();
-    trocaarte_abrir(cat_item(idx));
   }
 }
 
@@ -2478,10 +2452,6 @@ static void detail_evento_(const SDL_Event *e) {
   pediuRelogio = 0;
   if (sinopse_aberta()) {
     sinopse_evento(e);
-    return;
-  }
-  if (corpoSobArte()) {
-    if (trocaarte_aberto()) trocaarte_evento(e);
     return;
   }
   if (saindo) return;
@@ -2502,7 +2472,6 @@ static void detail_evento_(const SDL_Event *e) {
   if (trailer_cheia() && trailer_evento(e)) return;
   // "TROCAR ARTE" COME TUDO enquanto aberta (#142): e a coisa mais recente na
   // tela, e o Voltar dela fecha so ela.
-  if (trocaarte_aberto()) { trocaarte_evento(e); return; }
   // "MAIS OPCOES" aberta come o teclado; o OK nela devolve a acao.
   if (detmais_aberto()) {
     int dm = detmais_evento(e);
@@ -3239,7 +3208,7 @@ static void detail_atualizar_(float dt, Uint32 agora) {
   // quadro nao custa nada (e um flag sob mutex) e evita precisar de uma borda:
   // `saindo` tambem e ligado por caminhos que nao passam pelo Voltar, como o
   // OK num estudio, que abre o vertudo e deixa esta tela para tras.
-  if (saindo) { seriefrases_fechar(); trocaarte_fechar(); }
+  if (saindo) seriefrases_fechar();
   if (colListaAberta) {
     // A linha em foco mira ~35% da altura, como o resto do app rola.
     float passo = COLL_LIN_H + COLL_LIN_GAP;
@@ -3251,15 +3220,6 @@ static void detail_atualizar_(float dt, Uint32 agora) {
     if (alvo < 0.0f) alvo = 0.0f;
     colListaScroll = anim_mola2(&colListaVel, colListaScroll, alvo, dt, NV_MOLA2_SCROLL);
   }
-  trocaarte_atualizar(dt);
-  // OK NA TELA DE ESCOLHA: a arte congelada na abertura (arteFixa/logoFixo)
-  // e justamente a que a pessoa acabou de trocar. Solta e pede de novo — com a
-  // escolha gravada, artehero ja devolve a nova.
-  if (trocaarte_consumir_mudanca()) {
-    arteFixa[0] = logoFixo[0] = logoCatalogoFixo[0] = 0;
-    arteFixaPoster = 0;
-    artehero_logo_sessao_iniciar(cat_item(idx));
-  }
   // TRAILER AUTOMATICO, mudo, no lugar da arte (dono, 20/09/2026: "trailer
   // autoplay direto na interface"). Comeca NV_TRAILER_ESPERA_MS depois de a
   // pagina assentar, uma vez por abertura, e so enquanto a pagina esta no
@@ -3268,7 +3228,6 @@ static void detail_atualizar_(float dt, Uint32 agora) {
   // teclado fecha.
   if (trailer_suportado()) {
     int topo = !saindo && nivel == 0 && !pessoaAberta && !episodios_menu_aberto() &&
-               !trocaarte_aberto() &&
                !pedReproduzir && !pedFontes && !player_aberto() &&
                pg < 0.05f && scrollY < 1.0f &&
                // CARROSSEL (dono, 01/10: "coloque pra tocar dentro do card"):
@@ -5753,11 +5712,7 @@ static void desenhaRelacionados(float x, float y, float a, int primeiro, int lim
     float cx = x + (i - primeiro) * (REL_CARD_W + REL_CARD_GAP);
     GfxRect r = { cx, y, REL_CARD_W, REL_CARD_H };
     int aceso = naLista && i == foc;
-    // POSTER PERSONALIZADO (posterprov.h): o relacionado so tem o id (tt ou
-    // tmdb:N); o tipo e o do titulo aberto (o Trakt e o TMDB devolvem o mesmo).
-    const char *po = posterprov_card(extras_relacionado_imdb(i), 0,
-                                     ehSerie() ? "series" : "movie",
-                                     extras_relacionado_poster(i));
+    const char *po = extras_relacionado_poster(i);
     const char *ano = extras_relacionado_ano(i);
     GLuint t = po[0] ? tex_obter_larg(po, REL_CARD_W) : 0;
     float raio = raioCartaz(REL_CARD_W, REL_CARD_H);
@@ -6244,7 +6199,6 @@ static float desenhaFrases(float x, float y, float a) {
 // PONTEIRO (#99). r < 0 = botao `c` do hero (nivel 0); senao secao r, coluna
 // c (nivel 1) — as mesmas variaveis que as setas mexem em detail_evento.
 static void ponteiroDetalhe(int r, int c) {
-  if (corpoSobArte()) return;
   if (r < 0 && c == DET_PTR_SINOPSE) { nivel = 0; focoSinopse = 1; return; }
   if (r < 0) {
     focoSinopse = 0;
@@ -6347,7 +6301,6 @@ static void menuDeVisto(Uint32 agora) {
 }
 
 static void desenhaSecao(int r, float a, Uint32 agora) {
-  if (corpoSobArte()) return;
   int n = secaoN(r);
   // Aba de informacao que nao seja "Criador e elenco": o web TROCA o conteudo
   // da secao (avaliacoes por episodio, fileira de similares, trailer). Nenhum
@@ -6668,9 +6621,8 @@ static void desenhaPessoa(float a) {
       int ic = pessoa_credito_imdb(i)[0] ? cat_indice_por_imdb(pessoa_credito_imdb(i)) : -1;
       const CatItem *cc = ic >= 0 ? cat_item(ic) : NULL;
       const char *po = (cc && cc->poster[0])
-        ? posterprov_card_addon(cc->origem, cc->imdb, cc->tmdb, cc->tipo, cc->poster)   // segue "Pôsteres do addon"
-        : posterprov_card(pessoa_credito_imdb(i), pessoa_credito_tmdb(i),
-                          pessoa_credito_tipo(i), pessoa_credito_poster(i));
+        ? cc->poster   // segue "Pôsteres do addon"
+        : pessoa_credito_poster(i);
       GLuint t = po[0] ? tex_obter_larg(po, PES_CARD_W) : 0;
         if (y + PES_CARD_H > NV_TELA_H - 24.0f) break;
       if (i == pessoaFoco) { pesFocoRect = r; snprintf(pesFocoArte, sizeof pesFocoArte, "%s", po); }
@@ -6810,7 +6762,7 @@ static void carFundo(void) {
 // Alpha of the first two series rows (seasons and episodes).
 static float epLinhaAlfa(void) {
   float a2 = fase2();
-  float aTopo = a2 * (1.0f - trailercinema_t(&trailerCinema)) * (1.0f - trocaarte_visivel());
+  float aTopo = a2 * (1.0f - trailercinema_t(&trailerCinema));
   return aTopo > corpoAlpha(a2) ? aTopo : corpoAlpha(a2);
 }
 
@@ -6821,8 +6773,8 @@ static int epFuros(GfxRect *holes) {
   // Glass captures this backdrop before thumbnails repaint, including the
   // 68 px sampling fringe. Keep the complete source intact while frost is on.
   if (ajustes_vidro() && ajustes_vidro_fosco()) return 0;
-  if (!epModerna() || corpoSobArte() || corpoOculto(ehSerie()) ||
-      fase2() < .999f || trocaarte_visivel() > .001f ||
+  if (!epModerna() || corpoOculto(ehSerie()) ||
+      fase2() < .999f ||
       trailercinema_t(&trailerCinema) > .001f || ajustes_desfocar_nao_assistidos()) return 0;
   for (int c = 0; c < epVisiveis() && c < N_ITENS && c < DET_REV_EP; c++) {
     const CatEp *ep = cat_episodio(idx, epAbsoluto(c));
@@ -6926,7 +6878,7 @@ static void detalheFundo(float s) {
 // desenhado neste quadro. Rolou a pagina (nivel 1) com ela fechando: some.
 static void maisDesenhar(void) {
   if (detmais_aberto() && nivel != 0) detmais_fechar();
-  detmais_desenhar(maisAncora, 1.0f - trocaarte_visivel());
+  detmais_desenhar(maisAncora, 1.0f);
 }
 
 static void detail_desenhar_(Uint32 agora) {
@@ -6973,14 +6925,11 @@ static void detail_desenhar_(Uint32 agora) {
   { float c = trailercinema_t(&trailerCinema);
     // Modo cinema: o bloco desce 220 px enquanto apaga; o logo pequeno entra
     // no canto de baixo. As duas molas sao a mesma, entao o cruzamento e limpo.
-    // Com "Trocar arte" aberta o texto da pagina sai e fica a arte: o que se
-    // escolhe e o fundo, e ele precisa da tela (a tela desenha o logo).
-    float ta = trocaarte_visivel();
     // PORTAO (#172): ver gateHero. Ate revelar, o bloco e desenhado com opacidade
     // ~0 so para rasterizar as linhas; `pend` diz quantas o orcamento recusou.
     float gh = textogate_aberto(&gateHero) ? 1.0f : 0.0f;
     { int pend0 = txt_pendentes;
-      float k = (1.0f - c) * (1.0f - ta);
+      float k = 1.0f - c;
       if (gh > 0.0f) {
         float f = textogate_passo(&gateHero, 0, SDL_GetTicks());
         float aCar = 1.0f, dyCar = 0.0f;
@@ -7005,11 +6954,9 @@ static void detail_desenhar_(Uint32 agora) {
         textogate_passo(&gateHero, txt_pendentes - pend0,
                         SDL_GetTicks());
       } }
-    if (c > 0.005f) logoCinema(c * a2);
-    if (ta > 0.005f) trocaarte_desenhar(logoDe(idx)); }
+    if (c > 0.005f) logoCinema(c * a2); }
 
 
-  if (corpoSobArte()) return;
   if (corpoOculto(ehSerie())) {
     if (pessoaAberta) { ponteiro_camada(); desenhaPessoa(s); }
     if (colListaAberta) { ponteiro_camada(); desenhaListaColecao(s); }

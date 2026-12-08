@@ -51,7 +51,6 @@
 #include "ajustes.h"
 #include "ajustes_ux.h"
 #include "idioma.h"
-#include "posterprov.h"
 #include "rede.h"
 #include "ponteiro.h"
 #include "rolagemtoque.h"
@@ -340,13 +339,11 @@ static void metaTitulo(const CatItem *ci, char *dst, size_t n) {
 }
 
 static const char *arteDe(const CatItem *ci, int paisagem) {
-  const char *a;
   if (paisagem && ci->backdrop[0]) return ci->backdrop;
-  // A busca preserva a arte do resultado; provedor por ID so sem nenhuma.
+  // A busca preserva a arte do resultado.
   if (ci->poster[0]) return ci->poster;
   if (ci->backdrop[0]) return ci->backdrop;
-  a = posterprov_card_addon(ci->origem, ci->imdb, ci->tmdb, ci->tipo, "");
-  return a && a[0] ? a : "";
+  return "";
 }
 
 static void linhaTitulo(int tipo, int idx) {

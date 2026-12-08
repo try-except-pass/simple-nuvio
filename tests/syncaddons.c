@@ -96,7 +96,6 @@ int ajustes_hist_conta(void) { return 1; }
 void ajustes_perfil_guardar(int perfil) { (void)perfil; }
 int  ajustes_perfil_restaurar(int perfil) { (void)perfil; return 0; }
 void ajustes_perfil_esquecer(void) { }
-void arteesc_esquecer(void) { }
 void sorg_esquecer(void) { }
 int  perfis_puxar(void) { return 1; }
 

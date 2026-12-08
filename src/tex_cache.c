@@ -37,7 +37,6 @@ extern void NV_TEX_TEST_BEFORE_DISK_LOCK(void);
 #include "artereserva.h"
 #include "artetamanho.h"
 #include "perfiltv.h"
-#include "posterprov.h"
 #include <stdint.h>
 #include "cachearte.h"
 #include "artefalta.h"
@@ -1487,15 +1486,12 @@ void tex_cache_esperar_gravacoes(void) {
 // Baixa UMA url e devolve o corpo so se ele for imagem; NULL com a razao no
 // log. Separado de garantirLocal para a reserva do TMDB passar pelo mesmo
 // crivo (assinatura, tamanho) que a url original.
-// URL DE PROVEDOR DE POSTER NUNCA VAI PARA O LOG COM O QUE TEM DEPOIS DO HOST:
-// o token do SpatialPosters e a chave do RPDB moram na query/caminho
-// (posterprov.h). As DEMAIS tambem passam por redacao (rede_url_log): o cartaz
+// Urls passam por redacao (rede_url_log): o cartaz
 // que um addon de meta devolve (btttr.cc do BetterPosters/PostersPlus,
 // AioMetadata, RPDB, top-posters) leva a config da pessoa no CAMINHO, e ate a
 // 1.6.4 ia inteiro para o log em "[tex] corpo curto"/"download falhou".
 static const char *urlLog(const char *url, char *buf, size_t n) {
-  return posterprov_e_provedor(url) ? posterprov_redigir(url, buf, n)
-                                    : rede_url_log(url, buf, (unsigned)n);
+  return rede_url_log(url, buf, (unsigned)n);
 }
 
 static void logoOrigem(const char *url, const char *fonte, Uint32 ms) {
@@ -1636,15 +1632,7 @@ static char *baixarImagem(const char *url, long *n, TexFetchTrace *trace) {
   // dois fios de decode por quase um minuto e a tela inteira parava de receber
   // arte — repetidamente, porque nada guarda a falha.
   { Uint32 t = SDL_GetTicks();
-    if (posterprov_e_provedor(url)) {
-      // PROVEDOR DE POSTER (posterprov.h): no maximo PP_SIMULT juntos, e prazo
-      // de 20 s porque um cartaz frio e RENDERIZADO no servidor (medido: ~3 s
-      // na instancia publica, ate 30 s no limite dela). O portao fica so em
-      // volta do download; esperar vaga nao gasta o prazo.
-      posterprov_portao_entrar();
-      corpo = rede_baixar_bin(url, 20, n);
-      posterprov_portao_sair();
-    } else {
+    {
 #if !defined(rede_baixar_bin)
       // (Os testes trocam rede_baixar_bin por um dublê: sem status ali.)
       // Com o STATUS na mao (rede_baixar_bin devolve so NULL): e ele que
@@ -3064,19 +3052,11 @@ int tex_historico(long *saida, int max) {
   return n;
 }
 
-// O que o posterprov precisa saber de uma URL de provedor: -1 falhou (HTTP,
-// prazo, corpo que nao e imagem, decode), 1 ja tem textura, 0 ainda vai.
-static int estadoPoster(const char *url) {
-  if (tex_falhou(url)) return -1;
-  return tex_aspecto(url) > 0.0f ? 1 : 0;
-}
-
 int tex_iniciar(int max_itens) {
   uploadThread = SDL_ThreadID();
   uploadContext = SDL_GL_GetCurrentContext();
   int mb = orcamentoMB();
   mipCpuAtivo();  // decide antes dos fios de decode (NUVIO_TEX_MIP)
-  posterprov_hook_estado(estadoPoster);
   int fiosDecode = NV_TEX_FIOS, fiosRede = NV_TEX_FIOS_REDE;
   // Os outros dois padroes do aparelho (fios ativos e teto do heroi) saem da
   // MESMA tabela do orcamento. Ver perfiltv.c.

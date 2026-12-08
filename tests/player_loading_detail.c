@@ -3,18 +3,12 @@
 #define tex_falhou loading_test_tex_falhou
 #define ajustes_hero_fonte loading_test_ajustes_hero_fonte
 #define ajustes_hero_arte_diferente loading_test_ajustes_hero_arte_diferente
-#define trocaarte_previa_fundo loading_test_preview
 #include "../src/detail.c"
 #include <assert.h>
 static CatItem fixtureTitle;
-static char fixturePreview[NV_TEX_URL_MAX];
 const CatItem *cat_item(int i) { return i == 0 ? &fixtureTitle : NULL; }
-const char *trocaarte_previa_fundo(void) {
-  return fixturePreview[0] ? fixturePreview : NULL;
-}
 void fixture_detail_set(const CatItem *c, const char *url, int poster) {
   idx=0; saindo=0; aberto=url&&*url; idxTemCopia=c!=NULL;
-  fixturePreview[0]=0;
   if(c) { fixtureTitle=*c; idxCopia=*c; snprintf(idxImdb,sizeof idxImdb,"%s",c->imdb); }
   else { memset(&fixtureTitle,0,sizeof fixtureTitle); idxImdb[0]=0; }
   snprintf(arteFixa,sizeof arteFixa,"%s",url?url:""); arteFixaPoster=poster;
@@ -79,12 +73,6 @@ void fixture_detail_ownership_checks(void (*verify)(int,const char *)) {
   fixture_detail_poster("https://example.invalid/replacement-poster.jpg");
   verify(detail_arte_titulo(&c,out,sizeof out,&poster)&&poster&&!strcmp(out,saved),
          "frozen old poster stays portrait after catalog poster-only enrichment");
-  snprintf(fixturePreview,sizeof fixturePreview,"%s",saved);
-  verify(detail_arte_titulo(&c,out,sizeof out,&poster)&&!poster&&!strcmp(out,saved),
-         "an explicit artwork preview is always a background even at the poster URL");
-  fixturePreview[0]=0;
-  verify(detail_arte_titulo(&c,out,sizeof out,&poster)&&poster&&!strcmp(out,saved),
-         "leaving preview restores the frozen portrait classification");
   fixture_detail_backdrop("https://example.invalid/enriched-backdrop.jpg");
   verify(detail_arte_titulo(&c,out,sizeof out,&poster)&&!poster&&
          !strcmp(out,"https://example.invalid/enriched-backdrop.jpg"),

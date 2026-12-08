@@ -37,11 +37,6 @@ static CatItem item(const char *backdrop, const char *poster, const char *imdb) 
   return c;
 }
 
-static const char *escolhaSalva;
-static const char *fundoSalvo(const char *id) {
-  return !strcmp(id, "tt7") ? escolhaSalva : NULL;
-}
-
 static int falhouMetahubGrande(const char *u) {
   return u && strstr(u, "images.metahub.space/background/large/") != NULL;
 }
@@ -104,24 +99,10 @@ static void metahubQualidade(void) {
     assert(!strcmp(artehero_url_card_fonte(&c, ARTEHERO_APPLE, 1), medio));
     artehero_fundo_addon(0);
 
-    // Uma escolha salva conserva a foto e a persistencia; so a largura muda.
-    snprintf(c.imdb, sizeof c.imdb, "tt7");
-    escolhaSalva = pequeno;
-    artehero_definir_escolha(fundoSalvo, NULL);
-    assert(!strcmp(artehero_url_escolhida(&c), alta ? grande : pequeno));
-    assert(!strcmp(artehero_url_destaque(&c, ARTEHERO_APPLE, 1), alta ? grande : pequeno));
-    assert(escolhaSalva == pequeno);
-    escolhaSalva = medio;
-    assert(!strcmp(artehero_url_escolhida(&c), esperada));
-    assert(escolhaSalva == medio);
-    artehero_definir_escolha(NULL, NULL);
-    escolhaSalva = NULL;
-
     // Nenhuma regra nova para host parecido, URL customizada, logo ou still.
     for (size_t i = 0; i < sizeof intactas / sizeof intactas[0]; i++) {
       snprintf(c.backdrop, sizeof c.backdrop, "%s", intactas[i]);
       assert(!strcmp(artehero_url(&c), intactas[i]));
-      assert(!strcmp(artehero_url_escolha_grande(intactas[i]), intactas[i]));
     }
 
     // Grande conhecida como falha nunca tira a foto menor que ja servia.
@@ -134,24 +115,12 @@ static void metahubQualidade(void) {
     assert(!strcmp(artehero_url_destaque(&c, ARTEHERO_METAHUB, 0), medio));
     snprintf(c.backdrop, sizeof c.backdrop, "%s", pequeno);
     assert(!strcmp(artehero_url(&c), pequeno));
-    assert(!strcmp(artehero_url_escolha_grande(pequeno), pequeno));
     assert(!strcmp(artehero_url_card(&c), pequeno));
     snprintf(c.origem, sizeof c.origem, "addon.example");
     snprintf(c.backdropCatalogo, sizeof c.backdropCatalogo, "%s", medio);
     artehero_fundo_addon(1);
     assert(!strcmp(artehero_url_destaque(&c, ARTEHERO_APPLE, 1), medio));
     artehero_fundo_addon(0);
-    snprintf(c.imdb, sizeof c.imdb, "tt7");
-    escolhaSalva = medio;
-    artehero_definir_escolha(fundoSalvo, NULL);
-    assert(!strcmp(artehero_url_escolhida(&c), medio));
-    assert(!strcmp(artehero_url_destaque(&c, ARTEHERO_APPLE, 1), medio));
-    assert(escolhaSalva == medio);
-    escolhaSalva = pequeno;
-    assert(!strcmp(artehero_url_escolhida(&c), pequeno));
-    assert(escolhaSalva == pequeno);
-    artehero_definir_escolha(NULL, NULL);
-    escolhaSalva = NULL;
     c = item("", "https://example.com/poster.jpg", "tt27165187");
     assert(!strcmp(artehero_url(&c), medio));
     assert(!strcmp(artehero_url_fonte(&c, ARTEHERO_METAHUB), medio));
@@ -160,15 +129,6 @@ static void metahubQualidade(void) {
     artehero_definir_falhou(falhouFundoMetahub);
     assert(!strcmp(artehero_url(&c), c.poster));
     assert(!strcmp(artehero_url_destaque(&c, ARTEHERO_METAHUB, 0), c.poster));
-    // A escolha manual tambem cede a reserva existente so quando ela falha.
-    snprintf(c.imdb, sizeof c.imdb, "tt7");
-    snprintf(c.backdrop, sizeof c.backdrop, "https://example.com/backup.jpg");
-    escolhaSalva = medio;
-    artehero_definir_escolha(fundoSalvo, NULL);
-    assert(!artehero_url_escolhida(&c));
-    assert(!strcmp(artehero_url_destaque(&c, ARTEHERO_METAHUB, 0), c.backdrop));
-    artehero_definir_escolha(NULL, NULL);
-    escolhaSalva = NULL;
     artehero_definir_falhou(NULL);
   }
   artehero_qualidade(1);
@@ -177,29 +137,6 @@ static void metahubQualidade(void) {
 
 int main(void) {
   metahubQualidade();
-  // Escolhas Apple antigas precisam sair da chave do arquivo antigo em disco.
-  { CatItem c = item("", "", "tt7");
-    const char *antiga = "https://nuvio.invalid/arte/apple/1920/tt7/m/2015/Silo%20Teste";
-    const char *nova = "https://nuvio.invalid/arte/apple/1920/v2/tt7/m/2015/Silo%20Teste";
-    artehero_definir_escolha(fundoSalvo, NULL);
-    escolhaSalva = antiga;
-    assert(!strcmp(artehero_url_escolhida(&c), nova));
-    assert(!strcmp(artehero_url(&c), nova));
-    assert(!strcmp(artehero_url_destaque(&c, ARTEHERO_TMDB, 1), nova));
-    assert(!strcmp(artehero_url_escolha_grande(antiga), nova));
-    assert(escolhaSalva == antiga);  // migracao somente em memoria
-    escolhaSalva = nova;
-    assert(!strcmp(artehero_url_escolhida(&c), nova));
-    escolhaSalva = "https://nuvio.invalid/arte/apple/1280/tt7/s/2023/Silo";
-    assert(!strcmp(artehero_url_escolhida(&c),
-                   "https://nuvio.invalid/arte/apple/1280/v2/tt7/s/2023/Silo"));
-    escolhaSalva = "https://nuvio.invalid/arte/fanart/full/tt7/m/0";
-    assert(!strcmp(artehero_url_escolhida(&c), escolhaSalva));
-    escolhaSalva = "https://example.com/apple/1920/tt7/m/2015/Silo";
-    assert(!strcmp(artehero_url_escolhida(&c), escolhaSalva));
-    artehero_definir_escolha(NULL, NULL); }
-  puts("ok  escolha Apple salva: migra URL antiga, preserva versionada e outras fontes");
-
   // SAMSUNG: NUNCA `original` NEM /full/ no fundo, em fonte nenhuma, nem na
   // Alta (fundoOriginal(), OOM do registro 1450). tests/artehero.sh roda este
   // mesmo arquivo uma segunda vez com -D__EMSCRIPTEN__.

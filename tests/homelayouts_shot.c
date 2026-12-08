@@ -37,7 +37,6 @@
 #include <SDL2/SDL.h>
 #include <SDL2/SDL_image.h>
 #include "gl_compat.h"
-#include "posterprov.h"
 #include <unistd.h>
 #include <assert.h>
 #include <stdio.h>
@@ -200,7 +199,6 @@ static void ajusta(int layout, int vidro) {
   ajustes_teste_vidro_env();   // NUVIO_SHOT_VIDRO_OPAC / _FOSCO
   // O roteamento de app.c (app_atualizar), que este teste nao roda.
   artehero_fundo_addon(ajustes_fundo_addon());
-  posterprov_preferir_addon(ajustes_poster_addon());
   col_arte_conta(ajustes_col_arte_conta());
 }
 

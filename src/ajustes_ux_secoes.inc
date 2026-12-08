@@ -657,7 +657,7 @@ static void ajcCarForma(int A) {
 // De onde vem a arte: fundo, cartaz e logo, cada um com a sua fonte; o
 // cartao ao lado do destaque (mesma arte ou outra) e as pastas da conta.
 static void ajcCarOrigem(int A) {
-  int pv = valor[AJ_POSTER_PROV] != 0, k, f;
+  int k, f;
   ajCenaArte(ajArte(AJA_FUNDO, A), (GfxRect){ ajc.x, ajc.y, 640 * ajc.s, ajc.h }, 22, 0.72f);
   CIMG(ajArte(AJA_FUNDO, A), 36, 36, 280, 158, 14, 1);
   ajcTxt(rotuloOpcao(AJ_HERO_FUNDO), 11, 0, 36, 202, 200, 0.55f);
@@ -668,19 +668,12 @@ static void ajcCarOrigem(int A) {
   gfx_anel(CR(236, 140, 96, 54), 8.0f / 54, 2 * ajc.s, 0.953f, 0.949f, 0.937f, 0.9f);
   ajcFoco(AJ_HERO_ARTE_DIF, 236, 140, 96, 54, 8);
   CIMG(ajArte(AJA_POSTER, A), 352, 36, 118, 177, 12, 1);
-  if (pv) { gfx_cor(CR(352, 189, 118, 24), 0, 0, 0, 0, 0.6f); gfx_cor(CR(360, 196, 30, 10), 0.3f, 0.96f, 0.77f, 0.09f, 1);
-            gfx_cor(CR(396, 196, 30, 10), 0.3f, 0.9f, 0.25f, 0.2f, 1); }
-  ajcTxt(textoValor(AJ_POSTER_PROV), 13, 1, 352, 220, 118, 1);
-  f = ajc.op == AJ_POSTER_PROV || ajc.op == AJ_ADDON_POSTER || (ajc.op >= AJ_POSTER_INST && ajc.op <= AJ_POSTER_TESTAR);
-  if (f) gfx_anel_fora(CR(352, 36, 118, 177), 12.0f / 177, 3 * ajc.s, 2.5f * ajc.s, ajc.ar, ajc.ag, ajc.ab, 1);
   CVID(490, 36, 114, 70, 14);
   ajLogo(ajArte(AJA_LOGO, A), CX(502), CY(48), 90 * ajc.s, 46 * ajc.s, 1);
   ajcTxt(lig(AJ_ADDON_LOGO) ? "Addon" : "TMDB", 13, 1, 490, 116, 114, 1);
   ajcFoco(AJ_ADDON_LOGO, 490, 36, 114, 70, 14);
   for (k = 2; k >= 0; k--) CIMG(ajArte(AJA_POSTER, AJ_POS[(A + k) % 14]), 500 + k * 14, 186 - k * 6, 64, 96, 8, lig(AJ_COL_ARTE_CONTA) ? 1.0f - k * 0.2f : 0.35f);
   ajcFoco(AJ_COL_ARTE_CONTA, 500, 174, 92, 108, 8);
-  if (ajc.op >= AJ_POSTER_INST && ajc.op <= AJ_POSTER_TESTAR) { CVID(352, 252, 252, 40, 20); CICON("aj_key-round", 366, 262, 20, 0.85f);
-    ajcTxt(textoValor(ajc.op), 12, 0, 396, 264, 196, 0.8f); }
 }
 
 // --- TRAILERS ------------------------------------------------------------------------

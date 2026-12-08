@@ -18,7 +18,7 @@
 // e o logo sao os da raiz; e que um item sem cartaz na raiz ainda aproveita o
 // aninhado (o comportamento antigo), em vez de sumir da fileira.
 //
-//   bash tests/posterprov.sh   (roda este tambem)
+//   bash tests/posteraddon.sh
 #include "tex_cache.h"
 #define main detalheanime_main
 #include "detalheanime.c"

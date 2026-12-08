@@ -214,7 +214,7 @@ int main(void) {
   // Back never carries a menu request.
   nivel = 0; e.key.keysym.sym = SDLK_ESCAPE; detail_evento(&e);
   assert(saindo && !detail_pediu_menu());
-  // "MAIS OPCOES" (06/10/2026): Trailer, Explorar, Trocar arte and Recomendar
+  // "MAIS OPCOES" (06/10/2026): Trailer, Explorar and Recomendar
   // left the row. The LAST circular is "...", OK on it opens the island; the
   // row of a movie is Play, +, watched, sources, "..." (5, no resume).
   { CatItem m = {0};
@@ -229,7 +229,7 @@ int main(void) {
     assert(acaoEm(nBotoesTodos() - 1) == ACAO_MAIS);
     for (i = 0; i < nBotoesTodos(); i++) {
       int ac = acaoEm(i);
-      assert(ac != ACAO_TRAILER && ac != ACAO_EXPLORAR && ac != ACAO_ARTE);
+      assert(ac != ACAO_TRAILER && ac != ACAO_EXPLORAR);
     }
     botao = nBotoesTodos() - 1;
     SDL_Delay(2);
@@ -240,7 +240,7 @@ int main(void) {
     // Fixed order, only what this title has: .
     assert(achou >= 0 && detmais_acao(detmais_n()) == -1);
     for (i = 1; i < detmais_n(); i++) assert(detmais_acao(i) > detmais_acao(i - 1));
-    assert(temArte() && detmais_n() == (temTrailer() ? 1 : 0) + 2);
+    assert(detmais_n() == (temTrailer() ? 1 : 0) + 1);
     // Back closes the island and keeps the focus on "..." (the page stays).
     e.type = SDL_KEYDOWN; e.key.keysym.sym = SDLK_ESCAPE; detail_evento(&e);
     assert(!detmais_aberto() && !saindo && botao == nBotoesTodos() - 1);

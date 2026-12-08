@@ -62,8 +62,6 @@ void fil_definir_perfil(int p) { (void)p; }
 void fontepref_definir_perfil(int p) { (void)p; }
 void legmem_definir_perfil(int p) { (void)p; }
 void audiomem_definir_perfil(int p) { (void)p; }
-// arteescolha.c idem (#142): a arte escolhida a mao e por perfil.
-void arteesc_definir_perfil(int p) { (void)p; }
 // O ajuste "Usar os addons do perfil principal" (ajustes.c): o teste escolhe.
 static int addonsDoPrincipal = 1;
 int ajustes_addons_do_principal(void) { return addonsDoPrincipal; }

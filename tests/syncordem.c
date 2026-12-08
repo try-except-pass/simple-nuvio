@@ -92,15 +92,13 @@ const char *perfis_dono(void)    { return "dono-a"; }
 void perfis_esquecer(void)       { ativo = 1; escolhido = 0; }
 // Sem lista de verdade: sync_trocar_perfil cai no perfil 1 como principal.
 const ContaPerfil *perfis_item(int i) { (void)i; return NULL; }
-// Ajustes por perfil (ajustes.c) e a arte escolhida (arteescolha.c) nao entram
-// neste teste; o sync so os chama.
+// Ajustes por perfil (ajustes.c) nao entram neste teste; o sync so os chama.
 const char *i18n(const char *s) { return s; }
 int ajustes_social(void) { return 1; }
 int ajustes_hist_conta(void) { return 1; }
 void ajustes_perfil_guardar(int perfil) { (void)perfil; }
 int  ajustes_perfil_restaurar(int perfil) { (void)perfil; return 0; }
 void ajustes_perfil_esquecer(void) { }
-void arteesc_esquecer(void) { }
 void sorg_esquecer(void) { }
 static void carregarAtivo(void) {
   char *b = dados_ler("perfil.txt");
