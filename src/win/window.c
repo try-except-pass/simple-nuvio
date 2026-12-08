@@ -131,6 +131,13 @@ void nv_win_present(void) {
   gfx_opacidade_grupo = opacity;
   glEnable(GL_BLEND);
   dumpFrame(W, H);
+  // Vsync is not honoured everywhere (hidden or minimised window): without a
+  // floor the loop spins at thousands of frames per second.
+  static Uint32 last;
+  Uint32 spent = SDL_GetTicks() - last;
+  if (SDL_GetWindowFlags(window) & SDL_WINDOW_MINIMIZED) SDL_Delay(50);
+  else if (spent < 4) SDL_Delay(4 - spent);   // at most 250 fps
+  last = SDL_GetTicks();
 }
 
 void nv_win_map(int *x, int *y, int *w, int *h) {
