@@ -85,6 +85,7 @@ static int iniciar(void) {
     { "tone-mapping", "bt.2390" },
     { "demuxer-max-bytes", "150MiB" }, { "demuxer-max-back-bytes", "50MiB" },
     { "demuxer-seekable-cache", "yes" }, { "network-timeout", "20" },
+    // For ffmpeg's own HTTP; plain http(s) uses mpv's curl stream, which retries by itself.
     { "stream-lavf-o", "reconnect=1,reconnect_streamed=1,reconnect_on_network_error=1,"
                        "reconnect_on_http_error=%23%408,429,500,502,503,504,reconnect_delay_max=15" },
   };
@@ -508,7 +509,19 @@ static void aoRegistro(const mpv_event_log_message *m) {
   if (!strstr(m->text, "://")) printf("[mpv] %s: %s", m->prefix, m->text);
 }
 
+// The forms fontesonda_causa() already reads from the TV.
+static void falharCarga(int erro) {
+  char t[96];
+  if (httpStatus >= 400)
+    snprintf(t, sizeof t, "%d server error:%d", 40000 + httpStatus, 40000 + httpStatus);
+  else if (erro == MPV_ERROR_LOADING_FAILED)
+    snprintf(t, sizeof t, "network: loading failed");
+  else snprintf(t, sizeof t, "unsupported format: %s", mpv_error_string(erro));
+  falhar(t);
+}
+
 void video_bombear(void) {
+  int erro = 0;
   if (!mpv) return;
   for (;;) {
     mpv_event *e = mpv_wait_event(mpv, 0);
@@ -519,22 +532,17 @@ void video_bombear(void) {
     else if (e->event_id == MPV_EVENT_PROPERTY_CHANGE) aoMudar(e->data);
     else if (e->event_id == MPV_EVENT_END_FILE) {
       const mpv_event_end_file *f = e->data;
-      char t[96];
       if (f->playlist_entry_id != entrada) continue;
       if (f->reason == MPV_END_FILE_REASON_ERROR) {
-        // The forms fontesonda_causa() already reads from the TV.
-        if (httpStatus >= 400)
-          snprintf(t, sizeof t, "%d server error:%d", 40000 + httpStatus, 40000 + httpStatus);
-        else if (f->error == MPV_ERROR_LOADING_FAILED)
-          snprintf(t, sizeof t, "network: loading failed");
-        else snprintf(t, sizeof t, "unsupported format: %s", mpv_error_string(f->error));
-        falhar(t);
+        erro = f->error;
       } else if (f->reason == MPV_END_FILE_REASON_EOF) {
         if (pronto) terminou = 1;
         else falhar("unsupported format: empty stream");
       }
     }
   }
+  // mpv hands log lines out after other events: the HTTP status is only known now.
+  if (erro) falharCarga(erro);
   aplicarSonda();
   if (!pronto) return;
   if (posSeg > 0.5) video_win_tocou(1);
@@ -582,7 +590,7 @@ const char *video_erro_texto(void) { return erroTexto; }
 int video_terminou(void) { return terminou; }
 int video_iniciando(void) { return 0; }
 int video_decoder_anunciou(void) { return 1; }
-int video_reconectando(void) { return 0; }   // ffmpeg reconnects inside the stream
+int video_reconectando(void) { return 0; }   // mpv retries inside the stream
 void video_definir_reconexao(int sim) { (void)sim; }
 void video_definir_mp4(int m) { fonteMp4 = m; }
 int video_audio_nao_suportado(void) { return 0; }
@@ -733,7 +741,9 @@ unsigned video_win_quadro(int telaW, int telaH, int ret[4]) {
     glDisable(GL_BLEND);
     { mpv_opengl_fbo alvo = { (int)vfbo, w, h, 0 };
       int esperar = 0;   // never stall the UI thread for the frame's display time
+      int virar = 1;     // gfx_rect reads the texture bottom-up, like the UI's own
       mpv_render_param p[] = { { MPV_RENDER_PARAM_OPENGL_FBO, &alvo },
+                               { MPV_RENDER_PARAM_FLIP_Y, &virar },
                                { MPV_RENDER_PARAM_BLOCK_FOR_TARGET_TIME, &esperar }, { 0 } };
       mpv_render_context_render(rc, p); }
     devolver(&e);
@@ -743,6 +753,15 @@ unsigned video_win_quadro(int telaW, int telaH, int ret[4]) {
   if (!temQuadro) return 0;
   ret[0] = janX; ret[1] = janY; ret[2] = janW; ret[3] = janH;
   return vtex;
+}
+
+// For tests/windows_video.c: one mpv property as text.
+const char *video_win_prop(const char *name) {
+  static char t[512];
+  char *v = mpv ? mpv_get_property_string(mpv, name) : NULL;
+  snprintf(t, sizeof t, "%s", v ? v : "");
+  mpv_free(v);
+  return t;
 }
 
 void video_encerrar(void) {
@@ -756,6 +775,7 @@ void video_encerrar(void) {
   if (vfbo) glDeleteFramebuffers(1, &vfbo);
   if (vtex) glDeleteTextures(1, &vtex);
   vfbo = vtex = 0;
+  ativo = 0;
   free(SDL_AtomicSetPtr(&sondaPronta, NULL));
 }
 

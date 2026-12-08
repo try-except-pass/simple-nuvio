@@ -20,6 +20,8 @@ unsigned video_win_quadro(int screenW, int screenH, int rect[4]);
 // State video.c keeps for every backend (URL, "this source has played").
 void video_win_url(const char *url);
 void video_win_tocou(int played);
+// One mpv property as text, for the playback self-test.
+const char *video_win_prop(const char *name);
 // Keyboard and mouse shortcuts. May rewrite the key; returns 1 if consumed.
 int nv_win_event(SDL_Event *e);
 #endif
