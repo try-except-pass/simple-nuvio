@@ -6,7 +6,6 @@
 #include "ilhaacao.h"
 #include "addons.h"
 #include "avisos.h"
-#include "debrid.h"
 #include "idioma.h"
 #include "perfis.h"
 #include "redesaude.h"
@@ -21,7 +20,6 @@
 #define SYNC_ATIVIDADE_MS 3000u
 
 static Uint32 ultSonda;
-static int debridDitos;
 static SyncEstado syncAntes = SYNC_PARADO;
 static Uint32 syncRodandoDesde;
 static int syncFalhaDita;
@@ -39,26 +37,7 @@ static void acoes(void) {
   if (!strcmp(chave, ILHA_ACAO_CHAVE)) { ilhaacao_botao(b); return; }
 }
 
-static void debridSemPlano(void) {
-  int mask = debrid_sem_plano(), novos = mask & ~debridDitos;
-  if (!novos) return;
-  debridDitos |= mask;
-  { const char *nome = debrid_sem_plano_nome(novos), *frase = debrid_sem_plano_frase(novos);
-    char txt[240], f[64];
-    if (nome) snprintf(txt, sizeof txt, i18n("Seu %s está sem plano. As fontes dele ficam de fora."),
-                       ilha_forte(f, sizeof f, nome));
-    else snprintf(txt, sizeof txt, "%s", frase ? i18n(frase) : "");
-    if (txt[0]) ilha_avisar("debrid-plano", ILHA_ERRO, "aj_triangle-alert", txt, 8000u, 0); }
-}
 
-void ilhasinais_debrid_baixando(const char *servico, const char *titulo) {
-  char txt[240], f1[64], f2[200];
-  if (!titulo || !titulo[0]) return;
-  snprintf(txt, sizeof txt, i18n("O %s está baixando %s. Volte em alguns minutos."),
-           servico && servico[0] ? servico : "debrid", ilha_forte(f2, sizeof f2, titulo));
-  (void)f1;
-  ilha_avisar("debrid-baixa", ILHA_INFO, "aj_download", txt, 9000u, 0);
-}
 
 // O BOTAO "Sincronizar addons" (#360) da tela de Add-ons: o resultado chega
 // aqui, e nao na tela, porque a pessoa pode sair dela antes de a volta acabar.
@@ -96,7 +75,7 @@ static void sincronia(Uint32 agora) {
 
 void ilhasinais_perfil_trocado(void) {
   ultSonda = syncRodandoDesde = 0;
-  syncAntes = SYNC_PARADO; syncFalhaDita = debridDitos = 0;
+  syncAntes = SYNC_PARADO; syncFalhaDita = 0;
   addonForaVisto = 0;
   const ContaPerfil *p = perfis_item_ativo();
   char txt[160], f[96];
@@ -143,5 +122,4 @@ void ilhasinais_passo(Uint32 agora) {
   sincronia(agora);   // a atividade e renovada por quadro
   if (ultSonda && agora - ultSonda < SONDA_MS) return;
   ultSonda = agora ? agora : 1;
-  debridSemPlano();
 }

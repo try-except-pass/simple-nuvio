@@ -54,10 +54,6 @@ static const Item TELA[] = {
       OPC(AJ_FONTE_PRAZO), OPC(AJ_FONTE_REPOR),
       OPC(AJ_FONTE_GRUPO), OPC(AJ_FONTE_GRUPO_SESSOES), OPC(AJ_LINK_REUSAR), OPC(AJ_LINK_PRAZO),
       OPC(AJ_FONTE_AQUECER), OPC(AJ_FONTE_CONFERIR_VARIAS), OPC(AJ_FONTE_PREPARAR),
-    ROT("Debrid"),
-      OPC(AJ_DEBRID_RD), OPC(AJ_DEBRID_TB), OPC(AJ_DEBRID_PM), OPC(AJ_DEBRID_AD),
-      OPC(AJ_DEBRID_AD_TESTAR), OPC(AJ_DEBRID_RD_TESTAR),
-      OPC(AJ_DEBRID_TB_TESTAR), OPC(AJ_DEBRID_PM_TESTAR),
 
   SEC("Cartazes e conteúdo", "Cartaz em foco, de onde vem a arte e trailers", "aj_clapperboard"),
     ROT("Cartaz em foco"),

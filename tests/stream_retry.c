@@ -46,19 +46,6 @@ int main(void) {
   assert(stream_automatico() < 0);
   puts("stream_retry: automatico prefere a cacheada; fora de cache nunca e automatica");
 
-  // ESCOLHA MANUAL (stream_resolver_escolhida) sem rede: linha com url volta a
-  // url na hora; lista trocada no meio devolve -1 e nao grava nada.
-  { char url[4096], serv[32]; int pct = 0;
-    unsigned g = stream_lista_geracao();
-    assert(stream_resolver_escolhida(1, g, url, sizeof url, serv, sizeof serv, &pct) == 1);
-    assert(!strcmp(url, "https://aio.invalid/p/1080"));
-    stream_definir_lista(lista, 3);
-    assert(stream_resolver_escolhida(1, g, url, sizeof url, serv, sizeof serv, &pct) == -1);
-    assert(!url[0]);
-    assert(stream_resolver_escolhida(7, stream_lista_geracao(), url, sizeof url,
-                                     serv, sizeof serv, &pct) == -1);
-  }
-  puts("stream_retry: escolha manual com url pronta nao vai ao debrid; lista trocada nao grava");
 
   // IRMAS (logs 10384/10414 do .tpk 1.6.0): tres links "4KHDHub 4K" do mesmo
   // addon e um de outro. Falhou o primeiro: as irmas saem juntas e a proxima

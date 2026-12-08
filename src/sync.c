@@ -8,7 +8,6 @@
 #include "agenda.h"
 #include "dados.h"
 #include "addons.h"
-#include "debrid.h"
 #include "colecoes.h"
 #include "colfileiras.h"
 #include "contalib.h"
@@ -128,8 +127,6 @@ static NvPerfilSessao estruturaSessaoAplicada;
 // introdb, mdblist e tmdb.
 static char tmdbKey[120], mdbKey[120];
 static int  temTmdb, temMdb;
-static DebridConta debridDoCiclo;
-static int temDebridRem;
 
 
 // Contagens do ultimo ciclo, para o resumo da tela de ajustes poder dizer a
@@ -678,8 +675,6 @@ static void puxarCredenciais(void) {
   r = rpcDoCiclo("sync_pull_provider_credentials", jsw_texto_final(&w), &st);
   jsw_livre(&w);
   if (!ok2xx(r, st) || !perfilDoCicloAtual()) { free(r); return; }
-  debrid_conta_iniciar(&debridDoCiclo);
-  temDebridRem = 1;
 
   // Trakt, debrid e mdblist compartilham as MESMAS RPC, separados so pelo campo
   // `provider`. Uma leitura serve para os tres.
@@ -695,13 +690,6 @@ static void puxarCredenciais(void) {
     else if (!strcmp(prov, "mdblist")) {
       if (js_texto(cred, cred + strlen(cred), "api_key", mdbKey, sizeof mdbKey))
         temMdb = 1;
-    }
-    else if (!strncmp(prov, "debrid:", 7)) {
-      // A chave solta serve para resolver torrent sem url (debrid.c). Quem tem
-      // a chave embutida na URL do addon nao e afetado: esses ja vem com url.
-      char k[200];
-      if (js_texto(cred, cred + strlen(cred), "api_key", k, sizeof k))
-        debrid_conta_definir(&debridDoCiclo, prov + 7, k);
     }
   }
   free(r);
@@ -1624,7 +1612,7 @@ void sync_passo(unsigned agoraMs) {
            perfilDoCiclo, perfis_ativo());
     fflush(stdout);
     temAddonsRem = 0;
-    temTmdb = temMdb = temDebridRem = 0;
+    temTmdb = temMdb = 0;
     free(catHomeBlob); catHomeBlob = NULL; temCatHomeBlob = 0;
     free(colBlob);     colBlob = NULL;     temColBlob = 0;
     free(bibBlob);     bibBlob = NULL;     temBibBlob = 0;
@@ -1669,12 +1657,6 @@ void sync_passo(unsigned agoraMs) {
   // A caixa deste ciclo ja foi aplicada (ou descartada): nao vale de novo.
   temAddonsRem = 0;
   spMarcar(SP_ADDONS);
-  if (temDebridRem) {
-    // A refused publish keeps the batch. The next cycle of this profile
-    // pulls it again; clearing here dropped keys that arrived mid-switch.
-    if (debrid_aplicar_chaves_conta(&debridDoCiclo, sessaoDoCiclo))
-      temDebridRem = 0;
-  }
   if (temTmdb)      { desc_tmdb_definir(tmdbKey);   temTmdb = 0; }
   if (temMdb)       { extras_definir_chave(mdbKey); temMdb = 0; }
   spMarcar(SP_CRED);
@@ -2192,7 +2174,6 @@ void sync_esquecer_usuario(void) {
   free(colBlob);    colBlob = NULL;    temColBlob = 0;
   addons_esquecer();
   desc_esquecer();   // solta a cache de manifestos da conta que saiu
-  debrid_esquecer();
   liveTvApagar();
   // Os ajustes por perfil guardados nesta TV (e as pendencias deles) sao da
   // conta que saiu: a proxima conta nao parte deles.

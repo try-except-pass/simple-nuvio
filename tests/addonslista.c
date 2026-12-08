@@ -37,7 +37,6 @@ void sync_sujar_addons(const char *url) { (void)url; }
 // resp[0] e o corpo de exemplo.test, resp[1] o de antigo.test; NULL = sem
 // resposta (rede_baixar devolve NULL em falha e em 4xx).
 static const char *resp[2];
-static int nDebridNovaBusca;
 
 // canal.test imita o FrostView TV medido no #112: 200 {"streams":[]} para
 // /stream/tv/ e a lista de verdade para /stream/channel/. `pedidosCanal`
@@ -206,8 +205,11 @@ int stream_extrair(const char *json, const char *prov, Stream **saida) {
   return n;
 }
 // F11: Jellyfin targets are routed away from addons; not exercised here.
+static int filterVodRequest;
+void stream_filtro_tipo(const char *tipo) {
+  filterVodRequest = tipo && (!strcasecmp(tipo, "movie") || !strcasecmp(tipo, "series"));
+}
 void stream_definir_lista(const Stream *l, int n) { (void)l; (void)n; }
-void stream_preparar_dica_p2p(const Stream *l, int n) { (void)l; (void)n; }
 void stream_definir_lista_idade(const Stream *l, int n, Uint32 idade) {
   (void)idade; stream_definir_lista(l, n); }
 void stream_lista_acrescentar(const Stream *l, int n, int o) { (void)l; (void)n; (void)o; }
@@ -222,8 +224,6 @@ int perfis_ativo(void) { return 1; }
 // A integracao da poda com addons.c e exercitada em watchstate_poda.sh.
 void wsenvio_podar(void) {}
 void wsenvio_podar_addon(const char *base) { (void)base; }
-void debrid_definir_episodio(int t, int e) { (void)t; (void)e; }
-void debrid_nova_busca(void) { nDebridNovaBusca++; }
 const char *i18n(const char *s) { return s; }
 const char *idioma_mes_data(int mes, const char *nomePt) { (void)mes; return nomePt; }
 const char *rede_url_publica(const char *url, char *dst, unsigned tam) {
@@ -303,7 +303,6 @@ int main(void) {
   }
   addons_buscar("tt123:1:1", "series");
   conferir("episode request restores VOD filters", filterVodRequest, 1);
-  nDebridNovaBusca = 0;
   char dir[NVT_MAX]; nvt_set(dir, sizeof dir, "/nuvio-addonslista-XXXXXX");
   char caminho[600];
   FILE *f;
@@ -348,7 +347,6 @@ int main(void) {
   resp[0] = "{\"streams\":[]}"; resp[1] = "{\"streams\":[]}";
   conferirTexto("todos vazios", buscarMotivo("tt0000001"),
                 "2 add-ons responderam: nenhum tem este título");
-  conferir("debrid_nova_busca por busca", nDebridNovaBusca, 1);
   // 2) um vazio, um mudo
   resp[1] = NULL;
   conferirTexto("vazio + mudo", buscarMotivo("tt0000002"),

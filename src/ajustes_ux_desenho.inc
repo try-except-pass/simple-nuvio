@@ -471,7 +471,6 @@ static int ajSegmentada(int op) {
 // tela: la e o editor.
 static int ajEmLinha(int op) {
   if (op < 0 || uxIndice < 2) return 0;
-  if (op == AJ_P2P_DESTINO) return 0;   // #205: o editor completo mostra o painel do pendrive
   return ajTipo(op) == AJL_TOG || ajSegmentada(op) || ajPaleta(op) || op == AJ_FUNDO;
 }
 static int ajEditandoLinha(int op) {

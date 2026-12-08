@@ -131,18 +131,6 @@ static const GuiaEnt GUIA_ENT[] = {
   { 3, "Quando conta como assistido", "aj_circle-check", 0, "f-assistido",
     "Escolha a partir de quanto do episódio ele vira assistido e a retomada passa ao próximo.",
     "Ajustes › Reprodução › Durante e depois › Percentual assistido", AJ_CW_CONCLUIDO, GT_NADA, GV_NADA },
-  { 3, "Contas de debrid", "aj_key-round", 0, "f-debrid",
-    "Real-Debrid, TorBox, Premiumize e AllDebrid resolvem os torrents das fontes. A chave fica só nesta TV, mascarada.",
-    "Ajustes › Fontes e addons › Debrid", AJ_DEBRID_RD, GT_NADA, GV_NADA },
-  { 3, "Seus servidores", "aj_server", 1, "f-servidores",
-    "Jellyfin, Emby e Plex viram fileiras na Home, com a retomada e os vistos enviados de volta.",
-    "Ajustes › Fontes e addons › Servidores pessoais", AJ_JF_LIGADO, GT_NADA, GV_NADA },
-  { 3, "Plugins", "aj_plug", 1, "f-plugins",
-    "Repositórios de scrapers do Nuvio como mais uma fonte, ao lado dos add-ons. Experimental e desligado de fábrica.",
-    "Ajustes › Fontes e addons › Addons", AJ_PLUGINS, GT_NADA, GV_NADA },
-  { 3, "P2P, experimental", "aj_server", 0, "f-p2p",
-    "Toca torrents sem link por um servidor do Stremio na sua rede. A TV não baixa nada e o automático nunca escolhe P2P.",
-    "Ajustes › Reprodução › Mais opções › P2P", AJ_P2P_LIGADO, GT_NADA, GV_NADA },
   { 4, "Legendas ASS", "aj_captions", 1, "l-ass",
     "O app desenha legendas ASS com estilos, cores e posições em todas as TVs: LG, Samsung e Android. Elas carregam antes do vídeo começar.",
     "No player, em vídeos com legenda ASS", -1, GT_NADA, GV_ASS },
@@ -265,4 +253,4 @@ static const GuiaEnt GUIA_ENT[] = {
     "Ajustes › Reprodução › Mais opções › Som e vídeo desta TV", AJ_DTS_AC3, GT_NADA, GV_NADA },
 };
 #define GUIA_NCAPS 11
-#define GUIA_NENT 83
+#define GUIA_NENT 79

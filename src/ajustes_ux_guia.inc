@@ -28,14 +28,7 @@ typedef struct {
   int alvo, tela, visual;
 } GuiaEnt;
 #include "ajustes_ux_guia_dados.inc"
-#include "p2pmotor.h"
-
-// O cartao do P2P (gerado de guia.json) descreve so o servidor da rede. Num
-// pacote com o motor embutido (p2pmotor.h) isso seria falso: a TV baixa e
-// compartilha. A busca continua sobre o texto gerado (nao abre o motor).
 static const char *guiaTxt(const GuiaEnt *g) {
-  if (g->alvo == AJ_P2P_LIGADO && p2pmotor_disponivel())
-    return "Toca torrents sem link. Sem servidor na rede, o próprio aparelho baixa e compartilha enquanto toca, com teto de disco, e apaga tudo ao fechar o player. O automático nunca escolhe P2P.";
   return g->txt;
 }
 

@@ -12,20 +12,6 @@ static uint64_t fixtureNow(void) { return fakeNow; }
 #include <assert.h>
 /* Parts/P2P are unavailable in this source-sheet-only fixture. */
 const char *ajustes_p2p_url(void) { return ""; }
-int partes_disponivel(void) { return 0; }
-const PartesLista *partes_sessao_lista(void) { return NULL; }
-void partes_lista_limpar(PartesLista *l) { if(l)memset(l,0,sizeof *l); }
-int partes_lista_copiar(PartesLista *d,const PartesLista *o) { (void)d;(void)o;return 0; }
-int partes_hashes_texto(const char *s,char out[][41],int max) { (void)s;(void)out;(void)max;return 0; }
-void partes_pedir(const Stream *s,const char *t) { (void)s;(void)t; }
-void partes_pedir_cedo(const Stream *s,const char *t) { (void)s;(void)t; }
-void partes_pedir_item(const Stream *s,int i) { (void)s;(void)i; }
-int partes_resultado(PartesLista *l) { (void)l;return PARTES_VAZIO; }
-void partes_aquecer(void) {}
-int partes_airlock_estado(int *l,char *d,unsigned n) { (void)l;(void)d;(void)n;return -2; }
-void partes_airlock_pedir(int u,int i,int l) { (void)u;(void)i;(void)l; }
-int debrid_tb_disponivel(void) { return 0; }
-void partes_cancelar(void) {}
 void ctxhold_cancelar(CtxHold *h) { memset(h,0,sizeof *h); }
 int ctxhold_passo(CtxHold *h,Uint32 t,int f) { (void)h;(void)t;(void)f;return 0; }
 int ctxhold_evento(CtxHold *h,const SDL_Event *e,int c) { (void)h;(void)e;(void)c;return CTXH_NADA; }
@@ -251,7 +237,6 @@ int main(void) {
   // pelo indice com o Y do layout de ANTES.
   lista[2].foraCache=0;montar(automaticaDaFolha());expect(incremental,6);
   lista[2].foraCache=1;
-  atomic_store(&foraCacheFoco,2);
   stream_folha_atualizar(.016f,0);
   assert(filtrado(foco)==2); // o foco seguiu a carta para o lugar novo
   lista[2].foraCache=0;montar(automaticaDaFolha());expect(incremental,6);

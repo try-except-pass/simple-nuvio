@@ -734,69 +734,6 @@ static void rSeekr(int op) {
   }
 }
 
-// --- servidor P2P --------------------------------------------------------------------------
-static void rP2p(int op) {
-  int i;
-  switch (op) {
-    case AJ_P2P_LIGADO: {   // o enxame de pares empurrando o video para a TV (ligado)
-      float k = ajcLig(op), t = ajc_fase(2.0f);
-      ajc_tv(250, 120, 140, 80, 1);
-      ajc_ret(256, 126, 128, 68, 6, 0.06f, 0.06f, 0.08f, 1);
-      ajc_video(256, 126, 128, 68, 6, k);
-      ajc_play(320, 160, 28, 1 - k);
-      for (i = 0; i < 6; i++) {
-        float a = 6.2831853f * i / 6.0f - 1.5707963f, px = 320 + cosf(a) * 210, py = 160 + sinf(a) * 120;
-        float q = fmodf(t + i / 6.0f, 1.0f);
-        int j;
-        for (j = 1; j <= 3; j++) ajc_bolinha(px + (320 - px) * j * 0.2f, py + (160 - py) * j * 0.2f, 5, 1, 1, 1, 0.2f);
-        ajc_bolinha(px, py, 38, 0.17f, 0.18f, 0.21f, 1);
-        ajc_foco(px - 19, py - 19, 38, 38, 19, 0.6f * k + 0.1f);
-        ajc_icone("aj_user-round", px, py, 18, 0.7f + 0.3f * k);
-        ajc_bolinha(px + (320 - px) * q * 0.8f, py + (160 - py) * q * 0.8f, 10, C.ar, C.ag, C.ab, k * (1 - q * 0.5f));
-      }
-      ajcChaveCanto(k);
-      return; }
-    case AJ_P2P_URL: {
-      static const char *TX = "192.168.1.20:8080";
-      char b[24];
-      int n = (int)(ajc_fase(5.0f) * 1.3f * (float)strlen(TX));
-      if (n > (int)strlen(TX) || ajc_reduzido()) n = (int)strlen(TX);
-      memcpy(b, TX, (size_t)n); b[n] = 0;
-      ajc_ladrilho("aj_server", 90, 140, 80, 1, 1);
-      ajc_painel(150, 110, 440, 60, 16, 1);
-      ajc_foco(150, 110, 440, 60, 16, 1);
-      ajc_icone("aj_link", 180, 140, 22, 0.8f);
-      ajcTexto(b, 22, 1, 208, 126, 1);
-      if (ajc_onda(0.8f) > 0.5f) ajc_acento_ret(210 + ajcLargura(b, 22, 1), 123, 3, 32, 1.5f, 1);
-      ajc_ret(150, 200, 300, 8, 4, 1, 1, 1, 0.1f);
-      return; }
-    case AJ_P2P_DESTINO: {   // #205: interno ou pendrive USB
-      float k = rInt(op, 1) ? 1.0f : 0.0f;
-      ajc_icone("aj_database", 180, 150, 36, 0.9f);
-      ajc_ret(250, 140, 220, 56, 12, 1, 1, 1, 0.12f + 0.18f * k);
-      ajcTexto(textoValor(op), 22, 1, 250, 158, 1);
-      return; }
-    case AJ_P2P_LIMITE: {   // #334: a barra do disco e o teto que o P2P nao passa (0 = Automatico)
-      static const float TETO[] = { 0.18f, 0.28f, 0.42f, 0.62f, 0.86f };
-      float t = TETO[rInt(op, 4)], f = ajc_fase(4.0f), enc = t * (f < 0.8f ? f / 0.8f : 1.0f);
-      ajc_icone("aj_database", 320, 110, 44, 0.9f);
-      ajc_ret(90, 190, 460, 26, 13, 1, 1, 1, 0.12f);
-      ajc_acento_ret(90, 190, 460 * enc, 26, 13, 1);
-      ajc_ret(90 + 460 * t - 2, 178, 4, 50, 2, 1, 1, 1, 0.9f);
-      ajcTexto(textoValor(op), 22, 1, 90 + 460 * t - 40, 236, 1);
-      return; }
-    default: {   // AJ_P2P_TESTAR: o ping vai e volta e o resultado aparece
-      float f = ajc_fase(3.4f), p = f < 0.35f ? f / 0.35f : f < 0.7f ? 1 - (f - 0.35f) / 0.35f : 0, ok = f > 0.72f ? 1.0f : 0.0f;
-      ajc_tv(60, 110, 150, 84, 1);
-      ajc_ret(66, 116, 138, 72, 6, 0.06f, 0.06f, 0.08f, 1);
-      ajc_play(135, 152, 28, 0.8f);
-      ajc_ret(224, 150, 150, 4, 2, 1, 1, 1, 0.15f);
-      ajc_bolinha(224 + 150 * p, 152, 12, C.ar, C.ag, C.ab, f < 0.7f ? 1.0f : 0.0f);
-      ajc_ladrilho("aj_server", 430, 152, 80, ok, 1);
-      if (ok > 0.5f) { ajc_ladrilho("aj_check", 540, 112, 40, 1, 1); ajcTexto("42 ms", 18, 1, 500, 220, 1); }
-      return; }
-  }
-}
 
 // Percentual assistido: a barra de tempo em close; passou da marca do valor,
 // o titulo conta como visto (o check acende).
@@ -860,7 +797,6 @@ static int ajcNovaReproducao(int sec, int op) {
     case AJ_MANTER_VIDEO: rManter(op); return 1;
     case AJ_SEEKR_LIGADO: case AJ_SEEKR_FITA: case AJ_SEEKR_CHAVE: case AJ_SEEKR_TESTAR: case AJ_SEEKR_AJUSTE:
       rSeekr(op); return 1;
-    case AJ_P2P_LIGADO: case AJ_P2P_URL: case AJ_P2P_TESTAR: case AJ_P2P_LIMITE: case AJ_P2P_DESTINO: rP2p(op); return 1;
     default: return 0;
   }
 }

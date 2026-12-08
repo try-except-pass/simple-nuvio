@@ -557,18 +557,6 @@ static void fx_close(DtsEngine *e) {
   if(e->fx_buf) rings_add(-e->fx_cap);
   free(e->fx_buf); e->fx_buf=NULL;
 }
-/* Only the embedded motor's loopback /stream route gets a startup budget.
- * Cues near EOF are optional; media reads and later seeks keep their deadline. */
-static int optional_p2p_tail(DtsEngine *e) {
-  if(!e->opening || e->total<0 || e->pos<4*1024*1024 ||
-     e->pos<e->total-4*1024*1024) return 0;
-  const char *port=NULL;
-  if(!strncmp(e->url,"http://127.0.0.1:",17)) port=e->url+17;
-  else if(!strncmp(e->url,"http://localhost:",17)) port=e->url+17;
-  if(!port || *port<'0' || *port>'9') return 0;
-  while(*port>='0' && *port<='9') port++;
-  return !strncmp(port,"/stream/",8) && port[8];
-}
 static int read_range(void *opaque,uint8_t *dst,int n) {
   DtsEngine *e=opaque;
   if (cancelled(e) || __atomic_load_n(&e->interrupt,__ATOMIC_RELAXED)) return AVERROR_EXIT;
@@ -592,19 +580,8 @@ static int read_range(void *opaque,uint8_t *dst,int n) {
     if(!job) { pthread_mutex_unlock(&e->range_lock); return AVERROR_EXIT; }
     if(__atomic_load_n(&e->range_live,__ATOMIC_RELAXED))
       __atomic_store_n(&job->urgent,1,__ATOMIC_RELAXED);
-    int optional=optional_p2p_tail(e);
-    struct timespec deadline;
-    if(optional) { clock_gettime(CLOCK_REALTIME,&deadline); deadline.tv_sec++; }
     while(job->state!=3 && !cancelled(e) && !__atomic_load_n(&e->interrupt,__ATOMIC_RELAXED)) {
-      if(optional) {
-        if(pthread_cond_timedwait(&e->range_wake,&e->range_lock,&deadline)==ETIMEDOUT && job->state!=3) {
-          pthread_mutex_unlock(&e->range_lock);
-          /* Cancel speculative tail reads too, so the next seek cannot wait
-           * for an abandoned request's 15-second transport timeout. */
-          clear_ranges(e,"p2p-tail");
-          return cancelled(e)?AVERROR_EXIT:AVERROR(EIO);
-        }
-      } else pthread_cond_wait(&e->range_wake,&e->range_lock);
+      pthread_cond_wait(&e->range_wake,&e->range_lock);
     }
     if(cancelled(e) || __atomic_load_n(&e->interrupt,__ATOMIC_RELAXED)) { pthread_mutex_unlock(&e->range_lock); return AVERROR_EXIT; }
     long count=job->count; int status=job->status; int64_t total=job->total, end=job->end;

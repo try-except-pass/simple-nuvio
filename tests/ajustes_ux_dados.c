@@ -246,7 +246,6 @@ static void bloqueadosESegredos(void) {
   snprintf(pstToken, sizeof pstToken, "%s", marcador);
   snprintf(pstInst, sizeof pstInst, "https://%s.example.invalid", marcador);
   snprintf(pstModelo, sizeof pstModelo, "https://%s.example.invalid/{imdb}", marcador);
-  snprintf(p2pEndereco, sizeof p2pEndereco, "http://%s.example.invalid", marcador);
   n = ajustes_buscar("chave", resultados, AJ_N);
   assert(indiceResultado(AJ_FANART_CHAVE, n) >= 0);
   assert(indiceResultado(AJ_SEEKR_CHAVE, n) >= 0);
@@ -660,10 +659,7 @@ int main(void) {
   // #334: limite de espaco do P2P, local, Automatico por padrao.
   assert(AJ_P2P_LIMITE == AJ_LAYOUT_AJUSTES + 1 && AJ_P2P_DESTINO == AJ_P2P_LIMITE + 1 && AJ_FONTE_ORDEM_ADDON == AJ_P2P_DESTINO + 1);
   assert(!strcmp(CHAVE[AJ_P2P_LIMITE], "p2pLimiteLocal") && OPCOES[AJ_P2P_LIMITE].n == 5);
-  assert(valorPadrao[AJ_P2P_LIMITE] == 0 && ajustes_p2p_limite_mb() == 0);
   assert(somenteDesteAparelho(AJ_P2P_LIMITE) && !dePerfil(AJ_P2P_LIMITE));
-  { int antes = valor[AJ_P2P_LIMITE]; valor[AJ_P2P_LIMITE] = 4; assert(ajustes_p2p_limite_mb() == 16384);
-    valor[AJ_P2P_LIMITE] = 9; assert(ajustes_p2p_limite_mb() == 0); valor[AJ_P2P_LIMITE] = antes; }
   { int vz = 0, k; for (k = 0; k < AJ_N_TELA; k++) if (TELA[k].tipo == IT_OPC && TELA[k].op == AJ_P2P_LIMITE) vz++; assert(vz == 1); }
   assert(indiceResultado(AJ_P2P_LIMITE, ajustes_buscar("limite p2p", resultados, AJ_N)) >= 0);
   // #326: append-only, local, 1% por padrao; respeita a faixa do Continuar.

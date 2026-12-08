@@ -151,9 +151,6 @@ int perfis_sessao_travar(uint64_t geracao) { return geracao == 1; }
 void perfis_sessao_destravar(void) {}
 int perfis_ativo(void) { return 1; }
 const char *sessao_usuario(void) { return ""; }
-void debrid_contexto_capturar(DebridContexto *c) { if (c) memset(c, 0, sizeof *c); }
-void debrid_contexto_entrar(const DebridContexto *c) { (void)c; }
-void debrid_contexto_sair(void) {}
 unsigned fonteregra_versao(void) { return 0; }
 int detail_aberto(void) { return 0; }
 int detail_indice(void) { return 0; }

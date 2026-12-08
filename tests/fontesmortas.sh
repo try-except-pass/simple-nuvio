@@ -7,16 +7,7 @@ flags=(-O1 -g -Isrc -pthread -I/usr/include -I/usr/include/SDL2
        -Wall -Wextra -ffunction-sections -fdata-sections -ffunction-sections -fdata-sections -Wl,--gc-sections)
 if [ "${SANITIZE:-0}" = 1 ]; then flags+=(-fsanitize=address,undefined -fno-omit-frame-pointer); fi
 cc "${flags[@]}" tests/fontesmortas.c src/fontesmortas.c src/fontefalha.c src/fontefiltro.c src/linguas.c -o "$dir/teste"
-if [ "$#" -gt 0 ] && [ "$1" != retomar ]; then "$dir/teste" "$@"; else
-  if [ "$#" -eq 0 ]; then
+if [ "$#" -gt 0 ]; then "$dir/teste" "$@"; else
   "$dir/teste"
   for caso in concorrencia ordem identidade; do "$dir/teste" "$caso"; done
-  fi
-  cc "${flags[@]}" -Wno-deprecated-declarations tests/fontesmortas_torrent.c \
-    src/fontesmortas.c src/fontevolta.c src/fontefalha.c src/fontefiltro.c src/linguas.c \
-    src/fontesonda.c src/perfis.c src/sessao.c src/debrid.c -o "$dir/torrent"
-  if [ "$#" -gt 0 ]; then "$dir/torrent" "$@"; else
-    "$dir/torrent"
-    "$dir/torrent" retomar
-  fi
 fi

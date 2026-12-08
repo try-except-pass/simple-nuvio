@@ -45,7 +45,6 @@ char *sessao_rpc(const char *funcao, const char *corpo, int *st) {
 }
 
 #define NV_PERFIL_SESSAO_FORTE
-#include "../src/debrid.h"
 
 // Cycle RPCs now carry the captured token. This fixture never logs in;
 // the empty token still has to reach the existing sessao_* fakes.
@@ -72,13 +71,6 @@ int perfis_puxar_sessao(uint64_t sessao, const char *usuarioIn, const char *jwt)
 }
 int syncprog_puxar_sessao(int perfil, uint64_t sessao) { (void)perfil; (void)sessao; return 0; }
 int syncprog_empurrar_sessao(int perfil, uint64_t sessao) { (void)perfil; (void)sessao; return 0; }
-void debrid_conta_iniciar(DebridConta *conta) { if (conta) memset(conta, 0, sizeof *conta); }
-void debrid_conta_definir(DebridConta *conta, const char *servico, const char *chave) {
-  (void)conta; (void)servico; (void)chave;
-}
-int debrid_aplicar_chaves_conta(const DebridConta *conta, uint64_t sessao) {
-  (void)conta; (void)sessao; return 0;
-}
 void desc_sessao_preparada(void) {}
 void desc_sessao_passo(void) {}
 void desc_abrir_sessao(void) {}

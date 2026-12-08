@@ -10,7 +10,7 @@ docker build --platform linux/amd64 --build-arg SDK_URL="$SDK_URL" -t nuvio-webo
 docker build --platform linux/amd64 -t nuvio-lg -f tools/docker/lg.Dockerfile tools/docker
 c=$(docker create -w /work nuvio-lg bash -c '
   set -e
-  export NUVIO_BUILD_JOBS=$(nproc) NUVIO_P2P_MOTOR=none NUVIO_ARES_PACKAGE=$(command -v ares-package)
+  export NUVIO_BUILD_JOBS=$(nproc) NUVIO_ARES_PACKAGE=$(command -v ares-package)
   export NUVIO_RELEASE_OUT=/work/build/ipk ARM_BODY=/work/tools/lg-host/arm-body.sh
   export RUSTUP_HOME=/root/.rustup CARGO_HOME=/root/.cargo
   export NUVIO_DTS_CC=arm-webos-linux-gnueabi-gcc NUVIO_DTS_CXX=arm-webos-linux-gnueabi-g++

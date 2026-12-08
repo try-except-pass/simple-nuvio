@@ -96,10 +96,7 @@
 #include "ajustes_ux.h"
 #include "anim.h"
 #include "diagnostico.h"
-#include "debrid.h"
 #include "fontefalha.h"
-#include "p2p.h"
-#include "p2pmotor.h"
 #include "player.h"
 #include "dvtela.h"
 #include "legsync.h"
@@ -290,9 +287,8 @@ enum { FJOB_IDLE, FJOB_RUNNING, FJOB_DONE };
 enum { FJOB_NONE, FJOB_ADDON, FJOB_PREPARO, FJOB_PROXIMA_VOD, FJOB_FALHA, FJOB_PREPARO_FALHA, FJOB_RENOVAR_VOD };
 typedef struct {
   FonteFalhaConfig politica;
-  DebridContexto debrid;
   uint64_t sessaoPerfil;
-  unsigned disponiveis, regras;
+  unsigned regras;
   int perfil, ajustes[19];
   char conta[256], qualidade[32];
 } FontePreparoContexto;
@@ -301,12 +297,9 @@ static void preparoContexto(FontePreparoContexto *c) {
   c->sessaoPerfil = nv_perfil_sessao_ler();
   if (!nv_perfil_sessao_travar(c->sessaoPerfil)) return;
   fontefalha_config(&c->politica);
-  debrid_contexto_capturar(&c->debrid);
   c->perfil = perfis_ativo();
   snprintf(c->conta, sizeof c->conta, "%s", sessao_usuario());
   c->regras = fonteregra_versao();
-  for (int s = 0; s < DEBRID_N; s++)
-    if (debrid_servico_disponivel(s)) c->disponiveis |= 1u << s;
   int a[] = { ajustes_fonte_preparar(), ajustes_fonte_precarregar(), ajustes_fonte_manual(), ajustes_fonte_primeira(),
     ajustes_fonte_escopo(), ajustes_fonte_regex_modo(), ajustes_fonte_usar_outros(),
     ajustes_fonte_ordem_uso(), ajustes_fonte_prioridade(), ajustes_fonte_hdr(),
@@ -318,13 +311,9 @@ static void preparoContexto(FontePreparoContexto *c) {
   nv_perfil_sessao_destravar();
 }
 static int preparoContextoAtual(const FontePreparoContexto *c) {
-  FontePreparoContexto agora, salvo = *c;
+  FontePreparoContexto agora;
   preparoContexto(&agora);
-  // Um resolvedor pode recusar o plano durante a propria escolha; essa
-  // resposta faz parte da sessao, nao e uma mudanca de preferencia.
-  agora.disponiveis = salvo.disponiveis = 0;
-  // Uma busca nova invalida o transporte TLS antigo, mesmo com a mesma conta.
-  return !memcmp(&salvo, &agora, sizeof agora);
+  return !memcmp(c, &agora, sizeof agora);
 }
 typedef struct {
   _Atomic int estado;
@@ -335,12 +324,11 @@ typedef struct {
   int depoisDe, tentativas, conferidas;
   unsigned listaGeracao;
   FonteFalhaSessao *falha;
-  DebridContexto debrid;
   int falhaEstado, servico, escolhida;
   uint64_t sessaoPerfil;
   unsigned preparoRodada;
   FontePreparoContexto contexto;
-  int lembrada, catalogo, temporada, episodio, renovar;
+  int lembrada, catalogo, temporada, episodio;
   char id[80];
   char url[4096];
   AddonsConsulta *consulta;
@@ -406,7 +394,6 @@ static int    antAberta = -1;
 static int    antPreAuto, antPreTent;
 static Uint32 antPreDesde;
 static void limparFonteVOD(void);
-static int tocarParteGuardada(void);   // partes.h, mais abaixo
 // FONTE PROVOU TOCAR: a posicao andou >= 2 s reais nesta candidata, seja qual for
 // a duracao da midia e o estado de aguardandoFonte (automatica, manual, aberta
 // antes do veredito). E a UNICA porta da marca de fonte morta: so se grava com
@@ -453,7 +440,6 @@ static void invalidarPerfil(void) {
 // proprio a tela segue em 60fps mostrando "Abrindo fonte".
 static void *escolherFonte(void *u) {
   FonteJob *job = u;
-  debrid_contexto_entrar(&job->debrid);
   // Ate 8: numa lista tipica de 12, as primeiras costumam ser do mesmo
   // provedor e falham juntas quando o arquivo nao esta em cache. Testar poucas
   // devolvia "nenhuma fonte serve" com fontes boas logo adiante. Sao 8 NO
@@ -461,16 +447,13 @@ static void *escolherFonte(void *u) {
   // lista" streams.c reduz para 1 (issue #130).
   job->resultado = nv_perfil_sessao_atual(job->sessaoPerfil)
       ? stream_primeira_boa_sessao(8, job->sessaoPerfil) : -1;
-  debrid_contexto_sair();
   atomic_store_explicit(&job->estado, FJOB_DONE, memory_order_release);
   return NULL;
 }
 static void *escolherProximaVOD(void *u) {
   FonteJob *job = u;
-  debrid_contexto_entrar(&job->debrid);
   job->resultado = perfis_sessao_atual(job->sessaoPerfil)
       ? stream_verificar_proxima_vod_sessao(job->depoisDe, job->tentativas, &job->conferidas, job->sessaoPerfil) : -1;
-  debrid_contexto_sair();
   atomic_store_explicit(&job->estado, FJOB_DONE, memory_order_release);
   return NULL;
 }
@@ -484,36 +467,17 @@ static int fonteJobCancelado(void *u) {
 }
 static void *renovarFonteVod(void *u) {
   FonteJob *job = u;
-  debrid_contexto_entrar(&job->debrid);
   job->resultado = stream_vod_renovar(job->consulta, job->id, job->tipoVod,
       job->depoisDe, job->listaGeracao, fonteJobCancelado, job, &job->renovada)
       ? job->depoisDe : -1;
-  debrid_contexto_sair();
   atomic_store_explicit(&job->estado, FJOB_DONE, memory_order_release);
   return NULL;
 }
 static void *escolherFonteFalha(void *u) {
   FonteJob *job = u;
-  debrid_contexto_entrar(&job->debrid);
-  if (job->renovar) {
-    job->resultado = stream_falha_renovar(job->escolhida, job->listaGeracao, job->servico,
-                       fonteJobCancelado, job, job->url, sizeof job->url)
-                       ? job->escolhida : -1;
-    job->falhaEstado = job->resultado >= 0 ? FONTEFALHA_PROXIMA : FONTEFALHA_FIM;
-    if (job->resultado >= 0 && job->falha)
-      fontefalha_url_registrar(job->falha, job->url);
-    else if (job->falha && !fonteJobCancelado(job)) {
-      // A mesma rota expirou/falhou ao renovar. A proxima continua a sessao
-      // preparada, sem devolver as vagas nem repetir os pares anteriores.
-      job->falhaEstado = stream_falha_verificar(job->falha, job->listaGeracao, -1,
-                          fonteJobCancelado, job, &job->resultado, &job->servico,
-                          job->url, sizeof job->url);
-    } else if (!job->falha && !fonteJobCancelado(job))
-      job->resultado = stream_primeira_boa_sessao(8, job->sessaoPerfil);
-  } else job->falhaEstado = stream_falha_verificar(job->falha, job->listaGeracao, job->escolhida,
+  job->falhaEstado = stream_falha_verificar(job->falha, job->listaGeracao, job->escolhida,
                       fonteJobCancelado, job, &job->resultado, &job->servico,
                       job->url, sizeof job->url);
-  debrid_contexto_sair();
   atomic_store_explicit(&job->estado, FJOB_DONE, memory_order_release);
   return NULL;
 }
@@ -561,12 +525,9 @@ static int iniciarFonteJob(int tipo, unsigned geracao, const char *id) {
   job->conferidas = 0;
   job->listaGeracao = stream_lista_geracao();
   job->sessaoPerfil = nv_perfil_sessao_ler();
-  memset(&job->debrid, 0, sizeof job->debrid);
-  debrid_contexto_capturar(&job->debrid);
   job->falha = NULL; job->falhaEstado = FONTEFALHA_FIM;
   job->servico = FONTEFALHA_DIRETA;
   job->escolhida = fonteFalhaManual;
-  job->renovar = 0;
   job->preparoRodada = 0;
   job->consulta = NULL;
   if (tipo == FJOB_RENOVAR_VOD) {
@@ -585,13 +546,7 @@ static int iniciarFonteJob(int tipo, unsigned geracao, const char *id) {
     job->lembrada = preparoLembradaRod;
     job->catalogo = detail_indice(); job->temporada = job->episodio = 0;
     detail_ep_foco(&job->temporada, &job->episodio);
-    const Stream *s = preparo.tem ? stream_item(preparo.idx) : NULL;
-    job->renovar = preparo.tem && !preparo.falhou && preparo.lista == job->listaGeracao &&
-                   preparo.lembrada == job->lembrada && s && s->infoHash[0] &&
-                   stream_filtro_permite(s) &&
-                   preparoContextoAtual(&preparo.contexto) && id && !strcmp(preparo.alvo, id);
-    job->escolhida = job->renovar ? preparo.idx : -1;
-    if (job->renovar) job->servico = preparo.servico;
+    job->escolhida = -1;
     if (tipo == FJOB_PREPARO_FALHA) {
       // Cada worker e dono da sua sessao; o Play recebe este mesmo estado
       // depois da rede, incluindo candidatas recusadas e vagas consumidas.
@@ -599,7 +554,7 @@ static int iniciarFonteJob(int tipo, unsigned geracao, const char *id) {
                       preparo.lembrada == job->lembrada && preparoContextoAtual(&preparo.contexto) &&
                       id && !strcmp(preparo.alvo, id);
       FonteFalhaSessao *base = continuar ? preparo.falha :
-          fontefalha_sessao_nova(&job->contexto.politica, job->contexto.disponiveis, job->lembrada);
+          fontefalha_sessao_nova(&job->contexto.politica, 0, job->lembrada);
       job->falha = fontefalha_sessao_clonar(base);
       if (!continuar) fontefalha_sessao_liberar(base);
       if (!job->falha) return -1;
@@ -616,7 +571,7 @@ static int iniciarFonteJob(int tipo, unsigned geracao, const char *id) {
   atomic_store_explicit(&job->estado, FJOB_RUNNING, memory_order_release);
   if (pthread_create(&fioFonte, NULL,
                      tipo == FJOB_RENOVAR_VOD ? renovarFonteVod :
-                     (tipo == FJOB_FALHA || tipo == FJOB_PREPARO_FALHA || job->renovar) ? escolherFonteFalha :
+                     (tipo == FJOB_FALHA || tipo == FJOB_PREPARO_FALHA) ? escolherFonteFalha :
                      tipo == FJOB_PROXIMA_VOD ? escolherProximaVOD : escolherFonte,
                      job) != 0) {
     atomic_store_explicit(&job->estado, FJOB_IDLE, memory_order_release);
@@ -642,12 +597,9 @@ static int pedirFonteJob(int tipo, unsigned geracao, const char *id) {
 }
 static int iniciarPoliticaFonte(int preferida, int manual) {
   FonteFalhaConfig cfg;
-  unsigned disponiveis = 0;
   fontefalha_sessao_liberar(fonteFalha); fonteFalha = NULL;
   fontefalha_config(&cfg);
-  for (int servico = 0; servico < DEBRID_N; servico++)
-    if (debrid_servico_disponivel(servico)) disponiveis |= 1u << servico;
-  fonteFalha = fontefalha_sessao_nova(&cfg, disponiveis, preferida);
+  fonteFalha = fontefalha_sessao_nova(&cfg, 0, preferida);
   fonteFalhaLista = stream_lista_geracao(); fonteFalhaPos = -1.0;
   fonteFalhaEsperando = 0; fonteFalhaManual = manual ? preferida : -1;
   return fonteFalha != NULL;
@@ -657,7 +609,6 @@ static int iniciarPoliticaFonte(int preferida, int manual) {
 #include "catalogo.h"
 #include "layout.h"
 #include "segurar.h"
-#include "partes.h"
 #include "logrede.h"
 #include "ajweb.h"
 #include <stdio.h>
@@ -1187,7 +1138,6 @@ static void cancelarFonteSeSaiu(void) {
 // ganha uma frase de canal, e o filme fica com a generica.
 static void erroSemFonte(void) {
   char motivo[160];
-  int semPlano = debrid_sem_plano();
   { char idioma[24];
     if (stream_sem_audio_original(idioma, sizeof idioma)) {
       snprintf(motivo, sizeof motivo, i18n("Nenhuma fonte tem o áudio original (%s)"), ling_nome(idioma));
@@ -1200,268 +1150,11 @@ static void erroSemFonte(void) {
         i18n("Revise os filtros em Fontes e addons."));
     return;
   }
-  // CONTA DE DEBRID SEM PLANO vem antes de tudo: e a causa que a pessoa pode
-  // resolver, e "nenhuma fonte serve" sozinho a mandava procurar outra fonte
-  // do mesmo servico (registros 1731-1774). O aviso fica marcado como dado.
-  if (semPlano) {
-    (void)debrid_sem_plano_novo();
-    player_erro_fonte_motivo(i18n(debrid_sem_plano_frase(semPlano)),
-        i18n("Abra Fontes para escolher uma fonte direta."));
-  } else if (debrid_fora_de_cache() > 0) {
-    // NENHUMA SERVIU E HAVIA TORRENT FORA DE CACHE (o "P2P" do TorBox). O
-    // automatico nao manda baixar — so toca o que esta pronto —, mas a folha
-    // manda. Sem esta frase a pessoa lia "nenhuma fonte" numa lista cheia.
-    player_erro_fonte_motivo(i18n("As fontes torrent desta lista não estão no cache do debrid"),
-        i18n("Abra Fontes e escolha uma: o serviço começa a baixar."));
-  } else if (p2p_ativo() && !debrid_ativo() && stream_qtd_torrents() > 0) {
-    // So ha torrent na lista e o automatico nao toca P2P (sem peers a TV
-    // ficaria parada). A folha toca.
-    player_erro_fonte_motivo(i18n("As fontes desta lista são P2P (torrent)"),
-        i18n("Abra Fontes e escolha uma: ela toca pelo servidor P2P."));
-  } else if (stream_torrents_para_p2p() > 0) {
-    // #486/#505: fontes descartadas por falta de debrid ou por P2P desligado
-    // (o notWebReady do .tpk — debrid nao o traz de volta). So com a lista
-    // realmente vazia: com fonte direta que nao serviu, o motivo dela vale.
-    if (stream_n() == 0) {
-      snprintf(motivo, sizeof motivo, "%s", i18n("As fontes desta lista são P2P (torrent)"));
-      player_erro_fonte_motivo(motivo, i18n("Ligue o P2P em Ajustes ou conecte uma conta de debrid."));
-    } else player_erro_fonte();
-  } else if (addons_motivo_vazio(motivo, sizeof motivo))
+  if (addons_motivo_vazio(motivo, sizeof motivo))
     player_erro_fonte_motivo(motivo, i18n("Abra Fontes para escolher outra opção ou recarregar."));
   else player_erro_fonte();
 }
 
-// TORRENT SEM URL ESCOLHIDO A DEDO — o "P2P" do TorBox.
-//
-// A folha entregava a escolha a player_definir_fonte(s->url), e num torrent
-// que so tem infoHash a url e VAZIA: player_definir_fonte volta calado e o
-// player fica em "carregando" para sempre. Registros 1739 (1.4.1) e 2325
-// (1.4.3): "fonte escolhida: Torrentio 1080p" e nenhum "[video] URL" depois.
-// So o automatico passava pelo debrid — e o automatico, de proposito, so toca
-// o que esta em cache. Um torrent fora de cache no TorBox, portanto, nao
-// tocava por caminho nenhum.
-//
-// Aqui a escolha vai a debrid_resolver_escolhido NUM FIO PROPRIO (a rede do
-// debrid leva segundos, e a TV nao pode parar de desenhar), que manda o
-// servico baixar o que nao tem. Terminado: toca. Ainda baixando: o cartao
-// diz quem baixa e quanto falta, em vez da tela parada.
-//
-// UM FIO POR VEZ, como o de fonte. Uma escolha nova com um em curso fica
-// PENDENTE e sai quando o anterior termina; `torrentSessao` sobe a cada
-// escolha, e a resposta que chega de uma escolha velha e descartada.
-typedef struct {
-  _Atomic int estado;           // 0 livre, 1 rodando, 2 pronto
-  int indice, resultado, pct;
-  unsigned geracaoLista, sessao;
-  uint64_t sessaoPerfil;
-  DebridContexto debrid;
-  char url[4096], servico[32];
-} TorrentJob;
-static TorrentJob torrentJob;
-static pthread_t fioTorrent;
-static int fioTorrentVivo;
-static unsigned torrentSessao;
-static int torrentPendente = -1;
-static unsigned torrentPendenteGeracao;
-
-static void *resolverTorrentEscolhido(void *u) {
-  TorrentJob *j = u;
-  debrid_contexto_entrar(&j->debrid);
-  j->resultado = perfis_sessao_atual(j->sessaoPerfil) ? stream_resolver_escolhida(j->indice, j->geracaoLista, j->url,
-                                           sizeof j->url, j->servico,
-                                           sizeof j->servico, &j->pct) : 0;
-  debrid_contexto_sair();
-  atomic_store_explicit(&j->estado, 2, memory_order_release);
-  return NULL;
-}
-static int iniciarTorrentJob(int indice, unsigned geracaoLista) {
-  TorrentJob *j = &torrentJob;
-  if (fioTorrentVivo) {
-    torrentPendente = indice;
-    torrentPendenteGeracao = geracaoLista;
-    return 1;
-  }
-  j->indice = indice; j->geracaoLista = geracaoLista; j->sessao = torrentSessao;
-  j->sessaoPerfil = perfis_sessao_geracao();
-  j->resultado = 0; j->pct = -1; j->url[0] = 0; j->servico[0] = 0;
-  memset(&j->debrid, 0, sizeof j->debrid);
-  debrid_contexto_capturar(&j->debrid);
-  atomic_store_explicit(&j->estado, 1, memory_order_release);
-  if (pthread_create(&fioTorrent, NULL, resolverTorrentEscolhido, j) != 0) {
-    atomic_store_explicit(&j->estado, 0, memory_order_release);
-    return -1;
-  }
-  fioTorrentVivo = 1;
-  return 0;
-}
-// A escolha manual de um torrent: abre o player em "carregando" (quem chama
-// ja abriu) e pede a url ao debrid.
-static void pedirTorrentEscolhido(int indice) {
-  torrentSessao++;
-  torrentPendente = -1;
-  if (iniciarTorrentJob(indice, stream_lista_geracao()) < 0) {
-    player_erro_fonte();
-    return;
-  }
-  // Sem debrid, quem responde e o servidor P2P, que espera peers: dizer que
-  // pode levar meio minuto evita a pessoa achar que travou.
-  if (!debrid_ativo() && p2p_usa_motor())
-    player_toast_ex(i18n("Baixando o torrent nesta TV… pode levar até um minuto"), 30000, "aj_download", 0);
-  else if (!debrid_ativo() && p2p_ativo())
-    player_toast_ex(i18n("Pedindo o torrent ao servidor P2P… pode levar até um minuto"), 30000, "aj_download", 0);
-  else
-    player_toast_ex(i18n("Pedindo o torrent ao serviço de debrid…"), 5000, "aj_download", 0);
-}
-// MOTOR P2P EMBUTIDO (p2pmotor.h), a cada quadro e ANTES de qualquer return
-// de app_atualizar (login, perfis e outras telas saem cedo de la). So le
-// atomicos e pega a trava curta do motor: a vigia (disco/RAM/statvfs) e o
-// destroy rodam em fios proprios.
-static void vigiarMotorP2p(void) {
-  int m;
-  // #334/#205: limite e destino do cache valem na proxima subida do motor.
-  p2pmotor_definir_limite_mb(ajustes_p2p_limite_mb());
-  p2pmotor_definir_usb(ajustes_p2p_usb());
-  // Sem p2pmotor_disponivel() aqui: no .tpk ele abre a libnuvio_engine.so
-  // (dlopen), e isso so deve acontecer quando alguem pede P2P. ativo() e
-  // motivo_parada() so leem estado.
-  // Player fechado (nem cheio nem mini): nada de baixar/compartilhar com
-  // ninguem assistindo. Pedido em curso e cancelado (sai em <= 20 ms); depois
-  // que ele sai, o motor para em fio solto e o cache e apagado.
-  if (!p2pmotor_segurado() && !player_aberto() && p2pmotor_ativo()) {
-    if (fioTorrentVivo) p2pmotor_cancelar();
-    else p2pmotor_parar_fundo();
-  }
-  // A vigia parou o motor com o filme tocando: dizer por que.
-  if ((m = p2pmotor_motivo_parada()) && player_aberto()) {
-    if (m == P2P_ERR_RAM)
-      player_erro_fonte_motivo(i18n("O P2P passou do limite de memória"),
-          i18n("O vídeo parou para proteger o app. Abra Fontes para escolher outra opção."));
-    else if (m == P2P_ERR_DISCO)
-      player_erro_fonte_motivo(i18n("Não foi possível medir o espaço livre da TV"),
-          i18n("Sem essa medida o P2P não baixa nada. Abra Fontes para escolher outra opção."));
-    else {
-      // #334: dizer os numeros. Com janela o motor so para aqui quando
-      // o sistema de arquivos nao abre buraco (FAT/exFAT) e vale o teto duro;
-      // "escolha uma fonte menor" sem o tamanho nao explicava por que.
-      uint64_t tam = 0, teto = 0, livre = 0;
-      char corpo[300];
-      p2pmotor_arquivo_atual(&tam, &teto, &livre);
-      if (tam > 0 && teto > 0) {
-        snprintf(corpo, sizeof corpo,
-                 i18n("O vídeo tem %.1f GB e o P2P só pode guardar %.1f GB nesta TV (%.1f GB livres). Escolha uma fonte menor ou mude o limite em Ajustes > P2P."),
-                 (double)tam / 1073741824.0, (double)teto / 1073741824.0, (double)livre / 1073741824.0);
-        player_erro_fonte_motivo(i18n("O P2P encheu o espaço livre da TV"), corpo);
-      } else
-        player_erro_fonte_motivo(i18n("O P2P encheu o espaço livre da TV"),
-            i18n("O vídeo parou para não lotar a TV. Escolha uma fonte menor."));
-    }
-  }
-}
-static void processarTorrentJob(void) {
-  TorrentJob *j = &torrentJob;
-  int valido;
-  if (!fioTorrentVivo ||
-      atomic_load_explicit(&j->estado, memory_order_acquire) != 2)
-    return;
-  pthread_join(fioTorrent, NULL);
-  fioTorrentVivo = 0;
-  atomic_store_explicit(&j->estado, 0, memory_order_release);
-  // A resposta so vale para a MESMA escolha, na mesma lista, com o player
-  // ainda esperando por ela: um episodio novo, outra fonte escolhida ou o
-  // player fechado no meio fazem a resposta velha nao tocar nada.
-  valido = perfis_sessao_atual(j->sessaoPerfil) && j->sessao == torrentSessao && player_aberto() && !player_quer_sair() &&
-           stream_atual() == j->indice && stream_lista_geracao() == j->geracaoLista;
-  if (valido) {
-    if (j->resultado == 1 && j->url[0]) {
-      definirFonteVOD(j->url);
-      // Torrent resolution retains the exact manual file, with no failover.
-      fonteManualDesde = SDL_GetTicks();
-    } else if (j->resultado == DEBRID_BAIXANDO) {
-      if (!fontefalha_ativa()) marcarFonteMorta(j->indice);
-      char titulo[160];
-      const char *serv = j->servico[0] ? j->servico : "debrid";
-      if (j->pct >= 0)
-        snprintf(titulo, sizeof titulo, i18n("O %s está baixando este torrent (%d%%)"),
-                 serv, j->pct);
-      else
-        snprintf(titulo, sizeof titulo, i18n("O %s está baixando este torrent"), serv);
-      player_erro_fonte_motivo(titulo,
-          i18n("Ele fica na sua conta: escolha esta fonte de novo em alguns minutos."));
-      // E A ILHA DIZ DE NOVO NA HOME (02/10, mockup "Fonte baixando no
-      // debrid"): o cartao do player some com o Voltar, e o aviso espera na
-      // fila da ilha ate a pilula voltar a aparecer.
-      { const CatItem *pc = cat_item(player_indice());
-        ilhasinais_debrid_baixando(serv, pc ? pc->titulo : NULL); }
-    } else if (j->resultado == STREAM_P2P_FALHOU) {
-      // O SERVIDOR P2P respondeu por ultimo (o debrid nao resolveu ou nao
-      // existe), entao o motivo que a pessoa precisa e o dele: cada um tem um
-      // conserto diferente (endereco, torrent sem peers, arquivo errado).
-      switch (p2p_ultimo_erro()) {
-        case P2P_ERR_SERVIDOR:
-          player_erro_fonte_motivo(i18n("Servidor P2P sem resposta"),
-              i18n("Confira o endereço e se o servidor está ligado, em Ajustes > Avançado."));
-          break;
-        case P2P_ERR_NAO_STREMIO:
-          player_erro_fonte_motivo(i18n("O endereço respondeu, mas não é um servidor Stremio"),
-              i18n("Confira o endereço e a porta (11470) em Ajustes > Avançado."));
-          break;
-        case P2P_ERR_SEM_PEERS:
-          player_erro_fonte_motivo(i18n("Este torrent não tem peers agora"),
-              i18n("Os dados não chegaram a tempo. Escolha outra fonte ou tente mais tarde."));
-          break;
-        case P2P_ERR_SEM_VIDEO:
-          player_erro_fonte_motivo(i18n("Este torrent não tem arquivo de vídeo"),
-              i18n("Abra Fontes para escolher outra opção."));
-          break;
-        case P2P_ERR_MOTOR:
-          player_erro_fonte_motivo(i18n("O P2P desta TV não iniciou"),
-              i18n("Abra Fontes para escolher outra opção."));
-          break;
-        case P2P_ERR_SEM_ESPACO: {
-          // #334: recusado antes de tocar porque nem a janela minima cabe:
-          // os numeros (o arquivo e maior que o teto). Sem tamanho = faltou
-          // o minimo de 256 MB ao subir.
-          uint64_t tam = 0, teto = 0, livre = 0;
-          char corpo[300];
-          p2pmotor_arquivo_atual(&tam, &teto, &livre);
-          if (tam > 0 && teto > 0 && tam > teto) {
-            snprintf(corpo, sizeof corpo,
-                     i18n("O vídeo tem %.1f GB e o P2P só pode guardar %.1f GB nesta TV (%.1f GB livres). Escolha uma fonte menor ou mude o limite em Ajustes > P2P."),
-                     (double)tam / 1073741824.0, (double)teto / 1073741824.0, (double)livre / 1073741824.0);
-            player_erro_fonte_motivo(i18n("Falta espaço livre na TV para o P2P"), corpo);
-          } else
-            player_erro_fonte_motivo(i18n("Falta espaço livre na TV para o P2P"),
-                i18n("O P2P precisa de 256 MB livres. Abra Fontes para escolher outra opção."));
-          break;
-        }
-        case P2P_ERR_DISCO:
-          player_erro_fonte_motivo(i18n("Não foi possível medir o espaço livre da TV"),
-              i18n("Sem essa medida o P2P não baixa nada. Abra Fontes para escolher outra opção."));
-          break;
-        case P2P_ERR_CANCELADO:
-          break;   // outra escolha/fechamento ja cuidou da tela
-        default:
-          player_erro_fonte_motivo(i18n("O servidor P2P não abriu este torrent"),
-              i18n("Abra Fontes para escolher outra opção."));
-      }
-    } else if (j->resultado == 0 && debrid_sem_plano()) {
-      player_erro_fonte_motivo(i18n(debrid_sem_plano_frase(debrid_sem_plano())),
-          i18n("Abra Fontes para escolher uma fonte direta."));
-    } else if (j->resultado == 0) {
-      marcarFonteMorta(j->indice);
-      player_erro_fonte_motivo(i18n("O serviço de debrid não abriu este torrent"),
-          i18n("O problema é do serviço de debrid, não do app. Abra Fontes e tente outra fonte."));
-    } else {
-      player_erro_fonte();
-    }
-  }
-  if (torrentPendente >= 0) {
-    int i = torrentPendente;
-    torrentPendente = -1;
-    if (iniciarTorrentJob(i, torrentPendenteGeracao) < 0 && player_aberto())
-      player_erro_fonte();
-  }
-}
 
 // Filme/serie nao tem o watchdog de canal porque nao ha troca de emissora.
 // Ainda assim a sonda de URL nao prova que o decoder vai aceitar o arquivo:
@@ -1724,9 +1417,6 @@ static void abrirProximoEpisodio(int t, int e, int apontar) {
     player_encerrar();
     return;
   }
-  // O caminho pronto dispensa addons_buscar, que normalmente atualiza este
-  // alvo. Os recuos futuros tambem devem capturar o episodio que abriu.
-  debrid_definir_episodio(t, e);
   // A ordem conserva o progresso do episodio anterior e nao transfere seu
   // percentual para o proximo. O painel precisa apontar o novo episodio.
   if (apontar) cat_apontar_episodio(titulo, t, e);
@@ -1765,7 +1455,7 @@ static void abrirProximoEpisodio(int t, int e, int apontar) {
     marco("proximo episodio: buscando fontes");
     snprintf(buscaNextAlvo, sizeof buscaNextAlvo, "%s", alvo);
     buscarParaPlayer();
-    if (!tocarParteGuardada() && !(ajustes_link_reusar() && tocarFonteGuardada())) aguardandoFonte = 1;
+    if (!(ajustes_link_reusar() && tocarFonteGuardada())) aguardandoFonte = 1;
   }
 }
 static void proximoPreparoPasso(void) {
@@ -1788,15 +1478,7 @@ static void proximoPreparoPasso(void) {
     abrirProximoEpisodio(proximoIntento.t, proximoIntento.e, proximoIntento.apontar);
 }
 // AQUECER CONEXOES (aquecer.h). Sem efeito no .wgt (o navegador cuida das dele).
-// Na pagina do titulo: a API do debrid; quando a lista de fontes chega ou cresce:
-// o host de cada uma das primeiras. Nunca resolve link nem cria arquivo.
-static void aquecerAoAbrirTitulo(void) {
-  const char *api[4];
-  int n;
-  if (!ajustes_fonte_aquecer()) return;
-  n = debrid_origens(api, 4);
-  if (n > 0) aquecer_pedir(api, n);
-}
+// Quando a lista de fontes chega ou cresce:
 static void aquecerQuandoChegarem(void) {
   static int visto = -1;
   int sn;
@@ -1945,380 +1627,6 @@ static void sondarAposRecusa(void) {
   if (s) snprintf(p->cab, sizeof p->cab, "%s", s->cabecalhos);
   if (pthread_create(&t, NULL, sondarRecusaFio, p) == 0) pthread_detach(t);
   else free(p);
-}
-// ---------------------------------------------------------------- partes
-// UM ARQUIVO DE DENTRO DA FONTE, E O FILME EM PARTES (partes.h).
-//
-// Tres caminhos chegam aqui, e os tres pedem o link do CDN ao TorBox num fio
-// (partes_link_pedir) com o player em "abrindo fonte":
-//   - escolha em "Arquivos desta fonte" (segurar OK na folha): abrirParte;
-//   - fim de uma parte com a seguinte na sessao: o link sai 60 s antes do fim
-//     e a troca acontece no fim do fluxo;
-//   - Retomar com um ponto guardado (tocarParteGuardada): a mesma parte, no
-//     mesmo ponto. Falhou? A escolha normal assume, com a busca de fundo.
-// A fonte escolhida a mao que nao abre mostra o cartao de erro e NAO marca o
-// link do addon como morto: o arquivo e outro.
-enum { PF_NADA = 0, PF_LINK, PF_RETOMAR, PF_ABRINDO, PF_TOCANDO };
-static int parteFase;
-static int parteRetomada;           // o arquivo aberto veio do ponto guardado
-static double partePos = -1;        // onde abrir dentro do arquivo (-1 = do inicio)
-static Uint32 parteDesde, parteGuardouEm;
-static char parteUrl[4096];
-static int parteMp4, parteRenovou;   // .mp4; links novos pedidos depois de tocar
-static PartesLista parteArqLista;    // o item do arquivo tocando (sessao ou nao)
-static int parteArqK = -1;
-// A FONTE QUE TOCA E UMA PARTE? Arquivo bem mais curto que o titulo (o aviso
-// de duracao, player_parece_parte): pergunta ao TorBox pelos outros arquivos
-// do item, uma vez por link. Com 2 partes ou mais, a sessao liga sem reabrir
-// nada (o link do addon continua tocando) e a parte seguinte entra no fim.
-static char parteAutoUrl[4096];
-static int parteAutoEsperando;
-static int parteProx = -1, parteProxFase;   // 0 nada, 1 pedido, 2 pronto, 3 falhou, 4 ultima tentativa
-static Uint32 parteProxDesde;
-static char parteProxUrl[4096];
-
-static void parteAviso(int k) {
-  const PartesLista *l = partes_sessao_lista();
-  char t[64];
-  if (!l || partes_numero(l, k) <= 0) return;
-  snprintf(t, sizeof t, i18n("Parte %d de %d"), partes_numero(l, k), partes_principais(l));
-  player_toast_ex(t, 3500, "aj_film", 0);
-}
-static int nomeMp4(const char *nome) {
-  size_t L = nome ? strlen(nome) : 0;
-  return L > 4 && (!strcasecmp(nome + L - 4, ".mp4") || !strcasecmp(nome + L - 4, ".m4v"));
-}
-static void parteZerar(void) {
-  parteFase = PF_NADA; parteRetomada = 0; partePos = -1; parteRenovou = 0; parteArqK = -1;
-  parteUrl[0] = 0; parteProx = -1; parteProxFase = 0; parteProxUrl[0] = 0;
-  partes_link_cancelar();
-  partes_arquivo_limpar();
-}
-// Entrega o link ao player: sempre sem o ponto do catalogo (ele e o do FILME
-// inteiro, partes_virtual), com o ponto DENTRO do arquivo quando ha.
-static void parteTocar(const char *url, double pos) {
-  player_do_inicio();
-  if (pos > 1.0) player_definir_retomada_fonte(pos);
-  snprintf(parteUrl, sizeof parteUrl, "%s", url);
-  video_definir_cabecalhos("");
-  video_definir_mp4(parteMp4);
-  definirFonteVOD(url);
-  parteFase = PF_ABRINDO; parteDesde = SDL_GetTicks(); parteGuardouEm = 0;
-  parteProx = -1; parteProxFase = 0; parteProxUrl[0] = 0;
-  // O arquivo que toca: a saida do player guarda o ponto dele (partes.h).
-  if (parteArqK >= 0 && parteArqK < parteArqLista.n) {
-    char a[64];
-    alvoPlayer(a, sizeof a);
-    partes_arquivo_definir(a, parteArqLista.usenet, parteArqLista.item, parteArqLista.arq[parteArqK].id);
-  }
-}
-static void abrirParte(int fonte, const PartesLista *l, int k) {
-  const Stream *s = stream_item(fonte);
-  Stream escolhida;
-  char alvo[64], imdb[64];
-  int titulo, t = 0, e = 0, serie;
-  PartesPonto pt;
-  if (!s || !l || k < 0 || k >= l->n) return;
-  escolhida = *s; s = &escolhida;
-  aguardandoFonte = 0;
-  limparFonteVOD();
-  titulo = player_aberto() ? player_indice() : detail_indice();
-  { const CatItem *ci = cat_item(titulo); serie = ci && !strcmp(ci->tipo, "series");
-    snprintf(imdb, sizeof imdb, "%s", ci ? ci->imdb : ""); }
-  // Save the old file's resume point without completing a manual source switch.
-  if (player_aberto()) { player_episodio_atual(&t, &e); player_encerrar_fonte(); }
-  else detail_ep_foco(&t, &e);
-  parteZerar();
-  consumirFolhaTocar(&t, &e);
-  if (serie) {
-    const ParteArq *a = &l->arq[k];
-    if (a->episodio > 0 && a->tipo != PARTE_EXTRA) {
-      if (a->temporada > 0 || a->temporadaZero || a->tipo == PARTE_ESPECIAL) t = a->temporada;
-      e = a->episodio;
-    } else if (k != l->atual || a->tipo != PARTE_EP) t = e = -1;
-  }
-  diagnostico_cancelar_vazao();
-  player_abrir(cat_indice_vivo(titulo, imdb), NULL);
-  player_definir_episodio(t, e);
-  stream_definir_atual(fonte);
-  voltaFonte = escolhida;
-  torrentSessao++;
-  p2pmotor_cancelar();
-  p2pmotor_parar_fundo();
-  video_definir_dv(s->dolbyVision);
-  alvoPlayer(alvo, sizeof alvo);
-  // O MESMO ARQUIVO do ponto guardado continua de onde parou; outro comeca.
-  if (partes_ponto_pegar(alvo, sessao_usuario(), perfis_ativo(), &pt) &&
-      pt.item == l->item && pt.usenet == l->usenet && pt.arquivo == l->arq[k].id)
-    partePos = pt.pos;
-  // SERIE: o pacote da temporada tem os episodios como "partes", mas episodio
-  // seguinte e o Next de sempre. Num episodio o arquivo escolhido (um OVA, um
-  // especial) toca sozinho, sem sessao de partes.
-  if (serie) partes_sessao_parar("series episode: the file plays alone");
-  else partes_sessao_iniciar(alvo, l, k);
-  // Outro arquivo que o do ponto guardado: o ponto antigo nao vale mais.
-  if (partePos < 0) partes_ponto_esquecer(alvo, sessao_usuario(), perfis_ativo());
-  if (!partes_lista_copiar(&parteArqLista, l)) { parteZerar(); return; }
-  parteArqK = k;
-  parteMp4 = nomeMp4(l->arq[k].nome);
-  // O prazo de 30 s do link conta DAQUI. Sem isto ele contava de um relogio
-  // velho e, minutos depois da primeira abertura, toda escolha "vencia" no
-  // primeiro quadro (log da TV, 16/10: "no link from TorBox in 30 s" na hora,
-  // e o link chegando 1 s depois).
-  parteDesde = SDL_GetTicks();
-  parteFase = PF_LINK;
-  partes_link_pedir(l->usenet, l->item, l->arq[k].id, 0);
-  marco("abrir: arquivo da fonte (partes)");
-  printf("[partes] playing file %d of %d from source #%d (%s, %s)%s\n", k + 1, l->n, fonte,
-         l->arq[k].extra ? "extra" : "part", l->usenet ? "usenet" : "torrent",
-         partePos > 1 ? ", from the saved point" : "");
-  fflush(stdout);
-}
-// RETOMAR NA PARTE GUARDADA. 1 = assumiu a abertura (o link vem num fio).
-static int tocarParteGuardada(void) {
-  PartesPonto p;
-  char alvo[64];
-  if (ajustes_fonte_manual() || !partes_disponivel() || !player_aberto()) return 0;
-  alvoPlayer(alvo, sizeof alvo);
-  if (!alvo[0] || !partes_ponto_pegar(alvo, sessao_usuario(), perfis_ativo(), &p)) return 0;
-  // "Do inicio" (ou o ponto do catalogo ja zerado): o filme comeca na parte 1
-  // pela escolha normal, e o ponto da parte nao vale mais.
-  if (player_sem_retomada()) {
-    partes_ponto_esquecer(alvo, sessao_usuario(), perfis_ativo());
-    return 0;
-  }
-  if (debrid_tb_disponivel() <= 0) return 0;
-  parteZerar();
-  limparFonteVOD();
-  stream_definir_atual(-1);
-  parteFase = PF_RETOMAR; parteRetomada = 1; partePos = p.pos; parteDesde = SDL_GetTicks();
-  partes_link_pedir(p.usenet, p.item, p.arquivo, 1);
-  marco("abrir: parte guardada, sem busca");
-  printf("[partes] resume: opening the saved part at %.0f s\n", p.pos);
-  fflush(stdout);
-  return 1;
-}
-// Nao deu na parte guardada: a escolha normal assume, com a busca de fundo
-// que ja saiu (renovarListaDoPlayer / buscarParaPlayer antes daqui).
-static void parteRecuar(const char *porque) {
-  char alvo[64];
-  alvoPlayer(alvo, sizeof alvo);
-  printf("[partes] resume falls back to the normal pick: %s\n", porque);
-  fflush(stdout);
-  partes_ponto_esquecer(alvo, sessao_usuario(), perfis_ativo());
-  partes_sessao_parar(porque);
-  parteZerar();
-  player_voltar_a_esperar();
-  limparFonteVOD();
-  aguardandoFonte = 1;
-}
-static void parteFalhou(const char *porque) {
-  printf("[partes] the file did not open: %s\n", porque);
-  fflush(stdout);
-  if (parteRetomada) { parteRecuar(porque); return; }
-  partes_sessao_parar("file did not open");
-  parteZerar();
-  if (!player_fonte_falhou()) player_erro_fonte_motivo(i18n("Não foi possível abrir este arquivo"), NULL);
-}
-static void vigiarPartes(void) {
-  char alvo[64];
-  static char url[4096];
-  static PartesLista l;   // ~13 KB: fora da pilha, como as listas de partes.c
-  int r;
-  if (parteFase == PF_NADA) {
-    // Sessao sem player (saiu) ou de outro alvo (outro titulo/episodio).
-    if (partes_sessao_lista()) {
-      if (!player_aberto()) partes_sessao_parar("player closed");
-      else { alvoPlayer(alvo, sizeof alvo); if (!partes_sessao_de(alvo)) partes_sessao_parar("another title"); }
-    }
-    if (!partes_disponivel() || !player_aberto() || player_quer_sair()) {
-      parteAutoEsperando = 0;
-      return;
-    }
-    { const Stream *fs = stream_atual() >= 0 ? stream_item(stream_atual()) : NULL;
-      const CatItem *ci = cat_item(player_indice());
-      int et = 0, ee = 0;
-      player_episodio_atual(&et, &ee);
-      if (!parteAutoEsperando && fs && ci && !strcmp(ci->tipo, "movie") && !(et > 0 && ee > 0) && player_parece_parte() && video_pronto() && !video_falhou() &&
-          video_duracao() >= 600.0 &&
-          video_url_atual()[0] && strcmp(parteAutoUrl, video_url_atual()) &&
-          (!strncmp(fs->url, "http", 4) || fs->infoHash[0]) && debrid_tb_disponivel() > 0) {
-        snprintf(parteAutoUrl, sizeof parteAutoUrl, "%s", video_url_atual());
-        parteAutoEsperando = 1;
-        printf("[partes] the playing file is much shorter than the title: asking TorBox for the other parts\n");
-        fflush(stdout);
-        { const CatItem *ci = cat_item(player_indice());
-          partes_pedir(fs, ci ? ci->titulo : ""); }
-      }
-      if (parteAutoEsperando) {
-        int e = partes_resultado_de(fs, &l);
-        if (e == PARTES_BUSCANDO || e == PARTES_ADICIONANDO) return;
-        parteAutoEsperando = 0;
-        // So com o arquivo que toca achado de verdade (nunca a "melhor copia").
-        if (e != PARTES_PRONTO || !fs || strcmp(parteAutoUrl, video_url_atual()) || video_falhou() ||
-            l.atual < 0 || l.arq[l.atual].extra || partes_principais(&l) < 2 || !strcmp(l.como, "best match")) return;
-        alvoPlayer(alvo, sizeof alvo);
-        partes_sessao_iniciar(alvo, &l, l.atual);
-        if (!partes_sessao_de(alvo)) return;
-        player_confirmar_partes();
-        if (!partes_lista_copiar(&parteArqLista, &l)) { parteFalhou("file list allocation failed"); return; }
-        parteArqK = l.atual; parteMp4 = nomeMp4(l.arq[l.atual].nome);
-        partes_arquivo_definir(alvo, l.usenet, l.item, l.arq[l.atual].id);
-        snprintf(parteUrl, sizeof parteUrl, "%s", video_url_atual());
-        parteFase = PF_TOCANDO; parteGuardouEm = 0; parteRenovou = 0;
-        parteProx = -1; parteProxFase = 0; parteProxUrl[0] = 0;
-        // Confirmed multipart identity has canceled the duration warning.
-        if (!player_aviso_duracao_ativo()) {
-          char t[128];
-          snprintf(t, sizeof t, i18n("Esta fonte tem %d partes: elas tocam em sequência"), partes_principais(&l));
-          player_toast_ex(t, 6000, "aj_film", 0);
-        }
-      } }
-    return;
-  }
-  if (!player_aberto() || player_quer_sair()) {
-    partes_sessao_parar("player closed");
-    parteZerar();
-    return;
-  }
-  if (parteFase == PF_LINK || parteFase == PF_RETOMAR) {
-    r = partes_link_estado(url, sizeof url, &l);
-    if (r == 0) {
-      if (SDL_GetTicks() - parteDesde > 30000u) {
-        if (parteFase == PF_RETOMAR) parteRecuar("no link from TorBox in 30 s");
-        else parteFalhou("no link from TorBox in 30 s");
-      }
-      return;
-    }
-    if (r != 1) {
-      if (parteFase == PF_RETOMAR) parteRecuar("TorBox gave no link");
-      else parteFalhou("TorBox gave no link");
-      return;
-    }
-    if (parteFase == PF_RETOMAR) {
-      int rt = 0, re = 0;
-      const CatItem *ci = cat_item(player_indice());
-      alvoPlayer(alvo, sizeof alvo);
-      if (l.atual < 0) { parteRecuar("the saved file is gone"); return; }
-      // Episodio: o arquivo toca sozinho, como na escolha (abrirParte).
-      player_episodio_atual(&rt, &re);
-      if (!(ci && !strcmp(ci->tipo, "series")) && !(rt > 0 && re > 0))
-        partes_sessao_iniciar(alvo, &l, l.atual);
-      if (!partes_lista_copiar(&parteArqLista, &l)) { parteRecuar("file list allocation failed"); return; }
-      parteArqK = l.atual;
-      parteMp4 = nomeMp4(l.arq[l.atual].nome);
-    }
-    parteTocar(url, partePos);
-    { int k = partes_sessao_indice(); if (k >= 0) parteAviso(k); }
-    return;
-  }
-  if (parteFase == PF_ABRINDO) {
-    if (video_pronto() && video_pos() > 0.25 && !video_falhou()) {
-      parteFase = PF_TOCANDO;
-      printf("[partes] the file plays (%u ms)\n", (unsigned)(SDL_GetTicks() - parteDesde));
-      fflush(stdout);
-      return;
-    }
-    // O falhou do video anterior fica ate o video novo abrir: so vale o deste link.
-    if ((video_ativo() && video_falhou() && !strcmp(video_url_atual(), parteUrl)) || player_fonte_falhou())
-      parteFalhou(video_erro_texto()[0] ? video_erro_texto() : "player error");
-    else if (SDL_GetTicks() - parteDesde > 45000u)
-      parteFalhou("no picture in 45 s");
-    return;
-  }
-  // LINK DO CDN VENCIDO (pausa longa, ou horas de filme): o link do TorBox nao
-  // se renova seguindo o mesmo endereco, como o do addon. Erro depois de ter
-  // tocado = pede um link novo do MESMO arquivo e reabre no ponto. Duas vezes
-  // por arquivo; depois, o cartao de erro de sempre.
-  if (video_ativo() && video_falhou() && !strcmp(video_url_atual(), parteUrl) && parteArqK >= 0 &&
-      parteArqK < parteArqLista.n) {
-    if (parteRenovou >= 2) { parteFalhou(video_erro_texto()[0] ? video_erro_texto() : "player error"); return; }
-    parteRenovou++;
-    partePos = video_pos();
-    printf("[partes] the player failed after playing (%s): asking TorBox for a fresh link, reopening at %.0f s\n",
-           video_erro_texto()[0] ? video_erro_texto() : "player error", partePos);
-    fflush(stdout);
-    { int ren = parteRenovou; double pos = partePos;
-      player_voltar_a_esperar();
-      parteFase = PF_LINK; parteDesde = SDL_GetTicks();
-      partePos = pos; parteRenovou = ren;
-      partes_link_pedir(parteArqLista.usenet, parteArqLista.item, parteArqLista.arq[parteArqK].id, 0); }
-    return;
-  }
-  // O player passou a tocar OUTRO link (o automatico pulou a fonte, outro
-  // caminho reabriu): a sessao era daquele arquivo.
-  if (video_url_atual()[0] && strcmp(video_url_atual(), parteUrl)) {
-    partes_sessao_parar("the player plays another link");
-    parteZerar();
-    return;
-  }
-  alvoPlayer(alvo, sizeof alvo);
-  // O ponto para o Retomar, a cada 60 s tocando, de QUALQUER arquivo aberto
-  // pela lista (episodio solto tambem); a saida grava o ultimo.
-  { PartesPonto pt;
-    double pos = video_pos();
-    if (video_pronto() && pos > 1 && SDL_GetTicks() - parteGuardouEm > 60000u &&
-        partes_arquivo_de(alvo, &pt)) {
-      pt.pos = pos;
-      partes_ponto_guardar(alvo, sessao_usuario(), perfis_ativo(), &pt);
-      parteGuardouEm = SDL_GetTicks();
-    } }
-  // Daqui para baixo, so com sessao de partes.
-  if (!partes_sessao_de(alvo)) return;
-  {
-    const PartesLista *sl = partes_sessao_lista();
-    int k = partes_sessao_indice(), prox = partes_seguinte(sl, k);
-    double d = video_duracao(), pos = video_pos();
-    if (prox < 0) return;   // ultima parte: o fim e o do filme
-    if (parteProx != prox) { parteProx = prox; parteProxFase = 0; parteProxUrl[0] = 0; }
-    // O link da seguinte sai 60 s antes do fim, para a troca nao esperar rede.
-    if (parteProxFase == 0 && d > 120 && pos > d - 60) {
-      partes_link_pedir(sl->usenet, sl->item, sl->arq[prox].id, 0);
-      parteProxFase = 1; parteProxDesde = SDL_GetTicks();
-    }
-    if (parteProxFase == 1 || parteProxFase == 4) {
-      r = partes_link_estado(parteProxUrl, sizeof parteProxUrl, NULL);
-      if (r == 1) parteProxFase = 2;
-      else if (r == -1 || r == -2) {
-        if (parteProxFase == 4) { parteFalhou("no link for the next part"); return; }
-        parteProxFase = 3;
-      }
-    }
-    // Fim de verdade: o fluxo acabou PERTO do fim do arquivo. Um fim de fluxo
-    // no meio e queda de rede, que a reconexao do video cuida.
-    if (!video_terminou() || (d > 120 && pos < d - 90)) return;
-    if (parteProxFase == 0 || parteProxFase == 3) {
-      // Fim sem o link (fluxo curto, ou o pedido falhou): pede agora, uma vez.
-      if (parteProxFase == 3) {
-        printf("[partes] next part: the early link failed, asking again\n");
-        fflush(stdout);
-      }
-      partes_link_pedir(sl->usenet, sl->item, sl->arq[prox].id, 0);
-      parteProxFase = 4; parteProxDesde = SDL_GetTicks();
-      return;
-    }
-    if (parteProxFase == 1 || parteProxFase == 4) {
-      if (SDL_GetTicks() - parteProxDesde > 30000u) {
-        parteProxFase = 0;
-        parteFalhou("no link for the next part");
-      }
-      return;
-    }
-    // parteProxFase == 2: troca para a parte seguinte.
-    printf("[partes] part %d ended: playing part %d of %d\n", partes_numero(sl, k),
-           partes_numero(sl, prox), partes_principais(sl));
-    fflush(stdout);
-    { char u[4096];
-      PartesPonto pt = { sl->usenet, sl->item, sl->arq[prox].id, 0 };
-      snprintf(u, sizeof u, "%s", parteProxUrl);
-      partes_sessao_ir(prox);
-      partes_ponto_guardar(alvo, sessao_usuario(), perfis_ativo(), &pt);
-      parteRetomada = 0; parteRenovou = 0;
-      parteArqK = prox; parteMp4 = nomeMp4(sl->arq[prox].nome);
-      player_voltar_a_esperar();
-      parteTocar(u, -1);
-      parteAviso(prox); }
-  }
 }
 // ESCOLHA MANUAL QUE NAO ABRE: prazo ate o primeiro quadro (fontevolta.h).
 // Vence -> o erro de fonte do player, com "A fonte nao respondeu" e as saidas
@@ -2559,8 +1867,7 @@ static void renovarVodInterrompido(void) {
   if (causa != FS_CAUSA_REDE && causa != FS_CAUSA_HTTP) return;
   char alvo[64]; alvoPlayer(alvo, sizeof alvo);
   fonteDepoisDe = stream_atual();
-  if (fonteDepoisDe < 0 || !alvo[0] ||
-      partes_sessao_lista() || parteFase != PF_NADA) return;
+  if (fonteDepoisDe < 0 || !alvo[0]) return;
   vodRenovou = 1; vodRenovarPos = fonteFalhaPos;
   unsigned geracao = novaGeracaoFonte();
   vodRenovandoDesde = SDL_GetTicks() | 1u;
@@ -2797,15 +2104,12 @@ static void perfilEncerrarSessao(void) {
   player_descartar_retido();
   fontevolta_esquecer("nova sessao de perfil");
   trailer_fechar();
-  p2pmotor_cancelar();
   novaGeracaoFonte();
   fa_nova_rodada();
   limparFontePendente();
   limparFonteVOD();
   aguardandoFonte = autoEsperaN = 0;
   fonteEscolhida = -1;
-  torrentSessao++;
-  torrentPendente = -1;
   abrirTeste[0] = 0;
   cwTocarT = cwTocarE = cwEspera = 0;
   cwEsperaDesde = 0;
@@ -2835,7 +2139,6 @@ static void perfilAbrirSessao(int antes) {
   sync_abrir_sessao(antes);
   cat_cache_substituido();
   cat_ler_cache(perfilDirArte);
-  debrid_abrir_sessao(perfis_sessao_geracao());
   ajustes_provedores_abrir_sessao();
   trocarSalvosDePerfil();
   lst_abrir_sessao();
@@ -3011,9 +2314,6 @@ static void deeplinkAbrir(const DeepLink *d) {
   limparFonteVOD();
   aguardandoFonte = autoEsperaN = 0;
   fonteEscolhida = -1;
-  torrentSessao++;
-  torrentPendente = -1;
-  p2pmotor_cancelar();
   if (player_aberto() || player_retido()) player_encerrar();
   if (detail_aberto()) detail_fechar_seco();
   if (spainel_aberto()) spainel_fechar();
@@ -3766,7 +3066,6 @@ void app_atualizar(float dt, Uint32 agora) {
   // Home na frente. Em outra tela o OK so acordou.
   { int k = descanso_pedido_abrir();
     if (k >= 0 && app_na_home()) abrirPorIndice(k); }
-  vigiarMotorP2p();
   diagnostico_intro_atualizar(dt, agora);
   // Spotlight: a mola de entrada/saida e o ditado correm em qualquer tela; o
   // OK segurado em "Buscar" (menu.c) abre por aqui, no quadro em que cruza.
@@ -4417,7 +3716,6 @@ void app_atualizar(float dt, Uint32 agora) {
         if (!strcmp(ci->tipo, "series") || strcmp(ci->tipo, "movie") ||
             ci->nElenco == 0 || desc_elenco_precisa_pessoas(ci)) desc_episodios(i, 0);
         { stream_definir_alvo(alvo); origemFontes(ci); addons_buscar(alvo, ci->tipo); }
-        aquecerAoAbrirTitulo();
         // Legendas do OpenSubtitles junto: sao dezenas por titulo e a busca
         // leva segundos. Pedir so quando o dono abre a folha de faixas faria
         // ele esperar de olho numa lista vazia.
@@ -4483,7 +3781,7 @@ void app_atualizar(float dt, Uint32 agora) {
       } else {
         if (usouPreparo) limparFonteVOD();
         renovarListaDoPlayer();
-        if (!preparoEspera && (tocarParteGuardada() || tocarFonteGuardada())) { /* parte ou fonte guardada abriu */ }
+        if (!preparoEspera && tocarFonteGuardada()) { /* fonte guardada abriu */ }
         else aguardandoFonte = 1;
       }
     }
@@ -4645,11 +3943,6 @@ void app_atualizar(float dt, Uint32 agora) {
                         addons_busca_parcial();
       marco(s ? "fonte escolhida" : esperarMais ? "fonte: nenhuma das parciais serve"
                                                 : "nenhuma fonte serve"); }
-    // Nenhuma fonte e um debrid recusou a CONTA (403 de plano/limite, registro
-    // 1541): diz qual no log, que e onde se separa "o addon nao tinha" de "o
-    // TorBox nao deixou". Ver debrid_recusa em debrid.h.
-    if (!s) { char rec[64];
-      if (debrid_recusa(rec, sizeof rec)) printf("[fonte] o debrid recusou (%s)\n", rec); }
     // NENHUMA DAS QUE JA CHEGARAM SERVE, MAS A BUSCA AINDA ESTA NO AR (#221):
     // nao e "nenhuma fonte serve" — e esperar os addons que faltam. As que
     // falharam ja sairam da fila (stream_automatico_excluir); a proxima
@@ -4671,10 +3964,6 @@ void app_atualizar(float dt, Uint32 agora) {
                  (unsigned)(SDL_GetTicks() - fonteVODDesde));
           fflush(stdout);
         } else definirFonteVOD(s->url);
-        // Tocou por outra fonte, mas um servico de debrid ficou de fora por
-        // conta sem plano: diz uma vez por sessao, sem bloquear nada.
-        { int novo = debrid_sem_plano_novo();
-          if (novo) player_toast_ex(i18n(debrid_sem_plano_frase(novo)), 7000, "aj_triangle-alert", 1); }
         {
           fonteVODAutomatica = 1;
           // A fonte que SINCRONIZA com a legenda (dono, 2026-10-27): em segundo plano, sem esperar nada daqui.
@@ -4744,7 +4033,6 @@ void app_atualizar(float dt, Uint32 agora) {
   recuperarErroFonte();
 
   vigiarFonteGuardada();
-  vigiarPartes();
   guardarPosicaoFonteFalha();
   registrarFonteVODTocando();
   fitDuracaoMidia();
@@ -4810,22 +4098,10 @@ void app_atualizar(float dt, Uint32 agora) {
     trocarTela(TELA_AJUSTES); menu_definir_destino(MENU_AJUSTES);
   }
   vigiarAberturaManual();
-  processarTorrentJob();
 
-  // UM ARQUIVO escolhido em "Arquivos desta fonte" (segurar OK na folha).
-  { int pf, pk; static PartesLista pl;
-    if (aguardandoFonte != 2 && stream_partes_escolheu(&pf, &pl, &pk)) abrirParte(pf, &pl, pk); }
   int fonte;
   if (aguardandoFonte != 2 && stream_folha_escolheu(&fonte)) {
     const Stream *s = stream_item(fonte);
-    // Outra fonte escolhida: o filme em partes deste titulo acabou, e o ponto
-    // da parte nao vale mais (o Retomar segue a fonte nova).
-    if (partes_sessao_lista() || parteFase != PF_NADA) {
-      char alvoP[64];
-      if (player_aberto()) { alvoPlayer(alvoP, sizeof alvoP); partes_ponto_esquecer(alvoP, sessao_usuario(), perfis_ativo()); }
-      partes_sessao_parar("another source picked");
-      parteZerar();
-    }
     folhaParaTocar = 0;
     printf("fonte escolhida: %s\n", s ? s->rotulo : "?");
     // GUARDAR A ESCOLHA, e SO a manual. O que o automatico escolhe nao vira
@@ -4864,26 +4140,14 @@ void app_atualizar(float dt, Uint32 agora) {
       player_abrir(cat_indice_vivo(titulo, imdb),NULL);
       player_definir_episodio(t,e);
       stream_definir_atual(fonte);
-      // Qualquer escolha nova invalida a resposta de um torrent anterior; o
-      // motor P2P corta o pedido velho ja (sem isso a escolha nova esperaria
-      // ate 55 s na fila do fio unico).
-      torrentSessao++;
-      p2pmotor_cancelar();
-      if (s->infoHash[0] && (!s->url[0] ||
-                  (fontefalha_ativa() && !s->urlP2P && s->foraCache && debrid_ativo()))) {
-        pedirTorrentEscolhido(fonte);
-      } else {
-        // Fonte direta: o torrent do motor (se havia) para de baixar.
-        p2pmotor_parar_fundo();
-        abrirFonteManualDireta(s);
-        // FONTE QUE O ADDON MARCA COMO FORA DE CACHE ("⏳", "[TB download]"):
-        // tocar o link e o que manda o servico baixar, e o que o addon devolve
-        // enquanto baixa e um clipe de aviso de ~8 s (registros 1136, 2191,
-        // 2501). O clipe fecha o player sem nada na tela; o aviso diz o que
-        // esta acontecendo e o que fazer.
-        if (s->foraCache)
-          player_toast_ex(i18n("Fonte fora do cache: o debrid começa a baixar. Se tocar um aviso curto, tente de novo em alguns minutos."), 9000, "aj_download", 0);
-      }
+      abrirFonteManualDireta(s);
+      // FONTE QUE O ADDON MARCA COMO FORA DE CACHE ("⏳", "[TB download]"):
+      // tocar o link e o que manda o servico baixar, e o que o addon devolve
+      // enquanto baixa e um clipe de aviso de ~8 s (registros 1136, 2191,
+      // 2501). O clipe fecha o player sem nada na tela; o aviso diz o que
+      // esta acontecendo e o que fazer.
+      if (s->foraCache)
+        player_toast_ex(i18n("Fonte fora do cache: o debrid começa a baixar. Se tocar um aviso curto, tente de novo em alguns minutos."), 9000, "aj_download", 0);
     }
   }
   if (aguardandoFonte != 2 && player_pediu_fontes()) {
@@ -4919,7 +4183,7 @@ void app_atualizar(float dt, Uint32 agora) {
       marco("buscando fontes"); buscarParaPlayer();
       // "Reusar o ultimo link": o episodio ja tocou com um link que vale? Abre
       // nele; a busca acima segue em segundo plano para o recuo e a folha.
-      if (!tocarParteGuardada() && !(ajustes_link_reusar() && tocarFonteGuardada())) aguardandoFonte=1;
+      if (!(ajustes_link_reusar() && tocarFonteGuardada())) aguardandoFonte=1;
     }
   }
   { int t,e;

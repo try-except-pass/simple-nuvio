@@ -109,21 +109,12 @@ tools/env.sh --env-file "$ENVF"
 # bandeira de compilacao nao e uma string do binario. Posta la, ela derrubava a
 # build com "ABORTADO: NUVIO_EXTRA_CFLAGS nao entrou no binario ARM", que e a
 # guarda funcionando sobre a coisa errada.
-# Motor P2P embutido (src/p2pmotor.h): a pasta <raiz>/arm e a de trabalho de
-# tools/p2p-motor/build-arm.sh (nuvio-engine + libtorrent + OpenSSL ja
-# compilados para ARM), achada por tools/p2p-motor/pasta.sh (NUVIO_P2P_MOTOR,
-# ou a pasta padrao; =none compila sem). Incompleta = erro.
-. tools/p2p-motor/pasta.sh
-nv_p2p_resolver arm
-P2P_VOL=""
-[ -n "$NV_P2P_DIR" ] && P2P_VOL="-v $NV_P2P_DIR:/p2p"
 DTS_ENV=()
 if [ -n "${NUVIO_DTS_ROOT:-}" ]; then DTS_ENV=(-e "NUVIO_DTS_ROOT=$NUVIO_DTS_ROOT"); fi
 ctr_run --rm --platform "$BUILD_PLATFORM" --env-file "$ENVF" \
-  -e NUVIO_P2P_MOTOR="${NV_P2P_DIR:+1}" $P2P_VOL \
   -e NUVIO_BUILD_JOBS="${NUVIO_BUILD_JOBS:-3}" \
   -e NUVIO_RUST_MKVCORE="$RUST_MKVCORE" "${RUST_VOL[@]}" \
-  -e NUVIO_SDK_ID="$(ctr_image_inspect "$SDK_IMAGE"):$NV_P2P_DIR" \
+  -e NUVIO_SDK_ID="$(ctr_image_inspect "$SDK_IMAGE")" \
   -e CCACHE_DIR=/work/build/ccache-arm \
   -e NUVIO_EXTRA_CFLAGS="${NUVIO_EXTRA_CFLAGS:-}" \
   -e NUVIO_ASS_LIBASS="${NUVIO_ASS_LIBASS:-1}" \
@@ -162,24 +153,9 @@ ctr_run --rm --platform "$BUILD_PLATFORM" --env-file "$ENVF" \
   # webos define __linux__ igual a qualquer Linux e a toolchain nao tem macro
   # propria (src/ajustes.c separa o locale da TV por ela, como NV_TPK e
   # NV_ANDROID fazem nos outros alvos).
-  P2P_CFLAGS=""
-  P2P_LIBS=""
-  if [ "${NUVIO_P2P_MOTOR:-}" = "1" ]; then
-    P2P_CFLAGS="-DNV_P2P_MOTOR -I/p2p/nuvio-engine/include"
-    # C++, libatomic e libgcc estaticos: o firmware da TV tem libstdc++ de outra
-    # versao (ou nenhuma), e libatomic.so.1 nao e garantida.
-    P2P_LIBS="/p2p/build-arm/libnuvio_engine.a /p2p/build-arm/_deps/nuvio_libtorrent-build/libtorrent-rasterbar.a $SR/usr/lib/libssl.a $SR/usr/lib/libcrypto.a -static-libgcc -Wl,-Bstatic -lstdc++ -latomic -Wl,-Bdynamic -lrt -Wl,--gc-sections"
-  fi
-  # #297: p2pmotor.c vai num objeto proprio com -D_FILE_OFFSET_BITS=64. O webOS
-  # e ARM de 32 bits: sem a flag o lstat/readdir falham (EOVERFLOW) num arquivo
-  # de torrent acima de 2 GB e o cache nunca era contado nem apagado. So este
-  # arquivo: o header dele so expoe tipos de largura fixa (uint64_t), entao o
-  # resto do binario segue sem a flag. O _Static_assert do .c barra o esquecimento.
   CC="arm-webos-linux-gnueabi-gcc"
   if command -v ccache >/dev/null 2>&1; then CC="ccache $CC"; fi
-  $CC -c src/p2pmotor.c -o /tmp/p2pmotor.o -O2 -DNV_WEBOS -D_FILE_OFFSET_BITS=64 $NUVIO_EXTRA_CFLAGS $P2P_CFLAGS \
-    -I$SR/usr/include -I$SR/usr/include/SDL2
-  printf "%s\n" -O2 -DNV_WEBOS $NUVIO_EXTRA_CFLAGS $ASS_CFLAGS $P2P_CFLAGS $DTS_CFLAGS \
+  printf "%s\n" -O2 -DNV_WEBOS $NUVIO_EXTRA_CFLAGS $ASS_CFLAGS $DTS_CFLAGS \
     -I$SR/usr/include -I$SR/usr/include/SDL2 > /tmp/arm-flags
   for k in NV_SUPABASE_URL NV_SUPABASE_ANON_KEY NV_TV_LOGIN_BASE \
            NV_TMDB_API_KEY NV_SEEKR_API_KEY \
@@ -190,15 +166,15 @@ ctr_run --rm --platform "$BUILD_PLATFORM" --env-file "$ENVF" \
   done >> /tmp/arm-flags
   KEY=$( { cat /tmp/arm-flags; sha256sum tools/arm.sh tools/native-objects.mk; printf "%s" "$NUVIO_SDK_ID"; } | sha256sum | cut -d" " -f1)
   OBJDIR="build/arm-objects/$KEY"
-  SOURCES=$(ls src/*.c src/dts/*.c | grep -v "^src/p2pmotor\.c$")
+  SOURCES=$(ls src/*.c src/dts/*.c)
   make -s -f tools/native-objects.mk -j "$NUVIO_BUILD_JOBS" CC="$CC" \
     OBJDIR="$OBJDIR" SOURCES="$SOURCES" NATIVE_FLAGS=@/tmp/arm-flags
   if command -v ccache >/dev/null 2>&1; then ccache -s; fi
   OBJECTS=()
-  for f in $(ls src/*.c | grep -v "^src/p2pmotor\.c$") src/dts/*.c; do
+  for f in $(ls src/*.c) src/dts/*.c; do
     OBJECTS+=("$OBJDIR/${f%.c}.o")
   done
-  arm-webos-linux-gnueabi-gcc "${OBJECTS[@]}" /tmp/p2pmotor.o -o nuvio-proto.arm -O2 -DNV_WEBOS $NUVIO_EXTRA_CFLAGS $ASS_CFLAGS $P2P_CFLAGS $DTS_CFLAGS \
+  arm-webos-linux-gnueabi-gcc "${OBJECTS[@]}" -o nuvio-proto.arm -O2 -DNV_WEBOS $NUVIO_EXTRA_CFLAGS $ASS_CFLAGS $DTS_CFLAGS \
     -DNV_SUPABASE_URL="\"$NV_SUPABASE_URL\"" \
     -DNV_SUPABASE_ANON_KEY="\"$NV_SUPABASE_ANON_KEY\"" \
     -DNV_TV_LOGIN_BASE="\"$NV_TV_LOGIN_BASE\"" \
@@ -207,7 +183,7 @@ ctr_run --rm --platform "$BUILD_PLATFORM" --env-file "$ENVF" \
     -DNV_REC_URL="\"$NV_REC_URL\"" \
     -DNV_VERSAO="\"$NV_VERSAO\"" \
     -I$SR/usr/include -I$SR/usr/include/SDL2 \
-    $RUST_LIBS -lSDL2 -lSDL2_image -lSDL2_ttf -lGLESv2 -lEGL $P2P_LIBS -ldl -lpthread -lz -lm $ASS_LIBS $DTS_LIBS $DV7_LIBS \
+    $RUST_LIBS -lSDL2 -lSDL2_image -lSDL2_ttf -lGLESv2 -lEGL -ldl -lpthread -lz -lm $ASS_LIBS $DTS_LIBS $DV7_LIBS \
     -Wl,--export-dynamic-symbol=pthread_create -Wl,--exclude-libs,ALL
   # #317: --exclude-libs,ALL tira da tabela dinamica tudo o que vem de arquivo
   # .a (FreeType/harfbuzz do libass, libstdc++ do P2P, FFmpeg). Sem ele o ld
@@ -426,21 +402,6 @@ if [ "$1" = "--ipk" ]; then
     fi
   done
   echo "    DTS: $([ "$DTS_ENABLED" = 1 ] && echo 'conversao incluida (adaptadores + aviso LGPL)' || echo 'sem conversao')"
-  # AVISOS DE LICENCA do motor (libtorrent, Boost, OpenSSL, nuvio-engine).
-  printf '%s\n' "$LISTA" | grep -qE 'licencas/p2p-avisos\.txt$' || {
-    echo "    ABORTADO: o pacote nao leva licencas/p2p-avisos.txt"; rm -f "$IPK"; exit 1; }
-  # MOTOR P2P: pasta achada = o binario DENTRO do pacote tem de te-lo (marca "Nuvio Engine/", simbolos da API sao ocultos). A guarda
-  # fica no arquivo pronto, nao no flag que se passou ao compilador.
-  if [ -n "$NV_P2P_DIR" ]; then
-    mkdir -p "$PALCO/x" && tar xzf "$PALCO/data.tar.gz" -C "$PALCO/x" 2>/dev/null
-    MOT=$(find "$PALCO/x" -name nuvio-proto -type f | head -1)
-    if [ -z "$MOT" ] || [ "$(strings "$MOT" | grep -c 'Nuvio Engine/')" -lt 1 ]; then
-      echo "    ABORTADO: o nuvio-proto do pacote nao tem o motor P2P (marca "Nuvio Engine/")"; rm -f "$IPK"; exit 1
-    fi
-    echo "    motor P2P dentro do nuvio-proto do pacote"
-  else
-    echo "    ATENCAO: pacote SEM motor P2P (NUVIO_P2P_MOTOR=none ou sem pasta)"
-  fi
   mv -f "$IPK" "$IPK_DEST"; IPK="$IPK_DEST"
   echo "    $IPK ($(du -h "$IPK" | cut -f1)) — sem art/{$(echo $ARQ_DE_PESSOA $GLOB_DE_PESSOA $ACERVO_DE_PESSOA $DIR_DE_PESSOA | tr ' ' ',')}"
 fi

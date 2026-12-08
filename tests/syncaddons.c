@@ -28,7 +28,6 @@
 #include "catordem.h"
 #include "contacache.h"
 #include "perfis.h"
-#include "debrid.h"
 #include "stub_perfisessao.h"
 #include <pthread.h>
 #include <stdio.h>
@@ -211,9 +210,6 @@ void desc_sessao_preparada(void) {}
 void desc_sessao_passo(void) {}
 void extras_abrir_sessao(void) {}
 void recomenda_esquecer_conta(void) {}
-void debrid_conta_iniciar(DebridConta *c) { memset(c, 0, sizeof *c); }
-void debrid_conta_definir(DebridConta *c, const char *s, const char *k) { (void)c; (void)s; (void)k; }
-int debrid_aplicar_chaves_conta(const DebridConta *c, uint64_t s) { (void)c; (void)s; return 0; }
 int syncprog_puxar_sessao(int p, uint64_t s) { (void)p; (void)s; return 0; }
 int syncprog_empurrar_sessao(int p, uint64_t s) { (void)p; (void)s; return 0; }
 int  nuvem_freio_ativo(void)      { return 0; }

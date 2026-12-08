@@ -103,9 +103,6 @@ int stalker_resolver_sessao(const char *s, char *u, unsigned n, uint64_t sessao)
 }
 const char *sessao_usuario(void) { return "conta"; }
 int perfis_ativo(void) { return 1; }
-void debrid_contexto_capturar(DebridContexto *c) { if (c) memset(c, 0, sizeof *c); }
-void debrid_contexto_entrar(const DebridContexto *c) { (void)c; }
-void debrid_contexto_sair(void) {}
 int debrid_servico_disponivel(int s) { (void)s; return 0; }
 int debrid_resolver_servico_cache(int s, const char *h, int f, char *u,
                                   unsigned n, int *fora) {

@@ -120,8 +120,6 @@ void mkvfix_sondar_relay(const char *url, const char *cabecalhos, const char *or
 // 1 = a sessao atual e um repasse de cabecalhos (mkvfix_sondar_relay) ja
 // servivel: o arquivo deve tocar pelo servidor (mkvfix_url) desde a abertura.
 int  mkvfix_relay(void);
-// Selected-file refresh identity is copied before the probe thread starts.
-void mkvfix_sondar_arquivo(const char *url, const char *cabecalhos, int usenet, int item, int file);
 int  mkvfix_estado(void);
 // Legendas de texto que a sessao atual esconde da TV (0 = nenhuma ou sondando).
 // > 0: o arquivo deve tocar pelo servidor (mkvfix_url) desde a abertura.

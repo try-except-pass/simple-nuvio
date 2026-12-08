@@ -61,7 +61,6 @@
 #include "detail.h"
 #include "dados.h"
 #include "negcache.h"
-#include "p2pmotor.h"
 #include <pthread.h>
 #include <stdatomic.h>
 #include <time.h>
@@ -171,7 +170,7 @@ static void aoMudarIdiomaAuto(const char *codigo, int fonte, int notificar) {
 // (travas, free, join) e, se o laco estava preso DENTRO de uma delas, ou a
 // saida normal ja corria em outro ponto, reentrava na mesma trava e nunca
 // chegava ao _exit (so o SIGKILL tirava). Quando o laco sai de verdade o alarm
-// e rearmado com folga para a saida normal (join do fioFonte, p2pmotor_saida) e
+// e rearmado com folga para a saida normal (join do fioFonte) e
 // cancelado no fim dela: antes o alarm(4) cortava a saida lenta pela metade.
 #define NV_SAIDA_FOLGA_S 25
 static volatile sig_atomic_t sinalTerminou = 0;
@@ -183,7 +182,7 @@ static void aoAlarmeTerminar(int sig) {
 }
 // So o PRIMEIRO sinal arma o alarm(4). Um 2o SIGTERM (deploy repetindo o kill,
 // SAM insistindo) chegava durante a saida normal, ja com alarm(NV_SAIDA_FOLGA_S),
-// e o rearmava em 4 s: cortava p2pmotor_saida/ajustes_log_vazar_tudo/corviva.
+// e o rearmava em 4 s: cortava ajustes_log_vazar_tudo/corviva.
 static void aoSinalTerminar(int sig) {
   (void)sig;
   if (sinalTerminou) return;
@@ -475,34 +474,6 @@ static int resolucaoTvJanela(Uint32 agora, Uint32 inicio, int w, int h, int pedi
   return 1;
 }
 
-// PORTA DE TESTE DO MOTOR P2P: "p2p:<infoHash>" no pedido de video resolve o
-// torrent pelo motor embutido (num fio: metadados, pares, primeiros bytes) e
-// toca a URL local, cronometrando do pedido ate a URL. "-" para o video e
-// solta o motor (app.c o para como se o player tivesse fechado). So torrent
-// legal: Big Buck Bunny (dd8255ecdc7ca55fb0bbf81323d87062db1f6d1c), Sintel.
-static char p2pTesteUrl[600];
-static _Atomic int p2pTesteEstado;   // 0 nada, 1 resolvendo, 2 pronto (url ou erro)
-static char p2pTesteHash[48];
-static struct timespec p2pTesteT0;
-static void *p2pTesteFio(void *x) {
-  int e;
-  (void)x;
-  e = p2pmotor_resolver(p2pTesteHash, -1, "", 0, 0, p2pTesteUrl, sizeof p2pTesteUrl);
-  if (e) printf("[p2p-teste] erro %d\n", e);
-  atomic_store(&p2pTesteEstado, 2);
-  return NULL;
-}
-static void p2pTesteBombear(void) {
-  struct timespec a;
-  if (atomic_load(&p2pTesteEstado) != 2) return;
-  atomic_store(&p2pTesteEstado, 0);
-  clock_gettime(CLOCK_MONOTONIC, &a);
-  printf("[p2p-teste] url em %.1f s\n", (double)(a.tv_sec - p2pTesteT0.tv_sec) +
-         (double)(a.tv_nsec - p2pTesteT0.tv_nsec) / 1e9);
-  fflush(stdout);
-  if (p2pTesteUrl[0]) { video_tocar(p2pTesteUrl); video_janela(0, 0, 1920, 1080); }
-  else p2pmotor_segurar(0);
-}
 // No Android nao ha /tmp: o pedido mora na pasta de dados (adb run-as).
 static const char *pedidoVideo(void) {
   return "/tmp/nuvio-video";
@@ -550,7 +521,6 @@ static void videoSeSolicitado(void) {
   static time_t bloqueado;
   char url[1024];
   FILE *f;
-  p2pTesteBombear();
   { static int tentou;
     if (!tentou) {
       pthread_t t;
@@ -574,16 +544,7 @@ static void videoSeSolicitado(void) {
     while (fim > url && (fim[-1] == '\n' || fim[-1] == '\r')) *--fim = 0;
     { char pub[120]; printf("[video] pedido: %s\n", rede_url_publica(url, pub, sizeof pub)); }
     fflush(stdout);
-    if (url[0] == '-') { video_parar(); p2pmotor_segurar(0); }
-    else if (!strncmp(url, "p2p:", 4) && p2pmotor_disponivel() && atomic_load(&p2pTesteEstado) == 0) {
-      pthread_t t;
-      snprintf(p2pTesteHash, sizeof p2pTesteHash, "%s", url + 4);
-      clock_gettime(CLOCK_MONOTONIC, &p2pTesteT0);
-      p2pmotor_segurar(1);
-      atomic_store(&p2pTesteEstado, 1);
-      if (pthread_create(&t, NULL, p2pTesteFio, NULL) == 0) pthread_detach(t);
-      else { atomic_store(&p2pTesteEstado, 0); p2pmotor_segurar(0); }
-    }
+    if (url[0] == '-') video_parar();
     else { video_tocar(url); video_janela(0, 0, 1920, 1080); }
   }
   fclose(f);
@@ -917,8 +878,6 @@ int main(int argc, char **argv) {
   // e e a que estabelece o idioma e o espelho do limite de fileiras. Reler o
   // mesmo arquivo duas vezes e barato e deixa aquele bloco intacto.
   ajustes_dir(dados_dir()[0] ? dados_dir() : dirArte);
-  // Settings gate USB discovery; traversal and deletion run on the cleanup worker.
-  p2pmotor_limpar_sobra();
   // MODO SEGURO, LOGO DEPOIS DE LER OS AJUSTES e antes de qualquer coisa que os
   // use para decidir peso: a superficie 4K (logo abaixo) e o teto de fileiras
   // sao lidos daqui. Se a sessao anterior caiu logo depois de uma mudanca
@@ -2057,9 +2016,6 @@ int main(int argc, char **argv) {
   gfx_borrao_encerrar();
   gfx_snap_encerrar();
   app_encerrar();
-  // Motor P2P embutido: cancela e espera o destroy por ate P2PM_SAIDA_MS; o
-  // cache so e apagado depois do destroy (ou no proximo inicio). No-op sem motor.
-  p2pmotor_saida();
   ajustes_log_vazar_tudo();
   corviva_gravar_se_preciso(1);
   tex_encerrar();

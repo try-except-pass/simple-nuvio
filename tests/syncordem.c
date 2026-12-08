@@ -305,9 +305,6 @@ int sessao_identidade_local_copiar(char *u, size_t nu, char *j, size_t nj) {
 void sessao_token_recusado(const char *t) { (void)t; }
 char *nuvem_rpc_com(const char *f, const char *c, const char *b, int *s) { return sessao_rpc(f, c, s); }
 char *nuvem_tabela(const char *f, const char *c, const char *b, int *s) { return sessao_tabela(f, c, s); }
-void debrid_conta_iniciar(void *p) { (void)p; }
-void debrid_conta_definir(const char *j) { (void)j; }
-void debrid_aplicar_chaves_conta(void) {}
 void desc_abrir_sessao(void) {}
 void desc_sessao_passo(void) {}
 int desc_sessao_preparada(void) { return 1; }

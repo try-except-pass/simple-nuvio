@@ -72,7 +72,6 @@ static void avisarCascaAberto(int v) { (void)v; tex_pressao_reproducao(v); }
 #include "streams.h"
 #include "addons.h"
 #include "duracaook.h"
-#include "partes.h"
 #include "badges.h"
 #include "legenda.h"
 #include "imgsub.h"
@@ -775,9 +774,6 @@ static char erroTitulo[160], erroDica[160];
 // "Fonte 2 de 3": a tentativa do automatico VOD (app.c, tentarProximaFonteVOD).
 static int tentativaN, tentativaM;
 static int durFonteAvisada, durFontePulou, pedProximaFonte;
-// O arquivo e bem MAIS CURTO que o titulo (metade ou menos): pode ser uma
-// parte de um filme em partes (partes.h). app.c procura as outras.
-static int durFonteCurta;
 // Cache da duracao esperada da fonte corrente (achado 4 do review #205):
 // duracaoFonteEsperada varre os episodios do titulo, e durFonteAtualizar roda
 // por quadro. Recalcula so quando o conteudo dos episodios muda (a primeira
@@ -1619,7 +1615,7 @@ void player_abrir(int indiceCatalogo, const char *url) {
     if (ci && ci->imdb[0] && ajustes_classif_player()) parental_pedir(ci->imdb); }
   tocando = 1; pausaPessoa = 0; retomandoSalto = 0; visivel = 1; anim = 0.0f; entrada = 0.0f; soBarra = 0; cheio = 1.0f; fileira = 1.0f;
   pedFontes = erroFonte = pedFaixas = pedProxT = pedProxE = trocaEpisodio = 0; inicioImagem = 0;
-  durFonteAvisada = durFontePulou = pedProximaFonte = durFonteCurta = 0;
+  durFonteAvisada = durFontePulou = pedProximaFonte = 0;
   durFonteAcaoAte = 0; durFonteSkipEm = 0; durFonteManter = 0;
   abrindoExp = 0; abrindoT = 0.0f; abrindoDesde = 0;
   memset(&cine, 0, sizeof cine);
@@ -1828,7 +1824,7 @@ void player_definir_fonte(const char *url) {
   fonteAcaoInvalidar();
   // A primeira fonte ainda pode aproveitar a legenda antecipada na espera.
   if (comVideo) legenda_pre_descartar(i18n("troca de fonte"));
-  durFonteAvisada = pedProximaFonte = durFonteCurta = 0;
+  durFonteAvisada = pedProximaFonte = 0;
   durFonteSkipEm = 0; durFonteManter = 0;
   // Fonte nova: a duracao esperada conhecida nao vale mais (mesmo titulo,
   // episodio outro, catalogo pode ter andado).
@@ -1983,22 +1979,6 @@ static void alvoStream(char *dst, unsigned tam) {
   else snprintf(dst, tam, "%s", c->imdb);
 }
 
-// O FILME EM PARTES (partes.h): com a sessao de partes deste alvo, o que vai
-// ao Continuar assistindo, ao Trakt e a conta e a posicao do FILME INTEIRO,
-// estimada pelo tamanho das partes — o arquivo tocando e so um pedaco dele.
-static int partesVirt(double *vp, double *vd, int *ultima) {
-  char alvo[64];
-  if (!comVideo) return 0;
-  alvoStream(alvo, sizeof alvo);
-  return partes_virtual(alvo, posSeg, duracaoSeg, duracaoCatalogo(), vp, vd, ultima);
-}
-static int partesAtiva(void) {
-  char alvo[64];
-  alvoStream(alvo, sizeof alvo);
-  return partes_sessao_de(alvo);
-}
-// Uma parte que NAO e a ultima: o fim dela nao e o fim do filme.
-static int partesMeio(void) { double a, b; int u = 1; return partesVirt(&a, &b, &u) && !u; }
 
 // ONDE OS CREDITOS COMECAM, pelas fontes de credfonte.h (capitulo, TheIntroDB,
 // episodio vizinho, o que o dono ensinou). 0 = nenhuma: vale a estimativa.
@@ -2117,7 +2097,7 @@ static void fecharSessao(int manter, int trocaFonte) {
   // segura a gravacao.)
   double catDur = identidadeValida() ? duracaoCatalogo() : 0.0;
   int duracaoErrada = !jaRetido && comVideo && video_pronto() && duracaoSeg >= 120.0f &&
-                      !partesAtiva() && player_duracao_suspeita((double)duracaoSeg, catDur);
+                      player_duracao_suspeita((double)duracaoSeg, catDur);
   if (duracaoErrada) {
     printf("[player] duracao %.0fs contra %.0fs no catalogo: trailer ou fonte "
            "que nao e este titulo — progresso e visto NAO gravados\n",
@@ -2152,38 +2132,9 @@ static void fecharSessao(int manter, int trocaFonte) {
   int fimLegacy = player_regra_visto(base, assistidoSeg, posSeg, concluiuAgora(cred), &chegou);
   // A known later ending disproves completion by the reported percentage.
   int assistiu = !duracaoContradita && scrobble_concluiu(posSeg, duracaoSeg, fimLegacy);
-  // FILME EM PARTES: so a ULTIMA parte conclui, pela regra do proprio
-  // arquivo (a minutagem do catalogo e a do filme inteiro). O ponto da parte
-  // fica guardado para o Retomar; concluido, sai.
   double durG = duracaoSeg, posG = posSeg;
-  { double vp, vd; int ult = 0;
-    if (!jaRetido && partesVirt(&vp, &vd, &ult)) {
-      const PartesLista *sl = partes_sessao_lista();
-      int k = partes_sessao_indice();
-      // IntroDB describes the whole movie; embedded chapters describe this file.
-      if (video_creditos() <= 1.0)
-        duracaoContradita = cred > 1.0 && cred - vd > intro_creditos_janela(vd);
-      assistiu = ult && !duracaoContradita &&
-                 (player_regra_concluiu(posSeg, duracaoSeg, cred) || scrobble_concluiu(posSeg, duracaoSeg, 0));
-      durG = vd; posG = vp;
-      chegou = chegou && assistiu;
-      printf("[partes] closing on part %d of %d at %.0f s: movie position %.0f of %.0f s%s\n",
-             partes_numero(sl, k), partes_principais(sl), (double)posSeg, vp, vd, assistiu ? " (finished)" : "");
-      fflush(stdout);
-    } }
   // Replacing a source preserves resume position, never completes the title.
   if (trocaFonte) assistiu = chegou = 0;
-  // O ARQUIVO DO TORBOX ABERTO PELA LISTA (partes.h), filme ou episodio: o
-  // ponto dele para o Retomar voltar no mesmo arquivo; concluido, sai.
-  { PartesPonto pt; char alvoA[64];
-    alvoStream(alvoA, sizeof alvoA);
-    if (!jaRetido && comVideo && partes_arquivo_de(alvoA, &pt)) {
-      if (assistiu) partes_ponto_esquecer(alvoA, sessao_usuario(), perfis_ativo());
-      else if (video_pronto() && posSeg > 1.0f) {
-        pt.pos = posSeg;
-        partes_ponto_guardar(alvoA, sessao_usuario(), perfis_ativo(), &pt);
-      }
-    } }
   // Concluido e concluido: o registro leva o "alcancado tocando" que o selo
   // de visto do catalogo (cat_visto) le, como o markAsCompleted do oficial.
   if (assistiu) chegou = 1;
@@ -2363,7 +2314,7 @@ static void gravarProgressoParcial(int conta, const char *porque) {
       !video_pronto() || esperandoFonte || erroFonte || video_falhou() || scrubbing ||
       !isfinite(posSeg) || !isfinite(duracaoSeg) || duracaoSeg < 120.0f || posSeg < 1.0f ||
       assistidoSeg < PLR_PROVA_MIN_S ||
-      (!partesAtiva() && player_duracao_suspeita((double)duracaoSeg, duracaoCatalogo())))
+      player_duracao_suspeita((double)duracaoSeg, duracaoCatalogo()))
     return;
   if (parcialPos >= 0.0 && fabs(posSeg - parcialPos) < (conta ? 0.5 : PLR_PARCIAL_LIMIAR_S)) return;
   ia = cat_indice_por_imdb_tipo(ci->imdb, ci->tipo);
@@ -2377,9 +2328,7 @@ static void gravarProgressoParcial(int conta, const char *porque) {
   // Contradictory credits also invalidate the catalogue's watched proof.
   double cred = credEfetivo();
   if (cred > 1.0 && cred - duracaoSeg > intro_creditos_janela(duracaoSeg)) chegou = 0;
-  { double vp = posSeg, vd = duracaoSeg;
-    if (partesVirt(&vp, &vd, NULL)) chegou = 0;   // o visto e so da saida da ultima parte
-    if (!cat_salvar_progresso_ep(ia, vp, vd, epT, epE, chegou)) return; }
+  if (!cat_salvar_progresso_ep(ia, posSeg, duracaoSeg, epT, epE, chegou)) return;
   dados_sincronizar_logo();
   if (conta) {
     sync_sujar_progresso();
@@ -2701,13 +2650,6 @@ static double duracaoFonteEsperada(void) {
            ? (antes + depois) / 2 : 0;
 }
 
-void player_confirmar_partes(void) {
-  // Confirmed parts are intentionally short; discard pending or queued rejection.
-  durFonteSkipEm = 0; durFonteManter = 0; pedProximaFonte = 0;
-  if (durFonteAcaoAte && durFonteAcaoAte == toastAte) toastAte = 0;
-  durFonteAcaoAte = 0;
-}
-int player_parece_parte(void) { return durFonteCurta; }
 int player_aviso_duracao_ativo(void) {
   return durFonteAcaoAte && (int)(SDL_GetTicks() - durFonteAcaoAte) < 0;
 }
@@ -2751,12 +2693,6 @@ static void durFonteAtualizar(double real, Uint32 agora) {
   char r[32], e[32], aviso[320];
   int rm, em;
   if (durFonteAvisada || !isfinite(real) || real <= 1) return;
-  // Uma parte de um filme em partes e curta de proposito, e um arquivo aberto
-  // pela lista "Arquivos desta fonte" (um especial, um OVA) foi escolha da
-  // pessoa: nem aviso nem pulo (partes.h).
-  if (partesAtiva()) return;
-  { char alvoA[64]; alvoStream(alvoA, sizeof alvoA);
-    if (partes_arquivo_de(alvoA, NULL)) return; }
   { unsigned ver = cat_versao_episodios(), rev = cat_revisao();
     if (!durFonteEsperadaOk || durFonteEsperadaVer != ver || durFonteEsperadaRev != rev) {
       durFonteEsperadaOk = 1; durFonteEsperadaVer = ver; durFonteEsperadaRev = rev;
@@ -2765,7 +2701,6 @@ static void durFonteAtualizar(double real, Uint32 agora) {
   if (esperada <= 0 || fabs(real - esperada) <= 600 ||
       !(real > esperada * 2 || real < esperada * .5)) return;
   durFonteAvisada = 1;
-  durFonteCurta = real < esperada * .5;
   // O "OK" de antes vale para outra DURACAO (corte estendido, catalogo errado), nunca para um clipe: 30 s e o video de erro do
   // provedor (Godfather, 2026-10-27: o OK guardado deixou o clipe tocar e acabar sem tentar outra fonte).
   if (real >= 300 && duracaook_tem(sessao_usuario(), perfis_ativo(), durFonteTitulo())) {
@@ -3586,7 +3521,7 @@ void player_atualizar(float dt, Uint32 agora) {
   { int ok = fontePrincipal() && video_pronto() && video_ativo() && tocando && !scrubbing &&
              !saindo && !erroFonte && !esperandoFonte &&
              duracaoSeg >= 120.0f &&
-             (partesAtiva() || !player_duracao_suspeita((double)duracaoSeg, duracaoCatalogo()));   // PRONTO do trailer (129 s) nao e deste titulo
+             !player_duracao_suspeita((double)duracaoSeg, duracaoCatalogo());   // PRONTO do trailer (129 s) nao e deste titulo
     static float tocouS, parcialSeek;
     static int scrubAnterior;
     const CatItem *cs = item();
@@ -3608,7 +3543,7 @@ void player_atualizar(float dt, Uint32 agora) {
       // Pausou (ou o video parou de andar): so fala se ha um start em pe.
       if (tocouS > 0.0f && cs && cs->imdb[0] && fontePrincipal() && video_pronto() &&
           duracaoSeg >= 120.0f && !scrubbing &&
-          (partesAtiva() || !player_duracao_suspeita((double)duracaoSeg, duracaoCatalogo()))) {
+          !player_duracao_suspeita((double)duracaoSeg, duracaoCatalogo())) {
         if (!saindo) wsPausou();
         parcialPausa = 1;
       }
@@ -3670,7 +3605,7 @@ void player_atualizar(float dt, Uint32 agora) {
   if (comVideo) creditosauto_fonte(&creditosAuto, video_url_atual());
   // PULAR SOZINHO (#329/#331): abertura/resumo/creditos com marcador e ajuste ligado. Uma vez por
   // trecho (voltar de proposito para dentro dele nao pula de novo), so tocando de verdade.
-  if (comVideo && tocando && video_ativo() && video_pronto() && !partesAtiva() &&
+  if (comVideo && tocando && video_ativo() && video_pronto() &&
       retomadaAplicada && !scrubbing && !retomandoSalto && duracaoReal &&
       !saindo && !erroFonte && !esperandoFonte && !pedFontes && !pedFaixas &&
       !stream_folha_aberta() && !faixas_aberta() && !episodios_aberto() &&
@@ -3701,17 +3636,13 @@ void player_atualizar(float dt, Uint32 agora) {
     // Canal ao vivo nao tem "fim": sem a guarda, o relogio reserva cruzaria os
     // 90% em ~1h42 de exibicao e abriria o painel de relacionados no meio da
     // programacao.
-    // O fim de uma parte do meio nao e o fim do filme: sem relacionados nem
-    // "o que achou"; a parte seguinte entra sozinha (app.c, vigiarPartes).
-    int meio = partesMeio();
-    if (meio && posplay_visivel()) posplay_fechar();
-    if (!meio) {
+    {
       posplay_atualizar(dt, agora, posSeg, duracaoSeg, eSerie, idxAtual(),
                         eSerie && player_janela_proximo(0));
     }
     // webOS conserva terminou depois de buscar: confira o fim e o recuo.
     // Espera a lista so enquanto carrega, por no maximo 8 s no EOF.
-    int noFim = !meio && !saindo && fontePrincipal() && video_ativo() && video_terminou() &&
+    int noFim = !saindo && fontePrincipal() && video_ativo() && video_terminou() &&
       !scrubbing && !retomandoSalto && !aguardaBusca &&
       duracaoSeg > 1.0f && posSeg >= duracaoSeg - 1.0f && video_pos() >= duracaoSeg - 1.0;
     double agoraEof = monoSeg();

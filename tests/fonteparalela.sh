@@ -32,7 +32,7 @@ if ! printf '%s' "$corpo" | grep -q 'fonteparalela_prefixo(fila, nf, 3, prontaNo
   echo "fonteparalela: a conferencia conjunta nao esta limitada as fontes prontas no debrid"; exit 1
 fi
 pronta=$(awk '/^static int prontaNoDebrid\(/,/^}/' src/streams.c)
-if ! printf '%s' "$pronta" | grep -q '!lista\[i\].foraCache' || ! printf '%s' "$pronta" | grep -q '!soP2P'; then
+if ! printf '%s' "$pronta" | grep -q '!lista\[i\].foraCache' || ! printf '%s' "$pronta" | grep -qF 'lista[i].url[0]'; then
   echo "fonteparalela: prontaNoDebrid nao exclui fora-do-cache e torrent"; exit 1
 fi
 if ! grep -q '^  0, /\* check several sources at once' src/ajustes_ux_padrao.inc; then

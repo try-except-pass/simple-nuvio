@@ -82,7 +82,6 @@ int main(int argc, char **argv) {
     OK(valor[AJ_VIDRO] == 0 && valor[AJ_RESOLUCAO] == RES_4K && fil_limite_gravado() == 30);
     OK(avisos_n_novos() == 1);
     // Editar durante o perfil seguro mostra e grava o valor REAL, nunca o teto.
-    ajustes_definir_p2p_ligado(0);
     { char *t = dados_ler("ajustes.txt"); OK(t && strstr(t, "vidroLocal 0")); free(t); }
     _exit(0);                                         // cai de novo, ainda no perfil seguro
   }
@@ -90,7 +89,7 @@ int main(int argc, char **argv) {
     OK(!seguro_perfil_ativo());
     OK(!ajustes_vidro() && !ajustes_4k() && fil_limite() == FIL_LIMITE_PADRAO);
     OK(valor[AJ_VIDRO] == 1 && valor[AJ_RESOLUCAO] == 0);   // gravados de vez
-    { char *t = dados_ler("ajustes.txt"); OK(t && strstr(t, "vidroLocal 1") && strstr(t, "p2pLocal 1")); free(t); }
+    { char *t = dados_ler("ajustes.txt"); OK(t && strstr(t, "vidroLocal 1")); free(t); }
     seguro_encerrar();
     _exit(0);
   }

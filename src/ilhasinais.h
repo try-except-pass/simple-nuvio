@@ -11,22 +11,12 @@
 //
 // O QUE ESTA LIGADO (texto, tipo, prazo e chave do mockup):
 //   Trakt desconectado  ERRO    9 s "trakt"         modal Reconectar / Depois
-//   debrid sem plano    ERRO    8 s "debrid-plano"  uma vez por servico/sessao
-//   fonte baixando      INFO    9 s "debrid-baixa"  dito na home depois do Voltar
 //   sync falhou         ERRO    6 s "sync"          uma vez por falha (rearma no ok)
 //   sincronizando       atividade, so depois de 3 s rodando
 //   perfil trocado      INFO    3 s "perfil"        com o rosto do perfil
 //   sem internet        ERRO   fica "rede"          ate voltar
 //   internet de volta   OK      3 s "rede"          a mesma chave: troca no lugar
 //   addon fora do ar    ERRO    6 s "addon:<nome>"  uma vez por queda do addon
-// FORA, DE PROPOSITO: o PROGRESSO do torrent no debrid ("TorBox baixando Duna
-// 12%", estado 29 do mockup). Os servicos expoem o numero (TorBox mylist,
-// Real-Debrid torrents/info), mas debrid.c nao guarda o id do torrent depois
-// do DEBRID_BAIXANDO, e perguntar de novo pelo caminho que existe
-// (debrid_resolver_escolhido) RE-ADICIONA o magnet a cada volta. Fazer direito
-// e uma sonda nova por servico, com o id guardado e um intervalo que nao
-// encoste no limite de pedidos de cada um — fica para quando houver como
-// provar numa conta de verdade. Hoje a ilha diz uma vez que ficou baixando.
 //
 // Os da CENTRAL (episodio novo, aviso do dono, queda) moram em avisos.c
 // (anunciarItem).
@@ -43,8 +33,5 @@ void ilhasinais_iniciar(void);
 void ilhasinais_passo(Uint32 agora);
 // app.c: o perfil acabou de trocar (o `trocou` da escolha de perfil).
 void ilhasinais_perfil_trocado(void);
-// app.c: o debrid ficou baixando o torrent escolhido (DEBRID_BAIXANDO).
-// `servico` "TorBox"...; `titulo` o nome do filme ou serie.
-void ilhasinais_debrid_baixando(const char *servico, const char *titulo);
 
 #endif

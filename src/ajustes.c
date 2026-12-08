@@ -63,12 +63,9 @@
 #include "artereserva.h"
 #include "corviva.h"
 #include "fundo.h"
-#include "p2p.h"
 #include "curadoria.h"
-#include "p2pmotor.h"
 #include "posterprov.h"
 #include "rede.h"
-#include "debrid.h"
 #include "seekr.h"
 #include "selospacote.h"
 #include "fonteregra.h"
@@ -720,8 +717,6 @@ typedef enum {
   AJ_HERO_SOMBRA_PCT,    // Hero bottom-left corner shadow strength, percent. LOCAL
   AJ_N
 } OpcaoId;
-_Static_assert(DEBRID_RD == 0 && DEBRID_TB == 1 && DEBRID_PM == 2 && DEBRID_AD == 3,
-               "Native provider Settings caps retain their persisted service IDs");
 
 // "Pacote de selos": so o TAMANHO importa aqui (3 pacotes + "Do Nuvio"); o texto
 // de cada valor vem de selospacote_nome (textoValor / uxValorTexto).
@@ -855,7 +850,6 @@ static const char *V_ESTAT_LADO[] = { "Direita", "Esquerda" };
 static const char *V_CACHE_SEEK[] = { "Desligado", "256 MB", "512 MB", "1 GB" };
 // #334: indice gravado em p2pLimiteLocal; ajustes_p2p_limite_mb devolve os MB.
 static const char *V_P2P_LIMITE[] = { "Automático", "2 GB", "4 GB", "8 GB", "16 GB" };
-static const unsigned P2P_LIMITE_MB[] = { 0, 2048, 4096, 8192, 16384 };
 static const char *V_P2P_DESTINO[] = { "Interno", "Pendrive USB" };
 // Only the Android player has an app-controlled disk cache (cacheboost.h);
 // LG/Samsung show the row with "Não disponível nesta TV". Compile-time, so the
@@ -2406,6 +2400,8 @@ static const struct { int op, v; } FIXAS[] = {
 };
 // Saem da tela sem valor fixo: botoes, numeros e o que mora fora do ajustes.txt (o estado continua onde estava).
 static const int SO_FORA[] = {
+  AJ_DEBRID_AD, AJ_DEBRID_AD_TESTAR, AJ_DEBRID_RD, AJ_DEBRID_TB, AJ_DEBRID_PM, AJ_DEBRID_RD_TESTAR,
+  AJ_DEBRID_TB_TESTAR, AJ_DEBRID_PM_TESTAR,
   AJ_SALVOS_DEST, AJ_MDB_CHAVE, AJ_P2P_URL, AJ_P2P_TESTAR, AJ_PERFIL_PESQ, AJ_SEEKR_AJUSTE, AJ_SELOS_PACOTE,
   AJ_SELOS_PACOTE_ADD, AJ_SELOS_PACOTE_REM, AJ_ICONE_APP, AJ_JF_SERVIDOR, AJ_JF_ENTRAR, AJ_JF_SAIR, AJ_EM_SERVIDOR,
   AJ_EM_ENTRAR, AJ_EM_SAIR, AJ_PX_ENTRAR, AJ_PX_SERVIDOR, AJ_PX_SAIR, AJ_DESCANSO_FONTE, AJ_FONTE_PLUGINS_PERM,
@@ -3193,13 +3189,6 @@ void ajustes_definir_ocultar_filmes_vistos(int ligado) {
 }
 static void riscoNotar(int op, int antes);
 void ajustes_definir_vidro(int ligado) { int a = valor[AJ_VIDRO]; valor[AJ_VIDRO] = ligado ? 0 : 1; AJ_COM_ORIGEM(AJLOG_CENTRAL, gravar()); riscoNotar(AJ_VIDRO, a); }
-int ajustes_p2p_ligado(void) { return lig(AJ_P2P_LIGADO) && !SEGURO; }
-unsigned ajustes_p2p_limite_mb(void) {
-  int v = valor[AJ_P2P_LIMITE];
-  return v >= 0 && v < (int)(sizeof P2P_LIMITE_MB / sizeof *P2P_LIMITE_MB) ? P2P_LIMITE_MB[v] : 0;
-}
-int ajustes_p2p_usb(void) { return valor[AJ_P2P_DESTINO] == 1; }
-void ajustes_definir_p2p_ligado(int ligado) { int a = valor[AJ_P2P_LIGADO]; valor[AJ_P2P_LIGADO] = ligado ? 0 : 1; AJ_COM_ORIGEM(AJLOG_CENTRAL, gravar()); riscoNotar(AJ_P2P_LIGADO, a); }
 
 // Cor do ANEL DE FOCO. Ver TEMA_ACENTO: um tema aqui e so isto.
 //
@@ -3933,113 +3922,6 @@ int ajustes_seekr_ligado(void) { return lig(AJ_SEEKR_LIGADO); }
 int ajustes_seekr_fita(void)   { return lig(AJ_SEEKR_FITA); }
 int ajustes_seekr_ajuste_s(void) { return valor[AJ_SEEKR_AJUSTE]; }
 
-// ENDERECO DO SERVIDOR P2P (p2p.h). Mora em p2p.txt na pasta de dados, por
-// aparelho: e o IP de um PC/NAS da casa desta TV, sem sentido em outra.
-static char p2pEndereco[200];
-static void p2pCarregar(void) {
-  char *t = dados_ler("p2p.txt");
-  p2pEndereco[0] = 0;
-  // Reaplica a normalizacao: arquivo editado a mao ou de outra versao nao pode
-  // virar URL torta.
-  if (t && !p2p_normalizar_url(t, p2pEndereco, sizeof p2pEndereco)) p2pEndereco[0] = 0;
-  free(t);
-}
-const char *ajustes_p2p_url(void) { return p2pEndereco; }
-int ajustes_definir_p2p_url(const char *texto) {
-  char nova[200] = "";
-  size_t i = 0;
-  while (texto && (texto[i] == ' ' || texto[i] == '\t')) i++;
-  if (texto && texto[i] && !p2p_normalizar_url(texto, nova, sizeof nova)) return 0;
-  snprintf(p2pEndereco, sizeof p2pEndereco, "%s", nova);
-  if (nova[0]) dados_gravar("p2p.txt", nova);
-  else dados_apagar("p2p.txt");
-  return 1;
-}
-
-// "TESTAR SERVIDOR P2P": p2p_testar espera ate P2P_PRAZO_TESTE s pela rede, e a
-// TV nao pode parar de desenhar. Um fio por vez; ajustes_atualizar recolhe.
-static pthread_t p2pFio;
-static int p2pFioVivo;
-static _Atomic int p2pTeste;            // 0 nunca/livre, 1 testando, 2 pronto
-static int p2pTesteErro;
-static char p2pTesteVersao[32];
-static void *p2pTesteFio(void *u) {
-  char v[32];
-  int e = p2p_testar(v, sizeof v);
-  (void)u;
-  p2pTesteErro = e;
-  snprintf(p2pTesteVersao, sizeof p2pTesteVersao, "%s", v);
-  atomic_store_explicit(&p2pTeste, 3, memory_order_release);
-  return NULL;
-}
-static void p2pTesteIniciar(void) {
-  if (p2pFioVivo) return;
-  atomic_store_explicit(&p2pTeste, 1, memory_order_release);
-  if (pthread_create(&p2pFio, NULL, p2pTesteFio, NULL) != 0) {
-    p2pTesteErro = P2P_ERR_SERVIDOR;
-    atomic_store_explicit(&p2pTeste, 2, memory_order_release);
-    return;
-  }
-  p2pFioVivo = 1;
-}
-static void p2pTesteRecolher(void) {
-  if (p2pFioVivo && atomic_load_explicit(&p2pTeste, memory_order_acquire) == 3) {
-    pthread_join(p2pFio, NULL);
-    p2pFioVivo = 0;
-    atomic_store_explicit(&p2pTeste, 2, memory_order_release);
-  }
-}
-static const char *p2pTesteTexto(void) {
-  static char buf[192];
-  int e = atomic_load_explicit(&p2pTeste, memory_order_acquire);
-  if (e == 0) return i18n("OK testa");
-  if (e == 1 || e == 3) return i18n("testando…");
-  switch (p2pTesteErro) {
-    case P2P_OK:
-      // Sem endereco o teste fala do motor embutido (p2p_testar ->
-      // p2pmotor_resumo): versao e o teto DURO de disco que ele teria agora.
-      if (!p2pEndereco[0] && p2pmotor_disponivel()) {
-        char v[64], d[96];
-        snprintf(v, sizeof v, "%s", p2pTesteVersao);
-        { char *b = strstr(v, " /"); if (b) *b = 0; }   // "0.1.3 / libtorrent ..." -> "0.1.3"
-        snprintf(d, sizeof d, "%s · %u MB", v, p2pmotor_teto_mb());
-        snprintf(buf, sizeof buf, i18n("motor desta TV · versão %s"), d);
-      } else
-        snprintf(buf, sizeof buf, i18n("conectado · versão %s"), p2pTesteVersao);
-      return buf;
-    case P2P_ERR_SEM_ESPACO:  return i18n("Falta espaço livre na TV para o P2P");
-    case P2P_ERR_DISCO:       return i18n("Não foi possível medir o espaço livre da TV");
-    case P2P_ERR_DESLIGADO:
-      // Sem endereco e sem motor neste pacote: dizer as duas coisas.
-      return p2pmotor_disponivel() ? i18n("informe o endereço primeiro")
-                                   : i18n("sem motor neste pacote · informe o endereço");
-    case P2P_ERR_NAO_STREMIO: return i18n("respondeu, mas não é um servidor Stremio");
-    default:                  return i18n("sem resposta do servidor");
-  }
-}
-
-// As contas antigas permanecem em debrid.txt (compartilhadas). Optar por
-// separadas guarda uma copia propria da conta+perfil; voltar a compartilhar
-// nunca apaga essa copia nem altera o arquivo compartilhado.
-static const char *DEB_SERV[5] = { "alldebrid", "alldebrid", "realdebrid", "torbox", "premiumize" };
-static char debLocal[5][200];
-static int debIdx(int op) {
-  switch (op) {
-    case AJ_DEBRID_AD: return 0;
-    case AJ_DEBRID_RD: return 2;
-    case AJ_DEBRID_TB: return 3;
-    case AJ_DEBRID_PM: return 4;
-    default: return -1;
-  }
-}
-static const char *DEB_ALFA =
-  "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-.";
-static void debLimpar(char *dst, size_t n, const char *t) {
-  size_t i, k = 0;
-  for (i = 0; t && t[i] && k + 1 < n; i++)
-    if (strchr(DEB_ALFA, t[i]) && t[i]) dst[k++] = t[i];
-  dst[k] = 0;
-}
 static int debNomePerfil(char *dst, unsigned n, const char *base) {
   const char *u = sessao_usuario();
   size_t i, l = u ? strlen(u) : 0;
@@ -4078,49 +3960,6 @@ static int debGravarArquivo(const char *nome, const char *texto) {
   if (ok) dados_marcar_sujo(0);
   return ok;
 }
-static int debGravarEm(const char *nome, const DebridConta *conta) {
-  char out[4 * 256];
-  size_t u = 0;
-  int i, ok;
-  out[0] = 0;
-  for (i = 0; i < 4; i++) {
-    static const char *const serv[] = { "realdebrid", "torbox", "premiumize", "alldebrid" };
-    int k;
-    if (!conta->chave[i][0]) continue;
-    k = snprintf(out + u, sizeof out - u, "%s=%s\n", serv[i], conta->chave[i]);
-    if (k < 0 || (size_t)k >= sizeof out - u) { memset(out, 0, sizeof out); return 0; }
-    u += (size_t)k;
-  }
-  // Um arquivo vazio e uma escolha valida: este perfil nao quer chaves
-  // locais. Nao remover, pois isso repetiria a copia do compartilhado.
-  ok = debGravarArquivo(nome, out);
-  memset(out, 0, sizeof out);
-  return ok;
-}
-static void debCarregar(void) {
-  DebridConta conta;
-  char nome[128], *t = NULL, *l, *fim;
-  int i;
-  debrid_conta_iniciar(&conta);
-  memset(debLocal, 0, sizeof debLocal);
-  if (ajustes_provedores_arquivo(nome, sizeof nome, "debrid")) t = dados_ler(nome);
-  for (l = t; l && *l; l = fim ? fim + 1 : NULL) {
-    char *eq;
-    fim = strchr(l, '\n');
-    if (fim) *fim = 0;
-    eq = strchr(l, '=');
-    if (eq) {
-      *eq = 0;
-      for (i = 0; i < 5; i++)
-        if (i != 1 && !strcmp(l, DEB_SERV[i])) debLimpar(debLocal[i], sizeof debLocal[i], eq + 1);
-    }
-    if (!fim) break;
-  }
-  free(t);
-  for (i = 0; i < 5; i++) if (i != 1) debrid_conta_definir(&conta, DEB_SERV[i], debLocal[i]);
-  debrid_aplicar_chaves_locais(&conta);
-  memset(&conta, 0, sizeof conta);
-}
 void ajustes_provedores_abrir_sessao(void) {
   char nome[128], *t;
   valor[AJ_PROVEDORES_ESCOPO] = 0; // legado: compartilha, nenhuma conta se perde
@@ -4128,150 +3967,27 @@ void ajustes_provedores_abrir_sessao(void) {
     t = dados_ler(nome);
     if (t) { if (!strcmp(t, "1\n")) valor[AJ_PROVEDORES_ESCOPO] = 1; free(t); }
   }
-  debCarregar();
   if (ajustes_provedores_arquivo(nome, sizeof nome, "fontefalha")) fontefalha_arquivo(nome);
   ajFalhaEspelhar();
   ajSombra[AJ_PROVEDORES_ESCOPO] = valor[AJ_PROVEDORES_ESCOPO];
 }
 int ajustes_definir_provedores_compartilhados(int compartilhados) {
-  char escopo[128], privado[128], *t;
-  DebridContexto contexto;
-  DebridConta conta;
+  char escopo[128], privado[128];
   int novo = compartilhados ? 0 : 1;
   if (novo == valor[AJ_PROVEDORES_ESCOPO]) return 1;
   if (!debNomePerfil(escopo, sizeof escopo, "provider-scope")) return 0;
   if (novo == 1) {
-    if (!debNomePerfil(privado, sizeof privado, "debrid")) return 0;
-    t = dados_ler(privado);
-    if (t) free(t);
-    else {
-      // Copia so na primeira escolha. Inclui a chave efetiva da conta,
-      // evitando pedir o login outra vez quando ela veio do sync.
-      debrid_contexto_capturar(&contexto);
-      memcpy(conta.chave, contexto.chave, sizeof conta.chave);
-      int ok = debGravarEm(privado, &conta);
-      memset(&conta, 0, sizeof conta); memset(&contexto, 0, sizeof contexto);
-      if (!ok) return 0;
-    }
     if (!debNomePerfil(privado, sizeof privado, "fontefalha") ||
         !fontefalha_preparar_privado(privado)) return 0;
   }
   if (!dados_gravar(escopo, novo ? "1\n" : "0\n")) return 0;
   valor[AJ_PROVEDORES_ESCOPO] = novo;
-  debCarregar();
   if (ajustes_provedores_arquivo(privado, sizeof privado, "fontefalha")) fontefalha_arquivo(privado);
   ajFalhaEspelhar();
   ajSombra[AJ_PROVEDORES_ESCOPO] = novo;
   return 1;
 }
-static void debDefinir(int op, const char *txt) {
-  DebridConta conta;
-  char nome[128], nova[200];
-  int i = debIdx(op), k;
-  if (i < 0 || !ajustes_provedores_arquivo(nome, sizeof nome, "debrid")) return;
-  debLimpar(nova, sizeof nova, txt);
-  debrid_conta_iniciar(&conta);
-  for (k = 0; k < 5; k++) if (k != 1) debrid_conta_definir(&conta, DEB_SERV[k], k == i ? nova : debLocal[k]);
-  if (debGravarEm(nome, &conta)) {
-    snprintf(debLocal[i], sizeof debLocal[i], "%s", nova);
-    debrid_aplicar_chaves_locais(&conta);
-  } else uxNotificar("Não foi possível agora. Tente novamente.");
-  memset(&conta, 0, sizeof conta); memset(nova, 0, sizeof nova);
-}
-static const char *debValor(int op) {
-  static char buf[64], m[24];
-  int i = debIdx(op);
-  const char *serv;
-  if (i < 0) return "";
-  serv = DEB_SERV[i];
-  debrid_chave_mascarada(serv, m, sizeof m);
-  switch (debrid_origem(serv)) {
-    case 2: snprintf(buf, sizeof buf, "%s", m[0] ? m : "····"); return buf;
-    case 1: snprintf(buf, sizeof buf, i18n("da conta · %s"), m[0] ? m : "····"); return buf;
-    default: return i18n("Não configurado");
-  }
-}
-
-// "TESTAR CHAVE DO ALLDEBRID": um GET v4/user, que espera a rede; fio proprio
-// como o teste do P2P para a TV nao parar de desenhar.
-static pthread_t adFio;
-static int adFioVivo;
-static _Atomic int adTeste;             // 0 nunca/livre, 1 testando, 2 pronto, 3 fio terminou
-static int adTesteOk;
-static int adTesteServico = DEBRID_AD;
-static int debTesteServico(int op) {
-  return op == AJ_DEBRID_RD_TESTAR ? DEBRID_RD : op == AJ_DEBRID_TB_TESTAR ? DEBRID_TB
-       : op == AJ_DEBRID_PM_TESTAR ? DEBRID_PM : op == AJ_DEBRID_AD_TESTAR ? DEBRID_AD : -1;
-}
-static char adTesteMsg[64], adTesteData[16];
-static DebridContexto adTesteContexto;
-static uint64_t adTesteSessao;
-static unsigned adTesteBusca;
-static void *adTesteFio(void *u) {
-  char m[64], d[16];
-  (void)u;
-  debrid_contexto_entrar(&adTesteContexto);
-  adTesteOk = debrid_testar_conta(adTesteServico, m, sizeof m, d, sizeof d);
-  debrid_contexto_sair();
-  snprintf(adTesteData, sizeof adTesteData, "%s", d);
-  snprintf(adTesteMsg, sizeof adTesteMsg, "%s", m);
-  atomic_store_explicit(&adTeste, 3, memory_order_release);
-  return NULL;
-}
-static void adTesteIniciar(int servico) {
-  if (adFioVivo) return;
-  adTesteServico = servico;
-  debrid_contexto_capturar(&adTesteContexto);
-  adTesteSessao = adTesteContexto.sessao;
-  adTesteBusca = adTesteContexto.busca;
-  atomic_store_explicit(&adTeste, 1, memory_order_release);
-  if (pthread_create(&adFio, NULL, adTesteFio, NULL) != 0) {
-    snprintf(adTesteMsg, sizeof adTesteMsg, "sem resposta do servidor");
-    adTesteOk = 0;
-    atomic_store_explicit(&adTeste, 2, memory_order_release);
-    return;
-  }
-  adFioVivo = 1;
-}
-static void adTesteRecolher(void) {
-  if (adFioVivo && atomic_load_explicit(&adTeste, memory_order_acquire) == 3) {
-    DebridContexto atual;
-    pthread_join(adFio, NULL);
-    adFioVivo = 0;
-    debrid_contexto_capturar(&atual);
-    int pertence = atual.sessao == adTesteContexto.sessao && atual.busca == adTesteContexto.busca;
-    memset(&atual, 0, sizeof atual); memset(&adTesteContexto, 0, sizeof adTesteContexto);
-    if (!pertence) { adTesteOk = 0; adTesteMsg[0] = adTesteData[0] = 0; }
-    atomic_store_explicit(&adTeste, pertence ? 2 : 0, memory_order_release);
-  }
-}
-// O texto vem de debrid_testar_alldebrid como CHAVE de i18n (frases fixas,
-// listadas em idioma_tab.h); a de "premium até %s" leva a data a parte.
-static const char *adTesteTexto(int servico) {
-  static char buf[64];
-  int e = atomic_load_explicit(&adTeste, memory_order_acquire);
-  if (e == 2) {
-    DebridContexto atual;
-    debrid_contexto_capturar(&atual);
-    int pertence = atual.sessao == adTesteSessao && atual.busca == adTesteBusca;
-    memset(&atual, 0, sizeof atual);
-    if (!pertence) {
-      adTesteOk = 0; adTesteMsg[0] = adTesteData[0] = 0;
-      atomic_store_explicit(&adTeste, 0, memory_order_release);
-      e = 0;
-    }
-  }
-  if (e == 0 || servico != adTesteServico) return debrid_origem(debrid_servico_id(servico)) ? i18n("OK testa") : i18n("informe a chave primeiro");
-  if (e == 1 || e == 3) return i18n("testando…");
-  if (adTesteOk && adTesteData[0]) {
-    snprintf(buf, sizeof buf, i18n("premium até %s"), adTesteData);
-    return buf;
-  }
-  return i18n(adTesteMsg);
-}
-
-// "TESTAR CHAVE DO SEEKR": GET /v1/keys/validate, em fio proprio como o do
-// AllDebrid. 0 nunca, 1 testando, 2 pronto, 3 fio terminou.
+// "TESTAR CHAVE DO SEEKR": GET /v1/keys/validate, em fio proprio. 0 nunca, 1 testando, 2 pronto, 3 fio terminou.
 static pthread_t skFio;
 static int skFioVivo;
 static _Atomic int skTeste;
@@ -4446,7 +4162,6 @@ static void ajustesDirBase(const char *dir) {
   fonteregra_carregar();
   fanartCarregar();
   seekrCarregar();
-  p2pCarregar();
   pstCarregar();
   fontefalha_dir(dirAjustes);
   ajustes_provedores_abrir_sessao();
@@ -6623,14 +6338,8 @@ static const char *textoLeitura(int op) {
   if (op == AJ_FONTE_ADDONS_PERM) return frResumo(0);
   if (op == AJ_FONTE_PLUGINS_PERM) return frResumo(1);
   if (op == AJ_FONTE_REGEX_PADRAO) return frRegexTexto();
-  if (op == AJ_P2P_URL) return p2pEndereco[0] ? p2pEndereco
-                             : p2pmotor_disponivel() ? i18n("Nesta TV") : i18n("Não configurado");
-  if (op == AJ_P2P_URL) return p2pEndereco[0] ? p2pEndereco : i18n("Não configurado");
   if (op == AJ_CURADORIA_URL) return curadoria_url()[0] ? curadoria_url() : i18n("Não configurado");
-  if (op == AJ_P2P_TESTAR) return p2pTesteTexto();
   if (op >= AJ_POSTER_INST && op <= AJ_POSTER_TESTAR) return pstTexto(op);
-  if (debIdx(op) >= 0) return debValor(op);
-  if (debTesteServico(op) >= 0) return adTesteTexto(debTesteServico(op));
   if (op == AJ_ENVIAR_LOG) {
     static char b[48];
     AvisosEnvio env;
@@ -6797,11 +6506,6 @@ static int inativa(int op) {
     // fonte ao reproduzir", mas app.c (autoParcialPronto) ainda usa o prazo
     // quando ha fonte lembrada para o titulo, mesmo escolhendo a mao.
     case AJ_CACHE_SEEK:  return !cacheSeekExiste();
-    // #334: so o motor embutido usa o limite; com servidor na rede quem guarda e ele.
-    case AJ_P2P_LIMITE:  return !p2pmotor_disponivel() || p2pEndereco[0];
-    // #205: sem pendrive gravavel a linha fica cinza (a sonda e cacheada ~2 s
-    // e nao cria nem apaga pasta no volume).
-    case AJ_P2P_DESTINO: return !p2pmotor_disponivel() || p2pEndereco[0] || !p2pmotor_usb_presente();
     case AJ_DTS_AC3:     return !dtsConversaoExiste();
     // Som: na Samsung (.wgt) o trailer e sempre mudo (trailerfonte_com_som).
     // #509: UM ajuste para todo trailer; ativo sempre que algum trailer
@@ -6975,16 +6679,6 @@ static const char *ajudaOpcaoBase(int op) {
     if (op == AJ_RAIL_BLUR) return "Ative a barra lateral moderna para usar o desfoque.";
     if (op == AJ_HERO_CATALOGOS) return "Ative Mostrar destaque para exibir os catálogos no topo da Home.";
     if (op == AJ_HERO_CHEIO) return "Sem efeito: com o foco no destaque a arte ocupa a tela inteira e, ao descer para as fileiras, recua para o canto superior direito.";
-    // #205: uma frase por causa, na mesma ordem de inativa().
-    if (op == AJ_P2P_LIMITE || op == AJ_P2P_DESTINO) {
-      if (!p2pmotor_disponivel()) return "O motor P2P embutido não está disponível nesta TV.";
-      if (p2pEndereco[0])
-        return op == AJ_P2P_LIMITE
-          ? "O limite vale só para o motor desta TV. Com um servidor P2P configurado, quem guarda o cache é o servidor."
-          : "O cache fica no servidor P2P configurado em Endereço do servidor P2P. Escolha Nesta TV para usar o motor desta TV.";
-      if (!ajustes_p2p_ligado()) return "Ative P2P para escolher onde guardar o cache.";
-      return "Conecte um pendrive USB com espaço livre na TV para guardar o cache nele. Sem pendrive o cache fica no armazenamento interno.";
-    }
     if (op == AJ_DTS_AC3) return "Não disponível nesta TV. Só a LG converte o DTS dentro do app.";
     if (op == AJ_CACHE_SEEK) return "Não disponível nesta TV. O player da LG e da Samsung não deixa o app guardar o vídeo em disco.";
     if (op == AJ_DESCOBRIR) return "A tela Descobrir do app web ainda não existe nesta TV. A escolha fica guardada na conta.";
@@ -7234,29 +6928,9 @@ static const char *ajudaOpcaoBase(int op) {
     case AJ_VIDRO_QUALIDADE: return "Quanto o vidro custa na GPU desta TV. Automática (padrão): vidro fosco com desfoque; se a TV engasgar, passa sozinha ao vidro esfumaçado até reiniciar o app. Desempenho: vidro esfumaçado em todo lugar, sem desfoque. Alta: sempre o desfoque. Vale só nesta TV.";
     case AJ_VIDRO_FOSCO: return "Teste: põe a arte borrada atrás de cada painel de vidro, como um vidro jateado. Onde não há arte borrada, o vidro fica como sempre.";
     case AJ_FUNDO: return "O que fica atrás dos painéis. Arte: a imagem do título, nítida. Arte borrada: a imagem do título desfocada. Frost: superfície fosca tingida pela cor de destaque. Com a interface de vidro desligada os painéis são opacos e o efeito é pequeno.";
-    case AJ_P2P_LIGADO:
-      // Com o motor neste pacote o aviso diz o que a TV passa a fazer (baixar
-      // e COMPARTILHAR), o teto de disco e o risco legal.
-      if (p2pmotor_disponivel())
-        return "Experimental. Deixa escolher, na lista de fontes, torrents que o addon manda sem link (P2P). Sem endereço de servidor, a própria TV baixa o torrent e compartilha pedaços com outras pessoas enquanto toca, guardando o que baixa no armazenamento (nunca mais que metade do espaço livre) e apagando tudo ao fechar o player. O automático nunca escolhe P2P. Baixar ou compartilhar conteúdo sem autorização pode ser ilegal no seu país: a responsabilidade é sua.";
-      return "Experimental. Deixa escolher, na lista de fontes, torrents que o addon manda sem link (P2P), tocando-os por um servidor de streaming do Stremio que você roda na sua rede (PC, NAS ou Docker). A TV não baixa nada. O automático nunca escolhe P2P. Sem servidor na rede, deixe desligado.";
-    case AJ_P2P_URL:
-      if (p2pmotor_disponivel())
-        return "Opcional. Vazio, a TV baixa sozinha. Com o IP e a porta de um servidor de streaming do Stremio na sua rede (por exemplo 192.168.1.5:11470), quem baixa é ele e a TV só toca.";
-      return "IP e porta do servidor de streaming do Stremio na sua rede, por exemplo 192.168.1.5:11470. Em Docker: docker run -p 11470:11470 stremio/server.";
-    case AJ_DEBRID_AD: return "Sua chave de API do AllDebrid (alldebrid.com/apikeys). Com ela os torrents das fontes tocam pelo AllDebrid, que precisa de conta premium. Fica só nesta TV, aparece mascarada e vale no lugar da que vier da conta Nuvio.";
-    case AJ_DEBRID_RD_TESTAR: case AJ_DEBRID_TB_TESTAR: case AJ_DEBRID_PM_TESTAR:
-      return "Consulta se a chave vale e se a conta é premium. O resultado fica em cache por cinco minutos.";
-    case AJ_DEBRID_AD_TESTAR: return "Pergunta ao AllDebrid se a chave vale e até quando a conta é premium. Não mostra seu usuário nem e-mail.";
-    case AJ_DEBRID_RD: return "Chave de API do Real-Debrid (real-debrid.com/apitoken). Só precisa se a sua conta Nuvio não a traz. Fica só nesta TV e aparece mascarada.";
-    case AJ_DEBRID_TB: return "Chave de API do TorBox. Só precisa se a sua conta Nuvio não a traz. Fica só nesta TV e aparece mascarada.";
-    case AJ_DEBRID_PM: return "Chave de API do Premiumize. Só precisa se a sua conta Nuvio não a traz. Fica só nesta TV e aparece mascarada.";
     case AJ_PERFIL_INFANTIL: return "Marca o perfil em uso como infantil. No Assistir Juntos, o servidor só aceita salas com quem a conta já conhece e o chat livre do celular fica desligado. A marca é só deste perfil, nesta TV. Se o perfil tem PIN, pede o PIN para mudar.";
     case AJ_PERFIL_PESQ: return "Desligado por padrão. Ligado, outras pessoas do Nuvio podem te achar pelo apelido e ver o que você escolher mostrar: bio, gêneros favoritos, foto e o que assistiu recentemente. Nunca aparecem e-mail, conta, addons nem aparelho. Desligar apaga o perfil do servidor na hora.";
     case AJ_PERFIL_EDITAR: return "Apelido, bio, gêneros e o que mostrar no perfil; a atividade compartilhada só com amigos (desligada por padrão); pedidos de amizade recebidos e a lista de bloqueados.";
-    case AJ_P2P_LIMITE: return "Quanto do armazenamento da TV o P2P pode usar enquanto toca; Automático usa até metade do espaço livre. Se o vídeo for maior, ele continua tocando e a TV guarda só o trecho perto de onde você está (em pendrive FAT ou exFAT, ele para no limite).";
-    case AJ_P2P_DESTINO: return "Onde o motor P2P guarda o cache temporário enquanto toca. Interno usa o armazenamento da TV; Pendrive USB tenta um pendrive conectado e, se não houver ou falhar, volta para o interno. Não é download offline.";
-    case AJ_P2P_TESTAR: return "Pergunta ao servidor se ele responde e qual a versão. Funciona mesmo com o P2P desligado, para conferir o endereço antes de ligar.";
     case AJ_CURADORIA_URL: return "A fileira Herói mostra um único cartão do tamanho da fileira. Com este endereço, o título vem da curadoria do Nuvio Legacy (um JSON com imdb e texto); sem resposta, o primeiro título da fileira. Vazio desliga.";
     case AJ_POSTER_PROV: return "Troca os cartazes retrato por um pronto de um serviço externo, com notas, selos 4K/HDR e faixa Top 10 no próprio cartaz. SpatialPosters (instância pública ou a sua), RPDB (com chave) ou um modelo de URL seu. Só cartazes de card: o destaque e os fundos não mudam. Se o serviço não responde, volta ao cartaz normal.";
     case AJ_POSTER_INST: return "Endereço da instância do SpatialPosters. Vazio usa a pública (spatial-posters.vercel.app), que é gratuita e compartilhada; para muitos cartazes, rode a sua com Docker.";
@@ -8216,12 +7890,11 @@ static void faMontar(void) {
   faN = 0;
   if (frAberta == 4) {
     static const char *const nome[4] = { "Real-Debrid", "TorBox", "Premiumize", "AllDebrid" };
-    static const char *const serv[4] = { "realdebrid", "torbox", "premiumize", "alldebrid" };
     for (int pos = 0; pos < 4; pos++) for (int id = 0; id < 4; id++)
       if (fontefalha_provedor_posicao(id) == pos) {
         FaItem *it = &faItem[faN++]; memset(it, 0, sizeof *it); it->servico = id;
         snprintf(it->nome, sizeof it->nome, "%s", nome[id]);
-        snprintf(it->apoio, sizeof it->apoio, "%s", debrid_origem(serv[id]) ? "" : i18n("Não configurado"));
+        snprintf(it->apoio, sizeof it->apoio, "%s", i18n("Não configurado"));
       }
   } else {
     char chave[FONTEFALHA_MAX_ADDONS][FONTEFALHA_CHAVE];
@@ -8982,33 +8655,13 @@ static void eventoTela(const SDL_Event *e) {
                         40, "0123456789abcdef", NULL);
       return;
     }
-    if (focoOp == AJ_P2P_URL) {
-      stCampo = focoOp;
-      // O endereco volta para o campo: corrigir um digito do IP nao pode obrigar
-      // a redigitar tudo no D-pad. Vazio esquece.
-      teclado_abrir_com("Endereço do servidor P2P", "IP e porta do servidor Stremio: 192.168.1.5:11470. Vazio apaga.",
-                        64, ST_ALFA_PORTAL, p2pEndereco[0] ? p2pEndereco : NULL);
-      return;
-    }
     if (focoOp == AJ_CURADORIA_URL) {
       stCampo = focoOp;
       teclado_abrir_com("Endereço da curadoria", "Endereço de um JSON com uma recomendação de filme. Vazio apaga.",
                         299, CUR_ALFA_URL, curadoria_url()[0] ? curadoria_url() : NULL);
       return;
     }
-    if (focoOp == AJ_P2P_TESTAR) { p2pTesteIniciar(); return; }
     if (focoOp >= AJ_POSTER_INST && focoOp <= AJ_POSTER_TESTAR) { pstAtivar(focoOp); return; }
-    if (debIdx(focoOp) >= 0) {
-      // Como o fanart: a chave NUNCA volta para o campo; vazio apaga.
-      stCampo = focoOp;
-      teclado_abrir_com(focoOp == AJ_DEBRID_AD ? "Chave do AllDebrid"
-                        : focoOp == AJ_DEBRID_RD ? "Chave do Real-Debrid"
-                        : focoOp == AJ_DEBRID_TB ? "Chave do TorBox" : "Chave do Premiumize",
-                        "Chave de API da sua conta. Vazio apaga.",
-                        96, DEB_ALFA, NULL);
-      return;
-    }
-    if (debTesteServico(focoOp) >= 0) { adTesteIniciar(debTesteServico(focoOp)); return; }
     if (focoOp == AJ_SAIR) {
       // Sair apaga a sessao do disco. Chega aqui so no SEGUNDO OK (ver
       // pedeConfirmacao, acima): o primeiro arma e a linha diz o que o
@@ -9050,9 +8703,7 @@ void ajustes_atualizar(float dt, Uint32 agora) {
   valor[AJ_FONTE_REGEX_MODELO] = fonteregra_modelo_atual();   // espelho do padrao (#202)
   valor[AJ_PERFIL_INFANTIL] = perfil_infantil_ativo() ? 0 : 1;
   pfVigiar();
-  p2pTesteRecolher();
   pstTesteRecolher();
-  adTesteRecolher();
   skTesteRecolher();
   spRecolher();
   if (teclado_aberto()) teclado_atualizar(dt, agora);
@@ -9065,7 +8716,6 @@ void ajustes_atualizar(float dt, Uint32 agora) {
       else if (stCampo == AJ_FANART_CHAVE)    fanartDefinir(teclado_texto());
       else if (stCampo == AJ_SEEKR_CHAVE)     { seekrDefinir(teclado_texto()); atomic_store_explicit(&skTeste, 0, memory_order_release); }
       else if (stCampo == AJ_SELOS_PACOTE_ADD) spAdicionar(teclado_texto());
-      else if (stCampo == AJ_P2P_URL)         ajustes_definir_p2p_url(teclado_texto());
       else if (stCampo == AJ_CURADORIA_URL) {
         int e = curadoria_definir_url(teclado_texto());
         uxNotificar(e ? "Ajuste salvo nesta TV." : "endereço inválido");
@@ -9077,7 +8727,6 @@ void ajustes_atualizar(float dt, Uint32 agora) {
         uxNotificar(e < 0 ? "Regex inválida: ignorada" : "Ajuste salvo nesta TV.");
       }
       else if (stCampo >= AJ_POSTER_INST && stCampo <= AJ_POSTER_MODELO) pstDefinir(stCampo, teclado_texto());
-      else if (debIdx(stCampo) >= 0)          debDefinir(stCampo, teclado_texto());
       if (r == TECLADO_PRONTO) stCampo = 0;
     } else if (r == TECLADO_CANCELOU) {
       if (stCampo == PF_CAMPO) pfPinCancelado();

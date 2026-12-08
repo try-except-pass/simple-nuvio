@@ -259,15 +259,6 @@ int  ajustes_foco_acento(void);
 int  ajustes_addons_do_principal(void);
 // So para as capturas de teste e o atalho de quem ja sabe: grava como a tela.
 void ajustes_definir_vidro(int ligado);
-// P2P EXPERIMENTAL (p2p.h). Desligado de fabrica. O endereco (o servidor de
-// streaming do Stremio na rede local) e por aparelho, em p2p.txt.
-int  ajustes_p2p_ligado(void);
-void ajustes_definir_p2p_ligado(int ligado);
-// Endereco ja normalizado ("http://192.168.1.5:11470"); "" quando nao ha.
-const char *ajustes_p2p_url(void);
-// Normaliza e grava; texto vazio esquece. 0 se o texto nao e um endereco (nada
-// muda), 1 se gravou.
-int  ajustes_definir_p2p_url(const char *texto);
 // A MESMA cor mais a TINTA que contrasta com ela (acentos-mockup.html, 03/10):
 // 0.071 (#121316) sobre os CLAROS e 1.0 (branco) sobre os PROFUNDOS — a que
 // le a 4,5:1 ou mais (tests/acentos.sh). Com Textura e um titulo em cena, a
@@ -579,8 +570,6 @@ int   ajustes_trailer_zoom_tpk(void);        // #241: 1 = experimental trailer z
 int   ajustes_teclado_na_tela(void);         // times the Teclado option is on the Ajustes list (0 = hidden here)
 int   ajustes_teclado_android(void);          // Android keyboard: 0 automatic, 1 app grid, 2 system IME (local)
 int   ajustes_mic_busca(void);               // Samsung (.tpk/.wgt) search mic button: 0 automatic, 1 on, 2 off (local)
-unsigned ajustes_p2p_limite_mb(void);           // #334: P2P space limit in MB (0 = Automatic)
-int   ajustes_p2p_usb(void);                    // #205: 1 = cache P2P em pendrive USB
 int   ajustes_buffer_preset(void);           // #338: 0 Automatico, 1 = 64, 2 = 128, 3 = 256 MiB
 int   ajustes_cache_seek_mb(void);           // F07: seek cache limit in MB for the next video (0 = off / not on this TV)
 #ifdef AJUSTES_TESTE

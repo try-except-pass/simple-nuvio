@@ -628,66 +628,6 @@
    "novo": 0
   },
   {
-   "id": "f-debrid",
-   "cap": "fontes",
-   "t": "Contas de debrid",
-   "ic": "key-round",
-   "txt": "Real-Debrid, TorBox, Premiumize e AllDebrid resolvem os torrents das fontes. A chave fica só nesta TV, mascarada.",
-   "onde": "Ajustes › Fontes e addons › Debrid",
-   "acao": [
-    "Abrir em Ajustes"
-   ],
-   "fonte": "novidades1312.c:242-243; novidades160.c:825-826",
-   "prova": "ajustes.c:824-828 (AJ_DEBRID_*)",
-   "visual": "Linhas de chave com o estado",
-   "novo": 0
-  },
-  {
-   "id": "f-servidores",
-   "cap": "fontes",
-   "t": "Seus servidores",
-   "ic": "server",
-   "novo": 1,
-   "txt": "Jellyfin, Emby e Plex viram fileiras na Home, com a retomada e os vistos enviados de volta.",
-   "onde": "Ajustes › Fontes e addons › Servidores pessoais",
-   "acao": [
-    "Abrir em Ajustes"
-   ],
-   "fonte": "docs/releases/2.0.x/NOTAS.md",
-   "prova": "docs/releases/2.0.0/NOTAS.md (Personal servers)",
-   "visual": "previa gerada da opcao-alvo em Ajustes"
-  },
-  {
-   "id": "f-plugins",
-   "cap": "fontes",
-   "t": "Plugins",
-   "ic": "plug",
-   "novo": 1,
-   "txt": "Repositórios de scrapers do Nuvio como mais uma fonte, ao lado dos add-ons. Experimental e desligado de fábrica.",
-   "onde": "Ajustes › Fontes e addons › Addons",
-   "acao": [
-    "Abrir em Ajustes"
-   ],
-   "fonte": "docs/releases/2.0.x/NOTAS.md",
-   "prova": "docs/releases/2.0.0/NOTAS.md (Plugins and P2P)",
-   "visual": "previa gerada da opcao-alvo em Ajustes"
-  },
-  {
-   "id": "f-p2p",
-   "cap": "fontes",
-   "t": "P2P, experimental",
-   "ic": "server",
-   "txt": "Toca torrents sem link por um servidor do Stremio na sua rede. A TV não baixa nada e o automático nunca escolhe P2P.",
-   "onde": "Ajustes › Reprodução › Mais opções › P2P",
-   "acao": [
-    "Abrir em Ajustes"
-   ],
-   "fonte": "novidades160.c:825-826",
-   "prova": "ajustes.c:811-813; ajustes.c:3834",
-   "visual": "Linha P2P com Testar servidor",
-   "novo": 0
-  },
-  {
    "id": "l-ass",
    "cap": "legendas",
    "t": "Legendas ASS",

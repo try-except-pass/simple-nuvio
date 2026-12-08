@@ -4,7 +4,6 @@
 #include "idioma.h"
 #include "linguas.h"
 #include "streams.h"
-#include "debrid.h"
 #include "perfisessao.h"
 #include "rede.h"
 #include "js.h"
@@ -307,7 +306,6 @@ static void fonteExtraCarimbar(Stream *l, int n, int k) {
 static void progMarcar(int i, const Stream *a, int n, int estadoNovo) {
   Stream *copia = NULL;
   if (i < 0 || i >= ADD_MAX) return;
-  stream_preparar_dica_p2p(a, n);
   if (a && n > 0) {
     copia = malloc(sizeof(Stream) * (size_t)n);
     if (copia) memcpy(copia, a, sizeof(Stream) * (size_t)n);
@@ -330,7 +328,6 @@ static void progMarcarEx(int k, const char *nome, const char *id, const Stream *
   Stream *copia = NULL;
   char chave[FONTEFALHA_CHAVE];
   if (k < 0 || k >= ADD_EXTRA_MAX) return;
-  stream_preparar_dica_p2p(a, n);
   if (a && n > 0) {
     copia = malloc(sizeof(Stream) * (size_t)n);
     if (copia) {
@@ -3308,7 +3305,6 @@ static int consultar(const char *id, const char *tipo, const char *base, int fio
   free(extra.l);
   // Cancelada, a lista pode estar pela metade: nao e resposta, e lixo.
   if (!nv_perfil_sessao_atual(sessao) || (cancelado && cancelado(ctx))) { free(achados); return -1; }
-  if (!progresso) stream_preparar_dica_p2p(achados, n);
   *saida = achados;
   return n;
 }
@@ -3343,7 +3339,6 @@ struct AddonsConsulta {
   OrigemCapturada extras[ORIGENS_EXTRA_MAX];
   int nExtras;
   unsigned versao;
-  DebridContexto debrid;
   uint64_t sessao;
 };
 AddonsConsulta *addons_consulta_capturar(void) {
@@ -3352,7 +3347,6 @@ AddonsConsulta *addons_consulta_capturar(void) {
   c->sessao = nv_perfil_sessao_ler();
   if (!nv_perfil_sessao_travar(c->sessao)) { free(c); return NULL; }
   c->n = nAddon; c->versao = addons_versao();
-  debrid_contexto_capturar(&c->debrid);
   if (c->n) c->addons = calloc((size_t)c->n, sizeof *c->addons);
   if (c->n && !c->addons) {
     nv_perfil_sessao_destravar(); free(c); return NULL;
@@ -3389,9 +3383,6 @@ int addons_consulta_atual(const AddonsConsulta *c) {
   }
   nv_perfil_sessao_destravar();
   if (!atual) return 0;
-  DebridContexto debridAtual = {0}; debrid_contexto_capturar(&debridAtual);
-  if (c->debrid.sessao != debridAtual.sessao || c->debrid.busca != debridAtual.busca ||
-      memcmp(c->debrid.chave, debridAtual.chave, sizeof debridAtual.chave)) return 0;
   if (c->nExtras != nOrigensExtra) return 0;
   for (int i = 0; i < c->nExtras; i++) {
     const OrigemCapturada *o = &c->extras[i];
@@ -3479,11 +3470,9 @@ int addons_consulta_filme(const AddonsConsulta *c, const char *id,
     if (!nv_perfil_sessao_atual(c->sessao) || (cancelado && cancelado(ctx))) { free(corpo); return -1; }
     if (medida.limitado || !arrayDeFontesCompleto(corpo)) { free(corpo); resultado = -1; continue; }
     Stream *fontes = NULL;
-    debrid_contexto_entrar(&c->debrid);
     int n = stream_extrair(corpo, a->nome, &fontes), disponivel = 0;
     free(corpo);
     for (int k = 0; k < n; k++) if (stream_fonte_disponivel(&fontes[k])) { disponivel = 1; break; }
-    debrid_contexto_sair();
     free(fontes);
     if (disponivel) return 1;
   }
@@ -3492,7 +3481,6 @@ int addons_consulta_filme(const AddonsConsulta *c, const char *id,
 
 static void *fioConsultaCapturada(void *u) {
   ConsultaCapturada *c = u;
-  debrid_contexto_entrar(&c->snapshot->debrid);
   for (;;) {
     pthread_mutex_lock(&c->trava);
     int i = c->proximo++;
@@ -3524,7 +3512,6 @@ static void *fioConsultaCapturada(void *u) {
     }
     c->baldes[i].achados = fontes; c->baldes[i].n = nFontes; c->baldes[i].respondeu = 1;
   }
-  debrid_contexto_sair();
   return NULL;
 }
 typedef struct {
@@ -3556,11 +3543,9 @@ static void avisoExtraCapturado(void *u, int k, const char *nome, const char *id
 static void *fioExtraCapturado(void *u) {
   ResultadoExtraCapturado *o = u;
   if (cancelaConsultaCapturada(o->pai)) { o->n = -1; return NULL; }
-  debrid_contexto_entrar(&o->pai->snapshot->debrid);
   o->n = o->origem->ops.consultar(o->origem->dados, o->pai->id, o->pai->tipo,
                                 cancelaConsultaCapturada, o->pai,
                                 avisoExtraCapturado, o, &o->fontes);
-  debrid_contexto_sair();
   if (o->n < 0 || (o->n > 0 && !o->fontes) || atomic_load(&o->pendentes) ||
       cancelaConsultaCapturada(o->pai)) atomic_store(&o->incompleta, 1);
   for (int i = 0; o->fontes && i < o->n; i++) {
@@ -3770,8 +3755,6 @@ static void buscarPedido(const char *imdb, const char *tipo, int forcar) {
   if (idbase_e_imdb(imdb))
     ondever_pedir(imdb, tipo && (!strcmp(tipo, "tv") || !strcmp(tipo, "series")), 0);
   resumo.valido = 0;
-  // Recusa de conta do debrid vale por busca: a nova volta a tentar todos.
-  debrid_nova_busca();
   if (!nAddon && !addons_origem_extra_ativa()) { stream_definir_lista(NULL, 0); resumoDaLista(&resumo); estado = ADD_VAZIO; return; }
   // Only IMDb has a known episode convention. Custom IDs are opaque, including
   // videos[].id values without a numeric suffix: never append an episode.
@@ -3812,9 +3795,6 @@ static void buscarPedido(const char *imdb, const char *tipo, int forcar) {
   // depois de falha de reproducao: esse pedido continua indo a rede.
   renovar = forcar || (stream_n() > 0 && stream_lista_do_alvo(alvoId));
   stream_definir_lista(NULL, 0);
-  { int t = 0, e = 0;
-    idbase_episodio(alvoId, &t, &e);
-    debrid_definir_episodio(t, e); }
   if (alvoVod()) {
     FontecacheEscopo escopo;
     Stream *l;

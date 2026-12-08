@@ -33,7 +33,7 @@ for f in tests/*.sh; do
     *_shot.sh|cinematic.sh|director.sh|webp-tizen.sh|webp-vidaa-st.sh|tizen-clock.sh|salvospainel_perf.sh|fluidez_perf_player.sh|fluidez_perf_guia.sh) pulados=$((pulados + 1)); continue;;
   esac
   if timeout -k 5 "${TEST_TIMEOUT:-120}" bash "$f" >"$LOGS/$n.log" 2>&1; then
-    # SKIP (ex.: p2pmotor_real.sh sem o motor compilado) sai com 0 mas NAO
+    # SKIP (ex.: um teste sem o SDK) sai com 0 mas NAO
     # provou nada: nao conta como passou.
     if grep -Eq '(^|[^A-Za-z])SKIP([^A-Za-z]|$)' "$LOGS/$n.log"; then
       echo "SKIP  $n (NAO verificado: $(grep -Em1 'SKIP' "$LOGS/$n.log" | cut -c1-90))"

@@ -74,9 +74,8 @@ typedef struct Stream {
   // behaviorHints.videoHash (hash do OpenSubtitles) quando o addon de fonte
   // manda; vai para a busca de legendas como extra do Stremio (#201).
   char videoHash[24];
-  // Stream SEM url, so com o hash do torrent (Torrentio/Comet sem debrid na
-  // URL). So entra na lista quando debrid_ativo(); a url e preenchida na
-  // verificacao, por debrid_resolver.
+  // Torrent hash of a stream that came with no url. Such a stream is dropped
+  // before it reaches the list (see fonteOferecida in streams.c).
   char infoHash[48];
   int  fileIdx;         // -1 quando o addon nao disse
   // Quantos semeiam o torrent, lido do texto do addon ("👤 12" no Torrentio).
@@ -178,8 +177,6 @@ void stream_definir_lista_idade(const Stream *lista, int n, Uint32 idade);
 // mesma da lista inteira de antes. Com a folha aberta, o foco fica no mesmo
 // cartao e a rolagem compensa as linhas que entraram acima dele.
 void stream_lista_acrescentar(const Stream *lista, int n, int ordemAddon);
-// No trabalhador, antes de publicar: pode carregar o motor P2P do pacote.
-void stream_preparar_dica_p2p(const Stream *lista, int n);
 // O addon (ordemAddon) de cada fonte, como entrou; 0 na lista inteira.
 int  stream_ordem_addon(int i);
 // A escolha automatica ja pode sair com a lista parcial? Ver
@@ -272,8 +269,6 @@ int stream_vod_renovar(const struct AddonsConsulta *consulta, const char *id, co
                        int indice, unsigned lista, int (*cancelado)(void *), void *ctx,
                        Stream *saida);
 int stream_vod_renovada_aplicar(int indice, unsigned lista, const Stream *fonte, uint64_t sessao);
-int stream_falha_renovar(int indice, unsigned lista, int servico,
-                         int (*cancelado)(void *), void *ctx, char *url, unsigned tam);
 void stream_falha_identidade(const Stream *fonte, char *dst, unsigned tam);
 // Lista de outro episodio: construir na UI, onde as preferencias estao
 // estaveis. O snapshot possui sua lista/fila/credenciais/politica e nunca
@@ -283,7 +278,6 @@ StreamPreparo *stream_preparo_criar(const Stream *fontes, int n, int preferida);
 // Usa somente o runtime comprovado deste alvo para StreamFit; nunca herda
 // a duracao da reproducao em andamento. Sem alvo, a duracao e desconhecida.
 StreamPreparo *stream_preparo_criar_alvo(const Stream *fontes, int n, int preferida, const char *alvo);
-void stream_preparo_definir_episodio(StreamPreparo *preparo, int temporada, int episodio);
 // Marca interna de preferencias/credenciais; nunca publicar em diagnosticos.
 uint64_t stream_preparo_config_atual(void);
 int stream_preparo_contexto_atual(const StreamPreparo *preparo);
@@ -391,32 +385,7 @@ void stream_definir_decoder4k(int hevc, int avc, int vp9, int av1);
 void stream_automatico_erro_decoder(int indice, int codigo, int renderer);
 int  stream_cabe_no_teto(const Stream *s);
 
-// TORRENT SEM URL ESCOLHIDO A DEDO NA FOLHA. A escolha manual chamava
-// player_definir_fonte(s->url) com a url VAZIA — e player_definir_fonte volta
-// calado com url vazia: o player ficava em "carregando" para sempre. So o
-// automatico passava por debrid_resolver (registros 1739, 2325: "fonte
-// escolhida: Torrentio 1080p" e nenhuma linha "[video] URL" depois).
-//
-// BLOQUEIA (rede do debrid) — chamar de fio proprio. Resolve com
-// debrid_resolver_escolhido, que PODE mandar o servico baixar um torrent fora
-// de cache, porque quem escolheu foi a pessoa. `geracao` e a de
-// stream_lista_geracao() no momento da escolha: lista trocada no meio devolve
-// -1 sem gravar nada.
-//   1  -> `url` pronta (e gravada na linha, para a proxima vez)
-//   2  -> DEBRID_BAIXANDO: `servico` e `pct` dizem quem baixa e quanto falta
-//   0  -> nao deu; -1 -> lista trocada
-//   3  -> STREAM_P2P_FALHOU: o debrid nao resolveu (ou nao ha) e o servidor
-//         P2P experimental (p2p.h) tambem nao; o motivo esta em p2p_ultimo_erro()
-#define STREAM_P2P_FALHOU 3
 unsigned stream_lista_geracao(void);
-// Quantos torrents SEM url (so infoHash) ha na lista: os que so o P2P ou o
-// debrid tocam. Serve ao cartao "nenhuma fonte serve" dizer que ha P2P.
-int  stream_qtd_torrents(void);
-// Torrents descartados (sem debrid nem P2P) que o P2P deste pacote tocaria se
-// ligado; 0 com debrid, P2P ligado ou sem P2P no pacote (#486).
-int  stream_torrents_para_p2p(void);
-int  stream_resolver_escolhida(int i, unsigned geracao, char *url, unsigned nu,
-                               char *servico, unsigned ns, int *pct);
 
 // --- folha de fontes (a lista que sobe por cima do player/detalhe) ---
 void stream_folha_abrir(void);

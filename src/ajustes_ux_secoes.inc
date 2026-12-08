@@ -1087,65 +1087,6 @@ static void ajcConAvisos(int A) {
   }
   ajcFoco(AJ_ENQUETES, 292, 24, 320, 214, 26);
 }
-// Debrid: o cofre, uma linha por servico com o estado da chave. As chaves do
-// MDBList e do Fanart moram junto do que elas liberam (Notas, De onde vem a arte).
-static void ajcConChaves(int A) {
-  static const int OP[5] = { AJ_DEBRID_RD, AJ_DEBRID_TB, AJ_DEBRID_PM, AJ_DEBRID_AD, AJ_DEBRID_AD_TESTAR };
-  int i;
-  ajCenaArte(ajArte(AJA_FUNDO, A), (GfxRect){ ajc.x, ajc.y, 640 * ajc.s, ajc.h }, 22, 0.66f);
-  CVID(36, 30, 568, 300, 24);
-  for (i = 0; i < 5; i++) ajcLinha(OP[i], i == 4 ? "aj_shield-check" : "aj_key-round", 50, 44 + i * 56, 540, 46, 1);
-}
-// P2P: a TV, o servidor de streaming na rede e os pares.
-static void ajcConP2p(int A) {
-  float al = ON(AJ_P2P_LIGADO), sx = 430, sy = 160;
-  int i, k;
-  ajCenaArte(ajArte(AJA_FUNDO, A), (GfxRect){ ajc.x, ajc.y, 640 * ajc.s, ajc.h }, 22, 0.72f);
-  for (i = 0; i < 6; i++) {
-    float an = i * 6.2832f / 6 + 0.4f, px = sx + cosf(an) * 120, py = sy + sinf(an) * 110;
-    for (k = 1; k < 10; k++) gfx_cor(CR(sx + (px - sx) * k / 10 - 1.5f, sy + (py - sy) * k / 10 - 1.5f, 3, 3), 0.5f, 1, 1, 1, 0.3f * al);
-    CVIDA(px - 16, py - 16, 32, 32, 16, al); CICON("aj_users", px - 9, py - 9, 18, 0.7f * al);
-  }
-  for (k = 1; k < 16; k++) gfx_cor(CR(130 + (sx - 130) * k / 16 - 2, sy + 0 - 2, 4, 4), 0.5f, ajc.ar, ajc.ag, ajc.ab, al);
-  CVID(70, sy - 50, 120, 100, 22); CICON("aj_tv-minimal-play", 110, sy - 20, 40, 0.9f);
-  CVIDA(sx - 36, sy - 36, 72, 72, 36, al); CICON("aj_server", sx - 18, sy - 18, 36, 0.9f * al);
-  ajcFoco(AJ_P2P_LIGADO, sx - 36, sy - 36, 72, 72, 36);
-  { float w2 = ajcTxt(textoValor(AJ_P2P_URL), 12, 1, 0, 0, 300, 0) + 28;
-    CVID(36, 300, w2, 30, 15); ajcTxt(textoValor(AJ_P2P_URL), 12, 1, 50, 307, 300, 0.9f);
-    ajcFoco(AJ_P2P_URL, 36, 300, w2, 30, 15); }
-  { float w2 = ajcTxt(rotuloOpcao(AJ_P2P_TESTAR), 12, 1, 0, 0, 220, 0) + 48;
-    CVID(604 - w2, 300, w2, 30, 15); CICON("aj_zap", 614 - w2, 306, 18, 0.85f);
-    ajcTxt(rotuloOpcao(AJ_P2P_TESTAR), 12, 1, 638 - w2, 307, 220, 0.9f);
-    ajcFoco(AJ_P2P_TESTAR, 604 - w2, 300, w2, 30, 15); }
-}
-// Servidores pessoais: Jellyfin, Emby e Plex, cada um com o estado, e a
-// biblioteca que entra no app.
-static void ajcConServidores(int A) {
-  static const char *const NM[3] = { "Jellyfin", "Emby", "Plex" };
-  static const float COR[3][3] = { { 0.667f, 0.361f, 0.765f }, { 0.322f, 0.71f, 0.294f }, { 0.898f, 0.627f, 0.051f } };
-  static const int ENT[3] = { AJ_JF_ENTRAR, AJ_EM_ENTRAR, AJ_PX_ENTRAR }, SRV[3] = { AJ_JF_SERVIDOR, AJ_EM_SERVIDOR, AJ_PX_SERVIDOR },
-                   SAI[3] = { AJ_JF_SAIR, AJ_EM_SAIR, AJ_PX_SAIR };
-  float al = ON(AJ_JF_LIGADO);
-  int i;
-  ajCenaArte(ajArte(AJA_FUNDO, A), (GfxRect){ ajc.x, ajc.y, 640 * ajc.s, ajc.h }, 22, 0.66f);
-  for (i = 0; i < 3; i++) {
-    float bx = 36 + i * 196;
-    int f = ajc.op == ENT[i] || ajc.op == SRV[i] || ajc.op == SAI[i];
-    CVIDA(bx, 30, 180, 170, 20, al);
-    gfx_cor(CR(bx + 16, 46, 44, 44), 0.3f, COR[i][0], COR[i][1], COR[i][2], al);
-    { TxtLinha l = txt_linha(ajEstiloPxS(20 * ajc.s, 1), NM[i] + 0, 255, 255, 255, 255);
-      (void)l; ajcTxt(NM[i], 16, 1, bx + 70, 56, 104, al); }
-    { char m[2] = { NM[i][0], 0 }; TxtLinha l = txt_linha(ajEstiloPxS(22 * ajc.s, 1), m, 255, 255, 255, 255);
-      txt_desenhar_alpha(l, CX(bx + 38) - l.w * 0.5f, CY(68) - l.h * 0.5f, al); }
-    ajcTxt(textoValor(SRV[i]), 11, 0, bx + 16, 106, 150, 0.6f * al);
-    ajcTxt(textoValor(ENT[i]), 12, 1, bx + 16, 128, 150, 0.9f * al);
-    CICON("aj_log-out", bx + 16, 160, 16, 0.5f * al);
-    if (f) gfx_anel_fora(CR(bx, 30, 180, 170), 20.0f / 170, 3 * ajc.s, 2.5f * ajc.s, ajc.ar, ajc.ag, ajc.ab, 1);
-  }
-  ajcFoco(AJ_JF_LIGADO, 36, 30, 572, 170, 20);
-  for (i = 0; i < 7; i++) CIMG(ajArte(AJA_POSTER, AJ_POS[(A + i) % 14]), 36 + i * 82, 222, 70, 105, 8, 0.85f * al);
-}
-
 // --- DESEMPENHO DESTA TV --------------------------------------------------------------
 // Imagem da interface: a lupa no cartaz (decode cheio ou economico), os
 // efeitos de vidro e a navegacao rapida.
@@ -1264,9 +1205,6 @@ static float ajSecaoDesenhar(int cena, int op, float x, float y, float w) {
     case AJC_IDI_LEGENDA2: ajcIdiLegenda2(A); break;
     case AJC_CON_PERFIS: ajcConPerfis(A); break;
     case AJC_CON_AVISOS: ajcConAvisos(A); break;
-    case AJC_CON_CHAVES: ajcConChaves(A); break;
-    case AJC_CON_P2P: ajcConP2p(A); break;
-    case AJC_CON_SERVIDORES: ajcConServidores(A); break;
     case AJC_DES_TELA: ajcDesTela(A); break;
     case AJC_DES_DIAG: ajcDesDiag(A); break;
     case AJC_SOB_GUIA: ajcSobGuia(A); break;
