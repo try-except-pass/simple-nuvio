@@ -5731,7 +5731,7 @@ static void home_trailer_passo_(int topo, float dt, Uint32 agora) {
     // UMA linha, uma vez: por que este aparelho nao tem plano de trailer.
     // A linha do Ajustes fica Ligada; sem isto o registro so diz unsupported.
     { static int suporteLogado;
-#if defined(NV_LINUX_DESKTOP) || defined(NV_WINDOWS)
+#if defined(NV_LINUX_DESKTOP)
       const char *porque = "desktop-stub";
 #else
       const char *porque =

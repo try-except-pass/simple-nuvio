@@ -149,7 +149,7 @@ static int ehAss(const VideoFaixa *f) {
 #define FX_TEXTO_OVERLAY 1
 // PGS: o app decodifica e desenha (imgsub) no .tpk e na LG; as outras seguem.
 static int ehPgs(const VideoFaixa *f) {
-#if defined(NV_WEBOS)
+#if defined(NV_WEBOS) || defined(NV_WINDOWS)
   return f && faixasmkv_imagem_overlay(f->codec);
 #else
   (void)f; return 0;

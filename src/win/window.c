@@ -115,6 +115,8 @@ void nv_win_present(void) {
   float aspect = gfx_tex_aspect_atual, opacity = gfx_opacidade_grupo;
   SDL_GL_GetDrawableSize(window, &W, &H);
   fit(W, H, &x, &y, &w, &h);
+  int video[4];
+  unsigned videoTex = video_win_quadro(w, h, video);
   glBindFramebuffer(GL_FRAMEBUFFER, 0);
   glDisable(GL_SCISSOR_TEST);
   glViewport(0, 0, W, H);
@@ -124,7 +126,16 @@ void nv_win_present(void) {
   glDisable(GL_BLEND);
   gfx_tex_aspect_atual = 0.0f;
   gfx_opacidade_grupo = 1.0f;
+  if (videoTex) {
+    // The picture first, then the UI over it: the frame is premultiplied, so its
+    // transparent hole (gfx_furo) lets the video through.
+    gfx_rect((GfxRect){ video[0], video[1], video[2], video[3] }, videoTex, GFX_COPIA,
+             0, 0.0f, 1.0f, 0.0f, 1, 1, 1, 1);
+    glEnable(GL_BLEND);
+    glBlendFuncSeparate(GL_ONE, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+  }
   gfx_rect((GfxRect){ 0, 0, NV_TELA_W, NV_TELA_H }, tex, GFX_COPIA, 0, 0.0f, 1.0f, 0.0f, 1, 1, 1, 1);
+  if (videoTex) glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
   glBindTexture(GL_TEXTURE_2D, 0);
   gfx_tex_esquecer(0);
   gfx_tex_aspect_atual = aspect;

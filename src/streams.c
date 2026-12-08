@@ -940,7 +940,7 @@ static int perfil5(const Stream *s) {
 }
 
 #ifndef NV_STREAMS_LG
-#if !defined(NV_LINUX_DESKTOP) && !defined(NV_WINDOWS)
+#if !defined(NV_LINUX_DESKTOP)   // Windows ranks sources like the TV
 #define NV_STREAMS_LG 1
 #else
 #define NV_STREAMS_LG 0

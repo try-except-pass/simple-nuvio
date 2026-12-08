@@ -14,6 +14,12 @@ void nv_win_present(void);
 unsigned nv_win_fbo(void);
 // Window point/size -> point/size inside the letterboxed picture.
 void nv_win_map(int *x, int *y, int *w, int *h);
+// Video (video_mpv.c). The frame for this refresh and its rectangle in
+// 1920x1080 layout units, or 0 when there is no picture.
+unsigned video_win_quadro(int screenW, int screenH, int rect[4]);
+// State video.c keeps for every backend (URL, "this source has played").
+void video_win_url(const char *url);
+void video_win_tocou(int played);
 // Keyboard and mouse shortcuts. May rewrite the key; returns 1 if consumed.
 int nv_win_event(SDL_Event *e);
 #endif

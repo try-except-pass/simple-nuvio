@@ -2214,7 +2214,7 @@ int app_iniciar(const char *dirArte) {
 #if defined(NV_LINUX_DESKTOP) || defined(NV_WINDOWS)
   if (uiPreview) {
     tela = TELA_HOME;
-    printf("[linux] UI preview: no account sync or video playback\n");
+    printf("[linux] UI preview: no account sync\n");
   } else
 #endif
   if (sessao_logada()) {

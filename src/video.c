@@ -291,7 +291,11 @@ static int       fioMkvVivo;
 // abertura e fazer o load correto ser ignorado.
 static unsigned  sessao;
 
-#if defined(NV_LINUX_DESKTOP) || defined(NV_WINDOWS)
+#if defined(NV_WINDOWS)
+// The backend is video_mpv.c; these two write state that lives in this file.
+void video_win_url(const char *url) { snprintf(urlAtual, sizeof urlAtual, "%s", url ? url : ""); }
+void video_win_tocou(int sim) { fonteTocou = sim; }
+#elif defined(NV_LINUX_DESKTOP)
 // No Mac nao existe barramento nem plano de video. Os cotos deixam o resto do
 // app compilar e rodar igual, so sem imagem em movimento. As capturas podem
 // simular um video (video_simular, video.h); zerado e o coto mudo.
@@ -3745,6 +3749,6 @@ int video_legenda_nativa(char *d, int t) {
 #endif
 
 
-#if defined(NV_LINUX_DESKTOP) || defined(NV_WINDOWS)
+#if defined(NV_LINUX_DESKTOP)
 void video_reaplicar_audio(void) {}   // sem faixas reais no PC
 #endif

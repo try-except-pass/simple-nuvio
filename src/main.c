@@ -1757,6 +1757,9 @@ int main(int argc, char **argv) {
     gputempo_quadro_fim();
     t0 = NV_T0();
     int playerUi = player_ui_frame(player_aberto(), gfx_n_rect, gfx_n_outros);
+#ifdef NV_WINDOWS
+    playerUi = playerUiPrevious;   // keep vsync: an unsynced desktop window tears
+#endif
     if (playerUi != playerUiPrevious) {
       SDL_GL_SetSwapInterval(playerUi ? 0 : 1);
       playerUiPrevious = playerUi;

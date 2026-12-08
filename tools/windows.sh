@@ -1,5 +1,5 @@
 #!/bin/bash
-# Native Windows 11 build (MSYS2 UCRT64 shell). Video is stubbed.
+# Native Windows 11 build (MSYS2 UCRT64 shell). Video plays through libmpv.
 #   bash tools/windows.sh           # build and run
 #   bash tools/windows.sh --build   # build only
 #   bash tools/windows.sh --preview # browse UI without an account
@@ -24,9 +24,9 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 CC="${CC:-gcc}"
-DEPS=(sdl2 SDL2_image SDL2_ttf zlib)
+DEPS=(sdl2 SDL2_image SDL2_ttf zlib mpv)
 if ! pkg-config --exists "${DEPS[@]}" || [ ! -f /ucrt64/lib/libGLESv2.dll.a ]; then
-  echo "windows.sh: in MSYS2 UCRT64 install mingw-w64-ucrt-x86_64-{gcc,pkgconf,SDL2,SDL2_image,SDL2_ttf,angleproject,zlib,curl,libwebp}." >&2
+  echo "windows.sh: in MSYS2 UCRT64 install mingw-w64-ucrt-x86_64-{gcc,pkgconf,SDL2,SDL2_image,SDL2_ttf,angleproject,zlib,mpv,curl,libwebp}." >&2
   exit 2
 fi
 
@@ -48,7 +48,7 @@ windres src/win/nuvio.rc "$OUT/manifest.o"
 # gnu17: the shared code uses ATOMIC_VAR_INIT, gone from gcc's C23 default.
 # 8 MB stack like Linux: some screens keep large buffers on it.
 "$CC" -std=gnu17 src/*.c src/dts/*.c src/win/*.c "$OUT/manifest.o" -Isrc -isystem src/win/posix \
-  -include src/win/compat.h -o "$OUT/Nuvio.exe" -O1 -g "${DEFINES[@]}" "${DEP_CFLAGS[@]}" \
+  -include src/win/compat.h -o "$OUT/Nuvio.exe" -O2 -g "${DEFINES[@]}" "${DEP_CFLAGS[@]}" \
   "${DEP_LIBS[@]}" -lGLESv2 -lEGL -lws2_32 -ladvapi32 -pthread -lm -Wl,--stack,8388608
 rm -f "$OUT/manifest.o"
 
