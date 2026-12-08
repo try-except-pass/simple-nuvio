@@ -4108,7 +4108,7 @@ static void esperarConta(unsigned minhaGeracao) {
 #define HERO_PAGE_MAX   512
 typedef struct { char base[NV_ADDON_URL_MAX], tipo[8], id[96]; unsigned fonte; int paginavel; } HeroSrc;
 typedef struct { NvPerfilSessao sessao; unsigned ger, seed; int ns; HeroSrc src[HERO_POOL_REQ]; } HeroPedido;
-static unsigned heroGer, heroAssin;      // newest request; signature of what it samples
+static unsigned heroGer, heroAssin;      // newest request; session + selection it was made for
 static NvPerfilSessao heroDeclsSessao;   // session whose declsMontagem/filsMontadas are complete
 static int heroPausaMs = 100;            // between requests (tests set 0)
 
@@ -4121,10 +4121,12 @@ static int heroCancelado(const HeroPedido *p) {
   return p->ger != __atomic_load_n(&heroGer, __ATOMIC_ACQUIRE) || !descSessaoAtual();
 }
 
-// Fills `pool` (HERO_POOL_MAX slots) and returns how many; *pedidos = requests made.
-static int heroColher(const HeroPedido *p, CatItem *pool, int *pedidos) {
+// Fills `pool` (HERO_POOL_MAX slots) and returns how many; *pedidos = requests made,
+// fundo[0] = picks from past the first page, fundo[1] = deepest skip that had items.
+static int heroColher(const HeroPedido *p, CatItem *pool, int *pedidos, int fundo[2]) {
   unsigned x = p->seed;
   int s, n = 0, req = 0;
+  fundo[0] = fundo[1] = 0;
   for (s = 0; s < p->ns && req < HERO_POOL_REQ && n < HERO_POOL_MAX; s++) {
     const HeroSrc *f = &p->src[s];
     int left = p->ns - s, r;
@@ -4183,6 +4185,8 @@ static int heroColher(const HeroPedido *p, CatItem *pool, int *pedidos) {
         snprintf(c->origem, sizeof c->origem, "%s", orig);
         c->heroPool = f->fonte;
         n++; meu++; pegou++;
+        if (skip) fundo[0]++;
+        if (skip > fundo[1]) fundo[1] = skip;
       }
       free(corpo);
       if (!pegou && ++secas >= 2) break;   // addon ignores skip, or nothing left to show
@@ -4195,24 +4199,25 @@ static int heroColher(const HeroPedido *p, CatItem *pool, int *pedidos) {
 static void *fioHeroSortear(void *arg) {
   HeroPedido *p = arg;
   CatItem *pool;
-  int n = 0, req = 0, entrou = 0;
+  int i, n = 0, req = 0, entrou = 0, comSkip = 0, fundo[2];
   if (descSessaoVincular(p->sessao) && (pool = malloc(sizeof *pool * HERO_POOL_MAX))) {
-    n = heroColher(p, pool, &req);
+    n = heroColher(p, pool, &req, fundo);
     if (n && !heroCancelado(p) && nv_perfil_sessao_travar(p->sessao)) {
       entrou = cat_definir_reserva(pool, n);
       nv_perfil_sessao_destravar();
     }
     free(pool);
-    printf("[desc] destaque: %d sorteados (%d novos) de %d catalogo(s) em %d pedido(s)\n",
-           n, entrou, p->ns, req);
+    for (i = 0; i < p->ns; i++) comSkip += p->src[i].paginavel;
+    printf("[desc] destaque: %d sorteados (%d novos) de %d catalogo(s), %d com skip, em %d pedido(s); "
+           "%d alem da 1a pagina, skip max %d\n", n, entrou, p->ns, comSkip, req, fundo[0], fundo[1]);
     fflush(stdout);
   }
   free(p);
   return NULL;
 }
 
-// Starts a draw when the session or the set of source catalogues changed. Called
-// at the end of montar() and when Home rebuilds its list (selection changed).
+// One draw per session and featured selection: rows coming and going do not redraw.
+// Called at the end of montar() and when Home rebuilds its list (selection changed).
 static void heroAmostrar(void) {
   char sel[2048];
   int idx[DECL_MAX], ns = 0, i, k, todas;
@@ -4221,10 +4226,11 @@ static void heroAmostrar(void) {
   pthread_t th;
   snprintf(sel, sizeof sel, "%s", fil_hero_fonte());
   todas = !sel[0] || !strcmp(sel, "*");
+  assin = (unsigned)nv_perfil_sessao_ler() * 2654435761u + cat_chave_hash(todas ? "*" : sel);
+  if (assin == __atomic_load_n(&heroAssin, __ATOMIC_ACQUIRE)) return;
   pthread_mutex_lock(&listaTrava);
   // While montar() runs it owns declsMontagem; it calls this again when done.
   if (buscando || !nDeclsMontagem || heroDeclsSessao != nv_perfil_sessao_ler()) goto fim;
-  assin = (unsigned)heroDeclsSessao * 2654435761u + 1u;
   for (i = 0; i < nDeclsMontagem && ns < DECL_MAX; i++) {
     const Decl *d = &declsMontagem[i];
     int quer = 0;
@@ -4243,9 +4249,8 @@ static void heroAmostrar(void) {
     for (k = 0; k < ns && quer; k++) quer = strcmp(declsMontagem[idx[k]].chave, d->chave) != 0;
     if (!quer) continue;
     idx[ns++] = i;
-    assin += cat_chave_hash(d->chave) ^ cat_chave_hash(d->base) * 31u;
   }
-  if (!ns || assin == __atomic_load_n(&heroAssin, __ATOMIC_ACQUIRE) || !(p = malloc(sizeof *p))) goto fim;
+  if (!ns || !(p = malloc(sizeof *p))) goto fim;
   seed = (unsigned)time(NULL) * 2654435761u ^ (unsigned)descAgoraMs();
   p->seed = seed;
   p->sessao = heroDeclsSessao;

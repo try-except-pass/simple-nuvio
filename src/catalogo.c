@@ -2347,6 +2347,7 @@ int cat_definir_reserva(CatItem *lista, int qtd) {
   pthread_mutex_unlock(&epTrava);
   __atomic_store_n(&n, m, __ATOMIC_RELEASE);
   __atomic_add_fetch(&reservaRev, 1u, __ATOMIC_RELEASE);
+  if (moveu) revisaoSobe();
   mudou();
   pthread_mutex_unlock(&pubTrava);
   return entrou;

@@ -59,6 +59,7 @@ static HeroSrc fonte(int c) {
   return f;
 }
 
+static int fundo[2];
 static int colher(unsigned seed, CatItem *pool, int *req) {
   static HeroPedido p;
   static const int ordem[] = { 3, 4, 5, 2, 1, 0 };   // noskip first, as heroAmostrar orders it
@@ -70,7 +71,7 @@ static int colher(unsigned seed, CatItem *pool, int *req) {
   p.ns = 6;
   for (i = 0; i < 6; i++) p.src[i] = fonte(ordem[i]);
   pedidosRede = 0;
-  return heroColher(&p, pool, req);
+  return heroColher(&p, pool, req, fundo);
 }
 
 static int numero(const CatItem *c) { return atoi(c->imdb + 3); }
@@ -90,6 +91,7 @@ int main(void) {
   na = colher(1, a, &req);
   assert(req == pedidosRede && req <= HERO_POOL_REQ);
   assert(na >= 250 && na <= HERO_POOL_MAX);
+  assert(fundo[0] > 100 && fundo[1] >= 1000 && fundo[1] < 5000);
   for (i = 0; i < na; i++) {
     porFonte[a[i].imdb[2] - '1']++;
     if (numero(&a[i]) >= 1000) fundas++;
@@ -152,7 +154,10 @@ int main(void) {
     assert(cat_n() > 200);
     for (i = 1; i < cat_n(); i++) assert(cat_item(i)->heroPool == cat_chave_hash("mid"));
     pedidosRede = 0;
-    heroAmostrar();                            // same sources: no second draw
+    heroAmostrar();                            // same selection: no second draw
+    filsMontadas[0] = f; nFileirasMontadas = 1; // nor when the rows or catalogues change
+    nDeclsMontagem = 1;
+    heroAmostrar();
     usleep(50000);
     assert(!pedidosRede);
   }
