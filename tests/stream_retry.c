@@ -73,5 +73,21 @@ int main(void) {
     assert(stream_automatico() >= 1);
   }
   puts("stream_retry: player nao conectou num link, as irmas do mesmo addon saem junto");
+
+  // Only ready links are offered: no torrent engine and no in-app debrid.
+  { Stream l[4];
+    fonte(&l[0], "https://addon.invalid/resolve/realdebrid/a.mkv", 1080, 0);
+    fonte(&l[1], "", 2160, 0);
+    snprintf(l[1].infoHash, sizeof l[1].infoHash, "dd8255ecdc7ca55fb0bbf81323d87062db1f6d1c");
+    fonte(&l[2], "https://addon.invalid/b.mkv", 720, 0);
+    l[2].notWebReady = 1;
+    fonte(&l[3], "http://127.0.0.1:11470/hash/0", 720, 0);
+    l[3].notWebReady = 1;
+    stream_definir_lista(l, 4);
+    assert(stream_n() == 2);
+    for (int i = 0; i < stream_n(); i++)
+      assert(!strncmp(stream_item(i)->url, "https://addon.invalid/", 22));
+  }
+  puts("stream_retry: infoHash-only and local-engine streams are skipped; add-on links stay");
   return 0;
 }

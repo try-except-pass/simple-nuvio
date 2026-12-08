@@ -6,7 +6,6 @@ with tempfile.TemporaryDirectory(prefix='dts-debug-build-test-') as directory:
     fixture=pathlib.Path(directory); repository=fixture/'repo';tools=repository/'tools';tools.mkdir(parents=True)
     for name in ('build-dts-debug.sh','arm.sh','env.sh'):
         shutil.copy2(ROOT/'tools'/name,tools/name)
-    (tools/'p2p-motor').mkdir();shutil.copy2(ROOT/'tools/p2p-motor/pasta.sh',tools/'p2p-motor/pasta.sh')
     (repository/'src').mkdir();shutil.copy2(ROOT/'src/app_id.h',repository/'src/app_id.h')
     app=repository/'deploy/app';(app/'art').mkdir(parents=True)
     metadata=json.loads((ROOT/'deploy/app/appinfo.json').read_text())
@@ -46,7 +45,7 @@ with tempfile.TemporaryDirectory() as d:
  subprocess.check_call(['ar','r',str(output),'debian-binary','control.tar.gz','data.tar.gz'],cwd=root,stdout=subprocess.DEVNULL)
 ''');packager.chmod(0o755)
     before={p:hashlib.sha256(p.read_bytes()).hexdigest() for p in (app/'nuvio-proto',app/'appinfo.json',app/'art/addons.txt',repository/'production.ipk')}
-    env=os.environ.copy();env.update(NUVIO_ARES_PACKAGE=str(packager),NUVIO_CONTAINER_RUNTIME=str(runtime),NUVIO_DTS_DEBUG_SDK_IMAGE='fixture-sdk',NUVIO_P2P_MOTOR='none')
+    env=os.environ.copy();env.update(NUVIO_ARES_PACKAGE=str(packager),NUVIO_CONTAINER_RUNTIME=str(runtime),NUVIO_DTS_DEBUG_SDK_IMAGE='fixture-sdk')
     subprocess.run(['bash',str(tools/'build-dts-debug.sh')],cwd=repository,env=env,check=True,stdout=subprocess.DEVNULL)
     packages=list((repository/'build/dts-debug').glob('*.ipk'));assert len(packages)==1
     manifest=json.loads(packages[0].with_suffix('.ipk.json').read_text())
