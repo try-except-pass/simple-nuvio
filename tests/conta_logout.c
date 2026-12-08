@@ -14,7 +14,6 @@
 #include "perfis.h"
 #include "sync.h"
 #include "addons.h"
-#include "trakt.h"
 #include "js.h"
 
 static int falhas;
@@ -51,12 +50,11 @@ int main(void) {
   for (i = 0; i < 60 && sync_estado() == SYNC_RODANDO; i++) usleep(500000);
   sync_passo(1000);
   perfis_definir_ativo(3);
-  trakt_definir("token-de-quem-estava-logado", "cliente-do-app");
   dados_gravar("progresso.txt", "tt0111161\t1200\t8520\n");
 
   printf("\nANTES de sair:\n");
-  printf("  addons=%d  trakt=%d  perfil ativo=%d  perfil.txt=%d  progresso.txt=%d\n",
-         addons_n(), trakt_ativo(), perfis_ativo(),
+  printf("  addons=%d  perfil ativo=%d  perfil.txt=%d  progresso.txt=%d\n",
+         addons_n(), perfis_ativo(),
          existe("perfil.txt"), existe("progresso.txt"));
   if (addons_n() == 0)
     printf("  AVISO: a conta de teste veio sem addon; o item de addons nao prova nada\n");
@@ -68,7 +66,6 @@ int main(void) {
   confere("sessao encerrada",              !sessao_logada(), "");
   confere("sessao.txt apagado",            !existe("sessao.txt"), "");
   confere("lista de addons vazia",         addons_n() == 0, "");
-  confere("Trakt desligado",               !trakt_ativo(), "");
   confere("nenhum perfil em memoria",      perfis_n() == 0, "");
   confere("perfil ativo de volta ao 1",    perfis_ativo() == 1, "");
   confere("perfil.txt apagado",            !existe("perfil.txt"), "");

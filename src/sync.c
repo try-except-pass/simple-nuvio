@@ -28,8 +28,6 @@ void servidores_esquecer_todos(void);   // servidores.c: wipe every profile's to
 #include "legmemoria.h"
 #include "audiomemoria.h"
 #include "buscasrec.h"
-#include "trakt.h"
-#include "traktauth.h"
 #include "catalogo.h"
 #include "vistoep.h"
 #include "progresso.h"
@@ -43,7 +41,6 @@ void servidores_esquecer_todos(void);   // servidores.c: wipe every profile's to
 #include "catordemcache.h"
 #include "contacache.h"
 #include "descoberta.h"
-#include "simkl.h"
 #include "homeestado.h"
 #include "cachearte.h"
 #include "extras.h"
@@ -94,7 +91,7 @@ static SyncEstado estado = SYNC_PARADO;
 // de um snprintf. tests/sync_resumo_corrida.sh.
 enum { RES_FIXO, RES_FORA_COPIA, RES_FORA_SEM, RES_CICLO };
 typedef struct {
-  int  tipo, http, trakt, pend, n[5];
+  int  tipo, http, pend, n[5];
   char data[32];
   char fixo[220];
 } SyncResumo;
@@ -133,13 +130,10 @@ static int progressoAplicadoCedo; // so o principal: reavaliar se os ajustes da 
 static int estruturaCedo, estruturaAplicada, estruturaPerfilAplicado;
 static NvPerfilSessao estruturaSessaoAplicada;
 
-static char traktTok[300];
-static int  temTraktRem;
 
 // Chaves de servico que a conta guarda e o app lia de arquivo do dono.
 // MEDIDO na conta real: os provedores presentes sao animeskip, debrid:*,
-// introdb, mdblist e tmdb — e NAO ha "trakt". O leitor de trakt continua aqui
-// porque a RPC e a mesma e a linha aparece assim que o app web a escrever.
+// introdb, mdblist e tmdb.
 static char tmdbKey[120], mdbKey[120];
 static int  temTmdb, temMdb;
 static DebridConta debridDoCiclo;
@@ -755,16 +749,7 @@ static void puxarCredenciais(void) {
     char prov[48], cred[900];
     if (!js_texto(p, f, "provider", prov, sizeof prov)) continue;
     if (!js_bruto(p, f, "credential_json", cred, sizeof cred)) continue;
-    if (!strcmp(prov, "trakt")) {
-      // O credential_json pode vir como OBJETO ou como string JSON — o web
-      // trata os dois. Aqui basta procurar a chave dentro do texto cru.
-      char tk[300];
-      if (js_texto(cred, cred + strlen(cred), "access_token", tk, sizeof tk)) {
-        snprintf(traktTok, sizeof traktTok, "%s", tk);
-        temTraktRem = 1;
-      }
-    }
-    else if (!strcmp(prov, "tmdb")) {
+    if (!strcmp(prov, "tmdb")) {
       if (js_texto(cred, cred + strlen(cred), "api_key", tmdbKey, sizeof tmdbKey))
         temTmdb = 1;
     }
@@ -1455,7 +1440,6 @@ static void *rodar(void *u) {
     r.n[0] = nAddonsRem; r.n[1] = nProgresso < 0 ? 0 : nProgresso;
     r.n[2] = cVistos < 0 ? 0 : cVistos; r.n[3] = cBiblio < 0 ? 0 : cBiblio;
     r.n[4] = cColecoes < 0 ? 0 : cColecoes;
-    r.trakt = temTraktRem;
     r.tipo = RES_CICLO;
     resumoPublicar(&r); }
   estado = SYNC_PRONTO;
@@ -1703,7 +1687,6 @@ void sync_passo(unsigned agoraMs) {
            perfilDoCiclo, perfis_ativo());
     fflush(stdout);
     temAddonsRem = 0;
-    temTraktRem = 0; traktTok[0] = 0;
     temTmdb = temMdb = temDebridRem = 0;
     free(catHomeBlob); catHomeBlob = NULL; temCatHomeBlob = 0;
     free(colBlob);     colBlob = NULL;     temColBlob = 0;
@@ -1749,25 +1732,6 @@ void sync_passo(unsigned agoraMs) {
   // A caixa deste ciclo ja foi aplicada (ou descartada): nao vale de novo.
   temAddonsRem = 0;
   spMarcar(SP_ADDONS);
-  // Vinculo feito NESTA TV ganha do que a conta manda: o servidor nao aceita o
-  // push de "trakt" (400 22023), entao a linha da conta pode ser um token
-  // antigo e vencido — aplica-lo por cima do novo devolvia 401 em tudo logo
-  // depois de a pessoa ter acabado de autorizar.
-  // "NESTA TV" QUER DIZER "DESTE PERFIL NESTA TV": o vinculo local e por perfil
-  // (trakt-p<N>.txt, traktauth.c) e traktauth_estado() e o do perfil ativo. A
-  // credencial da conta deste ciclo tambem e do perfil ativo — um ciclo de outro
-  // perfil ja foi descartado acima —, entao o perfil 2 sem vinculo local recebe
-  // o Trakt da conta DELE, e nunca o vinculo local do 1.
-  // A MESMA CREDENCIAL DE NOVO NAO REMONTA. A conta manda o token do Trakt em
-  // TODO ciclo, e `remontar` ligava sempre: um desc_repetir por sync — a cada
-  // cinco minutos um ciclo de rede inteiro, e no arranque a montagem em voo
-  // descartada ("remontagem pedida no meio") por uma credencial que ela ja
-  // estava usando.
-  if (temTraktRem)  { if (traktauth_estado() != TRA_LIGADO && !traktauth_desconectado()) {
-                        if (!trakt_credencial_igual(traktTok, nuvem_trakt_cliente())) {
-                          trakt_definir(traktTok, nuvem_trakt_cliente()); remontar = 1; } }
-                      else printf("[sync] trakt: vinculo local mantido, credencial da conta ignorada\n");
-                      temTraktRem = 0; }
   if (temDebridRem) {
     // A refused publish keeps the batch. The next cycle of this profile
     // pulls it again; clearing here dropped keys that arrived mid-switch.
@@ -1827,13 +1791,12 @@ void sync_passo(unsigned agoraMs) {
   // ela nao existia: era a mesma queixa do issue por outro angulo.
   if (temVistosBlob && vistosBlob) {
     unsigned rev = contalib_vistos_revisao();
-    if (contalib_ler_vistos(vistosBlob) > 0 && !trakt_ativo())
+    if (contalib_ler_vistos(vistosBlob) > 0)
       contalib_aplicar_vistos();
     free(vistosBlob); vistosBlob = NULL; temVistosBlob = 0;
-    // O "a seguir" da conta (issue #199) sai destes vistos. Vistos novos e
-    // sem Trakt/Simkl no ar: a fileira e refeita, senao so o ciclo seguinte
-    // (10 min) os veria.
-    if (rev != contalib_vistos_revisao() && !trakt_ativo() && !simkl_ativo())
+    // O "a seguir" da conta (issue #199) sai destes vistos: a fileira e refeita,
+    // senao so o ciclo seguinte (10 min) os veria.
+    if (rev != contalib_vistos_revisao())
       desc_refazer_continuar();
   }
   // O JORNAL DA CONTA POR CIMA do que veio: o que a pessoa marcou/desmarcou
@@ -1993,8 +1956,7 @@ const char *sync_resumo(void) {
       if (r.pend > 0) snprintf(sufixo, sizeof sufixo, i18n(" · %d pendentes"), r.pend);
       snprintf(saida, sizeof saida,
                i18n("%d addons · %d progressos · %d vistos · %d na lista · %d coleções%s%s"),
-               r.n[0], r.n[1], r.n[2], r.n[3], r.n[4],
-               r.trakt ? " · Trakt" : "", sufixo);
+               r.n[0], r.n[1], r.n[2], r.n[3], r.n[4], "", sufixo);
       return saida;
     default:
       // i18n devolve a propria entrada quando nao ha traducao: copia para
@@ -2061,131 +2023,6 @@ void sync_sujar_addons(const char *url) {
   }
   pthread_mutex_unlock(&addonsToggleTrava);
 }
-// Provedor que o servidor recusou com "Unsupported provider credential": o
-// servidor de hoje nao guarda trakt/simkl, e a resposta nao muda ate o app
-// reiniciar. Perguntar de novo a cada renovacao do token era um 400 no log por
-// ciclo, sempre igual. Anota o provedor e para de perguntar nesta sessao; o
-// vinculo continua valendo nesta TV, guardado em disco.
-#define SY_CRED_RECUSADAS 4
-static char credRecusada[SY_CRED_RECUSADAS][16];
-static int nCredRecusadas;
-// sync_empurrar_credencial roda em fio proprio (credfio.c, #203), trakt e simkl
-// podem estar no ar juntos: a lista e o arquivo de recusas pedem trava. Nunca
-// segurada durante a rede.
-static pthread_mutex_t credTrava = PTHREAD_MUTEX_INITIALIZER;
-
-// A recusa tambem vai para DISCO (cred-recusada.txt, "provedor epoch"), por 7
-// dias: so a memoria da sessao deixava cada arranque repetir o mesmo 400
-// (D1 de 22/09 a 05/10: 18 pessoas). Passados 7 dias pergunta de novo, caso o
-// servidor passe a aceitar.
-#define SY_CRED_VALE_S (7L * 24L * 3600L)
-static int credDiscoLido;
-
-static void credLerDisco(void) {
-  char *t, *p;
-  if (credDiscoLido) return;
-  credDiscoLido = 1;
-  t = dados_ler("cred-recusada.txt");
-  for (p = t; p && *p; ) {
-    char prov[16]; long quando;
-    if (sscanf(p, "%15s %ld", prov, &quando) == 2 && (long)time(NULL) - quando < SY_CRED_VALE_S &&
-        (long)time(NULL) - quando >= 0 && nCredRecusadas < SY_CRED_RECUSADAS)
-      snprintf(credRecusada[nCredRecusadas++], sizeof credRecusada[0], "%s", prov);
-    p = strchr(p, '\n');
-    if (p) p++;
-  }
-  free(t);
-}
-
-static void credGravarDisco(void) {
-  char buf[SY_CRED_RECUSADAS * 40 + 1];
-  int i, n = 0;
-  for (i = 0; i < nCredRecusadas; i++)
-    n += snprintf(buf + n, sizeof buf - (size_t)n, "%s %ld\n", credRecusada[i], (long)time(NULL));
-  buf[n] = 0;
-  dados_gravar("cred-recusada.txt", buf);
-}
-
-static int credJaRecusada(const char *provider) {
-  int i, r = 0;
-  pthread_mutex_lock(&credTrava);
-  credLerDisco();
-  for (i = 0; i < nCredRecusadas && !r; i++)
-    if (!strcmp(credRecusada[i], provider)) r = 1;
-  pthread_mutex_unlock(&credTrava);
-  return r;
-}
-
-int sync_credencial_pedido(SyncCredencialPedido *pedido) {
-  if (!pedido || !sessao_logada()) return 0;
-  memset(pedido, 0, sizeof *pedido);
-  pedido->sessao = nv_perfil_sessao_ler();
-  pedido->perfil = perfis_ativo();
-  snprintf(pedido->usuario, sizeof pedido->usuario, "%s", sessao_usuario());
-  return pedido->usuario[0] && nv_perfil_sessao_atual(pedido->sessao);
-}
-
-static int credencialPedidoAtual(const SyncCredencialPedido *pedido) {
-  return pedido && sessao_logada() && pedido->perfil == perfis_ativo() &&
-         !strcmp(pedido->usuario, sessao_usuario()) &&
-         nv_perfil_sessao_atual(pedido->sessao);
-}
-
-int sync_empurrar_credencial_pedido(const SyncCredencialPedido *pedido,
-                                  const char *provider, const char *credJson) {
-  Jsw w;
-  char *r, token[3000];
-  int st = 0, ok;
-  if (!credencialPedidoAtual(pedido) || !provider || !*provider || !credJson || !*credJson) return 0;
-  // -1, como qualquer recusa 4xx: quem chamou encerra a pendencia.
-  if (credJaRecusada(provider)) return -1;
-  jsw_iniciar(&w);
-  jsw_obj_ini(&w);
-  jsw_ci(&w, "p_profile_id", pedido->perfil);
-  jsw_cs(&w, "p_origin_client_id", dados_cliente_id());
-  jsw_chave(&w, "p_credentials");
-  jsw_arr_ini(&w);
-  jsw_obj_ini(&w);
-  jsw_cs(&w, "provider", provider);
-  jsw_chave(&w, "credential_json");
-  jsw_bruto(&w, credJson);
-  jsw_obj_fim(&w);
-  jsw_arr_fim(&w);
-  jsw_obj_fim(&w);
-  if (!sessao_token_copiar(token, sizeof token) || !credencialPedidoAtual(pedido)) {
-    memset(token, 0, sizeof token);
-    jsw_livre(&w);
-    return 0;
-  }
-  r = nuvem_rpc_com("sync_push_provider_credentials", jsw_texto_final(&w), token, &st);
-  memset(token, 0, sizeof token);
-  jsw_livre(&w);
-  if (!credencialPedidoAtual(pedido)) { free(r); return 0; }
-  ok = ok2xx(r, st) ? 1 : (st >= 400 && st < 500 ? -1 : 0);
-  if (!ok2xx(r, st)) {
-    printf("[sync] push de credencial %s falhou (HTTP %d): %.200s\n", provider, st, r ? r : "");
-    if (st == 400 && r && strstr(r, "Unsupported provider")) {
-      int anotou = 0;
-      pthread_mutex_lock(&credTrava);
-      if (nCredRecusadas < SY_CRED_RECUSADAS) {
-        snprintf(credRecusada[nCredRecusadas++], sizeof credRecusada[0], "%s", provider);
-        credGravarDisco();
-        anotou = 1;
-      }
-      pthread_mutex_unlock(&credTrava);
-      if (anotou) printf("[sync] servidor nao aceita credencial %s: nao tento de novo por 7 dias\n", provider);
-    }
-  } else printf("[sync] credencial %s guardada na conta\n", provider);
-  free(r);
-  return ok;
-}
-
-int sync_empurrar_credencial(const char *provider, const char *credJson) {
-  SyncCredencialPedido pedido;
-  return sync_credencial_pedido(&pedido)
-       ? sync_empurrar_credencial_pedido(&pedido, provider, credJson) : 0;
-}
-
 void sync_reaplicar_ajustes(void) {
   ajustesTemLocal = 0;
   cat_historico_contexto(sessao_usuario(), perfis_ativo());
@@ -2303,7 +2140,7 @@ void sync_abrir_sessao(int antes) {
   c = contacache_ler(CC_BIBLIOTECA, perfis_ativo(), sessao_usuario(), NULL);
   if (c) { contalib_ler_biblioteca(c); free(c); }
   c = contacache_ler(CC_VISTOS, perfis_ativo(), sessao_usuario(), NULL);
-  if (c) { contalib_ler_vistos(c); if (!trakt_ativo()) contalib_aplicar_vistos(); free(c); }
+  if (c) { contalib_ler_vistos(c); contalib_aplicar_vistos(); free(c); }
   c = contacache_ler(CC_COLECOES, perfis_ativo(), sessao_usuario(), NULL);
   if (c) { colfileiras_receber(c); free(c); }
   contapend_aplicar_local();
@@ -2430,7 +2267,6 @@ void sync_esquecer_usuario(void) {
   /* Credentials and caches of every native account/profile were removed. */   // mesma razao: usuario e senha sao a assinatura de quem saiu
   guia_fonte_esquecer("st"); guia_fonte_esquecer("xt");
   servidores_esquecer_todos();   // personal-server tokens of every profile on this TV
-  trakt_esquecer();
   // Os ajustes por perfil guardados nesta TV (e as pendencias deles) sao da
   // conta que saiu: a proxima conta nao parte deles.
   ajustes_perfil_esquecer();
@@ -2452,7 +2288,6 @@ void sync_esquecer_usuario(void) {
   // logout aplicaria os addons da conta anterior no proximo sync_passo.
   memset(addonsRem, 0, sizeof addonsRem);
   nAddonsRem = 0; temAddonsRem = 0; __atomic_store_n(&addonsCedo, 0, __ATOMIC_RELAXED);
-  traktTok[0] = 0; temTraktRem = 0;
   memset(tmdbKey, 0, sizeof tmdbKey); temTmdb = 0;
   memset(mdbKey, 0, sizeof mdbKey);   temMdb = 0;
   cVistos = cBiblio = cColecoes = 0;

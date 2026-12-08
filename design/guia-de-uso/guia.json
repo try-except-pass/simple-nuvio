@@ -400,19 +400,6 @@
    "novo": 0
   },
   {
-   "id": "t-comentarios",
-   "cap": "titulo",
-   "t": "Comentários do Trakt",
-   "ic": "message-square",
-   "txt": "A aba Comentários mostra o que se diz no Trakt e acompanha o episódio em foco.",
-   "onde": "Página da série › Comentários",
-   "acao": [],
-   "fonte": "novidades134.c:136-138",
-   "prova": "detail.c:827",
-   "visual": "Aba Comentários com o episódio em foco",
-   "novo": 0
-  },
-  {
    "id": "t-dados",
    "cap": "titulo",
    "t": "De onde vêm os dados",
@@ -944,21 +931,6 @@
    "novo": 0
   },
   {
-   "id": "s-mais",
-   "cap": "salvos",
-   "t": "Onde o + salva",
-   "ic": "plus",
-   "txt": "O botão + guarda na lista do Nuvio, na watchlist do Trakt ou no Simkl.",
-   "onde": "Ajustes › Conta e serviços › Trakt e Simkl › Onde o + salva",
-   "acao": [
-    "Abrir em Ajustes"
-   ],
-   "fonte": "Sem cartão",
-   "prova": "ajustes.c:742, ajustes.c:449 (V_SALVOS)",
-   "visual": "Linha com o valor e o botão + da página do título",
-   "novo": 0
-  },
-  {
    "id": "s-agenda",
    "cap": "salvos",
    "t": "Agenda e lembretes",
@@ -986,21 +958,6 @@
    "fonte": "novidades142.c:255-256",
    "prova": "explorar.c:769, explorar.c:830",
    "visual": "Céu do Explorar",
-   "novo": 0
-  },
-  {
-   "id": "o-trakt",
-   "cap": "social",
-   "t": "Trakt e Simkl",
-   "ic": "link",
-   "txt": "Conecte com um código na TV, e o celular confirma. O que você assiste marca lá, e o Continuar assistindo junta as contas.",
-   "onde": "Ajustes › Conta e serviços › Trakt e Simkl",
-   "acao": [
-    "Abrir em Ajustes"
-   ],
-   "fonte": "novidades160.c:825-826 (scrobble do Trakt)",
-   "prova": "ajustes.c:743-744, ajustes.c:671 (Fonte do Continuar)",
-   "visual": "Vínculo com QR real (ajustes-mock quadro trakt)",
    "novo": 0
   },
   {
@@ -1412,19 +1369,6 @@
    "fonte": "Glass UI 1.8.0 (commit ad447739)",
    "prova": "ilhasinais.c:230-233",
    "visual": "Ilha com o aviso do addon"
-  },
-  {
-   "id": "p-trakt",
-   "cap": "problemas",
-   "t": "O Trakt desconectou",
-   "ic": "unlink",
-   "novo": 0,
-   "txt": "A ilha avisa e oferece Reconectar: um código na TV, e o celular confirma. Até lá, o que você assiste não vai para o Trakt.",
-   "onde": "Ilha do relógio",
-   "acao": [],
-   "fonte": "Glass UI 1.8.0 (commit 0c3d2e4e)",
-   "prova": "ilhasinais.c:140-149",
-   "visual": "Cartão da ilha com Reconectar / Depois"
   },
   {
    "id": "p-canal",

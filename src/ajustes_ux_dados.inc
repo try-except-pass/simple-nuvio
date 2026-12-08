@@ -11,7 +11,7 @@ static int uxTemPadrao(int op) {
 }
 
 static int uxValorPadrao(int op) {
-  if (op == AJ_SALVOS_DEST) return ajustes_fonte_resolver(valorPadrao[op], trakt_ativo(), simkl_ativo());
+  if (op == AJ_SALVOS_DEST) return AJ_SALVOS_LOCAL;
   return uxTemPadrao(op) ? valorPadrao[op] : 0;
 }
 

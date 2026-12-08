@@ -24,7 +24,6 @@
 #include "addons.h"
 #include "catordem.h"
 #include "catordemcache.h"
-#include "traktauth.h"
 #include "perfis.h"
 #include <pthread.h>
 #include <stdio.h>
@@ -287,7 +286,6 @@ void contalib_esquecer(void) {}
 int  contalib_ler_biblioteca(const char *j) { (void)j; return 0; }
 int  contalib_ler_vistos(const char *j) { (void)j; return 0; }
 unsigned contalib_vistos_revisao(void) { return 0; }   // #199
-int  simkl_ativo(void) { return 0; }
 void contalib_reconciliar(void) {}
 void debrid_definir_chave(const char *s, const char *c) { (void)s; (void)c; }
 void debrid_esquecer(void) {}
@@ -331,11 +329,6 @@ int  syncprog_empurrar(void) { return 0; }
 void syncprog_esquecer(void) {}
 int  syncprog_puxadas(void) { return 0; }
 int  syncprog_puxar(void) { return 0; }
-int  trakt_ativo(void) { return 0; }
-int  trakt_definir(const char *t, const char *c) { (void)t; (void)c; return 0; }
-int  trakt_credencial_igual(const char *t, const char *c) { (void)t; (void)c; return 0; }
-void trakt_esquecer(void) {}
-TraEstado traktauth_estado(void) { return TRA_LIGADO; }
 void vistoep_esquecer(void) {}
 void xtream_esquecer(void) {}
 void servidores_esquecer_todos(void) {}
@@ -429,33 +422,6 @@ int main(int argc, char **argv) {
               strstr(idiomasConta, "\"pt\"") != NULL); }
     printf("%s\n", falhas ? "FALHOU" : "PASSOU");
     return falhas ? 1 : 0;
-  }
-  if (argc > 1 && !strcmp(argv[1], "credencial")) {
-    // O servidor recusa a credencial: a primeira tentativa sai, as seguintes
-    // (renovacao do token, proximo ciclo) nao voltam a perguntar.
-    int a, b, c;
-    printf("-- sessao: servidor recusa credencial trakt/simkl\n");
-    a = sync_empurrar_credencial("trakt", "{\"access_token\":\"x\"}");
-    b = sync_empurrar_credencial("trakt", "{\"access_token\":\"y\"}");
-    c = sync_empurrar_credencial("simkl", "{\"access_token\":\"z\"}");
-    if (a != -1 || b != -1 || c != -1 || rpcCredencial != 2) {
-      printf("  FALHOU: retornos %d %d %d, %d RPCs (esperado -1 -1 -1, 2)\n", a, b, c, rpcCredencial);
-      return 1;
-    }
-    printf("  credencial recusada perguntada uma vez por provedor\n");
-    return 0;
-  }
-  if (argc > 1 && !strcmp(argv[1], "credencial-reabrir")) {
-    // Outro arranque, mesmo disco: a recusa gravada vale, nenhum RPC sai.
-    int a = sync_empurrar_credencial("trakt", "{\"access_token\":\"x\"}");
-    int c = sync_empurrar_credencial("simkl", "{\"access_token\":\"z\"}");
-    printf("-- sessao: reabre depois da recusa\n");
-    if (a != -1 || c != -1 || rpcCredencial != 0) {
-      printf("  FALHOU: %d %d, %d RPCs (esperado -1 -1, 0)\n", a, c, rpcCredencial);
-      return 1;
-    }
-    printf("  recusa lembrada do disco, sem pergunta\n");
-    return 0;
   }
   if (argc > 1 && !strcmp(argv[1], "troca")) {
     // Perfil 1 ja escolhido; a pessoa volta ao 2 com o ciclo do 1 no ar. Nada

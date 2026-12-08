@@ -560,7 +560,6 @@ static const char *baseDaFonte(const ColSource *s) {
 }
 static const char *mensagemSemFonte(const ColSource *s) {
   if (s && !strcmp(s->prov, "tmdb")) return i18n("O TMDB não está configurado nesta TV.");
-  if (s && !strcmp(s->prov, "trakt")) return i18n("O Trakt não está configurado nesta TV.");
   AddonIdentidadeEstado estado = addons_identidade_estado(s ? s->addonId : "");
   if (estado == ADD_IDENTIDADE_PENDENTE || estado == ADD_IDENTIDADE_PRONTA)
     return i18n("Carregando…");
@@ -591,14 +590,13 @@ static void carregarFonte(void) {
   const ColSource *s=&collection->sources[source];
   const char *base=vitTudo ? vitTudoBase : baseDaFonte(s);
   snprintf(catalogId,sizeof catalogId,"%s",s->catId);
-  // FONTE NAO-ADDON (issue #44): "tmdb"/"trakt" vinda do site. Nao tem base
+  // FONTE NAO-ADDON (issue #44): "tmdb" vinda do site. Nao tem base
   // de catalogo — o conteudo e pedido direto ao servico pelo
   // desc_vertudo_fonte. "Sem fonte" aqui quer dizer servico nao configurado
-  // nesta TV (sem chave do TMDB / sem client id do Trakt), nao addon
+  // nesta TV (sem chave do TMDB), nao addon
   // faltando.
   if (s->prov[0]) {
-    semFonte = !strcmp(s->prov,"tmdb") ? !desc_chave_tmdb()[0]
-                                      : !nuvem_trakt_cliente()[0];
+    semFonte = !desc_chave_tmdb()[0];
     snprintf(catalogId,sizeof catalogId,"%s",s->title);
     if (semFonte) {
       printf("[vertudo] fonte %s sem servico configurado: %s\n",
@@ -1715,7 +1713,7 @@ static void vitCarregar(Uint32 agora) {
     if (vitRetentarEm[r] && (Sint32)(agora - vitRetentarEm[r]) < 0) continue;
     vitRetentarEm[r] = 0;
     int disponivel = s->prov[0]
-        ? (!strcmp(s->prov, "tmdb") ? desc_chave_tmdb()[0] != 0 : nuvem_trakt_cliente()[0] != 0)
+        ? desc_chave_tmdb()[0] != 0
         : base[0] != 0;
     if (!disponivel) {
       l->estado = VIT_VAZIA; l->semFonte = 1; continue;

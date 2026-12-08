@@ -53,10 +53,8 @@ static void confere(int esperado) {
   reconstruir();
   int esperadoSalvos = fonteBib == AJ_SALVOS_LOCAL ? 129 + extraLocal
                         : (tipo == TIPO_FILME ? 8 : tipo == TIPO_SERIE ? 118 : 126);
-  int total = modo == MODO_SALVOS ? esperadoSalvos
-                                  : (tipo == TIPO_FILME ? 8 : tipo == TIPO_SERIE ? 118 : 126);
+  int total = esperadoSalvos;
   assert(contaModo[MODO_SALVOS] == esperadoSalvos);
-  assert(contaModo[MODO_NUVEM] == 126);
   assert(totalModo == total && nFiltro == esperado && nCelulas == esperado);
   int navegaveis = 0;
   for (int r = BIB_FIL_GRADE; r < foco.nFileiras; r++) navegaveis += foco.nColunas[r];
@@ -125,9 +123,6 @@ int main(void) {
       modo = MODO_SALVOS;
       ocultar = 1; confere(i == 5 ? 127 + extraLocal : 129 + extraLocal);
       ocultar = 0; confere(129 + extraLocal);
-      modo = MODO_NUVEM;
-      ocultar = 1; confere(i == 5 ? 125 : 126);
-      ocultar = 0; confere(126);
     }
   }
   modo = MODO_SALVOS; exibicao = VIS_LISTA;

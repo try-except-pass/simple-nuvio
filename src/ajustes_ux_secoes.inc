@@ -1141,24 +1141,6 @@ static void ajcConAvisos(int A) {
   }
   ajcFoco(AJ_ENQUETES, 292, 24, 320, 214, 26);
 }
-// Where '+' saves and where Continue Watching comes from.
-static void ajcConSocial(int A) {
-  char marca[1200];
-  ajCenaArte(ajArte(AJA_FUNDO, A), (GfxRect){ ajc.x, ajc.y, 640 * ajc.s, ajc.h }, 22, 0.64f);
-  CVID(36, 30, 568, 120, 22);
-  CVID(36, 168, 276, 164, 22);
-  CICON("aj_bookmark", 56, 188, 26, 0.9f);
-  ajcTxt(rotuloOpcao(AJ_SALVOS_DEST), 11, 0, 56, 230, 236, 0.6f);
-  ajcTxt(textoValor(AJ_SALVOS_DEST), 15, 1, 56, 250, 236, 1);
-  ajcFoco(AJ_SALVOS_DEST, 36, 168, 276, 164, 22);
-  CVID(328, 168, 276, 164, 22);
-  CICON("aj_rotate-ccw-clock", 348, 188, 26, 0.9f);
-  snprintf(marca, sizeof marca, "%s/marcas/trakt_wordmark.png", uxDirArte);
-  ajLogo(marca, CX(500), CY(190), 84 * ajc.s, 24 * ajc.s, 0.9f);
-  ajcTxt(rotuloOpcao(AJ_CW_FONTE), 11, 0, 348, 230, 236, 0.6f);
-  ajcTxt(textoValor(AJ_CW_FONTE), 15, 1, 348, 250, 236, 1);
-  ajcFoco(AJ_CW_FONTE, 328, 168, 276, 164, 22);
-}
 // Debrid: o cofre, uma linha por servico com o estado da chave. As chaves do
 // MDBList e do Fanart moram junto do que elas liberam (Notas, De onde vem a arte).
 static void ajcConChaves(int A) {
@@ -1338,7 +1320,6 @@ static float ajSecaoDesenhar(int cena, int op, float x, float y, float w) {
     case AJC_TV_PROBLEMAS: ajcTvProblemas(A); break;
     case AJC_CON_PERFIS: ajcConPerfis(A); break;
     case AJC_CON_AVISOS: ajcConAvisos(A); break;
-    case AJC_CON_SOCIAL: ajcConSocial(A); break;
     case AJC_CON_CHAVES: ajcConChaves(A); break;
     case AJC_CON_P2P: ajcConP2p(A); break;
     case AJC_CON_SERVIDORES: ajcConServidores(A); break;

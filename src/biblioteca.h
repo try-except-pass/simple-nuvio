@@ -30,6 +30,5 @@ int  biblioteca_pediu_abrir(int *indiceCatalogo);
 // onde escrever.
 int  biblioteca_na_lista(int indiceCatalogo);
 void biblioteca_alternar_lista(int indiceCatalogo);
-int  biblioteca_comprado(int indiceCatalogo);
 
 #endif

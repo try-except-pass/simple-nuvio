@@ -71,9 +71,6 @@
 #include "detail.h"
 #include "badges.h"
 #include "listas.h"
-#include "teclado.h"
-#include "trakt.h"
-#include "simkl.h"
 #include "gfx.h"
 #include "text.h"
 #include "sinopse.h"
@@ -269,12 +266,10 @@ static int bibTinta2(void) { return 205; }
 // acoes da lista ocupam a faixa dos filtros.
 #define BIB_GRADE_Y_ABERTA BIB_GRADE_Y
 
-// "Salvos" = QUERO VER, e ele tem DUAS fontes que caem na mesma marca
-// (CatItem.naLista): a watchlist do Trakt, posta ali pela descoberta, e a
-// biblioteca da CONTA (sync_pull_library), posta ali por contalib.c.
-// "Coleção" = TENHO, e so o Trakt tem. "Listas" = conjuntos, nao titulos.
-enum { MODO_SALVOS, MODO_NUVEM, MODO_LISTAS, BIB_N_MODOS };
-static const char *ROT_MODO[BIB_N_MODOS] = { "Salvos", "Coleção", "Listas" };
+// "Salvos" = QUERO VER (CatItem.naLista): a lista local e a biblioteca da CONTA
+// (sync_pull_library, contalib.c). "Listas" = conjuntos, nao titulos.
+enum { MODO_SALVOS, MODO_LISTAS, BIB_N_MODOS };
+static const char *ROT_MODO[BIB_N_MODOS] = { "Salvos", "Listas" };
 
 // Seletor "Tipo": os mesmos valores do web.
 enum { TIPO_TODOS, TIPO_FILME, TIPO_SERIE, BIB_N_TIPOS };
@@ -286,11 +281,9 @@ static const char *ROT_ORD[BIB_N_ORD] = { "Ordem da lista", "Título: A a Z", "A
 // Seletor "Exibição".
 enum { VIS_CARTAZ, VIS_LISTA, BIB_N_VIS };
 static const char *ROT_VIS[BIB_N_VIS] = { "Cartazes", "Lista" };
-// Seletor "Fonte", no modo Listas. "Públicas" e a busca — ela vive na mesma
-// roda porque e mais uma origem de listas, nao um lugar separado.
-enum { FONTE_TRAKT, FONTE_SIMKL, FONTE_NUVIO, FONTE_FIXADAS, FONTE_PUB, BIB_N_FONTES };
-static const char *ROT_FONTE[BIB_N_FONTES] =
-  { "Trakt", "Simkl", "Nuvio", "Fixadas", "Públicas" };
+// Seletor "Fonte", no modo Listas.
+enum { FONTE_NUVIO, FONTE_FIXADAS, BIB_N_FONTES };
+static const char *ROT_FONTE[BIB_N_FONTES] = { "Nuvio", "Fixadas" };
 
 // Em que grade o foco esta. Nao e um modo a mais: e o mesmo modo Listas com uma
 // lista aberta por cima.
@@ -300,7 +293,7 @@ static int modo = MODO_SALVOS;
 static int tipo = TIPO_TODOS;
 static int ordem = ORD_ADICIONADOS;
 static int exibicao = VIS_CARTAZ;
-static int fonte = FONTE_TRAKT;
+static int fonte = FONTE_NUVIO;
 static int fonteSalvos = -1; // Shared snapshot for the grid, badge and membership.
 static int pickSel = 0;          // qual dos tres seletores esta em foco
 
@@ -320,7 +313,7 @@ static int nFiltro = 0;
 static int totalModo = 0;
 // Quantos titulos cada modo de titulos tem (Salvos, Colecao), para a contagem
 // do seletor segmentado. Refeito em reconstruir(), nunca por quadro.
-static int contaModo[2];
+static int contaModo[1];
 static Foco foco;
 
 void biblioteca_teste_foco(int *fileira, int *coluna, int *acao) {
@@ -348,13 +341,7 @@ static float velY = 0.0f;
 static int sair = 0, pedido = -1;
 static int pediuRelogio;
 static int nCelulas = 0;         // celulas da grade do estado atual
-static unsigned buscaAberta;     // 1 enquanto o teclado de busca esta na tela
 
-// Estado de conta. A lista de verdade e a do Trakt, que marca
-// ci->naLista/naColecao NO ITEM — nao ha mais tabela por indice aqui: o
-// catalogo e reconstruido da rede e um indice guardado aponta para outro titulo
-// na volta seguinte. `comprado` sobrevive porque nao ha fonte para ele ainda.
-static char comprado[CAT_MAX];
 
 // ---------------------------------------------------------------- preferencia
 
@@ -538,6 +525,9 @@ static int contarCelulas(void) {
 // fora desta tela (a opcao fica em Ajustes); biblioteca_atualizar compara e
 // refaz o mapa, senao a grade de 5 andaria com a navegacao de 6.
 static int ncMapa = 0;
+// The lists mode has no third picker.
+static int nPickers(void) { return modo == MODO_LISTAS ? 2 : 3; }
+
 static void remapear(int preservar) {
   int linhas, cols[FOCUS_MAX_FILEIRAS], r, ini = gradeIni(), nc = colunas();
   ncMapa = nc;
@@ -546,7 +536,7 @@ static void remapear(int preservar) {
   linhas = nLinhas();
   if (linhas > FOCUS_MAX_FILEIRAS - ini) linhas = FOCUS_MAX_FILEIRAS - ini;
   if (estado() == EST_ITENS) cols[0] = 3;          // as tres acoes
-  else { cols[BIB_FIL_MODO] = BIB_N_MODOS; cols[BIB_FIL_PICK] = 3; }
+  else { cols[BIB_FIL_MODO] = BIB_N_MODOS; cols[BIB_FIL_PICK] = nPickers(); }
   for (r = 0; r < linhas; r++) {
     int resto = nCelulas - r * nc;
     cols[ini + r] = resto > nc ? nc : resto;
@@ -646,7 +636,7 @@ static int contarModo(int m) {
   for (int i = 0; i < n; i++) {
     const CatItem *ci = cat_item(i);
     if (!ci) continue;
-    if (!(m == MODO_SALVOS ? salvoNaFonte(ci) : (ci->naColecao || comprado[i]))) continue;
+    if (!salvoNaFonte(ci)) continue;
     if (jaNoFiltro(ci->imdb)) continue;
     if (nContados < CAT_MAX) contados[nContados++] = i;
     total++;
@@ -659,7 +649,7 @@ static int contarModo(int m) {
   return total;
 }
 
-// Refaz a lista visivel de TITULOS (modos Salvos e Coleção).
+// Refaz a lista visivel de TITULOS (modo Salvos).
 static void reconstruirFonte(int novaFonte) {
   fonteSalvos = novaFonte;
   int n = cat_n();
@@ -672,27 +662,15 @@ static void reconstruirFonte(int novaFonte) {
   }
   if (n > CAT_MAX) n = CAT_MAX;
   contaModo[0] = contarModo(MODO_SALVOS);
-  contaModo[1] = contarModo(MODO_NUVEM);
   nFiltro = 0;
   totalModo = 0;
   nContados = 0;
   for (int i = 0; i < n; i++) {
     const CatItem *ci = cat_item(i);
     if (!ci) continue;
-    // "Salvos" = QUERO VER (watchlist do Trakt). "Coleção" = TENHO.
-    //
-    // Os dois modos mostravam quase a MESMA lista: ambos incluiam ci->naLista,
-    // entao trocar de pilula praticamente nao mudava nada e as duas nao tinham
-    // razao de existir. A divisao agora e a do proprio Trakt, que separa
-    // watchlist (o que se pretende ver) de collection (o que se possui) — sao
-    // perguntas diferentes e cada pilula responde uma.
-    //
-    // E le do ITEM, nao mais do vetor naLista[] indexado por posicao. Aquele
-    // vetor era um erro conhecido e documentado: o catalogo e RECONSTRUIDO da
-    // rede a cada descoberta, entao a posicao 3 de hoje e outro titulo amanha —
-    // a marca "salvo" migrava sozinha para um filme que ninguem salvou.
-    int entra = (modo == MODO_SALVOS) ? salvoNaFonte(ci)
-                                      : (ci->naColecao || comprado[i]);
+    // Le do ITEM: o catalogo e reconstruido da rede e uma posicao guardada
+    // apontaria para outro titulo.
+    int entra = salvoNaFonte(ci);
     if (!entra) continue;
     // UM CARTAZ POR TITULO. O mesmo titulo vive em varias fileiras, cada uma
     // com a sua copia marcada, e a serie com progresso tem id "tt123:1:2" ao
@@ -757,7 +735,7 @@ static void reconstruirFonte(int novaFonte) {
          "salvos=%d colecao=%d total=%d cat_unicos=%d locais_fora=%d "
          "excl_tipo=%d excl_meta=%d grade=%d colunas=%d linhas=%d teto_linhas=%d\n",
          perfis_ativo(), modo, tipo, ajustes_ocultar_nao_lancados(), exibicao,
-         contaModo[0], contaModo[1], totalModo, nContados, locaisFora,
+         contaModo[0], 0, totalModo, nContados, locaisFora,
          exclTipo, exclMeta, nCelulas, colunas(), nLinhas(), BIB_MAX_LINHAS);
   fflush(stdout);
 }
@@ -773,38 +751,25 @@ static void atualizarFonte(void) {
   else fonteSalvos = novaFonte;
 }
 
-// Pede a fonte escolhida ao modulo de listas. Cada uma custa no maximo UM
-// pedido de rede (ver listas.h).
+// Pede a fonte escolhida ao modulo de listas.
 static void pedirFonte(void) {
-  switch (fonte) {
-    case FONTE_TRAKT:   lst_pedir(LST_TRAKT); break;
-    case FONTE_SIMKL:   lst_pedir(LST_SIMKL); break;
-    case FONTE_NUVIO:   lst_pedir(LST_NUVIO); break;
-    case FONTE_FIXADAS: lst_pedir_fixadas();  break;
-    default:            lst_buscar("");       break;   // tendencias
-  }
+  if (fonte == FONTE_FIXADAS) lst_pedir_fixadas();
+  else lst_pedir(LST_NUVIO);
   remapear(0);
 }
 
-static int iniciado;
 void biblioteca_abrir_sessao(void) {
-  fonte = FONTE_TRAKT;
-  pedido = -1; sair = 0; pediuRelogio = 0; temAberta = 0; buscaAberta = 0;
+  fonte = FONTE_NUVIO;
+  pedido = -1; sair = 0; pediuRelogio = 0; temAberta = 0;
   okDesde = 0;
   prefPerfil = -1;
 }
 int biblioteca_iniciar(void) {
-  // Zerado UMA vez por processo, e nao a cada entrada.
-  if (!iniciado) {
-    memset(comprado, 0, sizeof comprado);
-    iniciado = 1;
-  }
   prefPerfil = -1;
   lerPref();
   lst_iniciar();
   modo = MODO_SALVOS; tipo = TIPO_TODOS; ordem = ORD_ADICIONADOS;
   pickSel = 0; temAberta = 0; acaoSel = 0; recado[0] = 0; recadoAte = 0.0f;
-  buscaAberta = 0;
   memset(animModo, 0, sizeof animModo);
   memset(animPick, 0, sizeof animPick);
   sair = 0; pedido = -1; pediuRelogio = 0;
@@ -823,10 +788,9 @@ int biblioteca_na_lista(int i) {
   const CatItem *c = cat_item(i);
   return c ? salvoNaFonte(c) || cat_imdb_na_lista_na_fonte(c->imdb, fonteSalvos) : 0;
 }
-int biblioteca_comprado(int i) { return (i >= 0 && i < CAT_MAX) ? comprado[i] : 0; }
 void biblioteca_alternar_lista(int i) {
   // So remonta a lista. Quem vira a marca e cat_definir_na_lista, no mesmo
-  // ponto que fala com o Trakt (app.c) — ter DOIS donos do mesmo estado era o
+  // ponto que grava a lista (app.c) — ter DOIS donos do mesmo estado era o
   // que deixava a biblioteca discordando do botao "+" do detalhe.
   (void)i;
   if (modo != MODO_LISTAS) reconstruir();
@@ -1067,7 +1031,6 @@ static void biblioteca_evento_(const SDL_Event *e) {
   // O TECLADO DA BUSCA E MODAL: enquanto ele esta na tela, ele fica com TODAS
   // as teclas. Deixar a grade responder por baixo foi o defeito que a busca de
   // codigo de amigo ja teve.
-  if (teclado_aberto()) { teclado_evento(e); return; }
   { SDL_Keycode kk = e->key.keysym.sym;
     int ehOk = kk == SDLK_RETURN || kk == SDLK_KP_ENTER || kk == SDLK_SPACE;
     // SOLTAR O OK: se ele foi armado numa celula e o menu nao abriu, foi toque.
@@ -1137,26 +1100,15 @@ static void biblioteca_evento_(const SDL_Event *e) {
   // e volta ate a lista.
   if (foco.fileira == BIB_FIL_PICK) {
     if (k == SDLK_UP) { pediuRelogio = 1; return; }
-    if (k == SDLK_RIGHT && pickSel < 2) { pickSel++; foco.coluna = pickSel; return; }
+    if (k == SDLK_RIGHT && pickSel < nPickers() - 1) { pickSel++; foco.coluna = pickSel; return; }
     if (k == SDLK_LEFT  && pickSel > 0) { pickSel--; foco.coluna = pickSel; return; }
     if (k == SDLK_LEFT)  { foco.fileira = BIB_FIL_MODO; foco.coluna = BIB_N_MODOS - 1; return; }
     if (k == SDLK_UP && ajustes_menu_topo()) { sair = 1; return; }
     if (k == SDLK_DOWN) { descerDaFaixa(); return; }
     if (k == SDLK_RETURN || k == SDLK_KP_ENTER || k == SDLK_SPACE) {
       if (modo == MODO_LISTAS) {
-        if (pickSel == 0) {
-          fonte = (fonte + 1) % BIB_N_FONTES;
-          pedirFonte();
-        } else if (pickSel == 1) alternarExibicao();
-        else {
-          // O terceiro seletor no modo Listas E a busca publica. Ele abre a
-          // modal de digitacao que o app ja tem (src/teclado.c) em vez de uma
-          // segunda grade de letras — ver a nota no topo daquele arquivo.
-          fonte = FONTE_PUB;
-          buscaAberta = 1;
-          teclado_abrir("Procurar listas públicas",
-                        "Listas de qualquer pessoa no Trakt", TECLADO_MAX);
-        }
+        if (pickSel == 0) { fonte = (fonte + 1) % BIB_N_FONTES; pedirFonte(); }
+        else alternarExibicao();
       } else {
         if (pickSel == 0)      { tipo = (tipo + 1) % BIB_N_TIPOS;   reconstruir(); }
         else if (pickSel == 1) { ordem = (ordem + 1) % BIB_N_ORD;   reconstruir(); }
@@ -1186,14 +1138,6 @@ static void biblioteca_atualizar_(float dt, Uint32 agora) {
   (void)agora;
   lerPref();
   atualizarFonte();
-  if (teclado_aberto()) teclado_atualizar(dt, agora);
-  if (buscaAberta && !teclado_aberto()) {
-    // O resultado e CONSUMIDO NA LEITURA (contrato de teclado.h): perguntar
-    // duas vezes disparava duas buscas para o mesmo OK.
-    int r2 = teclado_resultado();
-    buscaAberta = 0;
-    if (r2 == TECLADO_PRONTO) { lst_buscar(teclado_texto()); remapear(0); }
-  }
   if (recadoAte > 0.0f) recadoAte -= dt;
   // SEGUROU O OK NA CELULA ATE O LIMIAR: abre o menu agora, com o dedo ainda no
   // botao, e desarma — o KEYUP seguinte nao e toque. O modal ignora o OK que
@@ -1369,51 +1313,7 @@ static int superficieLinha(GfxRect r, float raio, float f, float a) {
   return v > 0.5f ? bibTinta() : 235;
 }
 
-// O WORDMARK DO TRAKT, no lugar da palavra "TRAKT" composta com a fonte da
-// interface. Pedido do dono: "vamos usar a logo do trakt a que e escrito
-// trakt". A arte ja esta versionada em art/marcas/trakt_wordmark.png.
-//
-// GFX_MARCA, e nao desenho de imagem comum, e o arquivo justifica: MEDIDO, ele
-// tem UMA unica cor opaca (255,255,255) sobre alfa — e um recorte monocromatico,
-// que e como a Trakt distribui o wordmark. Num recorte assim a forma vem do
-// ALFA e a cor vem de quem desenha, entao ele pode receber a TINTA DA SUPERFICIE
-// em que esta. Isso nao e recolorir marca por capricho: sem tingir, o wordmark
-// branco sobre a pilula clara do foco SOME — e o mesmo light-on-light que este
-// app ja levou duas vezes. Com o RGB do arquivo (GFX_CARD) sairia pior ainda: o
-// modo de cartao ignora o alfa e pinta uma CAIXA atras das letras, que e o
-// defeito que detail.c ja registrou.
-//
-// A ALTURA MANDA e a largura sai do aspecto REAL do arquivo — cravar as duas
-// deformaria o desenho se a arte for trocada. Devolve a largura desenhada, ou 0
-// quando a textura ainda nao chegou: ai quem chama escreve a palavra, porque um
-// selo que pisca enquanto decodifica e pior que um selo de texto.
-// Largura que o wordmark ocupa numa dada altura, ou 0 enquanto a textura nao
-// chegou. Separada do desenho porque o selo do cabecalho e alinhado a DIREITA:
-// ele precisa da largura antes de saber onde comecar a desenhar.
-static float marcaTraktLargura(float h) {
-  const char *cam = extras_caminho_marca_nome("trakt_wordmark");
-  float ap;
-  if (!cam || !cam[0] || !tex_obter_larg(cam, 220.0f)) return 0.0f;
-  ap = tex_aspecto(cam);
-  if (ap <= 0.0f) ap = 320.0f / 122.0f;
-  return h * ap;
-}
-
-static float marcaTrakt(float x, float y, float h, int tinta, float alpha) {
-  const char *cam = extras_caminho_marca_nome("trakt_wordmark");
-  GLuint t;
-  float w, c;
-  if (!cam || !cam[0]) return 0.0f;
-  t = tex_obter_larg(cam, 220.0f);
-  if (!t) return 0.0f;
-  w = marcaTraktLargura(h);
-  c = (float)tinta / 255.0f;
-  gfx_tex_aspect_atual = 0.0f;
-  gfx_rect((GfxRect){ x, y, w, h }, t, GFX_MARCA, 0, 0, 0, 0.0f, c, c, c, alpha);
-  return w;
-}
-
-// TEXTO REDUZIDO: a textura de um estilo desenhada em `esc` do tamanho. O
+// TEXTO REDUZIDO: a textura de um estilo
 // mockup usa corpos que o text.c nao tem (17, 18, 19,5); um estilo novo la seria
 // conflito com quem mexe em text.c em paralelo, entao se rasteriza no estilo
 // mais proximo ACIMA e reduz — reduzir 5-15% com GL_LINEAR nao borra.
@@ -1537,8 +1437,8 @@ static void desenhaModos(void) {
 
 static void pickerTexto(int p, const char **rot, const char **val) {
   if (modo == MODO_LISTAS) {
-    *rot = p == 0 ? "Fonte" : p == 1 ? "Exibição" : "Listas públicas";
-    *val = p == 0 ? ROT_FONTE[fonte] : p == 1 ? ROT_VIS[exibicao] : "Procurar";
+    *rot = p == 0 ? "Fonte" : "Exibição";
+    *val = p == 0 ? ROT_FONTE[fonte] : ROT_VIS[exibicao];
   } else {
     *rot = p == 0 ? "Tipo" : p == 1 ? "Ordenar" : "Exibição";
     *val = p == 0 ? ROT_TIPO[tipo] : p == 1 ? ROT_ORD[ordem] : ROT_VIS[exibicao];
@@ -1637,7 +1537,7 @@ static void desenhaAcoes(void) {
 }
 
 // O selo de origem e desenhado em CAIXA ALTA (letter-spacing 4, como no web).
-// "TRAKT" e "LOCAL" ja sao caixa alta em qualquer idioma; "Conta" nao.
+// "LOCAL" ja e caixa alta em qualquer idioma; "Conta" nao.
 //
 // POR QUE NAO ESCREVER "CONTA" DIRETO. A chave da tabela de traducao e o
 // portugues como ele se escreve, e "Conta" ja esta la (idioma_tab.h -> a
@@ -1665,36 +1565,23 @@ static void desenhaVazio(void) {
   if (estado() == EST_ITENS) {
     // DENTRO DE UMA LISTA o aviso da FONTE nao se aplica: ele fala do pedido
     // que traz as listas, nao dos itens desta. Reusa-lo aqui dizia "conecte sua
-    // conta do Trakt" dentro de uma lista publica que nao precisa de conta
-    // nenhuma — visto na captura, nao deduzido.
+    // conta" dentro de uma lista aberta.
     dica = "↑ Voltar às ações   ·   Voltar: lista de listas";
     if (lst_itens_carregando()) { l1 = "Carregando os títulos"; l2 = "Um instante."; }
     else { l1 = "Nada nesta lista";
-           l2 = "Uma lista do Trakt vem por tipo: experimente trocar entre Filmes e Séries."; }
+           l2 = ""; }
   } else if (estado() == EST_LISTAS) {
-    // O AVISO DA FONTE VEM DO MODULO e diz o que falta (sem conta do Trakt, sem
-    // vinculo do Simkl, nada fixado). Uma frase generica aqui esconderia
-    // exatamente a informacao que resolve.
+    // O AVISO DA FONTE VEM DO MODULO e diz o que falta (nada fixado).
     const char *av = lst_aviso();
     if (lst_carregando()) { l1 = "Carregando listas"; l2 = "Um instante."; }
     else if (av[0])       { l1 = "Nada para mostrar aqui"; l2 = av; }
     else                  { l1 = "Nada para mostrar aqui";
                             l2 = "Escolha outra fonte no seletor acima."; }
   } else {
-    // "Salvos" com o "+" apontado para o Simkl e sem vinculo (issue #110): a
-    // aba vazia diz o que falta, e nao "sua proxima sessao comeca aqui".
-    const char *semSimkl = modo == MODO_SALVOS && !totalModo
-        ? simkl_aviso_sem_vinculo(ajustes_salvos_no_simkl()) : NULL;
-    l1 = semSimkl ? semSimkl
-        : totalModo ? "Nenhum título neste filtro"
-        : modo == MODO_NUVEM ? "Sua coleção aparece aqui" : "Sua próxima sessão começa aqui";
-    l2 = semSimkl
-        ? "O + salva no Plan to Watch do Simkl, e ele ainda não está vinculado nesta TV."
-        : totalModo
+    l1 = totalModo ? "Nenhum título neste filtro" : "Sua próxima sessão começa aqui";
+    l2 = totalModo
         ? "Em Tipo, escolha Todos. Confira também os filtros em Ajustes."
-        : modo == MODO_NUVEM
-          ? "Os filmes e séries da sua coleção no Trakt ficam reunidos nesta aba."
-          : "Abra um filme ou série e escolha Adicionar à lista para guardar.";
+        : "Abra um filme ou série e escolha Adicionar à lista para guardar.";
   }
   { TxtLinha t1 = txt_linha(TXT_TITULO2, l1, 255, 255, 255, 255);
     TxtLinha t2 = txt_linha_corta(TXT_CALLOUT, l2, 150, 153, 162, 255, bibW());
@@ -2047,26 +1934,7 @@ static void desenhaLinhaTitulo(const CatItem *ci, float y, float f, float a) {
                            a * 0.90f); } }
 }
 
-static const char *rotuloFonte(int f) {
-  return f == LST_TRAKT ? "TRAKT" : f == LST_SIMKL ? "SIMKL" : "NUVIO";
-}
-
-// A MARCA DA FONTE SO APARECE QUANDO ELA INFORMA ALGO.
-//
-// Ela estava em TODO cartao da grade, sempre a mesma. Uma marca repetida em
-// cada peca de uma grade homogenea nao identifica nada — e papel de parede —, e
-// o seletor "Fonte" logo acima ja diz de onde aquela grade veio. Sobra o unico
-// caso em que ela responde uma pergunta: a aba FIXADAS, que mistura listas do
-// Trakt, do Simkl e do Nuvio na mesma grade. So ali o cartao precisa dizer de
-// onde ele e.
-//
-// A regra e "a grade e mista?", e nao "a fonte e Trakt?": se amanha outra aba
-// misturar origens, ela ganha a marca sozinha.
-static int gradeMista(void) {
-  return !temAberta && modo == MODO_LISTAS && fonte == FONTE_FIXADAS;
-}
-
-// Linha de apoio de um cartao de lista: quem fez e quantos itens tem. A
+// Linha de apoio de um cartao de lista
 // contagem SO APARECE quando a fonte informa (-1 = nao informa) — escrever
 // "0 títulos" onde o dado nao existe e inventar dado.
 static void subtituloLista(const LstLista *l, char *dst, size_t n) {
@@ -2077,22 +1945,6 @@ static void subtituloLista(const LstLista *l, char *dst, size_t n) {
   if (l->autor[0] && qt[0]) snprintf(dst, n, "%s   ·   %s", l->autor, qt);
   else if (l->autor[0])     snprintf(dst, n, "%s", l->autor);
   else                      snprintf(dst, n, "%s", qt);
-}
-
-// A marca da fonte, desenhada no canto do cartao/linha quando a grade e mista.
-// Devolve a largura ocupada (0 quando nao ha marca a desenhar).
-static float seloFonte(const LstLista *l, float x, float y, float h,
-                       int tinta, float a) {
-  int sr, sg, sb;
-  if (!gradeMista()) return 0.0f;
-  if (l->fonte == LST_TRAKT) {
-    float w = marcaTrakt(x, y, h, tinta, a * 0.95f);
-    if (w > 0.0f) return w;
-  }
-  tintaSecundaria(tinta, &sr, &sg, &sb);
-  { TxtLinha t = txt_linha(TXT_CAPTION2, rotuloFonte(l->fonte), sr, sg, sb, 255);
-    txt_desenhar_alpha(t, x, y + (h - (float)t.h) * 0.5f, a * 0.95f);
-    return (float)t.w; }
 }
 
 // CARTAO DE LISTA. Ver a nota das medidas no topo para o que saiu e por que.
@@ -2113,8 +1965,7 @@ static void desenhaCartaoLista(const LstLista *l, GfxRect r, float f, float a) {
                         : (TxtLinha){0};
     TxtLinha medida = txt_linha(TXT_CAPTION2, sub, sr, sg, sb, 255);
     float rodapeH = fmaxf(medida.h, fx.h), rodapeY = r.y + r.h - BIB_LC_PAD - rodapeH;
-    float marca = seloFonte(l, r.x + BIB_LC_PAD, rodapeY, rodapeH, cor, a);
-    float apoioX = r.x + BIB_LC_PAD + (marca > 0 ? marca + 12 : 0);
+    float apoioX = r.x + BIB_LC_PAD;
     float apoioW = r.x + r.w - BIB_LC_PAD - apoioX - (fixada ? fx.w + 12 : 0);
     TxtLinha apoio = txt_linha_corta(TXT_CAPTION2, sub, sr, sg, sb, 255, apoioW);
     int linhas = (int)floorf((rodapeY - y - 6) / BIB_LC_ENTRE);
@@ -2125,8 +1976,6 @@ static void desenhaCartaoLista(const LstLista *l, GfxRect r, float f, float a) {
     if (fixada) txt_desenhar_alpha(fx, r.x + r.w - BIB_LC_PAD - fx.w, rodapeY, a * .95f);
     return;
   }
-  { float wMarca = seloFonte(l, r.x + BIB_LC_PAD, y, 22.0f, cor, a);
-    if (wMarca > 0.0f) y += 28.0f; }
   // TITULO EM ATE DUAS LINHAS. Com quatro cartoes de 414 o nome ja saia cortado
   // ("Harry Potter…"), e estreitar para cinco pioraria isso — por isso a
   // densidade so foi possivel DEPOIS de o titulo poder quebrar. `txt_bloco`
@@ -2156,8 +2005,6 @@ static void desenhaLinhaLista(const LstLista *l, float y, float f, float a) {
   if (!l) return;
   tintaSecundaria(cor, &sr, &sg, &sb);
   subtituloLista(l, sub, sizeof sub);
-  { float w = seloFonte(l, tx, y + (BIB_LL_H - 26.0f) * 0.5f, 26.0f, cor, a);
-    if (w > 0.0f) tx += w + 26.0f; }
   { TxtLinha s2 = txt_linha_corta(TXT_CAPTION2, sub, sr, sg, sb, 255, 340.0f);
     float xDir = r.x + bibW() - 24.0f;
     if (telefoneui_ativo() && lst_fixada(l)) {
@@ -2213,45 +2060,15 @@ static void desenhaCabecalho(void) {
   // Selo de origem, alinhado a direita da area util. Espacado de proposito: no
   // web ele tem letter-spacing 4 e le como etiqueta, nao como palavra.
   //
-  // O SELO DIZ A ORIGEM DE VERDADE. Estava cravado em "NUVIO", que e o nome do
-  // app e nao a fonte dos dados. Sem credencial do Trakt a biblioteca e local,
-  // e o selo diz isso. Com conta E Trakt ao mesmo tempo, "Salvos" e uma MISTURA
-  // das duas listas e nenhum rotulo unico e completo: fica a conta na frente,
-  // que e quem responde a pergunta que o selo existe para responder — "isto
-  // acompanha meus outros aparelhos?".
+  // O SELO DIZ A ORIGEM DE VERDADE: a conta, quando ha uma, que e quem responde
+  // "isto acompanha meus outros aparelhos?".
   { const char *f =
-        temAberta ? rotuloFonte(aberta.fonte)
-      : modo == MODO_LISTAS ? (fonte == FONTE_NUVIO ? "NUVIO"
-                             : fonte == FONTE_SIMKL ? "SIMKL"
-                             : fonte == FONTE_FIXADAS ? "LOCAL"
-                             : "TRAKT")
-      : modo == MODO_NUVEM ? (trakt_ativo() ? "TRAKT" : "LOCAL")
-      : fonteSalvos == AJ_SALVOS_LOCAL && contalib_tem_conta() ? seloCaixaAlta("Conta")
+        temAberta ? "NUVIO"
+      : modo == MODO_LISTAS ? (fonte == FONTE_NUVIO ? "NUVIO" : "LOCAL")
+      : contalib_tem_conta() ? seloCaixaAlta("Conta")
       : ajustes_fonte_selo(fonteSalvos);
-    // TRAKT SAI COMO LOGO, nao como palavra. As outras origens continuam texto
-    // espacado porque nao ha wordmark delas no pacote — "SIMKL" e "NUVIO"
-    // escritos sao o que existe, e inventar um desenho seria pior.
-    //
-    // 38 px DE CAIXA, e nao os ~19 do selo de texto. O numero saiu de olhar a
-    // captura ampliada: o arquivo tem folga de ascendente e descendente, entao
-    // a caixa de 30 que tentei primeiro deixava as letras com ~17 px de altura
-    // visivel — menos do que o "LOCAL" que ele substitui. Com 38 as letras
-    // ficam em ~22 px, na mesma presenca do texto antigo, e os ~100 px de
-    // largura ainda cabem folgados na margem direita.
-    //
-    // GLASS UI (mockup tela 9): o selo e uma etiqueta discreta (16/700,
-    // espacamento .14em, branco a 40%) na LINHA DE BASE do resumo, e nao mais
-    // um logo de 38 ao lado do titulo. O wordmark do Trakt fica, no tamanho em
-    // que as letras dele medem o mesmo que as do selo de texto (caixa de 24 ->
-    // ~13 px de letra) e na mesma tinta apagada.
+    // GLASS UI (mockup tela 9): etiqueta discreta na linha de base do resumo.
     { float yBase = BIB_TOPO + 81.0f;   // o fim da caixa do resumo
-      if (!strcmp(f, "TRAKT")) {
-        float w = marcaTraktLargura(24.0f);
-        if (w > 0.0f) {
-          marcaTrakt(hdrDir() - w, yBase - 24.0f + 3.0f, 24.0f, 255, 0.42f);
-          return;
-        }
-      }
       { TxtLinha m = txt_linha(TXT_HERO_SEC, "Hg", 104, 104, 104, 255);
         float w = txt_tracking(TXT_HERO_SEC, f, 104, 104, 104, -1.0f, 0.0f, 0.0f, 2.2f);
         txt_tracking(TXT_HERO_SEC, f, 104, 104, 104,
@@ -2277,8 +2094,7 @@ static void desenhaResumo(void) {
     // biblioteca com a interface em inglês (issue #3).
     snprintf(resumo, sizeof resumo, "%d %s   ·   %s", nFiltro,
              i18n(nFiltro == 1 ? "título" : "títulos"),
-             i18n(modo == MODO_SALVOS ? "Sua lista para assistir"
-                                      : "Sua coleção no Trakt"));
+             i18n("Sua lista para assistir"));
   }
   // O TETO DA GRADE NUNCA E CALADO. Com a exibicao de lista (uma coluna) a
   // grade para em BIB_MAX_LINHAS titulos; o contador acima continua dizendo
@@ -2295,7 +2111,7 @@ static void desenhaResumo(void) {
   if (!temAberta && foco.fileira == BIB_FIL_PICK && txt == resumo) {
     char comDica[260];
     snprintf(comDica, sizeof comDica, "%s   ·   %s",
-             i18n(modo == MODO_LISTAS && pickSel == 2 ? "OK: digitar" : "OK: alterar"),
+             i18n("OK: alterar"),
              resumo);
     snprintf(resumo, sizeof resumo, "%s", comDica);
   }
@@ -2347,14 +2163,13 @@ static void biblioteca_desenhar_(Uint32 agora) {
     if (temAberta) desenhaAcoes();
     else {
       desenhaModos();
-      for (int p = 0; p < 3; p++)           desenhaPicker(p, animPick[p]);
+      for (int p = 0; p < nPickers(); p++) desenhaPicker(p, animPick[p]);
     }
     desenhaResumo();
     ESCALA_MIN_FIM(); }
 
   if (nCelulas == 0) {
     desenhaVazio();
-    if (teclado_aberto()) teclado_desenhar(agora);
     gfx_borda_foco_atual = 1.0f;
     return;
   }
@@ -2460,12 +2275,11 @@ static void biblioteca_desenhar_(Uint32 agora) {
   }
   tex_pedido_fora(0);
   gfx_sem_recorte();
-  if (teclado_aberto()) teclado_desenhar(agora);
   gfx_borda_foco_atual = 1.0f;
 
   static TexLookahead adiante;
   if (tex_lookahead_parado(&adiante, scrollY) && !ondaEm &&
-      !teclado_aberto() && estado() != EST_LISTAS) {
+      estado() != EST_LISTAS) {
     int primeira = -1, ultima = -1, pediu = 0;
     for (r = 0; r < linhas; r++) {
       float topo = gy + r * passoL - scrollY;
@@ -2489,7 +2303,7 @@ static void biblioteca_desenhar_(Uint32 agora) {
         pediu = tex_lookahead_pedir(cam, exibicao == VIS_LISTA ? 96 : (int)(BIB_CARD_W * gfx_escala_txt()));
       }
     }
-  } else if (!ondaEm && !teclado_aberto() && estado() != EST_LISTAS) {
+  } else if (!ondaEm && estado() != EST_LISTAS) {
     // EM MOVIMENTO: a fileira que entra na borda ja foi pedida como nivel 3;
     // aquece a PRIMEIRA arte da fileira seguinte, na direcao da rolagem.
     static TexLookahead fileira;

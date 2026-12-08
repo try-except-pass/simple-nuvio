@@ -69,8 +69,6 @@
 #include "sessao.h"
 #include "perfis.h"
 #include "sync.h"
-#include "traktauth.h"
-#include "simklauth.h"
 #include "app.h"
 #include "registro.h"
 #include "desempenho.h"
@@ -84,7 +82,6 @@
 #include "corviva.h"
 #include "catalogo.h"
 #include "descoberta.h"
-#include "trakt.h"
 #include "player.h"
 #include "retomamorna.h"
 #include "ilha.h"
@@ -1264,13 +1261,6 @@ int main(int argc, char **argv) {
   nuvem_configurar(dirArte);
   sessao_iniciar();
   perfis_carregar_ativo();
-  // Vinculos feitos NESTA TV. Vem antes de trakt_carregar (que le o arquivo do
-  // pacote) para o vinculo do usuario ganhar do arquivo de quem montou — e num
-  // pacote distribuivel esse arquivo nem existe.
-  // POR PERFIL: o do perfil gravado, que perfis_carregar_ativo acabou de ler.
-  // Se a tela de escolha trocar o perfil, app.c chama traktauth_trocar_perfil.
-  traktauth_carregar_perfil(perfis_ativo());
-  simklauth_carregar_perfil(perfis_ativo());
   // A chave do TMDB ANTES do app_iniciar: ele monta o catalogo do cache e pede o idioma original de cada titulo.
   // Sem a chave (2.0.22) o TMDB era pulado em todo o lote e valia o 1o idioma do Wikidata, gravado para sempre
   // (Poderoso Chefao -> it, Valkyrie -> de).
@@ -1329,7 +1319,6 @@ int main(int argc, char **argv) {
   // Catalogo da rede. O do pacote ja esta carregado e continua na tela ate a
   // resposta chegar — abrir vazio enquanto busca seria pior que mostrar o de
   // ontem por dois segundos.
-  trakt_carregar(dirArte);
   desc_espera_addons_definir(esperaAddonsDaConta);
   desc_iniciar();
   // RESOLUCAO DE LAYOUT, e nao metade: o snapshot e o fundo parado atras do

@@ -57,12 +57,10 @@ int main(void) {
     "{\"provider\":\"tmdb\",\"tmdbSourceType\":\"PERSON\",\"tmdbId\":6384,\"mediaType\":\"MOVIE\",\"filters\":{\"withGenres\":\"28\"}},"
     "{\"provider\":\"desconhecido\",\"catalogId\":\"x\"}]}]}]}") == 1);
   f = col_folder(0);
-  assert(f->nSources == 2);   // provedor desconhecido continua fora
-  assert(!strcmp(f->sources[0].prov, "trakt") && f->sources[0].traktLista == 1234
-         && !strcmp(f->sources[0].ordenar, "rank") && !strcmp(f->sources[0].ordem, "asc"));
-  assert(!strcmp(f->sources[1].prov, "tmdb") && !strcmp(f->sources[1].tmdbTipo, "PERSON")
-         && f->sources[1].tmdbId == 6384 && strstr(f->sources[1].filtros, "withGenres"));
-  puts("ok  fontes trakt e tmdb entram com id, ordenacao e filtros");
+  assert(f->nSources == 1);   // unknown providers, trakt included, stay out
+  assert(!strcmp(f->sources[0].prov, "tmdb") && !strcmp(f->sources[0].tmdbTipo, "PERSON")
+         && f->sources[0].tmdbId == 6384 && strstr(f->sources[0].filtros, "withGenres"));
+  puts("ok  fonte tmdb entra com id e filtros; trakt fica fora");
 
   // string escapada, como parseRemoteCollectionsPayload aceita
   const char *esc = "{\"collections_json\":\"{\\\"collections\\\":[{\\\"id\\\":\\\"c9\\\",\\\"title\\\":\\\"T\\\",\\\"folders\\\":[{\\\"id\\\":\\\"g\\\",\\\"title\\\":\\\"G\\\",\\\"sources\\\":[{\\\"addonBaseUrl\\\":\\\"https://a\\\",\\\"type\\\":\\\"movie\\\",\\\"catalogId\\\":\\\"k\\\"}]}]}]}\"}";

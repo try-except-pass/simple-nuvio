@@ -14,9 +14,8 @@ for nome in tocar parar pausar buscar pausa_confirmada tocando pronto ativo falh
 done
 cc "${flags[@]}" "${renomes[@]}" -c src/video.c -o "$dir/video.o"
 # Os DESTINOS da marcacao tambem viram stubs (mesmo truque dos renomes do
-# video): o teste conta as chamadas a trakt_marcar e visto_titulo — nenhum
+# video): o teste conta as chamadas a visto_titulo — nenhum
 # token, nenhuma rede.
-cc "${flags[@]}" -Dtrakt_marcar=nv_base_trakt_marcar -c src/trakt.c -o "$dir/trakt.o"
 # O limiar do "Continuar assistindo" vira variavel: retomar em 95% pede 98.
 cc "${flags[@]}" -Dajustes_cw_concluido=nv_base_ajustes_cw_concluido -Dajustes_manter_video=nv_base_ajustes_manter_video -Dajustes_pular_abertura=nv_base_ajustes_pular_abertura -DNV_SHOT_HOOKS -c src/ajustes.c -o "$dir/ajustes.o"
 cc "${flags[@]}" -Dvisto_titulo=nv_base_visto_titulo -Dvisto_episodios=nv_base_visto_episodios -c src/visto.c -o "$dir/visto.o"
@@ -31,9 +30,9 @@ cc "${flags[@]}" -DNV_SHOT_HOOKS -Dclock_gettime=nv_test_clock_gettime -c src/pl
 cc "${flags[@]}" -Drede_pedir=nv_base_rede_pedir -c src/rede.c -o "$dir/rede.o"
 sources=()
 for source in src/*.c src/dts/*.c; do
-  case "$source" in src/main.c|src/video.c|src/trakt.c|src/visto.c|src/ajustes.c|src/trailer.c|src/player.c|src/descoberta.c|src/rede.c) continue;; esac
+  case "$source" in src/main.c|src/video.c|src/visto.c|src/ajustes.c|src/trailer.c|src/player.c|src/descoberta.c|src/rede.c) continue;; esac
   sources+=("$source")
 done
-cc "${flags[@]}" -DNV_SHOT_HOOKS "${sources[@]}" "${1:-tests/player_visto_trailer.c}" "$dir/video.o" "$dir/trakt.o" "$dir/visto.o" "$dir/ajustes.o" "$dir/descoberta.o" "$dir/player.o" "$dir/rede.o" \
+cc "${flags[@]}" -DNV_SHOT_HOOKS "${sources[@]}" "${1:-tests/player_visto_trailer.c}" "$dir/video.o" "$dir/visto.o" "$dir/ajustes.o" "$dir/descoberta.o" "$dir/player.o" "$dir/rede.o" \
   -o "$dir/test" -L/usr/lib/x86_64-linux-gnu -lSDL2 -lSDL2_image -lSDL2_ttf -lz -lGLESv2 -lEGL -lm -lpthread -ldl
 "$dir/test"

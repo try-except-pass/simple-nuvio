@@ -12,14 +12,10 @@
 #include "plrui.h"
 #include "plrilha.h"
 #include "artehero.h"
-#include "pausacom.h"
 #include "extras.h"
 #include "notasui.h"
 #include "imdbnota.h"
 #include "badges.h"
-#include "agendaui.h"
-#include "comentordem.h"
-#include "idiomacod.h"
 #include "tex_cache.h"
 #define NV_ESCALA_TELA   // o arquivo inteiro mede pela tela virtual (escala.h)
 #include "escala.h"
@@ -55,25 +51,15 @@
 // Quantos nomes de elenco cabem: o que o CatItem guarda; o layout corta pela
 // largura da tela.
 #define PAUSAO_ELENCO_MAX CAT_ELENCO_MAX
-// ELENCO e COMENTARIOS falam a lingua da pagina do titulo (detail.c: desenhaElenco
-// e desenhaComentarios): avatar redondo com nome e papel centralizados; cartao de
-// vidro com usuario, texto, e o rodape "9/10   17 curtidas" (mesmas cores, mesmas
-// fontes, mesmas frases do i18n). Os comentarios giram a cada 6,5 s com fade nas
-// pontas — sem interacao, o painel e so para olhar.
+// ELENCO fala a lingua da pagina do titulo (detail.c: desenhaElenco): avatar
+// redondo com nome e papel centralizados.
 #define PAUSAO_FOTO       112.0f
 #define PAUSAO_FOTO_VAO    38.0f
 #define PAUSAO_CARTA_H    (PAUSAO_FOTO + 10.0f + 26.0f + 24.0f)
-#define PAUSAO_COM_PAD     24.0f
-#define PAUSAO_COM_LINHAS      2
-#define PAUSAO_COM_H      142.0f   // 24 + 2 x 30 + 12 + rodape 22 + 24
-#define PAUSAO_COM_MS    6500u
-#define PAUSAO_COM_FADE   350.0f
 
 static int    visivel;
 static float  anim;            // 0..1, a entrada por mola
 static Uint32 desdeQuando;     // quando a condicao passou a valer; 0 = nao vale
-static Uint32 comT0;           // quando o painel subiu: relogio da rotacao dos comentarios
-static int    comProntos;      // havia comentarios quando o painel subiu (nao pula depois)
 static int    idxItem = -1;
 static char   idItem[64];      // o titulo de idxItem (#190; ver pausao.h)
 static char   epLinha[220];
@@ -111,15 +97,6 @@ void pausao_atualizar(float dt, Uint32 agora, int podeSubir, int idx,
     const CatItem *c = cat_item(pausao_indice());
     if (c) extras_resumo_pedir(imdb, !strcmp(c->tipo, "series"), c->sinopse[0] == 0);
   }
-  // Os comentarios sao pedidos enquanto o painel ainda espera os 4 s: quando
-  // ele sobe ja estao la. Idempotente por chave (pausacom.h).
-  // Sem imdb o pedido limpa a lista: comentario de outro titulo nunca fica.
-  if (podeSubir && ajustes_pausa_overlay() && ajustes_pausa_comentarios()) {
-    pausacom_definir_idioma(idioma_iso(ajustes_idioma()));
-    pausacom_pedir(imdb, temporada, episodio);
-  } else if (!ajustes_pausa_comentarios()) {
-    pausacom_limpar();   // desligado com o painel de pe: nada fica na tela nem na memoria
-  }
 
   // O ajuste e consultado AQUI e nao na abertura: desligar a opcao com o painel
   // de pe tem de derrubar o painel, e nao valer so no filme seguinte.
@@ -133,10 +110,7 @@ void pausao_atualizar(float dt, Uint32 agora, int podeSubir, int idx,
   } else {
     if (!desdeQuando) desdeQuando = agora;
     if (!visivel && agora - desdeQuando >= PAUSAO_ESPERA_MS) {
-      visivel = 1; comT0 = agora;
-      // So entra no painel o que ja chegou: comentario tardio faria a ficha
-      // inteira subir 140 px no meio da leitura.
-      comProntos = pausacom_n() > 0;
+      visivel = 1;
     }
   }
 
@@ -236,7 +210,7 @@ static void pausao_desenharCorpo_(Uint32 agora, const PausaoCena *cena) {
   GLuint logo = 0;
   int notaImdb = 0;
   TxtLinha lEp = { 0 };
-  int temEp = 0, temCast, nCom, i;
+  int temEp = 0, temCast, i;
   NotasPlano notas;
 
   if (a <= 0.004f) return;
@@ -280,13 +254,10 @@ static void pausao_desenharCorpo_(Uint32 agora, const PausaoCena *cena) {
   notas.n = 0;   // dono (2026-10-26): a nota entra na mesma linha do ano e da duracao
 
   temCast = 0;
-  nCom = 0;
-  if (nCom > 0) alt += 16.0f + PAUSAO_COM_H;
   if (temCast) alt += 28.0f + 18.0f + 14.0f + PAUSAO_CARTA_H;
   // Escala de interface/texto grande encolhe a tela virtual (escala.h): a ficha
-  // REFLUI em vez de sair pelo topo — primeiro cai o comentario, depois o elenco.
+  // REFLUI em vez de sair pelo topo — cai o elenco.
   { float teto = NV_TELA_H - PAUSAO_BASE - 24.0f;
-    if (alt > teto && nCom > 0) { alt -= 16.0f + PAUSAO_COM_H; nCom = 0; }
     if (alt > teto && temCast) { alt -= 28.0f + 18.0f + 14.0f + PAUSAO_CARTA_H; temCast = 0; } }
 
   // Sobe 24px entrando. E o unico movimento do painel.
@@ -320,65 +291,7 @@ static void pausao_desenharCorpo_(Uint32 agora, const PausaoCena *cena) {
     y += PAUSAO_NOTAS_H;
   }
 
-  // COMENTARIO DO TRAKT: um por vez, o cartao tem altura fixa (duas linhas) para
-  // o painel nao pular a cada troca. Sem comentarios nada e reservado. Desenho do
-  // mockup da issue: disco do Trakt a esquerda, aspas, o texto e, embaixo, "— autor",
-  // a estrela amarela das notas e os pontos da rotacao.
-  if (nCom > 0) {
-    Uint32 t = agora - comT0;
-    int k = (int)((t / PAUSAO_COM_MS) % (Uint32)nCom);
-    float fase = (float)(t % PAUSAO_COM_MS), af = 1.0f;
-    PcComentario cm;
-    if (nCom > 1 && fase < PAUSAO_COM_FADE) af = fase / PAUSAO_COM_FADE;
-    else if (nCom > 1 && fase > (float)PAUSAO_COM_MS - PAUSAO_COM_FADE) af = ((float)PAUSAO_COM_MS - fase) / PAUSAO_COM_FADE;
-    y += 16.0f;
-    plrui_cartao((GfxRect){ PAUSAO_X, y, PAUSAO_LARG, PAUSAO_COM_H }, 20.0f, a);
-    if (pausacom_obter(k, &cm)) {
-      char rodape[64], autor[96];
-      float px = PAUSAO_X + PAUSAO_COM_PAD, larg = PAUSAO_LARG - 2.0f * PAUSAO_COM_PAD;
-      float disco = 44.0f, x0 = px + disco + 20.0f, tx = x0 + 28.0f, tw = larg - (tx - px) - 36.0f;
-      float ca = a * af;
-      notasui_modo_icone(1);
-      notasui_marca(EX_TRAKT, px, y + PAUSAO_COM_H * 0.5f, disco, ca);   // o logotipo do Trakt
-      notasui_modo_icone(0);
-      { TxtLinha lq = txt_linha(TXT_TITULO3, "\xE2\x80\x9C", 132, 138, 150, 255);
-        txt_desenhar_alpha(lq, x0, y + PAUSAO_COM_PAD - 2.0f, ca * 0.9f); }
-      { TxtLinha lq = txt_linha(TXT_TITULO3, "\xE2\x80\x9D", 132, 138, 150, 255);
-        txt_desenhar_alpha(lq, px + larg - (float)lq.w, y + PAUSAO_COM_PAD + 26.0f, ca * 0.9f); }
-      agendaui_sinopse(TXT_DET_META2, cm.texto, tx, y + PAUSAO_COM_PAD, tw, 30.0f,
-                       PAUSAO_COM_LINHAS, 215, 219, 228, ca * 0.95f);
-      snprintf(autor, sizeof autor, "\xE2\x80\x94 %s", cm.autor);
-      if (cm.nota > 0) snprintf(rodape, sizeof rodape, i18n("%d/10   %d curtidas"), cm.nota, cm.curtidas);
-      else snprintf(rodape, sizeof rodape, i18n("%d curtidas"), cm.curtidas);
-      { TxtLinha la = txt_linha_corta(TXT_CAPTION2, autor, 190, 195, 205, 255, 300.0f);
-        TxtLinha lr = txt_linha(TXT_CAPTION2, rodape, 150, 156, 168, 255);
-        float yr = y + PAUSAO_COM_H - PAUSAO_COM_PAD - (float)lr.h, fx = x0, dotsW = 0.0f;
-        txt_desenhar_alpha(la, fx, yr, ca * 0.95f);
-        fx += (float)la.w + 18.0f;
-        if (cm.nota > 0) {
-          gfx_icone((GfxRect){ fx, yr + ((float)lr.h - 18.0f) * 0.5f, 18.0f, 18.0f }, "aj_star", 0.96f, 0.77f, 0.09f, ca);
-          fx += 24.0f;
-        }
-        txt_desenhar_alpha(lr, fx, yr, ca * 0.9f);
-        if (nCom > 1) dotsW = (float)nCom * 14.0f;
-        // Idioma do comentario quando difere do da interface: o texto e de uma
-        // pessoa e nao se traduz, mas se diz por que esta em outra lingua.
-        if (cm.lingua[0] && !coment_mesmo_idioma(cm.lingua, idioma_iso(ajustes_idioma()))) {
-          char tag[8]; size_t q;
-          for (q = 0; q < sizeof tag - 1 && cm.lingua[q]; q++)
-            tag[q] = (char)((cm.lingua[q] >= 'a' && cm.lingua[q] <= 'z') ? cm.lingua[q] - 32 : cm.lingua[q]);
-          tag[q] = 0;
-          { TxtLinha lt = txt_linha(TXT_CAPTION2, tag, 132, 138, 150, 255);
-            txt_desenhar_alpha(lt, px + larg - dotsW - (float)lt.w - (dotsW > 0.0f ? 8.0f : 0.0f), yr, ca * 0.9f); }
-        }
-        for (i = 0; nCom > 1 && i < nCom; i++)
-          gfx_cor((GfxRect){ px + larg - (float)(nCom - i) * 14.0f + 6.0f, yr + ((float)lr.h - 8.0f) * 0.5f, 8.0f, 8.0f },
-                  0.5f, .95f, .95f, .97f, a * (i == k ? 0.9f : 0.3f)); }
-    }
-    y += PAUSAO_COM_H;
-  }
-
-  // ELENCO: o avatar redondo da pagina do titulo (GFX_AVATAR), nome e papel
+  // ELENCO: o avatar redondo da pagina do titulo
   // centralizados. Sem foto, a inicial sobre #222 — nunca imagem quebrada.
   if (temCast) {
     float x = PAUSAO_X;

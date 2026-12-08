@@ -38,7 +38,6 @@
 #include <SDL2/SDL_image.h>
 #include "gl_compat.h"
 #include "posterprov.h"
-#include "trakt.h"
 #include <unistd.h>
 #include <assert.h>
 #include <stdio.h>
@@ -401,12 +400,6 @@ int main(int argc, char **argv) {
   if (getenv("NV_VISTOS")) {
     char corpo[600];
     extern void cat_historico_definir_id(const char *imdb, const char *tipo, int visto);
-    snprintf(corpo, sizeof corpo,
-             "[{\"plays\":1,\"last_watched_at\":\"2026-01-01T00:00:00.000Z\",\"movie\":{\"title\":\"A\",\"year\":2020,"
-             "\"ids\":{\"trakt\":1,\"slug\":\"a\",\"imdb\":\"%s\",\"tmdb\":1}}},"
-             "{\"plays\":2,\"movie\":{\"title\":\"B\",\"ids\":{\"trakt\":2,\"imdb\":\"%s\"}}}]",
-             itens[fils[1].ini].imdb, itens[fils[1].ini + 2].imdb);
-    printf("[shot] filmes vistos lidos: %d\n", trakt_ler_filmes_vistos(corpo));
     cat_historico_definir_id(itens[fils[2].ini + 1].imdb, "series", 1);
     printf("[shot] cat_visto pop0=%d pop1=%d pop2=%d serie1=%d\n",
            cat_visto(&itens[fils[1].ini]), cat_visto(&itens[fils[1].ini + 1]),

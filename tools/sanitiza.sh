@@ -25,10 +25,10 @@ mkdir -p "$LOGS/asan" "$LOGS/thread"
 # proposito: e o contrato do job TSan e nao deve depender de grep no proprio
 # runner (o runner e a unica fonte de "quem roda com TSan").
 TSAN_TESTS="audsync autosync cacheboost capmkv capmkv_url_longa cateps_corrida
-colhash_corrida credfio desc_iniciar_corrida emby fontecache jellyfin legenda2
+colhash_corrida desc_iniciar_corrida emby fontecache jellyfin legenda2
 legref legsync p2pmotor p2pmotor_real plex pluginjs plugins_fontes rede_pedido
 sessao_corrida streamfit streamfit_diagnostico streamfit_passiva
-sync_resumo_corrida trakt_play_corrida vistoep_corrida"
+sync_resumo_corrida vistoep_corrida"
 
 # Mesmas exclusoes de tools/testa-tudo.sh: precisam de arte/GL, levantam
 # servidor que nunca sai, ou medem quadro por quadro. Nao sao teste de logica.
@@ -88,9 +88,9 @@ if [ "$modo" != thread ]; then
   for f in tests/*.sh; do
     n=$(basename "$f")
     foraDaSuite "$n" && continue
-    # sync_resumo_corrida e trakt_play_corrida tem TSan fixo no codigo: nao
+    # sync_resumo_corrida tem TSan fixo no codigo: nao
     # aceitam ASan. Rodam no passo thread.
-    case "$n" in sync_resumo_corrida.sh|trakt_play_corrida.sh) continue ;; esac
+    case "$n" in sync_resumo_corrida.sh) continue ;; esac
     echo "$n"
   done | xargs -P "${SANITIZA_JOBS:-4}" -I{} bash -c 'rodar "$1" asan' _ {}
 fi

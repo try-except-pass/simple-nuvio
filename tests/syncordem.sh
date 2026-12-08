@@ -47,14 +47,6 @@ sessao 1 tarde
 sessao troca
 echo "$SAIDA" | grep -qF '[sync] ciclo do perfil 1 descartado' \
   || { echo "FALHOU: sessao 7 nao descartou o ciclo do perfil 1"; exit 1; }
-# 8. Servidor que nao aceita credencial trakt/simkl (400 "Unsupported provider
-#    credential"): uma pergunta por provedor na sessao, nao uma por ciclo.
-sessao credencial
-echo "$SAIDA" | grep -qF 'nao tento de novo por 7 dias' \
-  || { echo "FALHOU: sessao 8 nao anotou a recusa"; exit 1; }
-sessao credencial-reabrir
-echo "$SAIDA" | grep -qF 'recusa lembrada do disco' \
-  || { echo "FALHOU: recusa nao sobreviveu ao arranque"; exit 1; }
 # #378: com os ajustes locais protegidos, os idiomas da conta chegam assim mesmo.
 export NV_T_DIR="$dir/legconta"; mkdir "$NV_T_DIR"
 sessao legconta

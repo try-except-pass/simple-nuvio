@@ -64,9 +64,6 @@
 // OK perdido ja fez exatamente isso uma vez na conta do dono (#36). O aviso e
 // dado nas TRES transicoes de `aberto`, e so nelas: nada por quadro.
 static void avisarCascaAberto(int v) { (void)v; tex_pressao_reproducao(v); }
-#include "trakt.h"
-#include "simkl.h"
-#include "traktscrobble.h"
 #include "watchstate_envio.h"
 #include "perfisessao.h"
 #include "sync.h"
@@ -89,7 +86,7 @@ static void avisarCascaAberto(int v) { (void)v; tex_pressao_reproducao(v); }
 #include "credfonte.h"
 #include "credaprende.h"
 #include "seekr.h"
-#include "visto.h"     /* fim de episodio/filme para Simkl e conta */
+#include "visto.h"     /* fim de episodio/filme para a conta */
 #include "vistoep.h"   /* o check de "assistido" na lista de episodios (issue #100) */
 #include "pausao.h"
 #include "relogiofim.h"
@@ -234,7 +231,7 @@ static int   idx = 0;
 // UI-thread ownership of this exact player source/session.
 static unsigned fonteAcaoGeracao;
 static void fonteAcaoInvalidar(void) { if (!++fonteAcaoGeracao) ++fonteAcaoGeracao; }
-#define PLR_SCR_TOCOU_S 5.0f   // #179: reproducao continua antes do /scrobble/start
+#define PLR_SCR_TOCOU_S 5.0f   // #179: continuous playback before the watch-state start
 // Reproducao real minima para a SAIDA gravar o ponto (ver `prova`). Nao e o
 // limiar do start: um seek logo depois de abrir nao pode custar o ponto.
 #define PLR_PROVA_MIN_S 1.0
@@ -2065,16 +2062,6 @@ float player_fileira(void) { return fileira; }
 int   player_so_barra(void) { return soBarra && visivel; }
 float player_posicao_seg(void) { return posSeg; }
 
-// Id do titulo em cena no formato do Trakt ("tt1", "tt1:T:E", "tmdb:m1").
-// Serie com episodio conhecido leva ":T:E"; o "tmdb:t123" guarda o ':' do
-// prefixo, entao o corte e no SEGUNDO ':' nesse caso.
-static void idTrakt(const CatItem *ci, char *dst, size_t n) {
-  const char *base = ci->imdb;
-  size_t l = idbase_len(base);   // "tmdb:t123", "kitsu:41370" guardam o ':' do prefixo
-  if (epT >= 0 && epE > 0) snprintf(dst, n, "%.*s:%d:%d", (int)l, base, epT, epE);
-  else snprintf(dst, n, "%s", base);
-}
-
 // WATCH_STATE v2 (#466): o player avisa os addons que declaram o resource
 // (AIOStreams) de start, pause e stop. So enfileira: quem entrega e o fio de
 // watchstate_envio.c, entao nada aqui espera por rede. Mesmas guardas do
@@ -2230,6 +2217,12 @@ static void lembrarFonte(void) {
   // abriu pela fonte guardada): quem toca e a entrada que ja existe.
   if (!s || strcmp(s->url, url)) return;
   fontevolta_guardar(alvo, sessao_usuario(), perfis_ativo(), s, stream_idade_ms(), SDL_GetTicks());
+}
+
+// Watched from 90% by position, or at the end mark (credits / "A seguir" card).
+static int scrobble_concluiu(double posSeg, double durSeg, int fimDeLegacy) {
+  if (fimDeLegacy) return 1;
+  return durSeg > 1.0 && posSeg >= durSeg * 90.0 / 100.0;
 }
 
 static void fecharSessao(int manter, int trocaFonte) {
@@ -2404,19 +2397,9 @@ static void fecharSessao(int manter, int trocaFonte) {
     // A posicao gravada e sempre a REAL (ponto de retomada), com o como ela
     // foi alcancada: cat_visto e a proxima base leem `tocou`.
     if (ia >= 0) cat_salvar_progresso_ep(ia, pos, durG, epT, epE, chegou);
-    // E tambem para o Trakt, que e de onde o "continue assistindo" vem: gravar
-    // so aqui deixaria este app discordando dos outros aparelhos do dono.
-    // Personal-server items stay private: no Trakt, friends feed or social
-    // activity (jfid.h). The server got its own stop check-in above.
+    // Personal-server items stay private (jfid.h); the server got its own stop
+    // check-in above.
     if (ci && ci->imdb[0] && !jfid_e(ci->imdb)) {
-      char id[64];
-      int simklScr;
-      idTrakt(ci, id, sizeof id);
-      // Trakt also completes by percentage, so an invalid duration cannot be sent.
-      if (!trocaFonte && !duracaoContradita) trakt_marcar(id, pos, durG, assistidoSeg, assistiu);
-      // Simkl (#459): mesmo scrobble, independente de o Trakt estar ligado.
-      // Sem vinculo, id fora do IMDb ou guarda recusando: SCR_NADA.
-      simklScr = trocaFonte ? SCR_NADA : simkl_scrobble(SCR_EV_SAIU, id, pos, durG, assistidoSeg, assistiu);
       // O CHECK NA LISTA, LOCALMENTE E AGORA — a outra metade do #100.
       //
       // O relato e preciso: "mostra a barra de progresso mas nao fica com o
@@ -2424,23 +2407,13 @@ static void fecharSessao(int manter, int trocaFonte) {
       // sai de cat_salvar_progresso_ep, logo acima; o check sai de vistoep, e
       // ate aqui NADA no player tocava nesse mapa — ele so era preenchido pela
       // leitura de /shows/<id>/progress/watched, que acontece ao abrir a pagina
-      // de detalhe. Ou seja: mesmo com o Trakt aceitando o scrobble, o check so
-      // aparecia na visita seguinte.
+      // de detalhe.
       //
-      // Otimista de proposito, como o gesto manual da folha ja e ("o efeito
-      // LOCAL ja aconteceu antes de o fio nascer", episodios.c): a proxima
-      // leitura do Trakt corrige se o servidor tiver recusado.
-      // CONCLUIU TAMBEM E "VISTO" NO SIMKL E NA CONTA, e so quando assistiu:
-      // um episodio largado aos 0,8% gera `[trakt] pause ... 0.8%` (scrobble,
-      // "parei aqui") e nao pode virar historico em lugar nenhum. O Trakt fica
-      // de fora da mascara porque o scrobble acima ja fecha o visto la. Um
-      // pedido por conclusao, e so quando o check local ainda nao existia —
-      // rever um episodio ja visto nao reescreve historico.
+      // So quando assistiu: um episodio largado aos 0,8% nao pode virar
+      // historico. Um pedido por conclusao, e so quando o check local ainda nao
+      // existia — rever um episodio ja visto nao reescreve historico.
       if (assistiu) {
-        int dest = visto_destinos() & ~VISTO_TRAKT;
-        // O stop do scrobble ja fecha o visto no Simkl (e cai no historico
-        // sozinho se falhar): mandar o historico de novo seria pedido em dobro.
-        if (simklScr == SCR_STOP) dest &= ~VISTO_SIMKL;
+        int dest = visto_destinos();
         if (epT >= 0 && epE > 0) {
           if (vistoep_estado(ci->imdb, epT, epE) != 1) {
             VistoPar par = { (short)epT, (short)epE };
@@ -2585,13 +2558,6 @@ static void gravarProgressoParcial(int conta, const char *porque) {
   dados_sincronizar_logo();
   if (conta) {
     sync_sujar_progresso();
-    char id[64];
-    if (epT >= 0 && epE > 0) snprintf(id, sizeof id, "%.*s:%d:%d", (int)strcspn(ci->imdb, ":"), ci->imdb, epT, epE);
-    else snprintf(id, sizeof id, "%s", ci->imdb);
-    double sp = posSeg, sd = duracaoSeg;
-    partesVirt(&sp, &sd, NULL);
-    trakt_scrobble(SCR_EV_PONTO, id, sp, sd, assistidoSeg, 0);
-    simkl_scrobble(SCR_EV_PONTO, id, sp, sd, assistidoSeg, 0);
     parcialConta = 0;
   }
   parcialPos = posSeg;
@@ -4315,12 +4281,9 @@ void player_atualizar(float dt, Uint32 agora) {
   }
   if (!posVisSolto) { posVis = posSeg; posVisV = 0.0f; }
 
-  // TRAKT "NOW WATCHING" (#179). Ate a 1.5.3 o Trakt so ouvia pause/stop, ao
-  // SAIR: nunca havia /scrobble/start, e sem ele o episodio nao aparece em
-  // "Now Watching" nem o progresso anda durante a exibicao. Start depois de
-  // PLR_SCR_TOCOU_S de reproducao continua (o web espera 15 s: evita mandar a
-  // cada troca de fonte); pause ao pausar. Mesma guarda do encerramento: fluxo
-  // curto (<120 s, clipe de erro do provedor) e canal ao vivo nao falam.
+  // WATCH_STATE: start depois de PLR_SCR_TOCOU_S de reproducao continua, pause
+  // ao pausar. Mesma guarda do encerramento: fluxo curto (<120 s, clipe de erro
+  // do provedor) e canal ao vivo nao falam.
   { int ok = fontePrincipal() && video_pronto() && video_ativo() && tocando && !scrubbing &&
              !saindo && !erroFonte && !esperandoFonte && !ehCanal() &&
              duracaoSeg >= 120.0f &&
@@ -4330,15 +4293,8 @@ void player_atualizar(float dt, Uint32 agora) {
     const CatItem *cs = item();
     if (cs && (jfid_e(cs->imdb) || !identidadeValida())) cs = NULL;
     if (ok && cs && cs->imdb[0]) {
-      char id[64];
-      if (epT >= 0 && epE > 0) snprintf(id, sizeof id, "%.*s:%d:%d", (int)strcspn(cs->imdb,":"), cs->imdb, epT, epE);
-      else snprintf(id, sizeof id, "%s", cs->imdb);
       tocouS += dt;
       if (tocouS >= PLR_SCR_TOCOU_S) {
-        { double sp = posSeg, sd = duracaoSeg;
-          partesVirt(&sp, &sd, NULL);
-          trakt_scrobble(SCR_EV_TOCANDO, id, sp, sd, assistidoSeg, 0);
-          simkl_scrobble(SCR_EV_TOCANDO, id, sp, sd, assistidoSeg, 0); }
         wsTocando();
       }
       parcialRelogio += dt;
@@ -4354,13 +4310,6 @@ void player_atualizar(float dt, Uint32 agora) {
       if (tocouS > 0.0f && cs && cs->imdb[0] && fontePrincipal() && video_pronto() && !ehCanal() &&
           duracaoSeg >= 120.0f && !scrubbing &&
           (partesAtiva() || !player_duracao_suspeita((double)duracaoSeg, duracaoCatalogo()))) {
-        char id[64];
-        if (epT >= 0 && epE > 0) snprintf(id, sizeof id, "%.*s:%d:%d", (int)strcspn(cs->imdb,":"), cs->imdb, epT, epE);
-        else snprintf(id, sizeof id, "%s", cs->imdb);
-        { double sp = posSeg, sd = duracaoSeg;
-          partesVirt(&sp, &sd, NULL);
-          trakt_scrobble(SCR_EV_PAUSOU, id, sp, sd, assistidoSeg, 0);
-          simkl_scrobble(SCR_EV_PAUSOU, id, sp, sd, assistidoSeg, 0); }
         if (!saindo) wsPausou();
         parcialPausa = 1;
       }

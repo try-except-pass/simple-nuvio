@@ -140,10 +140,9 @@ static const Item TELA[] = {
     ROT("Miniatura ao avançar"),
       OPC(AJ_SEEKR_LIGADO), OPC(AJ_SEEKR_CHAVE), OPC(AJ_SEEKR_TESTAR), OPC(AJ_SEEKR_FITA),
 
-  SEC("Conta e sobre", "Perfil, Trakt, Simkl, versão e registros", "aj_info"),
+  SEC("Conta e sobre", "Perfil, versão e registros", "aj_info"),
     ROT("Conta"),
       OPC(AJ_PERFIL_ATIVO), OPC(AJ_SYNC), OPC(AJ_SAIR),
-      OPC(AJ_TRAKT), OPC(AJ_SIMKL),
     ROT("Sobre"),
       OPC(AJ_GUIA), OPC(AJ_DICASCONTROLE),
       OPC(AJ_WEB_AJUSTES), OPC(AJ_AVISO_LEGAL),
@@ -167,7 +166,7 @@ static const char *SECAO_AJUDA[] = {
   "Posição, tamanho e itens da barra lateral.",
   "Idioma do app, da legenda e dos metadados, e o estilo da legenda.",
   "Saltar abertura e créditos, próximo episódio, proporção e miniaturas.",
-  "Perfil, Trakt, Simkl, versão instalada, atualização e envio de registros.",
+  "Perfil, versão instalada, atualização e envio de registros.",
 };
 
 // AVANCADA = vem depois do MAIS() da propria categoria. Calculado uma vez em

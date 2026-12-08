@@ -213,16 +213,13 @@ int main(void) {
     snprintf(c.meta, sizeof c.meta, "2015");
     assert(!strcmp(artehero_url_fonte(&c, ARTEHERO_APPLE),
                    "https://nuvio.invalid/arte/apple/1280/v2/tt7/m/2015/Silo"));
-    for (f = 0; f <= ARTEHERO_TRAKT; f++)
+    for (f = 0; f < ARTEHERO_TRAKT; f++)
       for (d = 0; d <= 1; d++) {
         const char *u1 = artehero_url_fonte(&c, f);
         const char *u2 = artehero_url_destaque(&c, f, d);
         assert(!u1 || (!strstr(u1, "original") && !strstr(u1, "/full/")));
         assert(u2 && !strstr(u2, "original") && !strstr(u2, "/full/"));
       }
-    c.backdropTrakt[0] = 0;
-    assert(!strcmp(artehero_url_fonte(&c, ARTEHERO_TRAKT),
-                   "https://nuvio.invalid/arte/trakt/medium/tt7"));
     c = item("https://images.metahub.space/background/medium/tt9/img", "", "tt9");
     assert(!strcmp(artehero_url_fonte(&c, ARTEHERO_TMDB),
                    "https://nuvio.invalid/arte/tmdb/w1280/tt9"));
@@ -274,8 +271,7 @@ int main(void) {
     snprintf(c.backdropTrakt, sizeof c.backdropTrakt, "%s", "https://media.trakt.tv/fanart.jpg");
     assert(!strcmp(artehero_url_fonte(&c, 1), "https://catalogo/bg.jpg"));
     assert(!strcmp(artehero_url_fonte(&c, 2), "https://images.metahub.space/background/medium/tt1/img"));
-    assert(!strcmp(artehero_url_fonte(&c, 3), "https://image.tmdb.org/t/p/w1280/tmdb.jpg"));
-    assert(!strcmp(artehero_url_fonte(&c, 4), "https://media.trakt.tv/fanart.jpg")); }
+    assert(!strcmp(artehero_url_fonte(&c, 3), "https://image.tmdb.org/t/p/w1280/tmdb.jpg")); }
   puts("ok  fontes reais do hero: catalogo, IMDb, TMDB e Trakt");
 
 #ifndef __EMSCRIPTEN__
@@ -288,11 +284,8 @@ int main(void) {
     CatItem c = item(mh, "https://p/poster.jpg", "tt0111161");
     snprintf(c.backdropCatalogo, sizeof c.backdropCatalogo, "%s", mh);
     const char *tm = artehero_url_fonte(&c, ARTEHERO_TMDB);
-    const char *tr = artehero_url_fonte(&c, ARTEHERO_TRAKT);
     assert(tm && strcmp(tm, mh));
-    assert(tr && strcmp(tr, mh));
     assert(!strcmp(tm, "https://nuvio.invalid/arte/tmdb/w1280/tt0111161"));
-    assert(!strcmp(tr, "https://nuvio.invalid/arte/trakt/medium/tt0111161"));
     // O CARD SEGUE A FONTE (antes lia item->backdrop cru): mesma foto do
     // destaque com "outra arte" desligado.
     assert(!strcmp(artehero_url_card_fonte(&c, ARTEHERO_TMDB, 0), tm));
@@ -344,8 +337,6 @@ int main(void) {
     // no automatico (fanart com letreiro, 23/09) — cai na arte do card.
     artehero_definir_falhou(falhouTmdbVirtual);
     assert(!strcmp(artehero_url_destaque(&c, ARTEHERO_AUTO, 1), mh));
-    // Escolhido a mao, o Trakt continua valendo.
-    assert(!strcmp(artehero_url_destaque(&c, ARTEHERO_TRAKT, 1), tr));
     assert(!strcmp(artehero_url_card_fonte(&c, ARTEHERO_TMDB, 0), mh));
     assert(!strcmp(artehero_url_destaque(&c, ARTEHERO_TMDB, 0), mh));
     artehero_definir_falhou(falhouSempre);
@@ -375,8 +366,6 @@ int main(void) {
     // O card nao sobe: continua o w1280 que o catalogo dimensionou.
     assert(!strcmp(artehero_url_card_fonte(&c, ARTEHERO_TMDB, 0),
                    "https://image.tmdb.org/t/p/w1280/abc.jpg"));
-    assert(!strcmp(artehero_url_card_fonte(&c, ARTEHERO_TRAKT, 0),
-                   "https://nuvio.invalid/arte/trakt/medium/tt7"));
     artehero_qualidade(1); }
   puts("ok  outra arte: o original da propria foto do card nao conta");
 

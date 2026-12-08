@@ -47,9 +47,6 @@
 #include "perfilsel.h"
 #include "perfisessao.h"
 #include "sync.h"
-#include "traktauth.h"
-#include "simklauth.h"
-#include "simkl.h"
 #include "listas.h"
 #include "text.h"
 #include "tex_cache.h"
@@ -139,7 +136,6 @@
 #include "colecoes.h"
 #include "posterprov.h"
 #include "proximo.h"
-#include "trakt.h"
 #include "visto.h"
 #include "faixas.h"
 #include "legenda2.h"
@@ -3402,7 +3398,6 @@ static void perfilEncerrarSessao(void) {
   central_fechar();
   ilha_modal_fechar(1);
   invalidarPerfil();
-  ilhasalvar_abrir_sessao();
   ilhaacao_abrir_sessao();
   agendaviso_abrir_sessao();
   ilha_abrir_sessao();
@@ -3413,10 +3408,6 @@ static void perfilAbrirSessao(int antes) {
   // All hooks reset live state or reload profile-owned files. They neither
   // reload artwork nor wait for the old profile's network requests.
   addons_abrir_sessao();
-  trakt_abrir_sessao();
-  simkl_abrir_sessao();
-  traktauth_trocar_perfil(perfis_ativo());
-  simklauth_trocar_perfil(perfis_ativo());
   col_esquecer_perfil();
   // #488: a troca espera o ciclo da conta antes de montar a Home nova.
   if (antes > 0 && antes != perfis_ativo()) desc_esperar_conta();
@@ -4532,18 +4523,10 @@ void app_atualizar(float dt, Uint32 agora) {
     return;
   }
 
-  // Os vinculos de Trakt e Simkl avancam TODO quadro, em qualquer tela: os dois
-  // fazem poll. MEDIDO na TV: estas duas linhas viviam dentro do `if` da tela
-  // de perfil (a indentacao enganava), entao o poll so rodava ali — em Ajustes,
-  // onde o vinculo e feito, "Aguardando a autorizacao" nunca saia do lugar
-  // mesmo com a pessoa ja tendo autorizado no celular.
-  traktauth_passo((unsigned)agora);
   // PERSONAL SERVERS (servidores.h: Jellyfin, Emby, Plex): the modules fetches on its own workers; the
   // Home is rebuilt when its row snapshot changes or the option flips. One
   // integer compare per frame, no network here.
   if (servidores_passo()) desc_repetir_silencioso();
-  simklauth_passo((unsigned)agora);
-  if (!player_aberto()) simkl_scrobble_retentar();
 
   if (tela == TELA_ESCOLHA_PERFIL) {
     sync_passo((unsigned)agora);
@@ -4728,12 +4711,6 @@ void app_atualizar(float dt, Uint32 agora) {
     int qual = 0, o;
     ilhacart_atualizar(agora, ab && ab->imdb[0] ? ab->imdb : NULL);
     ilhasinais_passo(agora);
-    // O "Reconectar" do Trakt (modal da ilha): Ajustes, na linha do Trakt.
-    if (ilhasinais_pediu_trakt() && !player_aberto()) {
-      if (detail_aberto()) detail_fechar_seco();
-      ajustes_abrir_no_trakt();
-      trocarTela(TELA_AJUSTES); menu_definir_destino(MENU_AJUSTES);
-    }
     { static char focoChave[80]; IlhaCartao foco; Stream s; char alvo[64];
       if (ajustes_retomada_morna() && !player_retido() && !player_aberto() &&
           ilha_retomar_focado(&foco) && ilhacart_vivo_vale(&foco)) {
@@ -5213,9 +5190,7 @@ void app_atualizar(float dt, Uint32 agora) {
       }
     }
     if (detail_pediu_marcar()) {
-      // Alterna no Trakt E no espelho local. O estado de partida vem de
-      // ci->naLista, que a descoberta preencheu com a watchlist de verdade;
-      // sem ele o botao adicionava de novo um titulo que ja estava la.
+      // Toggles the local list and the catalogue mark.
       int i = detail_indice();
       const CatItem *c = cat_item(i);
       // A INTENCAO E CAPTURADA ANTES DE QUALQUER ESCRITA, e as tres escritas
@@ -5225,25 +5200,11 @@ void app_atualizar(float dt, Uint32 agora) {
       // mesma disciplina que ctxmenu.c ja aplica (e que o teste de contrato
       // cobra la).
       int entrar = c ? !biblioteca_na_lista(i) : 0;
-      // Primeira vez: a ilha pergunta onde o + salva e grava DEPOIS (ilhasalvar.c).
-      if (c && ilhasalvar_perguntar(c, entrar)) c = NULL;
       biblioteca_alternar_lista(i);
       // LOCAL SEMPRE, e primeiro. E o unico destino que sobrevive ao
       // fechamento do app sem depender de conta nenhuma; ver salvos.h. Sem
       // isto, quem nao tem Trakt vinculado apertava "+" e nao guardava nada.
       if (c) salvos_definir(c, entrar);
-      // O TRAKT SO SE A PESSOA PEDIU. A escolha vem do explicador de primeira
-      // vez e continua em Ajustes › Interface e conta ("Onde o + salva"). O
-      // padrao e ligado, entao para quem ja usava o app nada muda.
-      if (c && c->imdb[0] && ajustes_salvos_no_trakt())
-        trakt_watchlist(c->imdb, entrar);
-      // O SIMKL, pelo mesmo criterio (issue #110). Sem vinculo nao sai nada e o
-      // log diz — a Biblioteca e o painel de Salvos dizem "Vincule o Simkl em
-      // Ajustes" (simkl.h), e o titulo ficou na lista desta TV de qualquer jeito.
-      if (c && c->imdb[0] && ajustes_salvos_no_simkl()) {
-        if (!simkl_ativo()) printf("[simkl] + sem vinculo: so na lista desta TV\n");
-        else simkl_lista_tipo(c->imdb, c->tipo, entrar);
-      }
       if (c) cat_definir_na_lista(i, entrar);
       if (c) ilhasalvar_aviso(c, entrar);   // o voo da capa e o "Salvo em ..." na ilha
     }
@@ -6636,7 +6597,6 @@ void app_encerrar(void) {
   aguardandoFonte = 0;
   limparFonteVOD();
   player_encerrar();
-  simkl_scrobble_drenar(3000);   // stop sem resposta fica em disco para retry
   legsync_destruir();   // F05: join dos fios do AutoSync, depois do player
   video_encerrar();    // solta o nome LS2 antes do processo sumir (deploy mata sem aviso)
   ajustes_encerrar();

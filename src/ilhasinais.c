@@ -13,7 +13,6 @@
 #include "redesaude.h"
 #include "rede.h"
 #include "sync.h"
-#include "traktauth.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -22,9 +21,8 @@
 // leva menos que isso e piscaria a pilula a cada abertura.
 #define SYNC_ATIVIDADE_MS 3000u
 
-static int pediuTrakt;
 static Uint32 ultSonda;
-static int traktAvisado, debridDitos;
+static int debridDitos;
 static SyncEstado syncAntes = SYNC_PARADO;
 static Uint32 syncRodandoDesde;
 static int syncFalhaDita;
@@ -32,7 +30,6 @@ static unsigned addonForaVisto;
 
 void ilhasinais_iniciar(void) { rede_avisar_saude(rede_saude_nota_desde); rede_avisar_host(rede_hosts_nota); }
 
-int ilhasinais_pediu_trakt(void) { int p = pediuTrakt; pediuTrakt = 0; return p; }
 
 // --- os botoes dos modais --------------------------------------------------------
 static void acoes(void) {
@@ -41,32 +38,6 @@ static void acoes(void) {
   if (!b) return;
   if (!strncmp(chave, "av:", 3)) { avisos_ilha_acao(chave, b); return; }
   if (!strcmp(chave, ILHA_ACAO_CHAVE)) { ilhaacao_botao(b); return; }
-  if (!strncmp(chave, "salvar:", 7)) { ilhasalvar_acao(chave, b); return; }
-  if (!strcmp(chave, "trakt") && b == 1) pediuTrakt = 1;
-}
-
-// --- contas e servicos -----------------------------------------------------------
-static void trakt(void) {
-  TraEstado st = traktauth_estado();
-  if (st == TRA_INVALIDO && !traktAvisado) {
-    static IlhaModal m;
-    IlhaAvisoEx e;
-    traktAvisado = 1;
-    memset(&m, 0, sizeof m);
-    memset(&e, 0, sizeof e);
-    snprintf(m.kicker, sizeof m.kicker, "Trakt");
-    snprintf(m.titulo, sizeof m.titulo, "%s", i18n("A sessão do Trakt expirou"));
-    snprintf(m.texto, sizeof m.texto, "%s",
-             i18n("Enquanto isso, o que você assistir não vai para o Trakt. Leva um minuto: um código na TV, o celular confirma."));
-    snprintf(m.icone, sizeof m.icone, "aj_link-2-off");
-    m.tipo = ILHA_ERRO; m.nBotoes = 2;
-    snprintf(m.botao[0], sizeof m.botao[0], "%s", i18n("Reconectar"));
-    snprintf(m.botaoIcone[0], sizeof m.botaoIcone[0], "aj_rotate-cw");
-    snprintf(m.botao[1], sizeof m.botao[1], "%s", i18n("Depois"));
-    e.chave = "trakt"; e.tipo = ILHA_ERRO; e.icone = "aj_link-2-off";
-    e.texto = i18n("O Trakt desconectou"); e.ms = 9000u; e.modal = &m;
-    ilha_avisar_ex(&e);
-  } else if (st == TRA_LIGADO) traktAvisado = 0;
 }
 
 static void debridSemPlano(void) {
@@ -125,9 +96,8 @@ static void sincronia(Uint32 agora) {
 }
 
 void ilhasinais_perfil_trocado(void) {
-  pediuTrakt = 0;
   ultSonda = syncRodandoDesde = 0;
-  syncAntes = SYNC_PARADO; syncFalhaDita = traktAvisado = debridDitos = 0;
+  syncAntes = SYNC_PARADO; syncFalhaDita = debridDitos = 0;
   addonForaVisto = 0;
   const ContaPerfil *p = perfis_item_ativo();
   char txt[160], f[96];
@@ -169,12 +139,10 @@ static void addonFora(void) {
 
 void ilhasinais_passo(Uint32 agora) {
   acoes();
-  ilhasalvar_passo(agora);
   rede();
   addonFora();
   sincronia(agora);   // a atividade e renovada por quadro
   if (ultSonda && agora - ultSonda < SONDA_MS) return;
   ultSonda = agora ? agora : 1;
-  trakt();
   debridSemPlano();
 }

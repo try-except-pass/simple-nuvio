@@ -46,7 +46,5 @@ void ilhasinais_perfil_trocado(void);
 // app.c: o debrid ficou baixando o torrent escolhido (DEBRID_BAIXANDO).
 // `servico` "TorBox"...; `titulo` o nome do filme ou serie.
 void ilhasinais_debrid_baixando(const char *servico, const char *titulo);
-// app.c: o "Reconectar" do Trakt pediu os Ajustes (consumido uma vez).
-int  ilhasinais_pediu_trakt(void);
 
 #endif

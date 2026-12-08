@@ -395,7 +395,7 @@ static void guiaCenaFontes(void) {
   y += 20; y += guiaSecFonte("1080p", "Full HD", "3 fontes", x, y, w);
   guiaFonteLinha(0, "Sua escolha anterior", 0, "3,1", B4, 1, "Dublado", 0, "AIOStreams", NULL, x, y, w);
 }
-// Os avisos da ilha (os textos de ilhasinais.c): rede, addon, Trakt e amizade.
+// Os avisos da ilha (os textos de ilhasinais.c): rede e addon.
 static void guiaPilulaIlha(float y, const char *ic, float cr, float cg, float cb, const char *pre, const char *forte,
                            const char *pos, int azul) {
   TxtLinha a = ajTxt(TXT_ILHA_FORTE, pre), f = { 0 }, p = { 0 };
@@ -422,10 +422,7 @@ static void guiaPilulaIlha(float y, const char *ic, float cr, float cg, float cb
   }
 }
 static void guiaCenaIlha(void) {
-  float ar, ag, ab;
-  GfxRect c = { 48, 196, 1060, 300 };
   char b[200], *p;
-  ajustes_acento(&ar, &ag, &ab);
   ajImg(ajArte(AJA_FUNDO, 0), (GfxRect){ 0, 0, 1920, 1080 }, 0, 1);
   gfx_cor((GfxRect){ 0, 0, 1920, 1080 }, 0, 0, 0, 0, 0.30f);
   guiaPilulaIlha(36, "aj_wifi-off", 0.910f, 0.722f, 0.290f, i18n("Sem internet. Mostrando o que já estava salvo."), NULL, NULL, 0);
@@ -433,20 +430,6 @@ static void guiaCenaIlha(void) {
   snprintf(b, sizeof b, "%s", i18n("O addon %s não respondeu"));
   p = strstr(b, "%s");
   if (p) { *p = 0; guiaPilulaIlha(116, "aj_puzzle", 0.910f, 0.722f, 0.290f, b, "Torrentio", p + 2, 0); }
-  ajIlha(c, 36, 1, 0);
-  gfx_luz_canto(c, 36.0f / c.h, 0, 0, c.h * 1.4f, ar, ag, ab, 0.16f);
-  gfx_icone((GfxRect){ c.x + 40, c.y + 36, 22, 22 }, "aj_unlink", ar, ag, ab, 1);
-  ajKicker("Trakt", c.x + 40 + 34, c.y + 38, 1);
-  { TxtLinha q = ajTxt(TXT_ILHA_PERGUNTA, "A sessão do Trakt expirou");
-    txt_desenhar(q, c.x + 40, c.y + 36 + 30); }
-  ajBloco(TXT_AJ_TEXTO, i18n("Enquanto isso, o que você assistir não vai para o Trakt. Leva um minuto: um código na TV, o celular confirma."),
-          c.x + 40, c.y + 36 + 30 + 52, 900, 30, 0.62f, 2);
-  { float x = c.x + 40, y = c.y + c.h - 34 - 60;
-    x += ajBotao("Reconectar", NULL, x, y, 1, 1) + 12;
-    ajBotao("Depois", NULL, x, y, 0, 1); }
-  snprintf(b, sizeof b, "%s", i18n("%s quer ser seu amigo"));
-  p = strstr(b, "%s");
-  if (p) { *p = 0; guiaPilulaIlha(560, "aj_users", ar, ag, ab, b, "Marina", p + 2, 1); }
 }
 // Um quadro de video com uma legenda ASS: letreiro no topo, duas falas embaixo.
 static void guiaTextoContorno(TxtEstilo e, int enf, const char *s, int r, int g, int b, float cx, float y, int esp, float track) {

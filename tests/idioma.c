@@ -13,7 +13,6 @@
 // evento; nada de SDL e chamado por este teste.
 #include "idioma.h"
 #include "idiomacod.h"
-#include "comentordem.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -384,23 +383,6 @@ int main(void) {
     for (i = 0; i < IDIOMA_N; i++)
       if (strcmp(idioma_iso(i), ISO[i])) { printf("FALHOU: idioma_iso(%d)\n", i); falhas++; } }
 
-  // COMENTARIOS: os do idioma da interface primeiro, estavel; sem `language`
-  // conta como do idioma (nao rebaixa o que talvez seja legivel).
-  { ComentAchado v[5];
-    const char *L[5] = { "en", "pt", "", "es", "pt" };
-    int i, k;
-    memset(v, 0, sizeof v);
-    for (i = 0; i < 5; i++) { snprintf(v[i].u, sizeof v[i].u, "u%d", i); strcpy(v[i].l, L[i]); }
-    k = coment_ordenar(v, 5, "pt");
-    if (k != 3 || strcmp(v[0].u, "u1") || strcmp(v[1].u, "u2") || strcmp(v[2].u, "u4") ||
-        strcmp(v[3].u, "u0") || strcmp(v[4].u, "u3")) {
-      printf("FALHOU: coment_ordenar pt -> %s %s %s %s %s (k=%d)\n",
-             v[0].u, v[1].u, v[2].u, v[3].u, v[4].u, k);
-      falhas++; }
-    k = coment_ordenar(v, 5, "ru");      /* ninguem e russo: so os sem idioma vem na frente */
-    if (k != 1 || strcmp(v[0].u, "u2")) { printf("FALHOU: coment_ordenar ru\n"); falhas++; }
-    if (!coment_mesmo_idioma("pt-br", "pt") || coment_mesmo_idioma("en", "pt")) {
-      printf("FALHOU: coment_mesmo_idioma\n"); falhas++; } }
 
   // A tabela inteira, em cada idioma.
   varredura();

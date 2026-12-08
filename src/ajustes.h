@@ -63,7 +63,6 @@ void ajustes_abrir_na_fonte(void);
 void ajustes_abrir_no_layout(void);
 // O "Reconectar" do modal do Trakt na ilha (02/10): pousa na linha do Trakt,
 // onde o OK comeca o pareamento.
-void ajustes_abrir_no_trakt(void);
 // Fontes e addons > Escolha da fonte, na linha "Espera pelos add-ons": o destino
 // do OK na explicacao da espera na ilha do player (#202).
 void ajustes_abrir_na_espera_fonte(void);
@@ -124,7 +123,6 @@ int ajustes_dolby_atmos(void);
 int ajustes_pausa_overlay(void);
 // Comentarios do Trakt no painel de pausa (pausacom.h). Ligado de fabrica. A
 // funcao so le o ajuste: quem mostra confere ajustes_pausa_overlay() tambem.
-int ajustes_pausa_comentarios(void);
 // Notas do titulo (ou do episodio) no painel de pausa. Ligado de fabrica.
 int ajustes_pausa_notas(void);
 // Elenco (fotos, nomes, papeis) no painel de pausa. Desligado de fabrica.
@@ -430,19 +428,6 @@ int   ajustes_sufixo_tipo(void);        // catalogTypeSuffixEnabled
 int   ajustes_ocultar_nao_lancados(void);   // hideUnreleasedContent
 void  ajustes_definir_ocultar_nao_lancados(int ligado);
 int   ajustes_data_completa(void);      // showFullReleaseDate
-// Onde o "+" escreve. 1 = tambem na watchlist do Trakt, 0 = so na lista local
-// desta TV. LOCAL: nao existe campo equivalente no perfil da conta, entao a
-// escolha nunca sobe nem desce pelo blob — mas ela PRECISA sobreviver ao
-// fechamento, e gravar() pula toda chave iniciada por "-"; por isso a chave em
-// ajustes.txt ("salvosDestino") NAO leva o "-" das linhas de conta. (A primeira
-// versao deste comentario dizia o contrario do codigo.) A lista local e escrita
-// nos DOIS valores — ver a nota de V_SALVOS em ajustes.c e a abertura de salvos.h.
-int   ajustes_salvos_no_trakt(void);
-void  ajustes_definir_salvos_no_trakt(int noTrakt);
-// O mesmo, para os tres destinos (AJ_SALVOS_*): a pergunta da ilha (ilhasalvar.c).
-void  ajustes_definir_salvos_destino(int destino);
-// 1 = o "+" tambem publica no Plan to Watch do Simkl (#110).
-int   ajustes_salvos_no_simkl(void);
 // Os INDICES GRAVADOS de "Onde o + salva" (salvosDestino) e da fonte do
 // "Continuar assistindo" (cwFonteLocal). Sao contrato com o ajustes.txt de quem
 // ja usa o app: valor novo entra no fim, nunca no meio. tests/simkl_cw.sh
@@ -668,7 +653,6 @@ int   ajustes_cw_thumb_episodio(void);  // useEpisodeThumbnailsInCw
 // AJ_CWF_*: 0 = todas (conta primeiro, Trakt e — com vinculo — Simkl
 // completando), 1 = so a conta Nuvio, 2 = so o Trakt, 3 = so o Simkl. Local: o
 // app oficial nao tem esta escolha.
-int   ajustes_cw_fonte(void);
 int   ajustes_cw_desfocar_proximo(void);// blurContinueWatchingNextUp
 int   ajustes_cw_do_episodio_mais_alto(void); // nextUpFromFurthestEpisode
 int   ajustes_cw_proximo(void);   // 1 = 'a seguir' entra em Continuar assistindo (padrao)

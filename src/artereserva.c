@@ -3,7 +3,6 @@
 #include "descoberta.h"
 #include "rede.h"
 #include "js.h"
-#include "trakt.h"
 #include "artefontes.h"
 #include "artetamanho.h"
 #include <stdio.h>
@@ -542,28 +541,6 @@ int arte_reserva_url(const char *url, char *saida, size_t tam) {
   return 1;
 }
 
-// PRIMEIRA URL DE UMA LISTA DE IMAGENS do Trakt ("fanart":["media.trakt.tv/..."]).
-// Copia curta do imagemTrakt de trakt.c, que e static e vive num modulo que
-// este nao pode arrastar para o teste sem rede. MEDIDO em 22/09 com curl em
-// /search/imdb/tt0111161?extended=full,images: o bloco vem dentro de
-// movie/show, a url vem SEM esquema e em /medium/ (.jpg.webp — webp.c le).
-static int fanartTrakt(const char *corpo, char *dst, size_t n) {
-  const char *p = strstr(corpo, "\"fanart\""), *ini;
-  size_t L;
-  if (!p) return 0;
-  p = strchr(p + 8, '[');
-  if (!p) return 0;
-  while (*++p && (unsigned char)*p <= ' ') { }
-  if (*p != '"') return 0;               // lista vazia: nao inventar arte
-  ini = ++p;
-  while (*p && *p != '"') p++;
-  L = (size_t)(p - ini);
-  if (!L || L + 9 >= n) return 0;
-  if (!strncmp(ini, "http", 4)) snprintf(dst, n, "%.*s", (int)L, ini);
-  else                          snprintf(dst, n, "https://%.*s", (int)L, ini);
-  return 1;
-}
-
 // MEMORIA DO RESOLVEDOR (22/09/2026). MEDIDO na C9: resolve_ms de 408 a
 // 640 ms em 12% dos downloads — cada url virtual pagava a consulta ao TMDB ou
 // ao Trakt, em serie e dentro do fio de rede, mesmo quando o MESMO titulo ja
@@ -747,8 +724,6 @@ static int lerPedido(const char *url, ArfPedido *p) {
     if (strcmp(p->tamanho, "w500") && strcmp(p->tamanho, "w1280") && strcmp(p->tamanho, "original")) return -1;
   } else if (!strcmp(p->fonte, "tmdb") || !strcmp(p->fonte, "tmdbalt")) {
     if (strcmp(p->tamanho, "w780") && strcmp(p->tamanho, "w1280") && strcmp(p->tamanho, "original")) return -1;
-  } else if (!strcmp(p->fonte, "trakt")) {
-    if (strcmp(p->tamanho, "medium") && strcmp(p->tamanho, "full")) return -1;
   } else if (!strcmp(p->fonte, "apple")) {
     if (strcmp(p->tamanho, "1920") && strcmp(p->tamanho, "1280")) return -1;
   } else if (!strcmp(p->fonte, "fanart") || !strcmp(p->fonte, "anime")) {
@@ -855,23 +830,6 @@ static int consultarTmdb(ArfPedido *p, int alt, char *valor, size_t n) {
     if (r[0] != '/') return -1;
     snprintf(valor, n, "%s", r); }
   return 1;
-}
-
-static int consultarTrakt(ArfPedido *p, char *valor, size_t n) {
-  // Chave PUBLICA do aplicativo, sem token: a busca por id nao precisa de
-  // conta vinculada, e o fundo do Trakt nao pode depender de login.
-  const char *cab[4];
-  char chave[160], api[200];
-  char *resp;
-  int ok;
-  if (!trakt_cabecalhos_publicos(cab, chave, sizeof chave)) return -2;
-  snprintf(api, sizeof api,
-           "https://api.trakt.tv/search/imdb/%s?type=movie,show&extended=full,images", p->id);
-  resp = rede_baixar_com(api, 8, cab);
-  if (!resp) return -2;
-  ok = fanartTrakt(resp, valor, n);
-  free(resp);
-  return ok ? 1 : -1;
 }
 
 // fanart.tv: filme pelo id do IMDb direto; serie so pelo id do TheTVDB, que
@@ -989,7 +947,6 @@ static int arfConsultar(ArfPedido *p, char *valor, size_t n) {
   if (!strcmp(p->fonte, "tmdb"))    return consultarTmdb(p, 0, valor, n);
   if (!strcmp(p->fonte, "tmdbalt")) return consultarTmdb(p, 1, valor, n);
   if (!strcmp(p->fonte, "tmdblogo")) return consultarTmdb(p, 2, valor, n);
-  if (!strcmp(p->fonte, "trakt"))   return consultarTrakt(p, valor, n);
   if (!strcmp(p->fonte, "apple"))   return consultarApple(p, valor, n);
   if (!strcmp(p->fonte, "fanart"))  return consultarFanart(p, valor, n);
   if (!strcmp(p->fonte, "anime"))   return consultarAnime(p, valor, n);
@@ -1004,13 +961,6 @@ static int montarFinal(const ArfPedido *p, const char *valor, char *saida, size_
   }
   if (!strcmp(p->fonte, "apple"))
     return af_apple_tamanho(valor, atoi(p->tamanho), saida, tam);
-  if (!strcmp(p->fonte, "trakt")) {
-    const char *m = strstr(valor, "/medium/");
-    if (m && !strcmp(p->tamanho, "full") && strlen(valor) + 2 < tam)
-      snprintf(saida, tam, "%.*s/full/%s", (int)(m - valor), valor, m + 8);
-    else snprintf(saida, tam, "%s", valor);
-    return 1;
-  }
   snprintf(saida, tam, "%s", valor);
   return 1;
 }

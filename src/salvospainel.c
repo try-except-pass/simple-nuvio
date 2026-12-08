@@ -20,7 +20,6 @@
 #include "salvos.h"
 #include "salvosorg.h"
 #include "teclado.h"
-#include "simkl.h"
 #include "avisos.h"
 #include "agenda.h"
 #include "agendaui.h"
@@ -2478,14 +2477,10 @@ static void desenhaEditar(float dx, float a) {
 
 static void desenhaVazio(float dx, float a) {
   float cx = SP_X + dx + SP_W * 0.5f;
-  // DESTINO SIMKL SEM VINCULO (issue #110): a lista vazia muda seria lida como
-  // "o Plan to Watch esta vazio". O que falta e o vinculo, e e isso que sai.
-  const char *semSimkl = simkl_aviso_sem_vinculo(ajustes_salvos_no_simkl());
-  TxtLinha t1 = txt_linha(TXT_ILHA_NOME, semSimkl ? semSimkl : "Nada salvo por enquanto",
+  TxtLinha t1 = txt_linha(TXT_ILHA_NOME, "Nada salvo por enquanto",
                           243, 242, 239, 255);
   TxtLinha t2 = txt_linha_corta(TXT_ILHA_SUB,
-      semSimkl ? "O + salva no Plan to Watch do Simkl, e ele ainda não está vinculado nesta TV."
-               : "Aperte + em um filme ou série e ele aparece aqui.",
+      "Aperte + em um filme ou série e ele aparece aqui.",
       243, 242, 239, 255, SP_INTERNO);
   gfx_icone((GfxRect){ cx - 30.0f, listaTopo() + 140.0f, 60.0f, 60.0f },
             "mais", 0.55f, 0.57f, 0.62f, a);

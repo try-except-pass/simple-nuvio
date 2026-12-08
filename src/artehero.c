@@ -403,15 +403,6 @@ static const char *urlDaFonte(const CatItem *item, int fonte, int grande,
         return saida;
       }
       break;
-    case ARTEHERO_TRAKT:
-      b = item->backdropTrakt[0] ? item->backdropTrakt :
-          strstr(item->backdrop, "media.trakt.tv/") ? item->backdrop : NULL;
-      if (!b && temTt) {
-        snprintf(saida, tam, "%s" "trakt/%s/%s", ARTE_VIRTUAL_PREFIXO,
-                 grande && fundoOriginal() ? "full" : "medium", id);
-        return saida;
-      }
-      break;
     default: return NULL;
   }
   if (!b || !b[0]) return NULL;

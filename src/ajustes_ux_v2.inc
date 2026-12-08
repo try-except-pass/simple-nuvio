@@ -254,11 +254,9 @@ static void aj2MenuValor(int sec, char *b, size_t n) {
       if (contas) snprintf(b, n, "%s: %d", i18n("Contas de TV ao vivo"), contas);
       else snprintf(b, n, "%s", i18n("Não configurado"));
       return; }
-    case AJS_CONTAS: {   // "Henrique · Trakt"
-      size_t u = (size_t)snprintf(b, n, "%s", textoLeitura(AJ_PERFIL_ATIVO));
-      if (u < n && traktauth_estado() == TRA_LIGADO) u += (size_t)snprintf(b + u, n - u, " · Trakt");
-      if (u < n && simklauth_estado() == SMK_LIGADO) snprintf(b + u, n - u, " · Simkl");
-      return; }
+    case AJS_CONTAS:
+      snprintf(b, n, "%s", textoLeitura(AJ_PERFIL_ATIVO));
+      return;
     case AJS_DESEMPENHO:   // "1080p · Padrao"
       snprintf(b, n, "%s · %s", i18n(textoValor(AJ_RESOLUCAO)), i18n(textoValor(AJ_QUALIDADE_IMG)));
       return;

@@ -1,29 +1,18 @@
-// O que as ABAS da tela de titulo mostram alem do elenco: nota do Trakt,
-// comentarios do Trakt e titulos relacionados.
-//
-// Tudo isto ja existe no app web (renderExternalRatingsRow, a secao de
-// comentarios e a aba "Mais como este"), e nenhum dos tres tinha fonte no port
-// — por isso as abas caiam em "Sem informacao". Todos os pedidos falam com a
-// api.trakt.tv por IMDb id, sem traducao de identificador no meio: o Trakt
-// resolve "tt1234567" direto, e o TMDB nao.
+// O que as ABAS da tela de titulo mostram alem do elenco: notas, ficha,
+// trailers e titulos relacionados.
 #ifndef NV_EXTRAS_H
 #define NV_EXTRAS_H
 // Clear published detail/trailer data and invalidate its in-flight requests.
 void extras_abrir_sessao(void);
 
-#define EX_COMENT_MAX 8
 #define EX_REL_MAX   12
 
 // Pede tudo de um titulo. Nao bloqueia: dispara um fio. Repetir com o mesmo
-// `imdb` nao refaz o pedido. `serie` decide entre /shows e /movies.
+// `imdb` nao refaz o pedido. `serie` decide entre filme e serie.
 // `tmdbId` e o id do titulo no TMDB (0 quando nao se sabe). Serve so a COLECAO,
 // que o TMDB expoe apenas por id proprio — nao ha caminho por IMDb.
 void extras_pedir(const char *imdb, int serie, long tmdbId);
 
-// Nota do Trakt em 0..100 (0 = ainda nao chegou ou nao existe) e quantos
-// votaram. O web mostra a mesma nota que o mdbList devolve para "trakt".
-int  extras_nota_trakt(void);
-int  extras_votos_trakt(void);
 
 // FONTES DE NOTA, na ordem em que o web as lista (renderExternalRatingsRow,
 // metaDetailsScreen.js:3410). Todas menos IMDb e Trakt vem do mdbList, que
@@ -40,7 +29,7 @@ typedef enum {
   EX_LETTERBOXD, EX_METAUSER, EX_MAL, EX_EBERT, EX_MDBSCORE, EX_NFONTES
 } ExFonte;
 
-// Le art/mdblist.txt. Sem ele o modulo funciona com Trakt e IMDb apenas.
+// Le art/mdblist.txt. Sem ele o modulo funciona com IMDb apenas.
 void extras_carregar(const char *dirArte);
 
 // 1 quando existe chave do mdbList (conta ou art/mdblist.txt). A tela de
@@ -61,70 +50,18 @@ const char *extras_fonte_marca(int fonte);
 // Caminho ABSOLUTO do arquivo de marca. Ver a nota em extras.c: relativo nao
 // funciona porque o diretorio de trabalho do app nao e a pasta da arte.
 const char *extras_caminho_marca(int fonte);
-// Marca por NOME de arquivo, para as que nao sao fonte de nota (o wordmark do
-// Trakt, "trakt_wordmark").
+// Marca por NOME de arquivo, para as que nao sao fonte de nota.
 const char *extras_caminho_marca_nome(const char *nome);
 
-// Comentarios: os mais curtidos primeiro, que e a ordem de `comments/likes`.
-int  extras_n_comentarios(void);
-const char *extras_comentario_usuario(int i);
-const char *extras_comentario_texto(int i);
-int  extras_comentario_curtidas(int i);
-// Nota de QUEM COMENTOU (user_rating do Trakt), 0..10; 0 quando nao avaliou.
-// A referencia mostra "10/10  17 curtidas" no rodape do cartao.
-int  extras_comentario_nota(int i);
-// ep selects the episode list; otherwise the title's comments.
-const char *extras_comentario_data(int ep, int i);
-int extras_comentario_spoiler(int ep, int i);
-int extras_comentario_respostas(int ep, int i);
-// Idioma do comentario ("en") quando difere do da interface; "" caso contrario.
-const char *extras_comentario_lingua(int i);
-const char *extras_comentario_ep_lingua(int i);
-
-// COMENTARIOS DO EPISODIO, para o seletor "Série | Episódio" que a referencia
-// mostra acima dos cartoes.
-//
-// Sao uma consulta SEPARADA no Trakt
-// (/shows/<id>/seasons/<t>/episodes/<e>/comments/likes), nao um recorte da
-// lista da serie — os dois conjuntos nao se cruzam. Feita SOB DEMANDA: uma
-// viagem por episodio, e so quando o dono escolhe a aba "Episódio".
-//
-// `imdbSerie` aceita tanto "tt1234567" quanto o "tt1234567:2:4" que a lista de
-// episodios usa; a parte depois do primeiro ':' e ignorada.
-void extras_pedir_comentarios_ep(const char *imdbSerie, int temporada, int episodio);
-int  extras_n_comentarios_ep(void);
-// Paged episode feed. Appends in the worker; repeated near-end requests coalesce.
-void extras_comentarios_ep_mais(void);
-void extras_comentarios_ep_cancelar(void);
-int extras_comentarios_ep_tem_mais(void);
-int extras_comentarios_ep_tmdb(void);
-// 1 enquanto a consulta esta em voo. Quem desenha usa isto para mostrar
-// "carregando" em vez de "nao ha comentarios" — os dois estados sao a lista
-// vazia, e confundi-los faz o episodio parecer sem comentario nenhum.
-int  extras_comentarios_ep_carregando(void);
-
-// 1 enquanto a busca de extras esta no ar. Quem desenha usa para mostrar
+// 1 enquanto a busca de extras esta no ar.
 // esqueleto em vez de secao vazia.
 int  extras_carregando(void);
-const char *extras_comentario_ep_usuario(int i);
-const char *extras_comentario_ep_texto(int i);
-int  extras_comentario_ep_curtidas(int i);
-int  extras_comentario_ep_nota(int i);
-const char *extras_comentario_ep_data(int i);
-int extras_comentario_ep_respostas(int i);
-int extras_comentario_ep_spoiler(int i);
-// Lazy episode cache, shared by the comments tab and the context panel.
-int extras_comentarios_ep_do(const char *imdb, int temporada, int episodio);
-typedef struct { int nota, votos, distribuicao[11]; } ExEpNotas;
-void extras_notas_ep(ExEpNotas *saida);
 
 // NOTAS POR EPISODIO, para o painel que o web mostra em SERIE no lugar dos
 // cartoes (renderSeriesRatingsPanel, metaDetailsScreen.js:3843): uma fileira de
 // temporadas e uma grade de pastilhas "E<n> / nota", coloridas por faixa.
 //
-// Vem de UMA chamada: /shows/<id>/seasons?extended=episodes,full devolve todas
-// as temporadas com a nota de cada episodio junto. Pedir episodio a episodio
-// seriam dezenas de chamadas para desenhar uma aba.
+// Vem do TMDB, um pedido por temporada.
 // 64 e nao 12: em par com CAT_TEMP_MAX (#79) — a aba de notas cortava South
 // Park na T12 tambem.
 #define EX_TEMP_MAX 64
@@ -181,20 +118,8 @@ const char *extras_estudio_logo(int i);
 long        extras_estudio_tmdb(int i);
 int         extras_estudio_rede(int i);
 
-// EPISODIOS JA ASSISTIDOS, do Trakt (/shows/<id>/progress/watched). O card do
-// episodio ganha uma mascara e um check quando o dono ja viu. Sem isto, quem
-// acompanha uma serie nao tinha como saber onde parou olhando a lista.
+// EPISODIOS JA ASSISTIDOS, do mapa local (vistoep.h).
 int  extras_ep_visto(int temporada, int episodio);
-// 1 apenas depois de receber o historico desta obra. Sem resposta nao inferir
-// que todos os episodios estao por assistir.
-int extras_progresso_pronto(void);
-void extras_teste_progresso(const char *id, int vistos, int exibidos, int pt, int pe);
-int extras_proximo_episodio(int *temporada, int *episodio);
-// QUANTO DA SERIE JA FOI VISTO. Os dois contadores vem do TOPO da mesma
-// resposta de /progress/watched que ja e baixada — zero pedido a mais. Devolve
-// 0, sem escrever nada, enquanto o historico nao chegou ou quando a serie nao
-// tem episodio exibido.
-int extras_progresso_serie(int *vistosEp, int *exibidos);
 
 // FICHA TECNICA do filme, para a secao "Detalhes do Filme".
 //
@@ -273,8 +198,7 @@ int  extras_n_relacionados(void);
 const char *extras_relacionado_titulo(int i);
 const char *extras_relacionado_ano(int i);
 const char *extras_relacionado_imdb(int i);
-// Poster do relacionado (URL). Vem de `extended=images` do Trakt, que devolve o
-// caminho sem esquema — o https e acrescentado aqui.
+// Poster do relacionado (URL).
 const char *extras_relacionado_poster(int i);
 #ifdef NV_SHOT_HOOKS
 void extras_shot_relacionados(const char *const *titulo, const char *const *ano,

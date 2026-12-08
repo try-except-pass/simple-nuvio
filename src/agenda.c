@@ -9,7 +9,6 @@
 #include "rede.h"
 #include "metaprov.h"
 #include "js.h"
-#include "trakt.h"
 #include "vistoep.h"
 #include "addons.h"
 #include "streams.h"
@@ -1283,110 +1282,6 @@ static int tmdbBuscar(AgBusca *b, const char *imdb, long idT, const char *chave)
   return ok;
 }
 
-// --- 2. TRAKT ---------------------------------------------------------------
-//
-// `first_aired` e INSTANTE UTC ("2026-09-23T01:00:00.000Z" e a noite de 22 em
-// Nova York e as 22 h de 22 em Brasilia). A data que a Agenda desenha e o DIA
-// NO RELOGIO DA TV — o mesmo localtime de agenda_hoje(), senao o episodio de
-// hoje a noite apareceria como "amanha". Recortar os 10 primeiros caracteres
-// seria o dia em Greenwich, errado para todo o Brasil depois das 21 h.
-static void diaLocalDeUtc(const char *iso, char *dst, size_t tam) {
-  long long ms = js_ms_iso(iso);
-  time_t t;
-  struct tm tmv;
-  dst[0] = 0;
-  if (ms <= 0) return;
-  t = (time_t)(ms / 1000);
-  if (!localtime_r(&t, &tmv)) return;
-  snprintf(dst, tam, "%04d-%02d-%02d", tmv.tm_year + 1900, tmv.tm_mon + 1, tmv.tm_mday);
-}
-
-// O `episode_type` do Trakt tem sete valores; agenda_marco conhece os tres do
-// TMDB. "mid_season_*" vira "mid_season" (a volta da meia temporada), qualquer
-// "*_premiere" vira "premiere" e qualquer "*_finale" vira "finale".
-static void tipoDoTrakt(const char *cru, char *dst, size_t tam) {
-  dst[0] = 0;
-  if (!cru[0]) return;
-  if (!strncmp(cru, "mid_season", 10))   snprintf(dst, tam, "mid_season");
-  else if (strstr(cru, "premiere"))      snprintf(dst, tam, "premiere");
-  else if (strstr(cru, "finale"))        snprintf(dst, tam, "finale");
-  else                                   snprintf(dst, tam, "%s", cru);
-}
-
-// Um episodio do Trakt. -1 = falhou (rede, 4xx: nao se conclui nada); 0 = 204,
-// a serie NAO TEM esse episodio; 1 = leu. `data` sai no dia local.
-static int traktEpisodio(const char *imdb, const char *qual, const char *const *cab,
-                         int *temp, int *ep, char *nome, size_t tNome,
-                         char *sinopse, size_t tSin, char *tipo, size_t tTipo,
-                         int *duracao, char *data, size_t tData) {
-  char url[200], cru[40] = "", tipoCru[32] = "";
-  char *c;
-  int st = 0;
-  const char *fim;
-  snprintf(url, sizeof url, "https://api.trakt.tv/shows/%s/%s?extended=full", imdb, qual);
-  c = baixar(url, cab, &st);
-  if (st == 204) { free(c); return 0; }
-  if (!c) return -1;
-  fim = c + strlen(c);
-  if (*c != '{') { free(c); return st >= 200 && st < 300 ? 0 : -1; }
-  // Chaves da RAIZ: "title" e "overview" nao aparecem aninhados neste corpo
-  // (so `ids` e objeto), mas js_texto_raiz_em custa o mesmo e nao depende
-  // disso continuar verdade.
-  *temp = (int)js_num(c, fim, "season", 0.0);
-  *ep   = (int)js_num(c, fim, "number", 0.0);
-  if (nome)    js_texto_raiz_em(c, fim, "title", nome, tNome);
-  if (sinopse) js_texto_raiz_em(c, fim, "overview", sinopse, tSin);
-  js_texto_raiz_em(c, fim, "episode_type", tipoCru, sizeof tipoCru);
-  if (tipo) tipoDoTrakt(tipoCru, tipo, tTipo);
-  if (duracao) *duracao = (int)js_num(c, fim, "runtime", 0.0);
-  js_texto_raiz_em(c, fim, "first_aired", cru, sizeof cru);
-  diaLocalDeUtc(cru, data, tData);
-  free(c);
-  return 1;
-}
-
-static void traktBuscar(AgBusca *b, const char *imdb) {
-  const char *cab[3];
-  char chave[160];
-  int r;
-  // So com o Trakt VINCULADO (pedido do dono), mas com os cabecalhos PUBLICOS:
-  // /shows/<id>/next_episode responde so com a chave do aplicativo, e o token
-  // da pessoa num 401 dispararia a renovacao de traktauth por um pedido que
-  // nem precisava dele.
-  if (!trakt_ativo() || !trakt_cabecalhos_publicos(cab, chave, sizeof chave)) return;
-  if (!b->prox) {
-    int t = 0, e = 0, dur = 0;
-    char nome[120] = "", sin[400] = "", tipo[24] = "", data[16] = "";
-    r = traktEpisodio(imdb, "next_episode", cab, &t, &e, nome, sizeof nome,
-                      sin, sizeof sin, tipo, sizeof tipo, &dur, data, sizeof data);
-    if (r >= 0) { b->prox = 1; b->fonte = "trakt"; }
-    // Episodio SEM first_aired (anunciado, sem dia) nao e data: fica "sem
-    // data anunciada" pela situacao, como o TMDB faz com air_date nulo.
-    if (r == 1 && ehIso(data)) {
-      b->temp = t; b->ep = e;
-      snprintf(b->dataProx, sizeof b->dataProx, "%s", data);
-      snprintf(b->nomeEp, sizeof b->nomeEp, "%s", nome);
-      copiaSeVazio(b->sinopse, sizeof b->sinopse, sin);
-      copiaSeVazio(b->tipoEp, sizeof b->tipoEp, tipo);
-      if (b->duracao <= 0) b->duracao = dur;
-    }
-  }
-  if (!b->ult) {
-    int t = 0, e = 0, dur = 0;
-    char sin[400] = "", tipo[24] = "", data[16] = "";
-    r = traktEpisodio(imdb, "last_episode", cab, &t, &e, NULL, 0,
-                      sin, sizeof sin, tipo, sizeof tipo, &dur, data, sizeof data);
-    if (r >= 0) b->ult = 1;
-    if (r == 1 && ehIso(data)) {
-      snprintf(b->dataUlt, sizeof b->dataUlt, "%s", data);
-      // Mesma regra do TMDB: a sinopse do ULTIMO so quando nao ha proximo.
-      if (!b->dataProx[0]) copiaSeVazio(b->sinopse, sizeof b->sinopse, sin);
-      if (!b->dataProx[0]) copiaSeVazio(b->tipoEp, sizeof b->tipoEp, tipo);
-      if (b->duracao <= 0) b->duracao = dur;
-    }
-  }
-}
-
 // --- 3. CINEMETA ------------------------------------------------------------
 //
 // `released` e instante UTC como o do Trakt, mas NAO E a hora da exibicao: o
@@ -1526,7 +1421,6 @@ static void buscarSerie(const char *imdb, const char *titulo, const char *poster
   AgBusca b;
   memset(&b, 0, sizeof b);
   if (chave && chave[0]) tmdbBuscar(&b, imdb, idT, chave);
-  if (!b.prox || !b.ult) traktBuscar(&b, imdb);
   // O Cinemeta entra quando falta DATA, ou quando falta o que a tela desenha e
   // nem o catalogo nem a fonte anterior deram (nome, cartaz) ou o `status` que
   // autoriza apagar uma data velha. Com o TMDB respondendo, nada disso falta.

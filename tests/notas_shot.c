@@ -573,41 +573,6 @@ int main(int argc, char **argv) {
   notas(89, 830, 810, 940, 880, 810, 43, 79, 0, 0, 850);
   secaoNotas(0);
   snprintf(nome, sizeof nome, "%s-10-serie-secao.png", saida); gravar(nome);
-  // 10b. NUMEROS DA TEMPORADA antes de entrar (sem cache: nada pedido ainda),
-  //      com o foco nas Notas e a pagina rolada a mao ate o bloco.
-  assert(secaoN(SEC_NUMEROS) == N_T2);
-  assert(topoSec[SEC_NUMEROS] >= conteudoSec[SEC_NOTAS] + alturaSecao(SEC_NOTAS));
-  assert(topoSec[SEC_ABAS_INFO] >= topoSec[SEC_NUMEROS] + alturaSecao(SEC_NUMEROS));
-  parado = 1; scrollY = topoSec[SEC_NUMEROS] - 120.0f; quadros(40); parado = 0;
-  snprintf(nome, sizeof nome, "%s-10b-serie-numeros-chamada.png", saida); gravar(nome);
-  // 10c. Dentro do bloco, com o /stats da T2 no cache: os tres cartoes, E1.
-  cacheAudiencia(2, N_T2);
-  secaoFoco(0, SEC_NUMEROS);
-  assert(audAberta);
-  snprintf(nome, sizeof nome, "%s-10c-serie-numeros-e1.png", saida); gravar(nome);
-  // 10d. Direita x7: o E8 em foco nos tres cartoes.
-  { SDL_Event ev; int q; memset(&ev, 0, sizeof ev); ev.type = SDL_KEYDOWN;
-    ev.key.keysym.sym = SDLK_RIGHT;
-    for (q = 0; q < 7; q++) detail_evento(&ev);
-    assert(foco.fileira == SEC_NUMEROS && foco.coluna == 7);
-    quadros(60); }
-  snprintf(nome, sizeof nome, "%s-10d-serie-numeros-e8.png", saida); gravar(nome);
-  // 10e. Ordem do D-pad: Notas -> Numeros -> abas/elenco.
-  { SDL_Event ev; memset(&ev, 0, sizeof ev); ev.type = SDL_KEYDOWN;
-    ev.key.keysym.sym = SDLK_UP; detail_evento(&ev);
-    assert(foco.fileira == SEC_NOTAS);
-    foco.coluna = notasui_fontes_n(notasDados()) - 1;
-    ev.key.keysym.sym = SDLK_DOWN; detail_evento(&ev);
-    assert(foco.fileira == SEC_NUMEROS);
-    detail_evento(&ev);
-    assert(foco.fileira == SEC_ABAS_INFO || foco.fileira == SEC_ELENCO); }
-
-  // --- 11. SERIE com 27 temporadas: o mapa encolhe, rotulos de 5 em 5; a T2
-  //         (a T2 continua com o /stats que o modulo ja tem em memoria).
-  serieGrande = 1;
-  secaoFoco(0, SEC_NUMEROS);
-  snprintf(nome, sizeof nome, "%s-11-serie-27-temporadas.png", saida); gravar(nome);
-  serieGrande = 0;
 
   // --- 12. FILME notas ruins com desacordo grande critica x publico.
   notas(62, 590, 610, 240, 880, 300, 32, 85, 0, 15, 0);

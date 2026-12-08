@@ -83,12 +83,6 @@
 
 #include "text.h"
 static int traktLayoutCalls;
-float trakt_bloco(TxtEstilo, const char *, int, int, int, float, float, float, float, float, int);
-int trakt_largura(TxtEstilo, const char *);
-size_t trakt_token_tam(const char *);
-#define txt_bloco trakt_bloco
-#define txt_largura trakt_largura
-#define txt_token_tam trakt_token_tam
 #include "gfx.h"
 static int cardMaterial, cardFrost, captionSolid, commentMaterial;
 static void card_material(GfxRect r, float radius, float density, float alpha) {
@@ -113,23 +107,6 @@ void b2_panel(GfxRect r, float radius, float density, float a);
 #undef gfx_vidro_material
 #undef gfx_vidro_painel
 #undef gfx_cor
-#undef txt_bloco
-#undef txt_largura
-#undef txt_token_tam
-
-float trakt_bloco(TxtEstilo e, const char *s, int r, int g, int b,
-                   float x, float y, float w, float lead, float a, int max) {
-  traktLayoutCalls++;
-  return txt_bloco(e, s, r, g, b, x, y, w, lead, a, max);
-}
-int trakt_largura(TxtEstilo e, const char *s) {
-  traktLayoutCalls++;
-  return txt_largura(e, s);
-}
-size_t trakt_token_tam(const char *s) {
-  traktLayoutCalls++;
-  return txt_token_tam(s);
-}
 
 #include "dados.h"
 #include "perfis.h"
@@ -437,7 +414,6 @@ static void abrir(int i, int nv, int sec, int col) {
   quadros(4);
 }
 
-#include "traktcoment_checks.h"
 #include "detalheglass_checks.h"
 #include "detalhe_espaco_checks.h"
 #include "detalhe_b2_checks.h"
@@ -528,10 +504,8 @@ int main(int argc, char **argv) {
 #ifdef NV_SHOT_HOOKS
   if (getenv("NUVIO_C9_CACHE")) return vc_run();
 #endif
-  if (getenv("NUVIO_TRAKT_CHECK")) return trakt_checks();
   if (getenv("NUVIO_DETAIL_CHECK")) {
     const char *m = getenv("NUVIO_DETAIL_CHECK");
-    if (!strcmp(m, "comments")) return comments_checks();
     if (!strcmp(m, "cards")) return card_checks();
     if (!strcmp(m, "eps")) return eps_checks();
     if (!strcmp(m, "espaco")) return espaco_checks();

@@ -38,8 +38,7 @@ static char *lerArquivo(const char *nome) {
 // "fonte=nenhuma" no log e falha as conferencias, em vez de sair para a
 // internet. Os contadores sao a prova de ORDEM: com o TMDB respondendo, o
 // Cinemeta nao pode ter sido chamado.
-static int nCinemeta, nTrakt, nTmdb;
-static int traktSemProximo;   // 1 = /next_episode responde 204
+static int nCinemeta, nTmdb;
 
 static char *falsoBaixar(const char *url, int segundos, const char *const *cab, int *st) {
   (void)segundos;
@@ -50,20 +49,6 @@ static char *falsoBaixar(const char *url, int segundos, const char *const *cab, 
         strstr(url, "tt5550002") || strstr(url, "tt5550003")) {
       *st = 200; return lerArquivo("tests/fixtures/cinemeta_serie_voltando.json"); }
     if (strstr(url, "tt0944947")) { *st = 200; return lerArquivo("tests/fixtures/cinemeta_serie_encerrada.json"); }
-    return NULL;
-  }
-  if (strstr(url, "api.trakt.tv/shows/")) {
-    nTrakt++;
-    // A CHAVE DO APLICATIVO TEM DE IR. Sem ela o Trakt responde 403 — e o
-    // teste falharia calado na rede de verdade.
-    { int i, tem = 0;
-      for (i = 0; cab && cab[i]; i++) if (strstr(cab[i], "trakt-api-key: ")) tem = 1;
-      if (!tem) { *st = 403; return NULL; } }
-    if (strstr(url, "tt10986410/next_episode")) {
-      if (traktSemProximo) { *st = 204; return strdup(""); }
-      *st = 200; return lerArquivo("tests/fixtures/trakt_next_episode.json"); }
-    if (strstr(url, "tt10986410/last_episode")) {
-      *st = 200; return lerArquivo("tests/fixtures/trakt_last_episode.json"); }
     return NULL;
   }
   if (strstr(url, "api.themoviedb.org/3/find/")) {
@@ -462,11 +447,10 @@ int main(void) {
   // data. Agora o Cinemeta responde sozinho.
   agenda_rede_teste(falsoBaixar);
   CONFERE(!desc_chave_tmdb()[0], "o teste comeca SEM chave do TMDB");
-  CONFERE(!trakt_ativo(), "e sem Trakt");
-  nCinemeta = nTrakt = nTmdb = 0;
+  nCinemeta = nTmdb = 0;
   buscarSerie("tt10986410", "", "", 0, desc_chave_tmdb(), "2026-09-16");
-  CONFERE(nCinemeta == 1 && nTrakt == 0 && nTmdb == 0,
-          "sem chave e sem Trakt: UM pedido, ao Cinemeta (cm=%d tr=%d tm=%d)", nCinemeta, nTrakt, nTmdb);
+  CONFERE(nCinemeta == 1 && nTmdb == 0,
+          "sem chave: UM pedido, ao Cinemeta (cm=%d tm=%d)", nCinemeta, nTmdb);
   { const AgItem *r = agenda_registro("tt10986410");
     CONFERE(r != NULL, "Cinemeta registrou a serie");
     if (r) {
@@ -532,42 +516,16 @@ int main(void) {
   agenda_atualizar_seguidas();
   CONFERE(!agenda_atualizando() && nCinemeta == 0, "fresco: nada pedido");
 
-  // --- TRAKT LIGADO: ele decide as datas, o Cinemeta completa ---------------
-  // TZ cravado: `first_aired` e instante UTC e vira o DIA NO RELOGIO DA TV.
-  // 2026-09-23T01:00Z em Sao Paulo e 22/09 as 22 h — recortar a string daria
-  // 23, e o episodio de hoje a noite apareceria como "amanha".
-  setenv("TZ", "America/Sao_Paulo", 1); tzset();
-  trakt_definir("token-de-teste", "cliente-de-teste");
-  CONFERE(trakt_ativo(), "Trakt ligado para o teste");
-  nCinemeta = nTrakt = nTmdb = 0;
-  buscarSerie("tt10986410", "", "", 0, "", "2026-09-16");
-  CONFERE(nTrakt == 2 && nCinemeta == 1 && nTmdb == 0,
-          "Trakt (next+last) e Cinemeta para completar (tr=%d cm=%d tm=%d)", nTrakt, nCinemeta, nTmdb);
-  { const AgItem *r = agenda_registro("tt10986410");
-    CONFERE(r && !strcmp(r->dataProx, "2026-09-22"), "data do Trakt no fuso da TV: [%s]", r ? r->dataProx : "");
-    CONFERE(r && !strcmp(r->dataUlt, "2026-09-15"), "ultimo do Trakt no fuso da TV: [%s]", r ? r->dataUlt : "");
-    CONFERE(r && !strcmp(r->sinopse, "As Greyhounds enfrentam um reves (Trakt)."), "sinopse do Trakt: [%s]", r ? r->sinopse : "");
-    CONFERE(r && r->duracao == 52, "runtime do Trakt, veio %d", r ? r->duracao : -1);
-    CONFERE(r && !strcmp(r->tipoEp, "finale"), "season_finale vira finale: [%s]", r ? r->tipoEp : "");
-    CONFERE(r && !strcmp(r->titulo, "Ted Lasso") && r->poster[0], "nome e cartaz do Cinemeta"); }
-  // 204 = o Trakt AFIRMA que nao ha proximo, e o Cinemeta nao pode inventar
-  // um com a data dele.
-  traktSemProximo = 1;
-  buscarSerie("tt10986410", "", "", 0, "", "2026-09-16");
-  { const AgItem *r = agenda_registro("tt10986410");
-    CONFERE(r && r->dataProx[0] == 0, "204 do Trakt ganha do Cinemeta: [%s]", r ? r->dataProx : ""); }
-  traktSemProximo = 0;
-  trakt_esquecer();
 
   // --- COM CHAVE: o TMDB continua mandando --------------------------------
   desc_tmdb_definir("0123456789abcdef0123456789abcdef");
   if (!desc_chave_tmdb()[0]) {
     CONFERE(0, "desc_chave_tmdb() vazio depois de desc_tmdb_definir (ajuste TMDB desligado no teste?)");
   } else {
-    nCinemeta = nTrakt = nTmdb = 0;
+    nCinemeta = nTmdb = 0;
     buscarSerie("tt10255564", "", "", 0, desc_chave_tmdb(), "2026-09-16");
-    CONFERE(nTmdb == 2 && nCinemeta == 0 && nTrakt == 0,
-            "com chave: so TMDB (find + tv), nenhum Cinemeta (tm=%d cm=%d tr=%d)", nTmdb, nCinemeta, nTrakt);
+    CONFERE(nTmdb == 2 && nCinemeta == 0,
+            "com chave: so TMDB (find + tv), nenhum Cinemeta (tm=%d cm=%d)", nTmdb, nCinemeta);
     { const AgItem *r = agenda_registro("tt10255564");
       CONFERE(r && !strcmp(r->dataProx, "2026-09-19"), "data do TMDB: [%s]", r ? r->dataProx : "");
       CONFERE(r && !strcmp(r->rede, "Apple TV+"), "rede so o TMDB tem: [%s]", r ? r->rede : "");

@@ -472,88 +472,6 @@ static void ajcSvSair(void) {
   ajc_foco(458, 108, 84, 84, 24, f > 0.2f && f < 0.8f ? 1.0f : 0.0f);
   ajc_icone("aj_arrow-up", 500, 230, 0, 0);
 }
-static void ajcSvLista(int simkl) {
-  float f = ajc_fase(4.0f);
-  int i, passo = ajc_passo(0.9f, 6);
-  ajcSvMarca(simkl ? "Simkl" : "Trakt", "aj_link", 40, 30, 1);
-  ajc_tv(40, 110, 200, 112, 1); ajc_cartaz(46, 116, 188, 100, simkl ? 4 : 2, 1); ajc_play(140, 166, 32, 0.9f);
-  ajc_progresso(56, 204, 168, 0.3f + 0.6f * f, 1);
-  ajc_ret(252, 166, 56, 3, 1.5f, 1, 1, 1, 0.18f);
-  ajc_bolinha(252 + 56 * f, 167.5f, 9, 1, 1, 1, 1);
-  if (!simkl) {   // Trakt: o que foi visto ganha o visto, no cartaz
-    for (i = 0; i < 6; i++) {
-      float x = 330 + (i % 3) * 90, y = 62 + (i / 3) * 130;
-      ajc_cartaz(x, y, 76, 114, i + 1, 1);
-      if (i <= passo) { ajc_bolinha(x + 62, y + 14, 22, C.ar, C.ag, C.ab, 1); ajc_icone_tinta("aj_check", x + 62, y + 14, 13, 1); }
-    }
-  } else {   // Simkl: as series com o progresso por episodio
-    for (i = 0; i < 4; i++) {
-      float y = 56 + i * 68;
-      ajc_neutro(330, y, 270, 58, 12, 1);
-      ajc_cartaz(338, y + 6, 32, 46, i + 3, 1);
-      ajc_barra(382, y + 14, 120, 0.7f);
-      ajc_progresso(382, y + 36, 190, i == passo % 4 ? 0.4f + 0.5f * f : 0.25f + 0.2f * i, 1);
-    }
-  }
-}
-static void ajcSvSalvos(void) {
-  static const char *N[3] = { "Nuvio", "Trakt", "Simkl" };
-  static const char *I[3] = { "aj_hard-drive", "aj_link", "aj_link" };
-  int v = (int)(ajcValor(AJ_SALVOS_DEST) + 0.5f), i;
-  float f = ajc_fase(2.8f), t = ajcSvTr(f, 0.2f, 0.7f), ty;
-  if (v < 0) v = 0;
-  if (v > 2) v = 2;
-  ajc_cartaz(50, 80, 120, 180, 3, 1);
-  ajc_ladrilho("aj_plus", 170, 260, 50, 1, 1);
-  ajc_foco(145, 235, 50, 50, 14, 1);
-  for (i = 0; i < 3; i++) {
-    float y = 56 + i * 90;
-    int on = i == v;
-    ajc_neutro(400, y, 200, 70, 18, 1);
-    if (on) { ajc_acento_ret(400, y, 200, 70, 18, 0.9f); ajc_foco(400, y, 200, 70, 18, 1); }
-    ajc_icone(I[i], 436, y + 35, 24, on ? 0 : 0.85f);
-    if (on) ajc_icone_tinta(I[i], 436, y + 35, 24, 1);
-    if (on) ajcTextoTinta(N[i], 18, 1, 468, y + 24, 1); else ajcTexto(N[i], 18, 1, 468, y + 24, 0.85f);
-  }
-  ty = 56 + v * 90 + 35;
-  ajc_bolinha(195 + (418 - 195) * t, 260 + (ty - 260) * t, 16, C.ar, C.ag, C.ab, f < 0.8f ? 1.0f : 0.0f);
-  ajc_icone_tinta("aj_bookmark", 195 + (418 - 195) * t, 260 + (ty - 260) * t, 10, f < 0.8f ? 1.0f : 0.0f);
-}
-static void ajcSvContinuar(void) {
-  static const char *N[3] = { "Nuvio", "Trakt", "Simkl" };
-  int v = (int)(ajcValor(AJ_CW_FONTE) + 0.5f), i;
-  float f = ajc_fase(2.4f);
-  for (i = 0; i < 3; i++) {
-    float y = 50 + i * 86;
-    int on = v == 0 || v == i + 1;
-    ajc_neutro(40, y, 170, 66, 16, on ? 1.0f : 0.4f);
-    if (on) ajc_foco(40, y, 170, 66, 16, 0.8f);
-    ajc_icone(i == 0 ? "aj_hard-drive" : "aj_link", 72, y + 33, 22, on ? 0.9f : 0.3f);
-    ajcTexto(N[i], 16, 1, 98, y + 22, on ? 1.0f : 0.35f);
-    ajc_ret(212, y + 32, 60, 3, 1.5f, 1, 1, 1, on ? 0.35f : 0.08f);
-    if (on) ajc_bolinha(212 + 60 * fmodf(f + i * 0.3f, 1.0f), y + 33.5f, 9, C.ar, C.ag, C.ab, 1);
-  }
-  ajc_painel(290, 100, 320, 170, 18, 0.9f);
-  ajc_barra(308, 116, 80, 0.5f);
-  for (i = 0; i < 3; i++) { ajc_cartaz(308 + i * 98, 140, 86, 100, i + 2, 1); ajc_progresso(316 + i * 98, 228, 70, 0.3f + 0.2f * i, 1); }
-}
-static void ajcSvHist(void) {
-  float k = ajcLig(AJ_HIST_CONTA), f = ajc_fase(2.4f);
-  ajc_tv(40, 100, 180, 100, 1); ajc_cartaz(46, 106, 168, 88, 4, 1); ajc_play(130, 150, 28, 0.9f);
-  ajc_progresso(58, 184, 144, 0.5f, 1);
-  ajc_ret(224, 70, 90, 3, 1.5f, 1, 1, 1, 0.18f);
-  ajc_ladrilho("aj_cloud", 400, 70, 76, k > 0.5f, 1);
-  ajcTexto("Nuvio", 13, 1, 400 - ajcLargura("Nuvio", 13, 1) * 0.5f, 120, 0.8f);
-  if (k > 0.5f) ajc_bolinha(224 + 90 * f, 71.5f, 10, C.ar, C.ag, C.ab, 1);
-  else { ajc_bolinha(224 + 50 * f, 71.5f, 10, 1, 1, 1, 0.5f); ajc_icone("aj_x", 292, 71, 18, 0.9f); }
-  // Trakt e Simkl continuam recebendo
-  ajc_ret(224, 160, 40, 3, 1.5f, 1, 1, 1, 0.18f);
-  ajc_ret(264, 160, 156, 3, 1.5f, 1, 1, 1, 0.18f);
-  ajc_bolinha(224 + 196 * f, 161.5f, 9, 1, 1, 1, 0.9f);
-  ajcSvMarca("Trakt", "aj_link", 440, 140, 1);
-  ajcSvMarca("Simkl", "aj_link", 440, 190, 1);
-  ajcChaveCanto(k);
-}
 
 // Plugins: cada plugin entrega fontes; elas descem para a lista e a primeira toca.
 static void ajcSvPlugins(void) {
@@ -668,11 +586,6 @@ static int ajcNovaServicos(int sec, int op) {
     case AJ_PERFIL_ATIVO: ajcSvPerfilAtivo(); return 1;
     case AJ_SYNC: ajcSvSync(); return 1;
     case AJ_SAIR: ajcSvSair(); return 1;
-    case AJ_TRAKT: ajcSvLista(0); return 1;
-    case AJ_SIMKL: ajcSvLista(1); return 1;
-    case AJ_SALVOS_DEST: ajcSvSalvos(); return 1;
-    case AJ_CW_FONTE: ajcSvContinuar(); return 1;
-    case AJ_HIST_CONTA: ajcSvHist(); return 1;
     default: return 0;
   }
 }

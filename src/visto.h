@@ -30,6 +30,9 @@ enum { VISTO_TRAKT = 1, VISTO_SIMKL = 2, VISTO_CONTA = 4,
        // envia. Quem chama nunca passa este bit.
        VISTO_CONTA_JORNAL = 8 };
 
+// Biggest batch of one send.
+#define VISTO_LOTE_MAX 256
+
 // Bits do que esta vinculado AGORA.
 int visto_destinos(void);
 
@@ -37,8 +40,6 @@ int visto_destinos(void);
 // argumento invalido. `destinos` e uma mascara de VISTO_*.
 int visto_episodios(const char *imdb, const char *tipo, const VistoPar *pares,
                     int n, int visto, int destinos);
-// Async actions freeze their original tracker authentication at enqueue;
-// late workers never use the destination profile's accounts.
 // O mesmo, SINCRONO — para o teste e para quem ja esta num fio.
 int visto_episodios_ja(const char *imdb, const char *tipo, const VistoPar *pares,
                        int n, int visto, int destinos);

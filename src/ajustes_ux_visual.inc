@@ -878,12 +878,10 @@ static float ajVisualCena(int sec, int op, float x, float y, float w) {
           txt_desenhar_alpha(nm, PX(cx) - nm.w * 0.5f, PY(142), f ? 1.0f : 0.6f); }
       }
       for (i = 0; i < 3; i++) {
-        static const char *const sv[3] = { NULL, "aj_cloud", "aj_bell" };   // Trakt, sincronizacao, avisos
+        static const char *const sv[3] = { "aj_user-round", "aj_cloud", "aj_bell" };   // account, sync, alerts
         float bx = 36 + i * 196;
         VID(bx, 210, 176, 108, 22);
-        if (!sv[i]) { char marca[1200]; snprintf(marca, sizeof marca, "%s/marcas/trakt_wordmark.png", uxDirArte);
-                      if (ajLogo(marca, PX(bx + 20), PY(232), 96 * s, 28 * s, 0.95f) <= 0) ICON("aj_plug", bx + 20, 232, 28, 0.85f); }
-        else ICON(sv[i], bx + 20, 232, 28, 0.85f);
+        ICON(sv[i], bx + 20, 232, 28, 0.85f);
         BAR(bx + 20, 280, i == 0 ? 90 : 70, 0.5f);
         if (i < 2) ACC(bx + 146, 238, 12, 12, 1); else gfx_cor(RR(bx + 146, 238, 12, 12), 0.5f, 1, 1, 1, 0.2f);
       }

@@ -89,7 +89,7 @@ static void limiteLapides(void) {
         CHECK(vmFeito && vmFeitoN == esperado && vmFeitoVisto == 0);
       }
       CHECK(totalEnviados == esperado);
-      CHECK(chamadas == (esperado + SMK_LOTE_MAX - 1) / SMK_LOTE_MAX);
+      CHECK(chamadas == (esperado + VISTO_LOTE_MAX - 1) / VISTO_LOTE_MAX);
       CHECK(vistoep_contar(SILO) == (gesto ? 0 : total - VISTONAO_MAX));
       int primeiro = gesto ? VISTONAO_MAX + 1 : 1;
       for (int i = 0; i < esperado; i++) {

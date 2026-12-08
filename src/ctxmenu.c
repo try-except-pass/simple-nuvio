@@ -7,9 +7,7 @@
 #include "sync.h"
 #include "tirarremoto.h"
 #include "visto.h"
-#include "trakt.h"
 #include "cwordem.h"
-#include "simkl.h"
 #include "extras.h"
 #include "gfx.h"
 #include "text.h"
@@ -46,11 +44,6 @@
 extern int tirarremoto_capturar(TirarRemotoPedido *, const char *) NV_PERFIL_OPCIONAL;
 extern void tirarremoto_executar_pedido(const TirarRemotoPedido *, const char *, int) NV_PERFIL_OPCIONAL;
 
-// Mantem o header publico de Trakt estavel: estas leituras sao o contrato
-// interno entre a modal e as escritas assincronas do proprio port.
-extern int trakt_operacao_estado(int tipo);
-extern int trakt_watchlist_tipo(const char *imdb, const char *tipo, int adicionar);
-extern int trakt_assistido_tipo(const char *imdb, const char *tipo, int marcar);
 extern int cat_historico_estado_item(int indice);
 extern int cat_historico_estado_id(const char *imdb, const char *tipo);
 extern void cat_historico_definir_id(const char *imdb, const char *tipo, int visto);
@@ -85,9 +78,8 @@ enum { CTX_PENDENTE = 1, CTX_CONFIRMADA = 2, CTX_FALHA = 3 };
 
 // SALVO E UM FATO DO TITULO, NAO DO CARTAO. Segurar OK num cartao do
 // "Trending" de um titulo que esta nos Salvos oferecia "Salvar", porque aquela
-// copia do CatItem nao tem a marca — so a da watchlist tem. Pergunta a todas as
-// fontes que sabem: a copia do cartao, a lista local, qualquer outra copia do
-// catalogo (watchlist do Trakt) e o Plan to Watch do Simkl.
+// copia do CatItem nao tem a marca. Pergunta a todas as fontes que sabem: a
+// copia do cartao, a lista local e qualquer outra copia do catalogo.
 static int doPainel, doSocial;
 static int tituloSalvo(const CatItem *ci) {
   if (!ci) return 0;
@@ -98,9 +90,7 @@ static int tituloSalvo(const CatItem *ci) {
   if (ci->naLista && (ci->listaFontes & (1u << fonte))) return 1;
   if (!ci->imdb[0]) return 0;
   if (cat_imdb_na_lista_na_fonte(ci->imdb, fonte)) return 1;
-  if (fonte == AJ_SALVOS_LOCAL) return salvos_tem(ci->imdb);
-  if (fonte == AJ_SALVOS_SIMKL) return simkl_ativo() && simkl_na_plantowatch(ci->imdb);
-  return 0;
+  return salvos_tem(ci->imdb);
 }
 
 static int   aberto, idx = -1, foco;
@@ -114,14 +104,6 @@ static float anim, animV;
 static float estPag;
 static int estSaindo;   // Voltar da pagina de estilos: o seletor some animado sobre o menu
 static int   operacao, intencao, estadoOperacao;
-static int   espelhoAplicado;
-// A ESCRITA EM ANDAMENTO E DO SIMKL, e nao do Trakt (issue #110): diz a
-// ctx_atualizar qual estado consultar. Os numeros dos dois estados sao os
-// mesmos (SMK_OP_* = CTX_*), entao o resto do jogo de estados nao muda.
-static int   opSimkl;
-// Frase no lugar de "Biblioteca atualizada" quando o destino e o Simkl e nao
-// ha vinculo: a lista desta TV foi escrita, o Simkl nao — e a tela diz.
-static const char *avisoOp;
 static char  operacaoImdb[16];
 static volatile int holdAtivo, holdCancelado, holdPronto;
 // O OK QUE ABRIU O MODAL AINDA ESTA AFUNDADO.
@@ -163,7 +145,6 @@ static CatItem copiaPainel;
 static int      doSocial;
 static CtxExtra extras[CTX_EXTRAS_MAX];
 static int      nExtras, extraPedido = -1, confExtra = -1;
-static int      pendExtra = -1;   // extra a soltar quando o historico confirmar
 // Removeu pelo painel: o menu sai sozinho quando a remocao CONFIRMA — a linha
 // ja nao existe mais atras dele, e o foco do painel foi para a seguinte.
 static int     fecharAoConfirmar;
@@ -379,7 +360,7 @@ static int historicoDe(const CatItem *ci) {
 // pergunta de continuar.c/home.c.
 static int itemASeguir(const CatItem *ci) {
   return ci && ci->progresso == 0 &&
-         (trakt_e_a_seguir(ci->imdb) || simkl_e_a_seguir(ci->imdb) || cwo_conta_a_seguir(ci->imdb));
+         cwo_conta_a_seguir(ci->imdb);
 }
 
 // O UNICO CAMINHO PARA DENTRO DE ops[]. Ver a nota em CTX_MAX.
@@ -674,7 +655,6 @@ static void abrirComum(int indice) {
   temAncora = 0; estVivo = 0;
   fecharAoConfirmar = 0;
   operacao = CTX_OP_NENHUMA; intencao = 0; estadoOperacao = 0;
-  espelhoAplicado = 0;
   operacaoImdb[0] = 0;
   memset(focoAnim, 0, sizeof focoAnim);
   montar();
@@ -722,7 +702,6 @@ void ctx_abrir_social(const CatItem *titulo, const CtxExtra *ex, int n) {
   for (k = 0; ex && k < n && k < CTX_EXTRAS_MAX; k++) extras[nExtras++] = ex[k];
   extraPedido = -1;
   confExtra = -1;
-  pendExtra = -1;
   doPainel = 1;
   doSocial = 1;
   doLista = 0;
@@ -811,10 +790,9 @@ static void espelharAssistido(int atual, const CatItem *ci, int intencao) {
       if (tr) {
         snprintf(tr->imdb, sizeof tr->imdb, "%s", ci->imdb);
         snprintf(tr->chave, sizeof tr->chave, "%s", chave);
-        tr->ocultar = 0;   // marcar como visto NAO esconde a serie no Trakt
+        tr->ocultar = 0;
         tirarRemotoEmFio(tr);
       } }
-    simkl_playback_remover(ci->imdb);
     // O CARIMBO DE "TIRAR DE CONTINUAR" (#244). Sem ele a proxima passada
     // readmitia o item pelo /sync/playback que o servidor ainda devolvia (ou
     // por uma pausa que o DELETE nao alcancou), so sem a barra.
@@ -868,28 +846,14 @@ static void iniciarAssistido(int atual, const CatItem *ci, int soMarcar) {
       opItem = *ci; opTinhaRetomada = ci->progresso > 0 || ci->restanteMin > 0;
       snprintf(operacaoImdb, sizeof operacaoImdb, "%s", ci->imdb);
       operacao = CTX_OP_HISTORICO;
-      opSimkl = 0;
-      avisoOp = NULL;
-      espelhoAplicado = 0;
-      estadoOperacao = CTX_PENDENTE;
-      // SIMKL E CONTA NUVIO, em fio (visto.c), com ou sem Trakt. Antes daqui
-      // so havia o Trakt, e sem ele esta acao era "[trakt] historico recusado:
-      // Trakt desligado" e CTX_FALHA — o "sem o traktv nao ta dando o watched"
-      // do dono. As temporadas vao junto porque desmarcar serie no Simkl sem
-      // elas apagaria a serie da biblioteca de la (ver simkl.c).
+      // The Nuvio account, on a thread (visto.c). The local state is the truth of
+      // this TV and applies now; failed destinations retry in sync.
       visto_titulo(ci->imdb, ci->tipo, ci->temporadas, ci->nTemporadas, intencao,
                    visto_destinos());
-      { // Local intent is durable; failed destinations retry in sync.
-        // SEM TRAKT NAO HA RESPOSTA A ESPERAR (o mesmo raciocinio do "+" na
-        // Lista do Nuvio, acima): o local e a verdade desta TV, aplicado agora,
-        // e a conta o devolve no proximo pull (sync.c aplica os vistos da
-        // conta justamente quando o Trakt esta desligado).
-        espelharAssistido(atual, ci, intencao);
-        estadoOperacao = CTX_CONFIRMADA;
-        espelhoAplicado = 1;
-        desc_remontar_fileiras();
-        anunciarAssistido(intencao);
-      }
+      espelharAssistido(atual, ci, intencao);
+      estadoOperacao = CTX_CONFIRMADA;
+      desc_remontar_fileiras();
+      anunciarAssistido(intencao);
 }
 
 static void aplicar(void) {
@@ -916,12 +880,8 @@ static void aplicar(void) {
     int k = acao - OP_EXTRA;
     if (extras[k].juntaAssistido && assistidoPossivel(ci, indiceAtual()) &&
         historicoDe(ci) != 1) {
-      // "JA ASSISTI": primeiro o historico da conta (so marca). A extra sai
-      // quando ele confirma — agora, sem Trakt, ou em ctx_atualizar com o 2xx.
-      if (estadoOperacao == CTX_PENDENTE) return;
+      // "JA ASSISTI": primeiro o historico da conta (so marca), depois a extra.
       iniciarAssistido(indiceAtual(), ci, 1);
-      if (estadoOperacao == CTX_PENDENTE) { pendExtra = k; montar(); return; }
-      if (estadoOperacao == CTX_FALHA) { montar(); return; }
     }
     // A EXTRA QUE NAO SE DESFAZ (remover amigo) passa pela mesma pagina de
     // confirmacao de "Tirar de Continuar assistindo", com o foco em Cancelar.
@@ -956,59 +916,22 @@ static void aplicar(void) {
   }
   switch (acao) {
     case OP_LISTA:
-      // Captura a intencao ANTES de qualquer escrita. O mesmo valor segue para
-      // o POST e so chega ao espelho local depois de uma resposta 2xx.
+      // Captura a intencao ANTES de qualquer escrita.
       intencao = !tituloSalvo(ci);
-      // Primeira vez: a ilha pergunta onde o + salva; o menu sai e o titulo e
-      // gravado depois da resposta (ilhasalvar.c).
-      if (ilhasalvar_perguntar(ci, intencao)) { aberto = 0; return; }
       snprintf(operacaoImdb, sizeof operacaoImdb, "%s", ci->imdb);
       operacao = CTX_OP_LISTA;
       fecharAoConfirmar = doPainel && !intencao;
-      opSimkl = 0;
-      avisoOp = NULL;
-      espelhoAplicado = 0;
-      estadoOperacao = CTX_PENDENTE;
       // LOCAL PRIMEIRO E SEMPRE. E sincrono e nao pode falhar por rede, entao
       // acontece fora do jogo de estados abaixo; ver salvos.h para por que ele
       // e o unico destino que sobrevive ao fechamento do app.
       salvos_definir(ci, intencao);
       ilhasalvar_aviso(ci, intencao);  // voo da capa + "Salvo em ..." / "Removido da lista"
 
-      // TRAKT ESCOLHIDO E SEM VINCULO cai no ramo local, como o Simkl sem
-      // vinculo ja caia. Antes era CTX_FALHA com a lista local JA escrita: o
-      // titulo saia do arquivo, a marca do catalogo ficava, e o "Remover" do
-      // painel de Salvos (o padrao de "Onde o + salva" e o Trakt) deixava a
-      // linha na tela com "Nao foi possivel". O "+" do detalhe (app.c) sempre
-      // marcou o local nesse caso; agora as duas portas concordam.
-      if (ajustes_salvos_no_trakt() && trakt_ativo()) {
-        if (!trakt_watchlist_tipo(ci->imdb, ci->tipo, intencao))
-          estadoOperacao = CTX_FALHA;
-      } else if (ajustes_salvos_no_simkl() && simkl_ativo() &&
-                 (intencao || simkl_na_plantowatch(ci->imdb))) {
-        // PLAN TO WATCH DO SIMKL. O "-" so vai ao Simkl quando o titulo esta
-        // no Plan to Watch conhecido: /sync/history/remove apaga o historico
-        // do titulo inteiro (ver simkl.h). Fora dele o "-" e so local, pelo
-        // ramo de baixo — o mesmo de quem salva na lista do Nuvio.
-        opSimkl = 1;
-        if (!simkl_lista_tipo(ci->imdb, ci->tipo, intencao))
-          estadoOperacao = CTX_FALHA;
-      } else {
-        // Simkl escolhido e sem vinculo: a lista local ja foi escrita, e o
-        // modal diz por que o Simkl nao recebeu.
-        avisoOp = simkl_aviso_sem_vinculo(ajustes_salvos_no_simkl());
-        // SEM TRAKT NAO HA O QUE ESPERAR, e deixar CTX_PENDENTE aqui seria um
-        // modal travado para sempre: ctx_atualizar so sai da espera consultando
-        // trakt_operacao_estado, e nenhuma operacao foi aberta la. A escrita
-        // local ja terminou, entao o estado correto e "confirmada" — e e ele
-        // que faz o espelho (cat_definir_na_lista) rodar no proximo quadro.
-        estadoOperacao = CTX_CONFIRMADA;
-        espelhoAplicado = 1;
-        cat_definir_na_lista(atual, intencao);
-        cat_definir_na_lista_imdb(operacaoImdb, intencao);
-        desc_remontar_fileiras();
-        if (fecharAoConfirmar) { aberto = 0; fecharAoConfirmar = 0; }
-      }
+      estadoOperacao = CTX_CONFIRMADA;
+      cat_definir_na_lista(atual, intencao);
+      cat_definir_na_lista_imdb(operacaoImdb, intencao);
+      desc_remontar_fileiras();
+      if (fecharAoConfirmar) { aberto = 0; fecharAoConfirmar = 0; }
       montar();
       break;
     case OP_ASSISTIDO:
@@ -1070,9 +993,6 @@ static void aplicar(void) {
         tr->ocultar = 1;   // so o "Tirar de Continuar assistindo" explicito esconde
         tirarRemotoEmFio(tr);   // sem fio: desiste (log), nunca no quadro
       }
-      // O Simkl tambem guarda o pausado (issue #110). Ja sai em fio proprio;
-      // sem id conhecido (item que nao veio do Simkl) nao faz nada.
-      simkl_playback_remover(imdb);
       // SEM DESFAZER: o ponto de retomada foi apagado aqui e nas contas, e nao
       // ha como restaura-lo; por isso a confirmacao do menu continua.
       { IlhaAcao a;
@@ -1216,48 +1136,6 @@ void ctx_atualizar(float dt, Uint32 agora) {
   atual = indiceAtual();
   if (aberto && !soFileira && !doLista && !itemAtual()) { aberto = 0; return; }
 
-  if (operacao != CTX_OP_NENHUMA && estadoOperacao == CTX_PENDENTE) {
-    int novo = opSimkl ? simkl_lista_estado() : trakt_operacao_estado(operacao);
-    if (novo == CTX_CONFIRMADA || novo == CTX_FALHA) {
-      estadoOperacao = novo;
-      if (pendExtra >= 0) {
-        if (novo == CTX_CONFIRMADA) { extraPedido = pendExtra; aberto = 0; pagina = 0; }
-        pendExtra = -1;
-      }
-      if (!espelhoAplicado && itemAtual()) {
-        const CatItem *ci = itemAtual();
-        if (ci && novo == CTX_CONFIRMADA) {
-          if (operacao == CTX_OP_LISTA) {
-            cat_definir_na_lista(atual, intencao);
-            cat_definir_na_lista_imdb(operacaoImdb, intencao);
-          } else {
-            espelharAssistido(atual, ci, intencao);
-            anunciarAssistido(intencao);
-          }
-        }
-        espelhoAplicado = 1;
-        // A HOME TEM DE MUDAR NA HORA.
-        //
-        // cat_historico_definir_id so mexe na tabela lateral de historico, e
-        // nenhuma fileira le dela: quem monta as fileiras e a descoberta, a
-        // partir do que o Trakt respondeu. Sem este pedido a mudanca so
-        // aparecia no ciclo seguinte — o "tiro de assistido e a home nao da
-        // refresh, tenho que sair e voltar" do relato.
-        //
-        // desc_remontar_fileiras remonta SEM REDE, a partir do que ja esta em
-        // memoria; e a mesma porta que a mudanca de limite de fileiras usa.
-        desc_remontar_fileiras();
-        montar();
-      }
-      // Remocao pelo painel confirmada: o menu sai e a lista, que ja se
-      // remontou pela revisao, fica com o foco na linha seguinte. Falhou: o
-      // menu fica, com o "Nao foi possivel" do subtitulo.
-      if (fecharAoConfirmar) {
-        if (novo == CTX_CONFIRMADA) aberto = 0;
-        fecharAoConfirmar = 0;
-      }
-    }
-  }
 }
 
 // PONTEIRO (#99): passar por cima de uma opcao a foca (a mesma variavel de
@@ -1951,8 +1829,6 @@ static void ctx_desenharCorpo_(Uint32 agora) {
                                                     : "Desmarcado como assistido");
   else if (estadoOperacao == CTX_FALHA)
     mensagem = "Não foi possível atualizar. Tente novamente.";
-  if (estadoOperacao == CTX_CONFIRMADA && operacao == CTX_OP_LISTA && avisoOp)
-    mensagem = avisoOp;
 
   // O poster acompanha o cartao na home (a mola de foco ainda pode estar
   // andando quando o menu abre): o retangulo e o deste quadro.
@@ -2177,9 +2053,8 @@ void ctx_abrir_sessao(void) {
   holdDesde = 0;
   // O observador SDL continua instalado uma vez; so o gesto era do perfil.
   operacao = CTX_OP_NENHUMA;
-  intencao = estadoOperacao = opSimkl = espelhoAplicado = 0;
+  intencao = estadoOperacao = 0;
   operacaoImdb[0] = 0;
-  avisoOp = NULL;
   opTinhaRetomada = fecharAoConfirmar = 0;
   memset(&opItem, 0, sizeof opItem);
   memset(&copiaPainel, 0, sizeof copiaPainel);
@@ -2187,7 +2062,7 @@ void ctx_abrir_sessao(void) {
   listaPedida = listaAlterou = 0;
   memset(extras, 0, sizeof extras);
   nExtras = 0;
-  extraPedido = confExtra = pendExtra = -1;
+  extraPedido = confExtra = -1;
   pedCategoriaImdb[0] = 0;
   detalhesOk = detalhesPend = deOutraTela = 0;
   dispensarPend = dispensarOp = 0;

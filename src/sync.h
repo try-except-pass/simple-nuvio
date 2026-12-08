@@ -58,14 +58,6 @@ void sync_iniciar(void);
 // Confirmed profile opening: clear live private data, keep durable settings.
 void sync_abrir_sessao(int perfilAnterior);
 
-typedef struct {
-  uint64_t sessao;
-  int perfil;
-  char usuario[80];
-} SyncCredencialPedido;
-int sync_credencial_pedido(SyncCredencialPedido *pedido);
-int sync_empurrar_credencial_pedido(const SyncCredencialPedido *pedido,
-                                  const char *provider, const char *credJson);
 
 // SINCRONIZAR ADD-ONS A MAO (#360). Pede uma volta da conta ja (nao espera os 5
 // minutos) e guarda o resultado para a tela de Add-ons dizer o que mudou. A volta
@@ -187,18 +179,6 @@ void sync_proteger_ajustes_locais(void);
 // So escreve a marca local; o push acontece quando aquele perfil for o ativo.
 void sync_marcar_ajustes_pendentes_perfil(int perfil);
 
-// Manda uma credencial de servico para a CONTA, para os outros aparelhos da
-// pessoa herdarem o vinculo. `credJson` e o objeto pronto (o servidor guarda o
-// que vier). BLOQUEIA — chamar de um fio, ou aceitar o custo de uma viagem.
-//
-// Existe por causa do Trakt: a conta do dono nao tinha a linha `trakt`, entao
-// vincular na TV nao ajudava o celular. Vincular aqui passa a ESCREVER na
-// conta, que e o que o app web faz.
-// 1 quando a conta aceitou; 0 sem resposta ou 5xx (vale tentar depois); -1 em
-// 4xx (o servidor recusou de proposito — repetir nao muda). MEDIDO: para
-// "trakt" este servidor responde 400 22023 "Unsupported provider credential",
-// e o proprio app web documenta a mesma recusa (traktCredentialSyncService.js).
-int  sync_empurrar_credencial(const char *provider, const char *credJson);
 
 // SERVIDOR DA CONTA FORA DO AR (#215). Estado do ultimo ciclo aplicado:
 //   sync_servidor_fora: 0 quando o servidor respondeu; senao o HTTP da falha

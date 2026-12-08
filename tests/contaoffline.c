@@ -22,7 +22,6 @@
 #include "addons.h"
 #include "catordem.h"
 #include "contacache.h"
-#include "traktauth.h"
 #include "perfis.h"
 #include <pthread.h>
 #include <stdio.h>
@@ -228,7 +227,6 @@ int  contalib_aplicar_catalogo(void) { return 0; }
 int  contalib_aplicar_vistos(void) { return 0; }
 void contalib_esquecer(void) {}
 unsigned contalib_vistos_revisao(void) { return 0; }   // #199
-int  simkl_ativo(void) { return 0; }
 void contalib_reconciliar(void) {}
 void debrid_definir_chave(const char *s, const char *c) { (void)s; (void)c; }
 void debrid_esquecer(void) {}
@@ -249,11 +247,6 @@ int  syncprog_empurrar(void) { return 0; }
 void syncprog_esquecer(void) {}
 int  syncprog_puxadas(void) { return 0; }
 int  syncprog_puxar(void) { return 0; }
-int  trakt_ativo(void) { return 0; }
-int  trakt_definir(const char *t, const char *c) { (void)t; (void)c; return 0; }
-int  trakt_credencial_igual(const char *t, const char *c) { (void)t; (void)c; return 0; }
-void trakt_esquecer(void) {}
-TraEstado traktauth_estado(void) { return TRA_LIGADO; }
 void vistoep_esquecer(void) {}
 void xtream_esquecer(void) {}
 void servidores_esquecer_todos(void) {}

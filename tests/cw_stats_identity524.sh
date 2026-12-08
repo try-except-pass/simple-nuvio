@@ -9,6 +9,4 @@ cc "${flags[@]}" src/catalogo.c src/progresso.c src/cwordem.c tests/cw_stats_ide
   src/cotacat.c src/js.c src/metaprov.c src/colecoes.c src/redeurl.c src/catordem.c \
   -ffunction-sections -fdata-sections -Wl,--gc-sections -o "$work/cw"
 "$work/cw"
-cc "${flags[@]}" tests/stats_identity524.c src/metaep.c tests/stub_fichameta.c \
-  src/js.c src/metaprov.c -ffunction-sections -fdata-sections -Wl,--gc-sections -lpthread -o "$work/stats"
 "$work/stats"

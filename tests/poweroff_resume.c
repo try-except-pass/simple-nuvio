@@ -4,9 +4,6 @@
 #undef main
 #include "dados.h"
 #include "progresso.h"
-#include "traktscrobble.h"
-#include "trakt.h"
-#include "simkl.h"
 #include "rede.h"
 #include <pthread.h>
 #include <signal.h>
@@ -20,70 +17,8 @@ int nv_test_enrich(CatItem *items, int count) { (void)items; return count; }
 int nv_test_enrich_session(CatItem *items, int count, uint64_t session) {
   (void)session; return nv_test_enrich(items, count);
 }
-static int syncRequests, pointRequests;
+static int syncRequests;
 void nv_test_sync(void) { syncRequests++; }
-static pthread_mutex_t requestLock = PTHREAD_MUTEX_INITIALIZER;
-static int requests[2];
-static char remoteAction[2][16];
-const char *nv_test_simkl_token(void) { return "fixture-token"; }
-const char *nv_test_simkl_client(void) { return "fixture-client"; }
-const char *nv_test_simkl_app(void) { return "fixture-app"; }
-unsigned long long nv_test_simkl_cred(char *dst, size_t n) {
-  if (dst && n) snprintf(dst, n, "%s", nv_test_simkl_token());
-  return 1;
-}
-char *rede_postar_st(const char *url, int timeout, const char *const *headers,
-                     const char *body, int *status) {
-  (void)timeout; (void)headers;
-  const char *action = strstr(url, "/scrobble/");
-  assert(action && body && strstr(body, "\"progress\":"));
-  int tracker = strstr(url, "api.simkl.com") != NULL;
-  pthread_mutex_lock(&requestLock);
-  snprintf(remoteAction[tracker], sizeof remoteAction[tracker], "%.*s",
-           (int)strcspn(action + 10, "?"), action + 10);
-  requests[tracker]++;
-  pthread_mutex_unlock(&requestLock);
-  *status = 200;
-  return strdup("{}");
-}
-static int trackerRequest(int tracker, int event, const char *id, double p, double d,
-                          double a, int watched) {
-  pthread_mutex_lock(&requestLock);
-  int before = requests[tracker];
-  pthread_mutex_unlock(&requestLock);
-  int action = tracker ? simkl_scrobble(event, id, p, d, a, watched)
-                       : trakt_scrobble(event, id, p, d, a, watched);
-  if (action != SCR_NADA) {
-    int done = 0;
-    for (int i = 0; i < 400 && !done; i++) {
-      usleep(5000);
-      pthread_mutex_lock(&requestLock);
-      done = requests[tracker] > before;
-      pthread_mutex_unlock(&requestLock);
-    }
-    assert(done);
-  }
-  if (event == SCR_EV_PONTO) {
-    pointRequests++;
-    pthread_mutex_lock(&requestLock);
-    if (p / d >= .01 && p / d < .80) {
-      if (strcmp(remoteAction[tracker], "start")) {
-        fprintf(stderr, "%s checkpoint left remote %s while playing\n",
-                tracker ? "Simkl" : "Trakt", remoteAction[tracker]);
-        abort();
-      }
-      assert(requests[tracker] == 2);
-    }
-    pthread_mutex_unlock(&requestLock);
-  }
-  return action;
-}
-int nv_test_trakt(int event, const char *id, double p, double d, double a, int watched) {
-  return trackerRequest(0, event, id, p, d, a, watched);
-}
-int nv_test_simkl(int event, const char *id, double p, double d, double a, int watched) {
-  return trackerRequest(1, event, id, p, d, a, watched);
-}
 static int fileSynced, renamed, directorySynced;
 int nv_test_fsync(int fd) {
   int rc = fsync(fd);
@@ -105,7 +40,6 @@ int main(int argc, char **argv) {
   if (argc > 2) {
     assert(SDL_Init(SDL_INIT_TIMER) == 0);
     dados_iniciar(""); perfis_definir_ativo(1);
-    assert(trakt_definir("fixture-token", "fixture-client"));
     CatItem c = {0};
     strcpy(c.imdb, "tt1375666"); strcpy(c.tipo, "movie"); strcpy(c.meta, "120 min");
     cat_definir(&c, 1); posicao = 0; duracao = 7200;
@@ -116,10 +50,9 @@ int main(int argc, char **argv) {
       player_atualizar(1.0f, SDL_GetTicks());
     }
     assert(syncRequests == (cadence ? 1 : 0));
-    assert(pointRequests == (cadence ? 2 : 0));
     if (background) {
       player_ciclo_evento(SDL_APP_WILLENTERBACKGROUND);
-      assert(syncRequests == 1 && pointRequests == 2);
+      assert(syncRequests == 1);
     }
     assert(fileSynced && renamed && directorySynced);
     kill(getpid(), SIGKILL);

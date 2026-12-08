@@ -1,3 +1,4 @@
+#include "enfeitar.h"
 #include "arteurl.h"
 #include "descoberta.h"
 #include "dados.h"
@@ -20,8 +21,6 @@
 #include "nuvem.h"
 #include "cwordem.h"
 #include "js.h"
-#include "trakt.h"
-#include "simkl.h"
 #include "progresso.h"
 #include "contalib.h"
 #include "vistoep.h"
@@ -94,11 +93,6 @@ static int descCatAcrescentar(const CatItem *c) {
   DESC_PUBLICAR(r = cat_acrescentar(c));
   return r;
 }
-static int descCatMesclar(const CatItem *c, int n) {
-  int r = 0;
-  DESC_PUBLICAR(r = cat_mesclar_listas(c, n));
-  return r;
-}
 static int descCatSinopse(int i, const char *id, const char *sin, const char *tit) {
   int r = 0;
   DESC_PUBLICAR(r = cat_completar_sinopse(i, id, sin, tit));
@@ -117,9 +111,6 @@ static int descCatLocalizado(int i, const char *id, const char *tit,
 }
 static void descCwoDefinir(void (*f)(const char *const *, int), const char *const *ids, int n) {
   DESC_PUBLICAR(f(ids, n));
-}
-static void descCwoEstreia(const char *id, long long ms) {
-  DESC_PUBLICAR(cwo_marcar_estreia(id, ms));
 }
 
 #define TMDB     "https://api.themoviedb.org/3"
@@ -2810,8 +2801,7 @@ typedef struct {
 // primeiro bloco de ate 24 itens conserva o comportamento anterior; so a
 // cauda opcional e reduzida quando CAT_MAX nao deixa folga.
 static int homeVistosReserva(void) {
-  int reserva = trakt_ativo() ? 2 * TRAKT_LISTA_MAX : 0;
-  if (ajustes_salvos_no_simkl() && simkl_ativo()) reserva += 300;
+  int reserva = 0;
   if (ajustes_jellyfin_ligado() && servidores_conectado()) reserva += SRV_ITENS_MAX;
   return reserva;
 }
@@ -3047,8 +3037,7 @@ static void *fioCatalogo(void *u) {
 // (prog_ler ja ordena). Entra o que esta entre
 // 1% e o Percentual assistido (ajustes_cw_concluido, 90 de fabrica), os mesmos
 // limites de home_registrar_retorno; titulo terminado nao e "continuar". O proximo episodio de uma serie terminada fica para depois.
-// Os registros do disco para montarContinuar, UM buffer para continuarLocal e
-// filtrarRemoto: sao ~77 KB, e na Samsung (teto do WebAssembly) nao se paga
+// Os registros do disco para montarContinuar (continuarLocal): sao ~77 KB, e na Samsung (teto do WebAssembly) nao se paga
 // isso duas vezes em BSS. Os dois so rodam sob contTrava, um de cada vez.
 static ProgRegistro contRegs[PROG_MAX];
 
@@ -3211,25 +3200,6 @@ static int mesmaObra(const CatItem *a, const CatItem *b) {
   return ia[0] && !strcmp(ia, ib);
 }
 
-// Uma sugestao so supera progresso da mesma obra com conclusao posterior.
-static int candidatoVence(const CatItem *novo, const CatItem *velho) {
-  long long ms = instanteDaConta(novo), antes = instanteDaConta(velho);
-  int np = emAndamento(novo->progresso), vp = emAndamento(velho->progresso);
-  if (!np && vp) {
-    ProgRegistro r;
-    char id[24], chave[48];
-    int t = velho->temporada, e = velho->episodio;
-    prog_content_id(id, sizeof id, velho->imdb, &t, &e);
-    prog_chave(chave, sizeof chave, id, t, e);
-    if (!trakt_cw_concluiu(velho->imdb, antes) &&
-        !(prog_por_chave(chave, &r) && r.durSeg > 1.0 &&
-          r.tocou != 0 && 100.0 * r.posSeg / r.durSeg >= ajustes_cw_concluido() &&
-          r.lastWatchedMs > antes && r.lastWatchedMs <= ms)) return 0;
-  }
-  if (np && !vp) return !candidatoVence(velho, novo);
-  return ms > antes;
-}
-
 // Um candidato da fileira, com o que se sabe sobre QUANDO ele aconteceu.
 typedef struct { CatItem *item; long long ms; int ord; } Cand;
 
@@ -3278,113 +3248,6 @@ static int recuarPelaDesmarcacao(const char *serie, int *t, int *e, long long re
   *t = nt; *e = ne;
   return 1;
 }
-// Os ids que ele moveu nesta montagem; montarContinuar os publica (cwordem.c)
-// antes de perguntar quem e "a seguir".
-static char ajustadosIds[CONT_MAX * 3][sizeof(((CatItem *)0)->imdb)];
-static int nAjustados;
-static void ajustarASeguir(CatItem *it) {
-  char serie[sizeof it->imdb], velho[sizeof it->imdb];
-  int t = it->temporada, e = it->episodio;
-  snprintf(serie, sizeof serie, "%s", it->imdb);
-  { char *dp = strchr(serie, ':'); if (dp) *dp = 0; }
-  if (!recuarPelaDesmarcacao(serie, &t, &e, it->retomadoMs)) return;
-  snprintf(velho, sizeof velho, "%s", it->imdb);
-  it->temporada = t; it->episodio = e;
-  snprintf(it->imdb, sizeof it->imdb, "%s:%d:%d", serie, t, e);
-  // O que o remoto sabia do episodio de ANTES nao descreve este.
-  it->nomeEpisodio[0] = 0;
-  it->restanteMin = 0;
-  // Episodio antigo: ja foi ao ar (sem isto contaria "sem data de estreia").
-  descCwoEstreia(it->imdb, 0);
-  if (nAjustados < (int)(sizeof ajustadosIds / sizeof *ajustadosIds))
-    snprintf(ajustadosIds[nAjustados++], sizeof ajustadosIds[0], "%s", it->imdb);
-}
-
-// Aplica a um lote REMOTO (Trakt ou Simkl) os limites de 1% a 90% e o
-// cruzamento com o registro local mais novo. Compacta no lugar; devolve quantos
-// ficaram. `aSeguir` diz quais itens sao "a seguir" (entram com 0%).
-static int filtrarRemoto(CatItem *v, int n, int (*aSeguir)(const char *),
-                         int *fora) {
-  int i, w, k = prog_ler(contRegs, PROG_MAX);
-  for (i = 0, w = 0; i < n; i++) {
-    // "A SEGUIR" (issue #66) entra com 0%: e o proximo episodio de uma serie
-    // cujo ultimo terminou. Nao e "pausado", mas e "continuar".
-    if ((!ajustes_cw_proximo() || !aSeguir(v[i].imdb)) &&
-        !emAndamento(v[i].progresso)) { (*fora)++; continue; }
-    // O REGISTRO LOCAL MAIS NOVO VENCE A RESPOSTA REMOTA. Sem este cruzamento
-    // a refazagem da fileira (issue #38) lia um /sync/playback que ainda nao
-    // recebeu o scrobble que acabamos de mandar: o titulo terminado voltava a
-    // aparecer como "em andamento" por alguns minutos. O desempate e por
-    // instante — um registro local mais VELHO que o paused_at remoto nao
-    // manda em nada.
-    { ProgRegistro r; char id[24], chave[48];
-      int tt = v[i].temporada, ee = v[i].episodio;
-      prog_content_id(id, sizeof id, v[i].imdb, &tt, &ee);
-      prog_chave(chave, sizeof chave, id, tt, ee);
-      if (prog_por_chave(chave, &r) && r.durSeg > 1.0 &&
-          r.lastWatchedMs > v[i].retomadoMs) {
-        int pct = (int)(100.0 * r.posSeg / r.durSeg);
-        // "A SEGUIR" ABERTO E LARGADO NO COMECO NAO SAI DA FILEIRA. Visto na
-        // C9 em 22/09: abrir o "Up next" de Adolescence (S1E2) e voltar aos 30 s
-        // gravou 0,8% local, mais novo que o Trakt; o pct virava 0, caia fora
-        // de 1-90% e a serie SUMIA do Continuar assistindo — o proximo
-        // episodio que o app acabara de oferecer. Abaixo de 1% ele continua
-        // sendo "a seguir" (progresso 0); do fim para cima (>90%) sai, como
-        // antes, porque ai terminou. Vale para Trakt e Simkl (aSeguir).
-        if (pct < 1 && aSeguir(v[i].imdb)) pct = 0;
-        else if (!emAndamento(pct)) { (*fora)++; continue; }
-        v[i].progresso = pct;
-      } }
-    // O EPISODIO VELHO DO REMOTO NAO VOLTA POR CIMA DO QUE ESTA TV VIU DEPOIS.
-    // O cruzamento acima e por CHAVE (o mesmo episodio). Com outro episodio da
-    // mesma serie mais novo no disco — o S1E5 terminado aqui ontem, quando o
-    // /sync/playback ainda guarda o S1E3 pausado ha um mes — a conta nao
-    // disputava nada (continuarLocal tira o terminado) e o S1E3 voltava a
-    // fileira. Agora o item passa a falar do registro mais novo da obra: em
-    // andamento, e ele que aparece (e a conta, se tambem o trouxe, fica com o
-    // lugar pelo desempate de sempre); terminado, e a semente do card, que
-    // passa ao proximo episodio (continuar_desenhar). Remoto que esta ADIANTE
-    // na serie nao e episodio antigo e fica como veio. O instante decide, como
-    // no resto desta funcao: registro mais VELHO que o paused_at nao manda.
-    if (v[i].temporada >= 0 && v[i].episodio > 0) {
-      size_t L = idbase_len(v[i].imdb);
-      const ProgRegistro *r = NULL;
-      int j;
-      for (j = 0; j < k && !r; j++)
-        if (contRegs[j].episodio > 0 && strlen(contRegs[j].contentId) == L &&
-            !strncmp(contRegs[j].contentId, v[i].imdb, L)) r = &contRegs[j];
-      if (r && r->durSeg > 1.0 && r->lastWatchedMs > v[i].retomadoMs &&
-          !(r->temporada == v[i].temporada && r->episodio == v[i].episodio) &&
-          !(v[i].temporada > r->temporada ||
-            (v[i].temporada == r->temporada && v[i].episodio > r->episodio))) {
-        int pct = (int)(100.0 * r->posSeg / r->durSeg);
-        if (pct >= 1) {
-          if (pct > 100) pct = 100;
-          printf("[desc] continuar assistindo: %s T%dE%d do remoto e mais velho que "
-                 "T%dE%d visto aqui (%d%%); fica o daqui\n", r->contentId,
-                 v[i].temporada, v[i].episodio, r->temporada, r->episodio, pct);
-          snprintf(v[i].imdb, sizeof v[i].imdb, "%s:%d:%d", r->contentId,
-                   r->temporada >= 0 ? r->temporada : 1, r->episodio);
-          v[i].temporada = r->temporada;
-          v[i].episodio = r->episodio;
-          v[i].progresso = pct;
-          v[i].retomadoMs = r->lastWatchedMs;
-          v[i].restanteMin = (int)((r->durSeg - r->posSeg) / 60.0 + 0.5);
-          if (v[i].restanteMin < 0) v[i].restanteMin = 0;
-          v[i].nomeEpisodio[0] = 0;
-        }
-      }
-    }
-    if (!ajustes_cw_proximo() && !emAndamento(v[i].progresso)) { (*fora)++; continue; }
-    // "A seguir" que passa da desmarcacao da pessoa recua (ajustarASeguir).
-    if (v[i].progresso == 0 && v[i].temporada >= 0 && v[i].episodio > 0 &&
-        aSeguir(v[i].imdb)) ajustarASeguir(&v[i]);
-    if (w != i) v[w] = v[i];
-    w++;
-  }
-  return w;
-}
-
 // Texto localizado do Continuar assistindo (#176): o Trakt/Simkl/conta so tem o
 // titulo e a sinopse em ingles. Definidas junto do cache de /meta, mais abaixo.
 static int aplicarLocCache(CatItem *v, int n);
@@ -3412,17 +3275,13 @@ static void localizarContinuarPublicado(void);
 // mais abaixo tratam o futuro igual ao do Trakt. Junta com os pausados pelo
 // instante (o do episodio-ancora) e devolve quantos ficaram em `lista`.
 //
-// So sem Trakt e sem Simkl no ar: e quando o web le os vistos da conta
-// (shouldUseSupabaseWatchProgressSync) e quando sync.c os aplica. Com um deles
-// vinculado, o "a seguir" ja vem dele.
-#define CONTA_JANELA_MS (60LL * 24 * 3600 * 1000)
-static int contaASeguir(CatItem *lista, int n, int max, int comOutraFonte) {
+static int contaASeguir(CatItem *lista, int n, int max) {
   static ContaSemente sem[PROX_MAX_BUSCAS];
   static const char *ids[PROX_MAX_BUSCAS];
   static char idsTxt[PROX_MAX_BUSCAS][sizeof(((CatItem *)0)->imdb)];
   CatItem *lote;
   int nSem, nLote = 0, i, j, confirmados, entraram = 0;
-  int fVelho = 0, fVisto = 0, fPausado = 0;
+  int fVisto = 0, fPausado = 0;
   if (!ajustes_cw_proximo()) { descCwoDefinir(cwo_conta_definir, NULL, 0); return n; }
   nSem = contalib_sementes_a_seguir(sem, PROX_MAX_BUSCAS,
                                     ajustes_cw_do_episodio_mais_alto());
@@ -3448,14 +3307,6 @@ static int contaASeguir(CatItem *lista, int n, int max, int comOutraFonte) {
     // Visto em QUALQUER fonte (conta, Trakt, Simkl, esta TV): nao e "a seguir".
     if (vistoep_estado(sem[i].id, sem[i].temporada, sem[i].episodio) == 1) {
       fVisto++;
-      continue;
-    }
-    // Com Trakt/Simkl vinculado, serie sem toque ha mais de 60 dias nao volta
-    // so porque a conta a conhece (mesmo corte que o web aplica ao a seguir do
-    // Trakt). Sozinha, a conta mantem o comportamento da #199: sem corte.
-    if (comOutraFonte && sem[i].vistoMs > 0 &&
-        (long long)time(NULL) * 1000LL - sem[i].vistoMs > CONTA_JANELA_MS) {
-      fVelho++;
       continue;
     }
     snprintf(d->tipo, sizeof d->tipo, "series");
@@ -3499,8 +3350,8 @@ static int contaASeguir(CatItem *lista, int n, int max, int comOutraFonte) {
       lista[b + 1] = t;
     } }
   printf("[desc] continuar assistindo: a seguir da conta: %d da conta, %d ja pausada(s), "
-         "%d vista(s) em outra fonte, %d velha(s) (>60 dias), %d consultada(s), "
-         "%d confirmada(s), %d na lista\n", nSem, fPausado, fVisto, fVelho, nLote,
+         "%d vista(s) em outra fonte, %d consultada(s), "
+         "%d confirmada(s), %d na lista\n", nSem, fPausado, fVisto, nLote,
          confirmados, entraram);
   free(lote);
   return n;
@@ -3508,142 +3359,27 @@ static int contaASeguir(CatItem *lista, int n, int max, int comOutraFonte) {
 
 
 static int montarContinuar(CatItem *saida, int max) {
-  // Discovery also runs for tracker-only users, without Nuvio cloud sync.
   if (contapend_reenviar) contapend_reenviar();
-  // static: dois lotes de 40 CatItem passam de 1,3 MB e montar() roda uma vez,
-  // num fio so — a mesma razao do vetor de Decl mais abaixo.
-  static CatItem doTrakt[CONT_MAX], daConta[CONT_MAX];
-  // Tres fontes: conta, Trakt e Simkl, cada uma com ate CONT_MAX.
-  static Cand juntos[CONT_MAX * 3];
-  // Os REMOTOS numa lista so (Trakt e Simkl), por ponteiro. E ela que a conta
-  // enfrenta abaixo: para a regra "a mesma obra entra uma vez, a mais recente
-  // ganha", Trakt e Simkl sao a mesma pergunta feita a dois servicos.
-  static CatItem *remotos[CONT_MAX * 2];
-  // O lote do Simkl vai no HEAP e so quando e pedido: 12 CatItem sao ~190 KB,
-  // e na Samsung (teto de 128 MiB do WebAssembly) nao se paga isso em BSS para
-  // quem nunca vinculou o Simkl.
-  CatItem *doSimkl = NULL;
-  int nT, nS = 0, nR = 0, nL, nJ = 0, i, j, fora = 0, repetidos = 0;
-
-  // FONTE ESCOLHIDA EM AJUSTES (AJ_CWF_*). 0 = todas, 1 = so a conta Nuvio,
-  // 2 = so o Trakt, 3 = so o Simkl. Existe porque quem usa a conta Nuvio e
-  // tambem tem Trakt ligado via um outro cliente via o "Continuar" do outro
-  // aparelho aparecer aqui sem ter pedido.
-  //
-  // "AMBAS" INCLUI O SIMKL QUANDO HA VINCULO (issue #110). Quem vinculou o
-  // Simkl nesta TV disse que acompanha por ele; deixa-lo de fora do padrao
-  // repetiria o defeito do #5 — uma fonte vinculada e ignorada em silencio.
-  // Quem nao vinculou nao paga nada: sem token, nenhum pedido sai.
-  //
-  // "SO O TRAKT" NUM PERFIL SEM TRAKT: a escolha veio do perfil principal (a
-  // primeira visita parte dele; ajustes-p<N>.txt antigo nao tem cwFonteLocal).
-  // Na C9 do dono o perfil 2 ficava com a fileira vazia e o progresso da conta
-  // aceito no disco. Sem vinculo nao ha Trakt a escolher: vale "Todas".
-  int fonte = ajustes_cw_fonte() == AJ_CWF_TRAKT && !trakt_ativo() ? AJ_CWF_AMBAS
-                                                                    : ajustes_cw_fonte();
-  int querConta = fonte == AJ_CWF_AMBAS || fonte == AJ_CWF_CONTA;
-  int querTrakt = fonte == AJ_CWF_AMBAS || fonte == AJ_CWF_TRAKT;
-  int querSimkl = (fonte == AJ_CWF_AMBAS || fonte == AJ_CWF_SIMKL) && simkl_ativo();
+  // static: um lote de 40 CatItem passa de 600 KB e montar() roda uma vez, num
+  // fio so — a mesma razao do vetor de Decl mais abaixo.
+  static CatItem daConta[CONT_MAX];
+  static Cand juntos[CONT_MAX];
+  int nL, nJ = 0, i;
 
   if (max > CONT_MAX) max = CONT_MAX;
   __atomic_add_fetch(&cwGer, 1u, __ATOMIC_RELAXED);
-  nAjustados = 0;
-  // O sync de vistos alimenta os cartazes mesmo quando outra fonte de CW foi escolhida.
-  nT = trakt_ativo() ? trakt_continuar(doTrakt, CONT_MAX) : 0;
-  if (!querTrakt) nT = 0;
-  // Os limites AGORA valem para todas as fontes. Sem isto, o /sync/playback
-  // devolve o que qualquer cliente pausou uma vez — inclusive titulos em 0% e
-  // titulos praticamente terminados, que e o "nunca assisti isso" do relato.
-  nT = filtrarRemoto(doTrakt, nT, trakt_e_a_seguir, &fora);
-  if (querSimkl) {
-    doSimkl = (CatItem *)malloc(sizeof(CatItem) * CONT_MAX);
-    if (doSimkl) {
-      nS = simkl_continuar(doSimkl, CONT_MAX);
-      nS = filtrarRemoto(doSimkl, nS, simkl_e_a_seguir, &fora);
-    }
-  }
-  if (fonte == AJ_CWF_SIMKL && !simkl_ativo())
-    printf("[desc] continuar assistindo: fonte Simkl sem vinculo; fileira vazia\n");
-
-  // TRAKT E SIMKL NA MESMA OBRA: progresso vence sugestao sem prova. Os dois
-  // costumam concordar (muita gente sincroniza um no outro), e dois cards da
-  // mesma serie seriam o defeito que continuarLocal ja evita.
-  // A mesma obra DENTRO do Trakt tambem entra uma vez (#244: o mesmo episodio
-  // 5x). trakt_continuar ja guarda a gravacao mais nova por obra; esta e a rede
-  // de seguranca para a chave de episodio x chave de serie e para quem chegar
-  // por outro caminho.
-  for (i = 0; i < nT; i++) {
-    int k, achou = -1;
-    for (k = 0; k < nR && achou < 0; k++)
-      if (mesmaObra(remotos[k], &doTrakt[i])) achou = k;
-    if (achou < 0) { remotos[nR++] = &doTrakt[i]; continue; }
-    repetidos++;
-    if (candidatoVence(&doTrakt[i], remotos[achou])) remotos[achou] = &doTrakt[i];
-  }
-  for (i = 0; i < nS; i++) {
-    int k, achou = -1;
-    for (k = 0; k < nR && achou < 0; k++)
-      if (mesmaObra(remotos[k], &doSimkl[i])) achou = k;
-    if (achou < 0) { remotos[nR++] = &doSimkl[i]; continue; }
-    repetidos++;
-    if (candidatoVence(&doSimkl[i], remotos[achou]))
-      remotos[achou] = &doSimkl[i];
-  }
-  nL = querConta ? continuarLocal(daConta, CONT_MAX) : 0;
-  // Fonte "Conta" escolhida: a conta da o "a seguir" mesmo com Trakt/Simkl
-  // vinculado (decisao do dono). Em "Ambas" ele continua sendo do vinculo.
-  if (querConta && (fonte == AJ_CWF_CONTA || (!trakt_ativo() && !simkl_ativo())))
-    nL = contaASeguir(daConta, nL, CONT_MAX, trakt_ativo() || simkl_ativo());
-  else
-    descCwoDefinir(cwo_conta_definir, NULL, 0);
-
-  // Os "a seguir" que a desmarcacao moveu (Trakt/Simkl acima; a conta, que ja
-  // foi montada em contaASeguir, entra pelo seu proprio registro e pelo id novo).
-  { const char *aj[CONT_MAX * 3];
-    int k;
-    for (k = 0; k < nAjustados; k++) aj[k] = ajustadosIds[k];
-    descCwoDefinir(cwo_ajustados_definir, aj, nAjustados); }
-
-  // A CONTA ENTRA PRIMEIRO porque ela e a fonte DATADA (lastWatchedMs, que o
-  // syncprog ja reconciliou entre celular e TV). O item remoto que fala da
-  // mesma obra sai: manter os dois poria a mesma serie duas vezes na fileira,
-  // que e o defeito que continuarLocal ja evitava dentro da propria lista.
-  //
-  // Uma sugestao so substitui o pausado da conta com conclusao confirmada
-  // posterior daquele episodio. Recencia sozinha nao prova conclusao.
-  { static int pularLocal[CONT_MAX];
-    memset(pularLocal, 0, sizeof pularLocal);
-    for (i = 0; i < nR; i++)
-      for (j = 0; j < nL; j++)
-        if (mesmaObra(remotos[i], &daConta[j]) &&
-            candidatoVence(remotos[i], &daConta[j]))
-          pularLocal[j] = 1;
-  for (i = 0; i < nL && nJ < (int)(sizeof juntos / sizeof *juntos); i++) {
-    if (pularLocal[i]) continue;
+  nL = continuarLocal(daConta, CONT_MAX);
+  nL = contaASeguir(daConta, nL, CONT_MAX);
+  for (i = 0; i < nL && nJ < CONT_MAX; i++) {
     juntos[nJ].item = &daConta[i];
     juntos[nJ].ms   = instanteDaConta(&daConta[i]);
     juntos[nJ].ord  = i;
     nJ++;
   }
-  for (i = 0; i < nR && nJ < (int)(sizeof juntos / sizeof *juntos); i++) {
-    int repetido = 0;
-    for (j = 0; j < nL; j++)
-      if (!pularLocal[j] && mesmaObra(remotos[i], &daConta[j])) { repetido = 1; break; }
-    if (repetido) { repetidos++; continue; }
-    juntos[nJ].item = remotos[i];
-    juntos[nJ].ms   = instanteDaConta(remotos[i]);
-    // Ordem BASE alta: SO decide quando os dois instantes sao desconhecidos ou
-    // iguais. Com o paused_at lido em trakt.c e simkl.c isso ficou raro.
-    // Nesse resto de casos a conta vem antes, cada fonte na ordem que deu.
-    juntos[nJ].ord  = 1000 + i;
-    nJ++;
-  } }
 
-  // O QUE A PESSOA TIROU NAO VOLTA COM O REMOTO VELHO. O DELETE do Trakt, do
-  // Simkl e da conta sai em fio (ctxmenu.c), e ate cada servidor refletir, o
-  // /sync/playback ainda devolve o item — com o paused_at de ANTES da remocao.
-  // prog_removido_vence compara esse instante com o da remocao: mais velho
-  // fica fora; mais novo (assistiu de novo em outro aparelho, ou aqui) volta.
+  // O QUE A PESSOA TIROU NAO VOLTA COM O REGISTRO VELHO. prog_removido_vence
+  // compara o instante do item com o da remocao: mais velho fica fora; mais novo
+  // (assistiu de novo em outro aparelho, ou aqui) volta.
   { int w = 0, tirados = 0;
     for (i = 0; i < nJ; i++) {
       if (prog_removido_vence(juntos[i].item->imdb, juntos[i].ms)) { tirados++; continue; }
@@ -3773,57 +3509,18 @@ static int montarContinuar(CatItem *saida, int max) {
                semData, naoExibidos ? "ligado" : "desligado", cortados, cortadosFut); } }
 
   if (nJ > max) nJ = max;
-  // "SUMIU DO CONTINUAR ASSISTINDO" (#151, log id 4439): o Trakt respondeu
-  // HTTP 500, a parte da conta veio 0 no mesmo ciclo (6 s antes eram 12) e a
-  // fileira foi publicada VAZIA. Lista vazia com a fonte remota muda e
-  // "nao sei", nao "nada em andamento": fica o que ja estava na tela. Tirar um
-  // card a mao nao passa por aqui (desc_tirar_continuar tira do publicado), e
-  // o ciclo seguinte com o Trakt de volta refaz a fileira normalmente.
-  if (nJ == 0 && querTrakt && trakt_continuar_falhou()) {
-    int k = cat_copiar_fileira("continue_watching", saida, max, NULL);
-    if (!ajustes_cw_proximo()) {
-      int w = 0;
-      for (i = 0; i < k; i++)
-        if (emAndamento(saida[i].progresso)) saida[w++] = saida[i];
-      k = w;
-    }
-    // A metade que falta provar: por que a conta veio 0. Registros no
-    // progresso deste perfil, antes dos filtros de 1-90%.
-    if (querConta) {
-      ProgRegistro *rd = malloc(sizeof *rd * PROG_MAX);
-      if (rd) {
-        printf("[desc] continuar assistindo: conta vazia (%d registro(s) no progresso, perfil %d)\n",
-               prog_ler(rd, PROG_MAX), perfis_ativo());
-        free(rd);
-      }
-    }
-    if (k > 0) {
-      printf("[desc] continuar assistindo: Trakt sem resposta e lista vazia; "
-             "mantidos os %d card(s) da tela\n", k);
-      fflush(stdout);
-      free(doSimkl);
-      return k;
-    }
-  }
   for (i = 0; i < nJ; i++) {
     saida[i] = *juntos[i].item;
     if (getenv("NUVIO_CW_LOG"))
-      printf("[desc] cw[%d] %s T%dE%d %d%% ms=%lld %s\n", i, saida[i].imdb, saida[i].temporada,
-             saida[i].episodio, saida[i].progresso, juntos[i].ms,
-             juntos[i].item >= daConta && juntos[i].item < daConta + CONT_MAX ? "conta"
-             : doSimkl && juntos[i].item >= doSimkl && juntos[i].item < doSimkl + CONT_MAX ? "simkl"
-             : "trakt");
+      printf("[desc] cw[%d] %s T%dE%d %d%% ms=%lld\n", i, saida[i].imdb, saida[i].temporada,
+             saida[i].episodio, saida[i].progresso, juntos[i].ms);
   }
   // O que ja foi localizado antes entra AQUI, sem rede: a fileira nao pisca em
   // ingles a cada refazagem. O que falta e buscado depois de publicada
   // (localizarContinuarPublicado), para o texto novo nunca atrasar a fileira.
   aplicarLocCache(saida, nJ);
-  printf("[desc] continuar assistindo: %d do Trakt, %d do Simkl (%d fora de 1-90%%), "
-         "%d da conta, %d repetido(s); %d na fileira\n",
-         nT, nS, fora, nL, repetidos, nJ);
+  printf("[desc] continuar assistindo: %d da conta; %d na fileira\n", nL, nJ);
   fflush(stdout);
-  // O lote do Simkl ja foi COPIADO para `saida` acima; nada mais aponta nele.
-  free(doSimkl);
   return nJ;
 }
 
@@ -3911,7 +3608,6 @@ int desc_continuar_otimista(int indice) {
   if (!ci || !ci->imdb[0]) return 0;
   novo = *ci;
   if (novo.progresso < ajustes_cw_minimo() || novo.progresso >= ajustes_cw_concluido()) return 0;
-  if (ajustes_cw_fonte() == AJ_CWF_SIMKL && !simkl_ativo()) return 0;
   if (!strcmp(novo.tipo, "series") && novo.temporada >= 0 && novo.episodio > 0) {
     char base[64];
     idbase_copiar(ci->imdb, base, sizeof base);
@@ -4403,156 +4099,10 @@ static unsigned long long descAgoraMs(void) {
   return (unsigned long long)t.tv_sec * 1000ull + (unsigned long long)t.tv_nsec / 1000000ull;
 }
 
-// --- WATCHLIST E COLECAO DO TRAKT, EM PARALELO E NA TELA ASSIM QUE CHEGAM ---
-//
-// Eram buscadas no FIM de montar(), depois de todos os manifestos e de todos
-// os catalogos, e so entravam na tela com a publicacao completa. MEDIDO na C9
-// do dono (1.4.6-dev): "[trakt] watchlist: 112" e "collection: 98" aos 360 s,
-// 45 s depois de escolher o perfil — o "Trakt demorou muito para aparecer" —
-// enquanto as duas respostas nao dependem de addon nenhum.
-//
-// Agora um fio proprio as busca no primeiro instante da volta, e montar() as
-// poe na tela no primeiro ponto em que estiverem prontas: dentro de cada
-// publicacao em partes (tela vazia/parcial) ou, com uma home inteira na tela,
-// por cat_mesclar_listas — que so marca e acrescenta, sem trocar fileira. No
-// fim entram no lote como antes (mesmo lugar, mesma ordem), e a publicacao
-// completa e quem poda o que saiu da lista.
-//
-// O fio e DESTACADO e o pedido tem dono: montar() que desiste no meio (volta
-// condenada) larga o pedido e quem termina por ultimo libera.
-#define LISTA_TRAKT_MAX TRAKT_LISTA_MAX
-typedef struct {
-  CatItem *wl, *col;
-  int nWl, nCol;
-  int pronto, largado;
-  NvPerfilSessao sessao;
-} ListasTrakt;
-static pthread_mutex_t listasTrava = PTHREAD_MUTEX_INITIALIZER;
-
-static void listasLiberar(ListasTrakt *j) {
-  if (!j) return;
-  free(j->wl); free(j->col); free(j);
-}
-
-static int listaGuardada(CatItem *v, int max, int fonte, int colecao) {
-  int n = 0;
-  for (int i = 0; v && i < cat_n() && n < max; i++) {
-    const CatItem *c = cat_item(i);
-    if (!c || (colecao ? !c->naColecao : !(c->listaFontes & (1u << fonte)))) continue;
-    int j;
-    for (j = 0; j < n; j++) if (!strcmp(v[j].imdb, c->imdb)) break;
-    if (j == n) v[n++] = *c;
-  }
-  return n;
-}
-
-static CatItem *listaBuscar(const char *qual, int *n) {
-  CatItem *v = NULL, *menor;
-  *n = trakt_lista_cresc(qual, &v, LISTA_TRAKT_MAX);
-  int accepted = *n >= 0;
-  if (*n < 0 && descSessaoAtual()) {
-    free(v);
-    v = malloc(sizeof *v * (size_t)LISTA_TRAKT_MAX);
-    // Failed/partial remote reads retain this session's complete membership.
-    *n = listaGuardada(v, LISTA_TRAKT_MAX, AJ_SALVOS_TRAKT, strcmp(qual, "watchlist") != 0);
-  }
-  int before = 0, kept = 0;
-  for (int i = 0; i < cat_n(); i++) {
-    const CatItem *c = cat_item(i);
-    if (!c || (!strcmp(qual, "watchlist") ? !(c->listaFontes & (1u << AJ_SALVOS_TRAKT)) : !c->naColecao)) continue;
-    int j;
-    for (j = 0; j < i; j++) {
-      const CatItem *p = cat_item(j);
-      if (p && !strcmp(p->imdb, c->imdb) && (!strcmp(qual, "watchlist")
-          ? (p->listaFontes & (1u << AJ_SALVOS_TRAKT)) : p->naColecao)) break;
-    }
-    if (j < i) continue;
-    before++;
-    for (j = 0; j < *n; j++) if (!strcmp(v[j].imdb, c->imdb)) { kept++; break; }
-  }
-  printf("[library-sync] source=trakt-%s profile=%d added=%d removed=%d kept=%d accepted=%d\n",
-         qual, perfis_ativo(), *n - kept, before - kept, kept, accepted);
-  if (*n <= 0) { free(v); *n = 0; return NULL; }
-  menor = realloc(v, sizeof(CatItem) * (size_t)*n);
-  return menor ? menor : v;
-}
-
-static void *fioListas(void *u) {
-  ListasTrakt *j = u;
-  int nw = 0, nc = 0;
-  CatItem *wl = NULL, *col = NULL;
-  if (descSessaoVincular(j->sessao)) {
-    wl = listaBuscar("watchlist", &nw);
-    if (descSessaoAtual()) col = listaBuscar("collection", &nc);
-  }
-  pthread_mutex_lock(&listasTrava);
-  if (j->largado) {
-    pthread_mutex_unlock(&listasTrava);
-    free(wl); free(col); free(j);
-    return NULL;
-  }
-  j->wl = wl; j->nWl = nw; j->col = col; j->nCol = nc;
-  j->pronto = 1;
-  pthread_mutex_unlock(&listasTrava);
-  return NULL;
-}
-
-// NULL se nem o fio deu para criar: montar() busca no fim, no proprio fio.
-static ListasTrakt *listasLargar(void) {
-  ListasTrakt *j = calloc(1, sizeof *j);
-  pthread_t t;
-  if (!j) return NULL;
-  j->sessao = descSessao();
-  if (pthread_create(&t, NULL, fioListas, j) != 0) { free(j); return NULL; }
-  pthread_detach(t);
-  return j;
-}
-
-static int listasProntas(ListasTrakt *j) {
-  int r;
-  if (!j) return 0;
-  pthread_mutex_lock(&listasTrava);
-  r = j->pronto;
-  pthread_mutex_unlock(&listasTrava);
-  return r;
-}
-
-// Quem desiste de uma volta larga o pedido: se o fio ja acabou, libera aqui;
-// senao ele libera quando acabar.
-static void listasAbandonar(ListasTrakt *j) {
-  int pronto;
-  if (!j) return;
-  pthread_mutex_lock(&listasTrava);
-  pronto = j->pronto;
-  if (!pronto) j->largado = 1;
-  pthread_mutex_unlock(&listasTrava);
-  if (pronto) listasLiberar(j);
-}
-
-// PUBLICACAO EM PARTES, com as listas do Trakt (se ja chegaram) de rabo.
-// `n` e o tamanho do lote de verdade; as listas vao para depois dele como
-// rascunho — a proxima fileira escreve por cima, e a publicacao seguinte as
-// copia de novo. Com o lote sem espaco e sem memoria para crescer, publica sem
-// as listas: elas voltam na proxima.
-static void publicarParcial(CatItem **lote, int *cap, int n,
-                            const CatFileira *fils, int nf, ListasTrakt *j,
-                            int *listasNaTela) {
-  int extra = 0;
-  if (listasProntas(j)) extra = j->nWl + j->nCol;
-  if (extra && n + extra > *cap) {
-    CatItem *maior = realloc(*lote, sizeof(CatItem) * (size_t)(n + extra));
-    if (maior) { *lote = maior; *cap = n + extra; } else extra = 0;
-  }
-  if (extra) {
-    if (j->nWl) memcpy(*lote + n, j->wl, sizeof(CatItem) * (size_t)j->nWl);
-    if (j->nCol) memcpy(*lote + n + j->nWl, j->col, sizeof(CatItem) * (size_t)j->nCol);
-    if (listasNaTela && !*listasNaTela) {
-      *listasNaTela = 1;
-      printf("[desc] listas do Trakt na tela junto das fileiras: %d + %d\n", j->nWl, j->nCol);
-      marco("listas do trakt na tela");
-    }
-  }
-  publicarMontagem(*lote, n + extra, fils, nf);
+// PUBLICACAO EM PARTES.
+static void publicarParcial(const CatItem *lote, int n,
+                            const CatFileira *fils, int nf) {
+  publicarMontagem(lote, n, fils, nf);
   parcialNaTela = 1;
 }
 
@@ -4623,13 +4173,8 @@ static void *montar(void *u) {
   // colecoes e qualquer catalogo pronto continuam no modo silencioso.
   // Tela PARCIAL (volta interrompida) continua crescendo: parcialNaTela.
   int progressivo = cat_home_apenas_fixas() || parcialNaTela;
-  // As listas do Trakt ja foram para a tela nesta volta (em partes ou mescladas).
-  int listasNaTela = 0;
-  // Tamanho do lote na ultima publicacao em partes DESTA volta; -1 = nenhuma.
-  int nPublicado = -1;
   // Onde a volta estava quando foi condenada, para a linha do log.
   const char *ondeParou = "";
-  ListasTrakt *listas = NULL;
   // Versao da lista de addons que maniLargar viu. Ver o relargar na leitura.
   unsigned versaoLargada;
   (void)u;
@@ -4681,8 +4226,6 @@ static void *montar(void *u) {
   versaoLargada = addons_versao();
   cargaFase(1);
   maniLargar();
-  // E a watchlist/colecao do Trakt tambem: ver ListasTrakt.
-  listas = listasLargar();
   // VOLTA CONDENADA PARA AQUI, e nao no fim. desc_repetir (credencial, idioma,
   // addons depois de a lista ser lida) troca montagemGeracao, e uma volta com a
   // geracao velha ja estava destinada ao descarte do fim — so que chegava la
@@ -4690,26 +4233,6 @@ static void *montar(void *u) {
   // de uma volta que ninguem ia ver. Os pontos abaixo sao os seguros: fora de
   // trava, sem fio de catalogo esperando por quem sai.
 #define CONDENADA(onde) ((minhaGeracao != montagemGeracao || !descSessaoAtual()) ? (ondeParou = (onde), 1) : 0)
-  // AS LISTAS DO TRAKT ASSIM QUE CHEGAREM, em qualquer ponto seguro. Com a
-  // home inteira na tela (volta silenciosa) so marca e acrescenta; em partes,
-  // entram de rabo na publicacao seguinte (ou nesta, se ja houve uma).
-#define LISTAS_SE_PRONTAS() do { \
-    if (!listasNaTela && listasProntas(listas) && listas->nWl + listas->nCol > 0 && \
-        minhaGeracao == montagemGeracao && fonteIntacta(&ctxIni)) { \
-      if (!progressivo) { \
-        listasNaTela = 1; \
-        if (listas->nWl) descCatMesclar(listas->wl, listas->nWl); \
-        if (listas->nCol) descCatMesclar(listas->col, listas->nCol); \
-        marco("listas do trakt na tela"); \
-      } else if (n == nPublicado || n == 0) { \
-        /* So com o lote igual ao que esta na tela: o rabo de rascunho nao \
-           pode cobrir item que ainda nao foi publicado. */ \
-        if (nPublicado < 0) nFileirasMontadas = 0; \
-        nPublicado = n; \
-        publicarParcial(&lote, &cap, n, filsMontadas, nFileirasMontadas, \
-                        listas, &listasNaTela); \
-      } \
-    } } while (0)
   // Publicar o cache local nao espera nenhuma das fontes remotas.
   if (nContinuar > 0 && progressivo && minhaGeracao == montagemGeracao &&
       fonteIntacta(&ctxIni)) {
@@ -4720,11 +4243,9 @@ static void *montar(void *u) {
     snprintf(f0->tipo, sizeof f0->tipo, "movie");
     f0->ini = 0; f0->n = nContinuar;
     nFileirasMontadas = 1;
-    nPublicado = n;
-    publicarParcial(&lote, &cap, n, filsMontadas, 1, listas, &listasNaTela);
+    publicarParcial(lote, n, filsMontadas, 1);
     marco("continuar assistindo na tela");
   }
-  LISTAS_SE_PRONTAS();
 #define GARANTE(quantos) do { \
     if (n + (quantos) > cap) { \
       int novoCap = cap; \
@@ -4859,7 +4380,6 @@ static void *montar(void *u) {
       for (i = 0; i < nAd; i++) {
         int teto = cota + folga;
         int lidos, real = 0, promovidos = 0;
-        LISTAS_SE_PRONTAS();
         if (CONDENADA("lendo os manifestos")) goto condenada;
         if (teto > DECL_MAX - nDecl) teto = DECL_MAX - nDecl;
         lidos = lerManifesto(i, addons_base(i), decls + nDecl, teto,
@@ -4982,7 +4502,6 @@ static void *montar(void *u) {
     // procurar (o Akashi so tem busca, nao tem fileira que valha a pena).
     printf("[desc] %d alvos de busca\n", desc_busca_n_alvos());
     marco("manifestos lidos");
-    LISTAS_SE_PRONTAS();
     if (CONDENADA("depois dos manifestos")) goto condenada;
 
     // ensureOrderKeysWithPrefs: a ordem salva primeiro, e as chaves NOVAS
@@ -5126,7 +4645,6 @@ static void *montar(void *u) {
               pthread_mutex_unlock(&catTrava);
               if (pr || largado) break;
               if (CONDENADA("esperando os catalogos")) { rodadaSoltar(rod); goto condenada; }
-              LISTAS_SE_PRONTAS();
               SDL_Delay(10);
             }
             if (largado) {
@@ -5234,9 +4752,7 @@ static void *montar(void *u) {
           if (progressivo && minhaGeracao == montagemGeracao && fonteIntacta(&ctxIni)) {
             nFileirasMontadas = nFil;
             memcpy(filsMontadas, fil, sizeof(CatFileira) * (size_t)nFil);
-            nPublicado = n;
-            publicarParcial(&lote, &cap, n, filsMontadas, nFileirasMontadas,
-                            listas, &listasNaTela);
+            publicarParcial(lote, n, filsMontadas, nFileirasMontadas);
           }
           // Bandeira propria: `nFil == 1` nunca acontece aqui porque a fileira
           // "Continuar assistindo" ja ocupou a posicao 0 antes do laco.
@@ -5357,96 +4873,6 @@ static void *montar(void *u) {
   }
 
 
-  // Watchlist e colecao entram DEPOIS das recomendacoes, e nao antes.
-  // A home usa as PRIMEIRAS posicoes do catalogo nas suas fileiras; com as
-  // listas do Trakt na frente (e elas passam de 60 itens cada) as fileiras
-  // viravam a watchlist inteira e as recomendacoes nunca apareciam. A
-  // biblioteca varre o catalogo todo procurando as marcas, entao para ela
-  // tanto faz onde estao.
-  //
-  // Buscadas no COMECO da volta por fioListas (ver ListasTrakt); aqui so se
-  // espera o que ainda nao chegou e se copia para o mesmo lugar de sempre.
-  // Sem o fio (pthread_create falhou), busca aqui mesmo, como sempre foi.
-  if (listas) {
-    while (!listasProntas(listas)) SDL_Delay(10);
-    if (listas->nWl) {
-      GARANTE(listas->nWl);
-      if (listas->nWl <= cap - n) {
-        memcpy(lote + n, listas->wl, sizeof(CatItem) * (size_t)listas->nWl);
-        n += listas->nWl;
-      }
-    }
-    if (listas->nCol) {
-      GARANTE(listas->nCol);
-      if (listas->nCol <= cap - n) {
-        memcpy(lote + n, listas->col, sizeof(CatItem) * (size_t)listas->nCol);
-        n += listas->nCol;
-      }
-    }
-    listasLiberar(listas);
-    listas = NULL;
-  } else {
-    GARANTE(TRAKT_LISTA_MAX);
-    for (int t = 0; t < 2; t++) {
-      int count = 0;
-      CatItem *saved = listaBuscar(t ? "collection" : "watchlist", &count);
-      GARANTE(count);
-      if (count <= cap - n && count > 0) {
-        memcpy(lote + n, saved, sizeof *saved * (size_t)count);
-        n += count;
-      }
-      free(saved);
-    }
-  }
-  // PLAN TO WATCH DO SIMKL (issue #110), SO QUANDO O "+" SALVA LA. E a mesma
-  // marca naLista da watchlist do Trakt, entao o painel de Salvos e a aba
-  // Salvos da Biblioteca mostram o Plan to Watch sem saber de onde ele veio.
-  // Quem so vinculou o Simkl para a aba Listas nao ve o Plan to Watch
-  // misturado nos Salvos sem ter pedido — e nao paga os dois GETs.
-  //
-  // TITULO QUE JA ESTA NO LOTE (na watchlist do Trakt, ou numa fileira) SO
-  // GANHA A MARCA, nao entra de novo: dois CatItem com o mesmo imdb poriam o
-  // titulo duas vezes na Biblioteca.
-  if (ajustes_fonte_biblioteca() == AJ_SALVOS_SIMKL) {
-    // DIRETO NO LOTE, e nao num vetor a parte: 300 CatItem sao 4,7 MB, e a
-    // Samsung roda com teto de 128 MiB. O lote ja cresce por GARANTE; os
-    // repetidos saem na compactacao logo abaixo.
-    int k, w, np, novos;
-    GARANTE(300);
-    np = simkl_plantowatch(lote + n, cap - n < 300 ? cap - n : 300);
-    int accepted = np >= 0;
-    if (np < 0 && descSessaoAtual())
-      np = listaGuardada(lote + n, cap - n < 300 ? cap - n : 300, AJ_SALVOS_SIMKL, 0);
-    if (np < 0) np = 0;
-    int before = 0, kept = 0;
-    for (int i = 0; i < cat_n(); i++) {
-      const CatItem *c = cat_item(i);
-      if (!c || !(c->listaFontes & (1u << AJ_SALVOS_SIMKL))) continue;
-      int j;
-      for (j = 0; j < i; j++) {
-        const CatItem *p = cat_item(j);
-        if (p && (p->listaFontes & (1u << AJ_SALVOS_SIMKL)) && !strcmp(p->imdb, c->imdb)) break;
-      }
-      if (j < i) continue;
-      before++;
-      for (j = 0; j < np; j++) if (!strcmp(lote[n + j].imdb, c->imdb)) { kept++; break; }
-    }
-    printf("[library-sync] source=simkl profile=%d added=%d removed=%d kept=%d accepted=%d\n",
-           perfis_ativo(), np - kept, before - kept, kept, accepted);
-    for (k = n, w = n; k < n + np; k++) {
-      int jj, ja = 0;
-      for (jj = 0; jj < n; jj++)
-        if (!strcmp(lote[jj].imdb, lote[k].imdb)) {
-          lote[jj].naLista = 1; lote[jj].listaFontes |= lote[k].listaFontes; ja = 1; break;
-        }
-      if (ja) continue;
-      if (w != k) lote[w] = lote[k];
-      w++;
-    }
-    novos = w - n;
-    n = w;
-    if (np) printf("[desc] plantowatch do Simkl: %d, %d novo(s) no catalogo\n", np, novos);
-  }
   preservarFileirasAusentes(&lote, &n, &cap, filsLote, &nFilsLote);
   // Preservar uma linha antiga tambem respeita a vaga do Continuar em voo.
   if (!nContinuar && nFilsLote == CAT_FIL_MAX) nFilsLote--;
@@ -5643,7 +5069,6 @@ static void *montar(void *u) {
   }
   fflush(stdout);
   free(lote);
-  listasAbandonar(listas);   // so sobra se o lote veio vazio antes de usa-las
   buscandoSoltar();
   // Um pedido que chegou COM o ciclo no ar roda agora, com as credenciais que
   // entraram no meio do caminho. Zerar a marca antes de disparar evita que uma
@@ -5667,14 +5092,12 @@ condenada:
   printf("[desc] montagem interrompida (%s): remontagem pedida "
          "(credencial/addons/idioma); recomecando ja\n", ondeParou);
   fflush(stdout);
-  listasAbandonar(listas);
   free(lote);
   repetirAoFim = 0;
   buscandoSoltar();
   desc_iniciar();   // condenada so passa do minimo entre voltas (ver acima)
   return NULL;
 #undef CONDENADA
-#undef LISTAS_SE_PRONTAS
 }
 
 // INICIO DE VOLTA ATOMICO. O teste de `buscando` e a marca ficam sob
@@ -9046,39 +8469,6 @@ static int deMetaTmdb(const char *p, const char *f, const char *tipoPadrao,
   return 1;
 }
 
-// Entrada de lista do Trakt ({type, movie:{...}} / {type, show:{...}}). So
-// entra o que tem ids.imdb — sem ele nao ha como resolver o titulo em nenhum
-// catalogo. O poster NAO vem na resposta da lista (o web le entity.images,
-// que so chega com extended=full; mesmo assim nem toda lista os traz) — quem
-// preenche e o trakt_enfeitar_lote depois do parse da pagina.
-static int deMetaTrakt(const char *p, const char *f, const char *midia,
-                       CatItem *d) {
-  char bruto[1400], ids[400], v[64];
-  const char *e, *fe;
-  int serie;
-  memset(d, 0, sizeof *d);
-  // O objeto do titulo fica sob "movie" ou "show"; a midia da fonte diz qual,
-  // mas aceita os dois porque listas mistas existem. js_bruto devolve o
-  // objeto cru, com as chaves — o parse acontece sobre essa copia.
-  serie = !strcasecmp(midia, "TV");
-  if (!js_bruto(p, f, serie ? "show" : "movie", bruto, sizeof bruto)) {
-    serie = !serie;
-    if (!js_bruto(p, f, serie ? "show" : "movie", bruto, sizeof bruto))
-      return 0;
-  }
-  e = bruto; fe = bruto + strlen(bruto);
-  if (!js_bruto(e, fe, "ids", ids, sizeof ids) ||
-      !js_texto(ids, ids + strlen(ids), "imdb", v, sizeof v) || !v[0])
-      return 0;
-  snprintf(d->imdb, sizeof d->imdb, "%s", v);
-  if (!js_texto(e, fe, "title", d->titulo, sizeof d->titulo) &&
-      !js_texto(e, fe, "name", d->titulo, sizeof d->titulo)) return 0;
-  { long ano = (long)js_num(e, fe, "year", 0.0);
-    if (ano) snprintf(d->meta, sizeof d->meta, "%ld", ano); }
-  snprintf(d->tipo, sizeof d->tipo, "%s", serie ? "series" : "movie");
-  snprintf(d->genero, sizeof d->genero, "%s", i18n(rotuloTipoSing(d->tipo)));
-  return 1;
-}
 
 // Traduz o objeto "filters" do editor do site para parametros do /discover
 // do TMDB — mesma lista de chaves que applyTmdbDiscoverFilters do web.
@@ -9300,8 +8690,7 @@ int desc_colecao_inicial(const ColSource *fonte, const char *base,
   if (!fonte || !itens || !resultado || limite < 1 || limite > 20 ||
       !descSessaoVincular(sessao)) return 0;
   f = *fonte;
-  prov = !f.prov[0] ? 0 : !strcmp(f.prov, "tmdb") ? 1 :
-         !strcmp(f.prov, "trakt") ? 2 : -1;
+  prov = !f.prov[0] ? 0 : !strcmp(f.prov, "tmdb") ? 1 : -1;
   r.pagina = prov ? 1 : 0;
   snprintf(origem, sizeof origem, "%s", base ? base : f.base);
   if (prov < 0 || (!prov && (!origem[0] || !f.type[0] || !f.catId[0] ||
@@ -9316,27 +8705,15 @@ int desc_colecao_inicial(const ColSource *fonte, const char *base,
   nv_perfil_sessao_destravar();
 
   for (pagina = 1; pagina <= VT_VISTOS_PAGINAS_MAX; pagina++) {
-    char *corpo = NULL, cabChave[160];
+    char *corpo = NULL;
     const char *vetor = "metas", *p = NULL;
-    const char *cab[] = { "trakt-api-version: 2", NULL, NULL };
     int raw = 0, aceitos = 0, novos = 0, fim = 0, pronta = 1, status = 0;
     // Congelar URL/chave/idioma enquanto o perfil ainda e o dono. A trava
-    // termina antes de qualquer HTTP, inclusive a consulta do Trakt.
+    // termina antes de qualquer HTTP.
     if (!nv_perfil_sessao_travar(sessao)) { free(ids); return 0; }
     if (prov == 1) {
       vetor = tmdbMontarUrl(&f, pagina, url, sizeof url);
       pronta = vetor && strlen(url) < sizeof url - 1;
-    } else if (prov == 2) {
-      const char *cli = nuvem_trakt_cliente();
-      int w = snprintf(cabChave, sizeof cabChave, "trakt-api-key: %s", cli);
-      cab[1] = cabChave;
-      vetor = NULL;
-      pronta = cli[0] && w >= 0 && (size_t)w < sizeof cabChave;
-      w = snprintf(url, sizeof url,
-        "https://api.trakt.tv/lists/%ld/items/%s?page=%d&limit=40&sort_by=%s&sort_how=%s",
-        f.traktLista, !strcasecmp(f.midia, "TV") ? "show" : "movie", pagina,
-        f.ordenar[0] ? f.ordenar : "rank", f.ordem[0] ? f.ordem : "asc");
-      pronta = pronta && w >= 0 && (size_t)w < sizeof url;
     } else {
       char encoded[sizeof f.genre * 3 + 1], extra[340] = "";
       int z = 0, w;
@@ -9357,8 +8734,7 @@ int desc_colecao_inicial(const ColSource *fonte, const char *base,
       r.erro = 1; break;
     }
     if (!descSessaoAtual()) { free(ids); return 0; }
-    corpo = !prov ? colecaoBaixar(url, &status) :
-            prov == 2 ? rede_baixar_com(url, 12, cab) : rede_baixar(url, 12);
+    corpo = !prov ? colecaoBaixar(url, &status) : rede_baixar(url, 12);
     if (!descSessaoAtual()) { free(corpo); free(ids); return 0; }
     if (!colecaoArray(corpo, vetor, &p)) {
       if (!prov) colecaoLog(f.title, origem, f.type, f.catId, f.genre, skip, status, 0,
@@ -9386,8 +8762,8 @@ int desc_colecao_inicial(const ColSource *fonte, const char *base,
         js_texto(p, fimItem, "job", trabalho, sizeof trabalho);
         if (strcasecmp(trabalho, "director")) { nv_perfil_sessao_destravar(); continue; }
       }
-      ok = prov == 1 ? deMetaTmdb(p, fimItem, !strcasecmp(f.midia, "TV") ? "series" : "movie", &item) :
-           prov == 2 ? deMetaTrakt(p, fimItem, f.midia, &item) : deMeta(p, fimItem, f.type, &item);
+      ok = prov == 1 ? deMetaTmdb(p, fimItem, !strcasecmp(f.midia, "TV") ? "series" : "movie", &item)
+                     : deMeta(p, fimItem, f.type, &item);
       if (!ok || !colecaoTipo(&f, &item)) { nv_perfil_sessao_destravar(); continue; }
       if (descOcultaNaoLancado(&item)) { novos++; nv_perfil_sessao_destravar(); continue; }
       if (!prov) origemDaBase(origem, item.origem, sizeof item.origem);
@@ -9411,7 +8787,6 @@ int desc_colecao_inicial(const ColSource *fonte, const char *base,
     if (!prov) colecaoLog(f.title, origem, f.type, f.catId, f.genre, skip, status, aceitos,
                            !raw ? "empty_page" : !novos ? "no_new_items" : "ok");
     free(corpo);
-    if (prov == 2 && raw < 40) fim = 1;
     r.mais = raw > 0 && novos > 0 && total < teto && !fim;
     r.pagina = prov ? pagina + (r.mais ? 1 : 0) : skip + raw;
     if (!raw || !novos || total >= teto || fim || !ocultar || visiveis) break;
@@ -9420,13 +8795,6 @@ int desc_colecao_inicial(const ColSource *fonte, const char *base,
   free(ids);
   if (r.erro) r.mais = 0;
   if (!descSessaoAtual()) return 0;
-  if (prov == 2) {
-    // Somente as duas janelas que serao mostradas precisam de arte. O helper
-    // usa o mesmo pedido de sessao e seus proprios fios/buffers de enfeite.
-    if (r.n) r.n = descEnfeitar(itens, r.n);
-    if (!descSessaoAtual()) return 0;
-    if (r.extraN) r.extraN = descEnfeitar(itens + limite, r.extraN);
-  }
   if (!nv_perfil_sessao_travar(sessao)) return 0;
   *resultado = r;
   nv_perfil_sessao_destravar();
@@ -9456,7 +8824,7 @@ static void *fioVerTudo(void *u) {
   }
 
   // FONTE NAO-ADDON (issue #44): pasta de colecao do site cujo conteudo vem
-  // do TMDB ou do Trakt, nao de um catalogo de addon. vtPagina aqui e o
+  // do TMDB, nao de um catalogo de addon. vtPagina aqui e o
   // NUMERO da pagina (comeca em 1), nao o skip de itens.
   if (prov) {
     CatItem *lote=malloc(sizeof *lote*48); int nl=0, semMais=0, ok=0;
@@ -9491,40 +8859,8 @@ static void *fioVerTudo(void *u) {
         }
         ok=1;
       }
-    } else {
-      // Lista publica do Trakt: so precisa do client id do aplicativo, nao
-      // do token da pessoa (o web faz igual — buildTraktHeaders).
-      const char *cli=nuvem_trakt_cliente();
-      if (cli[0]) {
-        char chave[160];
-        const char *cab[]={"trakt-api-version: 2",NULL,NULL};
-        snprintf(chave,sizeof chave,"trakt-api-key: %s",cli);
-        cab[1]=chave;
-        snprintf(url,sizeof url,
-          "https://api.trakt.tv/lists/%ld/items/%s?page=%d&limit=40&sort_by=%s&sort_how=%s",
-          fonte.traktLista,!strcasecmp(fonte.midia,"TV")?"show":"movie",
-          skip,fonte.ordenar[0]?fonte.ordenar:"rank",
-          fonte.ordem[0]?fonte.ordem:"asc");
-        corpo=rede_baixar_com(url,12,cab);
-        if (corpo) {
-          const char *p=*corpo=='['?js_raiz_array(corpo):NULL;
-          for(;p&&nl<48;p=js_prox(js_fim(p))) {
-            const char *f=js_fim(p);raw++;
-            if (deMetaTrakt(p,f,fonte.midia,&lote[nl]) && colecaoTipo(&fonte, &lote[nl])) {
-              if (descOcultaNaoLancado(&lote[nl])) ocultos++; else nl++;
-            }
-          }
-          // rede_baixar nao devolve cabecalhos; menos que a pagina cheia e o
-          // fim da lista (o web le X-Pagination-Page-Count, mesmo efeito).
-          if (raw<40) semMais=1;
-          ok=1;
-        }
-      }
     }
     free(corpo);
-    // Itens do Trakt chegam sem poster: o lote inteiro ganha arte pelo
-    // Cinemeta de uma vez, como a fileira "Continuar assistindo" ja faz.
-    if (prov==2&&nl) descEnfeitar(lote,nl);
     pthread_mutex_lock(&vtTrava);
     if(generation!=vtGeracao || !descSessaoAtual()){pthread_mutex_unlock(&vtTrava);free(lote);continue;}
     int seguir = 0;
@@ -9665,7 +9001,7 @@ void desc_vertudo_fonte_desde(const ColSource *s, int pagina) {
     return;
   }
   vtFonte = copia;
-  vtProvedor = !strcmp(s->prov, "trakt") ? 2 : 1;
+  vtProvedor = 1;
   vtBase[0] = 0;
   vtN = 0; vtPagina = pagina; vtFim = 0; vtErro = 0; vtGeracao++;
   pthread_mutex_unlock(&vtTrava);
@@ -10056,7 +9392,6 @@ void desc_abrir_sessao(void) {
   pthread_mutex_unlock(&vtTrava);
   sobIndice = -1;
   cwo_conta_definir(NULL, 0);
-  cwo_ajustados_definir(NULL, 0);
   cwo_publicar_futuros(NULL, 0);
   cat_definir_tudo(NULL, 0, NULL, 0);
 }

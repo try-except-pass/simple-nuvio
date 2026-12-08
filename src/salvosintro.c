@@ -1,25 +1,7 @@
 // Explicador de primeira vez do "Salvos". Ver salvosintro.h para o porque.
 //
-// A PERGUNTA DO MEIO DA TELA — "Onde o + deve salvar?" — e a parte que merece
-// leitura antes de mexer, porque o texto dela foi ESCRITO CONTRA a maquete.
-//
-// A maquete (vinda do app irmao em tvOS) descreve a opcao "Lista do Nuvio"
-// como "Fica na sua conta e em todo aparelho onde você entrar". Neste app isso
-// SERIA MENTIRA. A conta so tem RPC de LEITURA da biblioteca: sync.c chama
-// `sync_pull_library` e o comentario dele diz, com todas as letras, que
-// `sync_push_library` nao existe e nao pode ganhar de graca — um push da lista
-// local antes do primeiro pull mandaria lista curta e APAGARIA itens nos outros
-// aparelhos da pessoa (PLANO-CONTA-SYNC.md, secao 1.6, regra 2).
-//
-// Entao a opcao existe, funciona e e util — ela e a lista local de salvos.c,
-// que e o que conserta "sem Trakt o + nao guarda nada" —, mas o texto na tela
-// promete exatamente o que ela entrega: fica nesta TV, e o que a conta mandar
-// do celular continua chegando (isso sim existe, e o pull). Prometer sincronia
-// de ida seria a mesma familia de defeito do selo "NUVIO" cravado na Biblioteca
-// e da classificacao "14" inventada: informacao com cara de dado.
 #include "salvosintro.h"
 #include "salvos.h"
-#include "sessao.h"
 #include "catalogo.h"
 #include "dados.h"
 #include "ajustes.h"
@@ -45,19 +27,14 @@
 #define SI_H        1032.0f
 #define SI_PAD        44.0f
 #define SI_INT      (SI_W - SI_PAD * 2.0f)
-// 112 e nao 104: com 104 a descricao de DUAS linhas terminava exatamente na
-// borda inferior da pilula (titulo em y+14, descricao em y+52, duas linhas de
-// 26 = y+104). Na captura da TV os descendentes da segunda linha encostavam no
-// limite. A opcao de uma linha nao mostrava o problema — e por isso ele passou.
-#define SI_OPCAO_H   112.0f
 #define SI_MINI_W     84.0f
 #define SI_MINI_H    126.0f
 #define SI_N_MINI      6
 #define SI_ABRIR_MS  260.0f
 #define SI_FECHAR_MS 150.0f
 
-static int aberto, decidido, foco;
-static float entrada, animFoco[2];
+static int aberto, decidido;
+static float entrada;
 // Cartazes de quem ja esta salvo, resolvidos UMA vez na abertura. Resolver por
 // quadro voltaria ao catalogo 60 vezes por segundo para desenhar seis imagens
 // que nao mudam enquanto o cartao esta em pe.
@@ -101,15 +78,7 @@ void sintro_primeira_vez(void) {
   decidido = 1;
   s = dados_ler(SI_ARQ);
   if (s) { free(s); return; }
-  // QUEM JA ESCOLHEU O SIMKL em Ajustes (#110) nao ve este cartao: ele so
-  // oferece Nuvio e Trakt, e o OK gravaria um dos dois por cima da escolha.
-  if (ajustes_salvos_no_simkl()) return;
   aberto = 1;
-  // O foco NASCE na opcao em vigor, e nao sempre na primeira: o cartao e um
-  // mapa de onde a pessoa esta, e comecar em outra linha faria ela ler que a
-  // escolha ja mudou. Mesma regra de menu_abrir.
-  foco = ajustes_salvos_no_trakt() ? 1 : 0;
-  memset(animFoco, 0, sizeof animFoco);
   juntarMinis();
 }
 
@@ -117,19 +86,9 @@ void sintro_evento(const SDL_Event *e) {
   SDL_Keycode k;
   if (!aberto || e->type != SDL_KEYDOWN) return;
   k = e->key.keysym.sym;
-  if (k == SDLK_DOWN) { if (foco < 1) foco++; return; }
-  if (k == SDLK_UP)   { if (foco > 0) foco--; return; }
-  if (k == SDLK_RETURN || k == SDLK_KP_ENTER || k == SDLK_SPACE) {
-    ajustes_definir_salvos_no_trakt(foco == 1);
-    aberto = 0;
-    marcarVisto();
-    return;
-  }
-  // VOLTAR TAMBEM ENCERRA, e tambem grava a marca. Um cartao de boas-vindas que
-  // reaparece a cada arranque ate ser respondido deixa de ser explicacao e vira
-  // obstaculo; quem dispensou fica com o ajuste que ja estava valendo, e a
-  // linha em Ajustes › Interface e conta continua la para mudar depois.
-  if (k == SDLK_AC_BACK || k == SDLK_ESCAPE || k == SDLK_BACKSPACE ||
+  // OK and Back both dismiss and write the mark.
+  if (k == SDLK_RETURN || k == SDLK_KP_ENTER || k == SDLK_SPACE ||
+      k == SDLK_AC_BACK || k == SDLK_ESCAPE || k == SDLK_BACKSPACE ||
       k == SDLK_DELETE || e->key.keysym.scancode == NV_SCANCODE_BACK) {
     aberto = 0;
     marcarVisto();
@@ -137,18 +96,10 @@ void sintro_evento(const SDL_Event *e) {
 }
 
 void sintro_atualizar(float dt, Uint32 agora) {
-  int i;
   (void)agora;
   if (!aberto && entrada < 0.002f) { entrada = 0.0f; return; }
   entrada = anim_rampa(entrada, aberto ? 1.0f : 0.0f, dt,
                        aberto ? SI_ABRIR_MS : SI_FECHAR_MS);
-  for (i = 0; i < 2; i++) {
-    float a = (aberto && i == foco) ? 1.0f : 0.0f;
-    animFoco[i] = ajustes_animacoes_reduzidas()
-      ? a
-      : anim_mola(animFoco[i], a, dt,
-                  a > animFoco[i] ? NV_MOLA_FOCO : NV_MOLA_DESFOCO);
-  }
 }
 
 // A ILUSTRACAO. Nao ha renderizador de SVG neste app (ver gfx.h), entao "figura"
@@ -197,38 +148,8 @@ static void desenhaFigura(float cx, float y, float a) {
               "mais", 0.07f, 0.07f, 0.09f, a); }
 }
 
-// Uma das duas opcoes de destino. O escolhido em vigor fica marcado MESMO SEM
-// FOCO: sao dois estados diferentes e os dois precisam existir, senao mover o
-// foco apaga a indicacao de qual esta valendo — o mesmo erro que as abas de
-// temporada do detalhe ja cometeram.
-// PONTEIRO (#99): foco pela mesma variavel das setas; o OK do clique grava a
-// escolha por sintro_evento.
-static void ponteiroOpcao(int i, int b) { (void)b; if (aberto && (i == 0 || i == 1)) foco = i; }
-int sintro_teste_foco(void) { return foco; }
-
-static void desenhaOpcao(int id, float x, float y, float f, int vigor,
-                         const char *tit, const char *desc, float a) {
-  GfxRect r = { x, y, SI_INT, SI_OPCAO_H };
-  if (aberto && entrada > 0.99f)   // so assentado (sem o deslize da entrada)
-    ponteiro_alvo(r.x, r.y, r.w, r.h, ponteiroOpcao, NULL, id, 0);
-  float lum = vigor ? 0.155f : 0.115f;
-  int emFoco = f > 0.5f;
-  gfx_cor(r, 0.16f, lum, lum + 0.004f, lum + 0.016f, a);
-  // Foco = preenchido na cor de realce com texto escuro, sem anel (a regra
-  // de NV_COR_FOCO em layout.h). O que esta EM VIGOR e sem foco guarda a
-  // borda cinza: e o "onde voce esta" separado do "onde esta o foco".
-  if (f > 0.01f) { float ar, ag, ab; ajustes_acento(&ar, &ag, &ab);
-                   gfx_cor(r, 0.16f, ar, ag, ab, f * a); }
-  else if (vigor)
-    gfx_rect(r, 0, GFX_ANEL, 0, 1.5f / r.w, 0, 0.16f, 0.55f, 0.56f, 0.60f, a);
-  { int c = emFoco ? ajustes_tinta_foco() : 245;
-    TxtLinha t = txt_linha_corta(TXT_CALLOUT, tit, c, c + 1, c + 5, 255, SI_INT - 44.0f);
-    txt_desenhar_alpha(t, x + 22.0f, y + 14.0f, a); }
-  if (emFoco) txt_bloco(TXT_CAPTION, desc, 60, 62, 70, x + 22.0f, y + 50.0f,
-                        SI_INT - 44.0f, 25.0f, a * 0.95f, 2);
-  else txt_bloco(TXT_CAPTION, desc, 166, 170, 180, x + 22.0f, y + 50.0f,
-                 SI_INT - 44.0f, 25.0f, a * 0.95f, 2);
-}
+// POINTER (#99): a click anywhere on the card is OK.
+static void ponteiroCartao(int i, int b) { (void)i; (void)b; }
 
 void sintro_desenhar(Uint32 agora) {
   float a = anim_suave(entrada), dx, x, y;
@@ -243,6 +164,7 @@ void sintro_desenhar(Uint32 agora) {
   { GfxRect p = { SI_X + dx, SI_Y, SI_W, SI_H };
     gfx_vidro_ou_solido(p, 0.035f, GFX_VIDRO_DENS_MODAL, a, 0.075f, 0.078f, 0.088f, 0.98f); }
   gfx_recorte(SI_X + dx, SI_Y, SI_W, SI_H);
+  if (aberto && entrada > 0.99f) ponteiro_alvo(SI_X, SI_Y, SI_W, SI_H, ponteiroCartao, NULL, 0, 0);
 
   // Na maquete o lugar deste rotulo e o nome do titulo aberto atras do cartao.
   // Aqui o explicador nasce na HOME, nao sobre um titulo — e nao ha nome para
@@ -317,30 +239,6 @@ void sintro_desenhar(Uint32 agora) {
     }
     y += SI_MINI_H + 30.0f;
   }
-
-  { TxtLinha t = txt_linha(TXT_CAPTION2, "Onde o + deve salvar?", 150, 154, 165, 255);
-    txt_desenhar_alpha(t, x, y, a * 0.9f); }
-  y += 36.0f;
-
-  desenhaOpcao(0, x, y, animFoco[0], !ajustes_salvos_no_trakt(),
-               "Lista do Nuvio",
-               // Com conta, o "+" tambem vai para o perfil (contapend.c).
-               sessao_logada()
-                 ? "Fica nesta TV e no seu perfil da conta, em todo aparelho onde você entrar."
-                 : "Fica guardada nesta TV. O que você salvar no celular continua "
-                   "chegando aqui pela sua conta.", a);
-  y += SI_OPCAO_H + 12.0f;
-  desenhaOpcao(1, x, y, animFoco[1], ajustes_salvos_no_trakt(),
-               "Watchlist do Trakt",
-               "Aparece também nos apps e no site que leem essa conta.", a);
-
-  { TxtLinha t = txt_linha_corta(TXT_CAPTION,
-        "Você pode mudar isso depois em Ajustes › Interface e conta.",
-        144, 148, 158, 255, SI_INT);
-    txt_desenhar_alpha(t, x, SI_Y + SI_H - 84.0f, a * 0.85f); }
-  { TxtLinha t = txt_linha(TXT_CAPTION2, "↑ ↓ Escolher   ·   OK Confirmar",
-                           132, 136, 146, 255);
-    txt_desenhar_alpha(t, x, SI_Y + SI_H - 52.0f, a * 0.8f); }
 
   gfx_sem_recorte();
 }

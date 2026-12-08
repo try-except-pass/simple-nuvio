@@ -46,7 +46,6 @@
 #include <SDL2/SDL_image.h>
 #include "gl_compat.h"
 #include "posterprov.h"
-#include "trakt.h"
 #include <unistd.h>
 #include <assert.h>
 #include <stdio.h>

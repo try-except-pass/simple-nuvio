@@ -14,7 +14,6 @@
 #include "vistoep.h"
 #include "vistonao.h"
 #include "visto.h"
-#include "simkl.h"   // SMK_LOTE_MAX: menor limite de envio dos destinos
 #include "botoes.h"
 #include <stdio.h>
 #include <string.h>
@@ -25,7 +24,6 @@
 #include "progresso.h"
 #include "plrilha.h"
 #include "ctxmenu.h"
-#include "epcoment.h"
 #include "movimento.h"
 #define NV_ESCALA_TELA   // o arquivo inteiro mede pela tela virtual (escala.h)
 #include "escala.h"
@@ -108,7 +106,7 @@ static int semMolaScroll;
 // este menu, entao ele precisa carregar a porta que tomou. Dentro da folha de
 // episodios a opcao nao existe — quem abriu a folha veio do player e ja tem
 // fonte tocando; oferece-la ali seria uma linha que nao leva a lugar nenhum.
-enum { VM_ESTE = 0, VM_ATE, VM_TEMP, VM_FONTES, VM_DAQUI, VM_SINOPSE, VM_COMENT, VM_N };
+enum { VM_ESTE = 0, VM_ATE, VM_TEMP, VM_FONTES, VM_DAQUI, VM_SINOPSE, VM_N };
 static int vmAcoes[VM_N], vmN; // linhas visiveis -> gesto (daqui em diante e opcional)
 // O MENU DA TEMPORADA (issue #108, "Pressing 'Season' brings up option to mark
 // all as watched"): o mesmo cartao, aberto pela ABA e nao por um episodio, com
@@ -166,7 +164,6 @@ static int  vmFontesPed; // consumido por episodios_menu_pediu_fontes()
 // o texto so muda quando o menu abre ou a acao termina.
 static char     vmRot[VM_N][120], vmCab[160], vmMsg[120];
 static CtxLinha vmLin[VM_N];
-static int vmComentEstado;
 static int vmTroca, vmDirecao;
 static float vmTransicao=1;
 static CatEp vmPendente;
@@ -183,7 +180,6 @@ static const CatEp *vmVizinho(int dir) {
   }
   return best;
 }
-static char vmComentContagem[24];
 static float    vmLarg;
 static float vmTituloEscala=1, vmTituloLarg;
 static float    vmAnim, vmAnimV, vmFocoAnim[VM_N];
@@ -225,9 +221,6 @@ static void montarRotulos(void) {
     } else if (modo == VM_TEMP) {
       snprintf(vmRot[i], sizeof vmRot[i], quantos == 1 ? i18n("Temporada inteira (%d episódio)") : i18n("Temporada inteira (%d episódios)"), quantos);
       ic = "aj_list-video";
-    } else if (modo == VM_COMENT) {
-      snprintf(vmRot[i], sizeof vmRot[i], "%s", i18n("Comentários"));
-      ic = "aj_message-square";
     } else if (modo == VM_SINOPSE) {
       snprintf(vmRot[i], sizeof vmRot[i], "%s", i18n("Ler sinopse"));
       ic = "aj_file-text";
@@ -249,8 +242,7 @@ static void menuAbrir(int idx, int t, int e, const char *nome, int so) {
   const CatItem *ci = cat_item(idx);
   if (!ci || !ci->imdb[0]) return;
   vmIdx = idx; vmT = t; vmE = e; vmSo = so; vmModoTemp = 0;
-  vmComentEstado = -2; vmTransicao=1; vmTroca=vmMudar=0;
-  if (so && e > 0) epcoment_abrir(ci->imdb, t, e);
+  vmTransicao=1; vmTroca=vmMudar=0;
   guardarId(vmId, sizeof vmId, idx);
   snprintf(vmNome, sizeof vmNome, "%s", nome ? nome : "");
   vmTemAncora = 0;
@@ -416,9 +408,9 @@ static int aplicarVisto(int modo, int visto) {
   fflush(stdout);
   if (!mudou) return 0;
   if (visto) { printf("[visto] marcado por episodios-manual pos=0 dur=0 assistido=0s id=%s n=%d\n", ci->imdb, mudou); fflush(stdout); }
-  for (int i = 0; i < mudou; i += SMK_LOTE_MAX) {
+  for (int i = 0; i < mudou; i += VISTO_LOTE_MAX) {
     int qtd = mudou - i;
-    if (qtd > SMK_LOTE_MAX) qtd = SMK_LOTE_MAX;
+    if (qtd > VISTO_LOTE_MAX) qtd = VISTO_LOTE_MAX;
     visto_episodios(ci->imdb, ci->tipo[0] ? ci->tipo : "series", envio + i, qtd, visto,
                     visto_destinos());
   }
@@ -474,8 +466,8 @@ int episodios_escolheu(int *t, int *e) {
 // caixa e a tela inteira. A altura sai do numero de opcoes, que muda com isso.
 // PONTEIRO (#99) no menu de visto: opcao sob o cursor ganha o foco (vmFoco,
 // o mesmo de cima/baixo), clique e o OK, clique fora fecha o menu.
-static void ponteiroVmOpcao(int i, int b) { (void)b; if (i >= 0 && i < vmOpcoes()) { vmFoco = i; epcoment_menu(); } }
-static void ponteiroVmFora(int a, int b) { (void)a; (void)b; vmAberto = 0; if (vmSo && !vmModoTemp) extras_comentarios_ep_cancelar(); }
+static void ponteiroVmOpcao(int i, int b) { (void)b; if (i >= 0 && i < vmOpcoes()) { vmFoco = i; } }
+static void ponteiroVmFora(int a, int b) { (void)a; (void)b; vmAberto = 0; }
 
 // O MENU DE VISTO (segurar OK) E A ILHA DO MENU DO CARTAZ (ctxmenu.c): o nome
 // "T1E4 · nome", embaixo o que o gesto faz ("Marcar como assistido") e as
@@ -502,24 +494,9 @@ static void menuAtualizar(float dt) {
   if (vmMudar && vmTransicao>=.5f) {
     CatEp next=vmPendente; GfxRect anchor=vmAncora; int has=vmTemAncora;
     float phase=vmTransicao, width=vmLarg, opening=vmAnim;
-    extras_comentarios_ep_cancelar();
     menuAbrir(vmIdx,next.temporada,next.episodio,next.nome,1);
     vmLarg=width; vmAnim=opening; vmFoco=-1; vmTemAncora=has; vmAncora=anchor;
     vmTroca=1; vmTransicao=phase;
-  }
-  if (vmAberto && vmSo && !vmModoTemp) {
-    epcoment_atualizar(dt);
-    int n = extras_n_comentarios_ep();
-    if (!n && extras_comentarios_ep_carregando()) n=-1;
-    if (n != vmComentEstado) {
-      if (vmN && vmAcoes[vmN - 1] == VM_COMENT) vmN--;
-      if (n != 0) vmAcoes[vmN++] = VM_COMENT;
-      if (vmFoco >= vmN) vmFoco = vmN - 1;
-      vmComentEstado = n;
-      if (n < 0) snprintf(vmComentContagem, sizeof vmComentContagem, "%s", "…");
-      else snprintf(vmComentContagem, sizeof vmComentContagem, "%d", n);
-      float width=vmLarg; montarRotulos(); vmLarg=width;
-    }
   }
   float alvo = vmAberto ? 1.0f : 0.0f;
   if (red) { vmAnim = alvo; vmAnimV = 0.0f; }
@@ -627,19 +604,6 @@ static void menuDesenhar(GfxRect area, float a0) {
       m.x += (1.0f - a) * (m.x < vmAncora.x ? 16.0f : -16.0f);
     }
   }
-  GfxRect comentarios = {0};
-  if (vmSo && !vmModoTemp) {
-    // Keep panel on the right even when the anchor sits at the screen edge.
-    float pw = 676.0f, ph = 624.0f;
-    if (pw + MW + 24 > area.w - 2 * VM_BORDA) pw = area.w - 2 * VM_BORDA - MW - 24;
-    if (ph > area.h - 2 * VM_BORDA) ph = area.h - 2 * VM_BORDA;
-    if (m.x + MW + 24 + pw > area.w - VM_BORDA) m.x = area.w - VM_BORDA - MW - 24 - pw;
-    if (m.y + ph > area.h - VM_BORDA) m.y = area.h - VM_BORDA - ph;
-    float panelY=vmTemAncora ? vmAncora.y : (area.h-ph)*.5f;
-    if (panelY+ph>area.h-VM_BORDA) panelY=area.h-VM_BORDA-ph;
-    if (panelY<VM_BORDA) panelY=VM_BORDA;
-    comentarios = (GfxRect){m.x + MW + 24, panelY, pw, ph};
-  }
   if (vmAberto && ponteiro_ativo() && a > .5f) {
     ponteiro_camada();
     if (!vmFeito) ponteiro_alvo(0, 0, NV_TELA_W, NV_TELA_H, NULL, ponteiroVmFora, 0, 0);
@@ -653,7 +617,6 @@ static void menuDesenhar(GfxRect area, float a0) {
   if (vmFeito) meta = vmMsg;
   else if (vmModoTemp) { const CatItem *ci = cat_item(vmIdx); meta = ci ? ci->titulo : ""; }
   else if (vmFoco<0) meta = "← / →";
-  else if (vmAcoes[vmFoco] == VM_COMENT) meta = extras_comentarios_ep_tmdb() ? "TMDB · reviews da série" : "Comentários do Trakt";
   else if (vmAcoes[vmFoco] == VM_SINOPSE) meta = "Ler sinopse";
   else meta = vmAcoes[vmFoco] != VM_DAQUI && vmVisto ? "Marcar como assistido" : "Desmarcar como assistido";
   float content=a;
@@ -681,15 +644,6 @@ static void menuDesenhar(GfxRect area, float a0) {
     }
   } else ctx_menu_desenhar(m, vmCab, i18n(meta), vmFeito ? 0.8f : 0.5f, vmLin, vmOpcoes(), vmFocoAnim,
                     vmFeito ? 0.35f : 1.0f, a, vmAberto && !vmFeito ? ponteiroVmOpcao : NULL);
-  if (comentarios.w > 0) {
-    if (vmN && vmAcoes[vmN - 1] == VM_COMENT) {
-      TxtLinha v = txt_linha(TXT_G18R, vmComentContagem, 180, 181, 187, 255);
-      txt_desenhar_alpha(v, m.x + m.w - 34 - v.w, m.y + 123 + (vmN - 1) * ctx_menu_passo() + (60 - v.h) * .5f, content);
-    }
-    if (vmAberto && ponteiro_ativo()) ponteiro_alvo(comentarios.x, comentarios.y, comentarios.w, comentarios.h, NULL, NULL, 0, 0);
-    ctx_menu_ilha(comentarios,24,a);
-    epcoment_desenhar(comentarios, content);
-  }
 }
 
 // A frase da confirmacao, montada quando a acao termina.
@@ -708,16 +662,11 @@ static void menuEvento(const SDL_Event *ev) {
   if (ev->type != SDL_KEYDOWN) return;
   if (ehOk && (ev->key.repeat || vmConsumir)) return;
   if (vmSo && !vmModoTemp && !vmFeito) {
-    if (epcoment_evento(ev)) return;
     if (vmFoco<0 && (ko==SDLK_RIGHT || ko==SDLK_LEFT)) {
       if (!ev->key.repeat) vmNavegar(ko==SDLK_RIGHT?1:-1);
       return;
     }
-    if (ko == SDLK_RIGHT) {
-      if (epcoment_entrar()) for (int i = 0; i < vmN; i++) if (vmAcoes[i] == VM_COMENT) vmFoco = i;
-      return;
-    }
-    if (ko == SDLK_LEFT) return;
+    if (ko == SDLK_RIGHT || ko == SDLK_LEFT) return;
   }
   if (ko == SDLK_UP)   { if (vmFoco > (vmSo && !vmModoTemp ? -1 : 0)) vmFoco--; return; }
   if (ko == SDLK_DOWN) { if (vmFoco < vmOpcoes() - 1) vmFoco++; return; }
@@ -730,14 +679,12 @@ static void menuEvento(const SDL_Event *ev) {
     }
     if (vmFoco<0) { vmFoco=0; return; }
     int modo = vmAcoes[vmFoco], v = modo == VM_DAQUI ? 0 : vmVisto;
-    if (modo == VM_COMENT) { epcoment_entrar(); return; }
     if (modo == VM_FONTES) { vmFontesPed = 1; vmAberto = 0; return; }
     if (modo == VM_SINOPSE) { sinopse_abrir(vmNome, vmSinopse); vmAberto = 0; return; }
     menuFeito(aplicarVisto(modo, v), v);
     return;
   }
   vmAberto = 0;
-  if (vmSo && !vmModoTemp) extras_comentarios_ep_cancelar(); // Back cancels pending pages.
 }
 
 void episodios_evento(const SDL_Event *ev) {
@@ -1165,13 +1112,12 @@ static void episodios_menu_desenharCorpo_(void) {
     float scale = gfx_escala(), fitted = scale;
     GfxRect anchor = vmAncora;
     if (!vmModoTemp && scale > 1.0f) {
-      // Fit complete controls beside the card; shrinking only the panel box
-      // leaves its fixed-width rating chart and review contents overflowing.
+      // Fit complete controls beside the card.
       float right = vmTemAncora ? (anchor.x + anchor.w) * scale + 24.0f : 48.0f;
       // An anchor near the right edge cannot reserve a right-hand column.
       if (right > NV_LAYOUT_REAL_W * .5f) right = 48.0f;
-      fitted = fminf(fitted, (NV_LAYOUT_REAL_W - 48.0f - right) / (vmLarg + 24.0f + 676.0f));
-      fitted = fminf(fitted, (NV_LAYOUT_REAL_H - 96.0f) / fmaxf(menuAltura(), 624.0f));
+      fitted = fminf(fitted, (NV_LAYOUT_REAL_W - 48.0f - right) / vmLarg);
+      fitted = fminf(fitted, (NV_LAYOUT_REAL_H - 96.0f) / menuAltura());
       gfx_escala_sair(fitted);
       vmAncora = (GfxRect){anchor.x * scale / fitted, anchor.y * scale / fitted,
                            anchor.w * scale / fitted, anchor.h * scale / fitted};

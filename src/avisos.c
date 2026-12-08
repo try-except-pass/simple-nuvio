@@ -26,7 +26,6 @@
 #include "catalogo.h"
 #include "salvos.h"
 #include "sessao.h"
-#include "trakt.h"
 #include "marco.h"
 #include "avisodisp.h"
 #define NV_ESCALA_TELA   // o arquivo inteiro mede pela tela virtual (escala.h)
@@ -301,12 +300,9 @@ void avisos_sinal(const char *evento, float rssMb) {
   marcaEscrever(evento == NULL);
 }
 
-static int idHead(const char **cab, char *aut, size_t nAut, char *via, size_t nVia, char *chave, size_t nChave) {
-  const char *tcab[4];
+static int idHead(const char **cab, char *aut, size_t nAut, char *via, size_t nVia) {
   char tok[3000];
-  if (trakt_ativo() && trakt_cabecalhos(tcab, aut, nAut, chave, nChave)) {
-    snprintf(via, nVia, "X-Nuvio-Auth: trakt");
-  } else if (sessao_token_copiar(tok, sizeof tok)) {
+  if (sessao_token_copiar(tok, sizeof tok)) {
     // Pela COPIA (#203): a renovacao reescreve o token em outro fio.
     snprintf(aut, nAut, "Authorization: Bearer %s", tok);
     memset(tok, 0, sizeof tok);
@@ -358,14 +354,14 @@ static int extrairRegistroId(const char *json, char *dst, unsigned tam) {
 
 int avisos_enviar_diagnostico(const char *execucao_id, const char *relatorio,
                               char *registro_id, unsigned tam_registro_id) {
-  char aut[2200], via[40], chave[160], *esc = NULL, *corpo = NULL, *resp = NULL;
+  char aut[2200], via[40], *esc = NULL, *corpo = NULL, *resp = NULL;
   const char *cab[5];
   char url[300];
   int status = 0, ok = 0;
   size_t n;
   if (registro_id && tam_registro_id) registro_id[0] = 0;
   if (!execucao_id || !*execucao_id || !relatorio || !NV_REC_URL[0]) return 0;
-  if (!idHead(cab, aut, sizeof aut, via, sizeof via, chave, sizeof chave)) return 0;
+  if (!idHead(cab, aut, sizeof aut, via, sizeof via)) return 0;
   n = strlen(relatorio);
   esc = malloc(n * 2 + 8);
   corpo = malloc(n * 2 + 640);
@@ -430,7 +426,7 @@ static const char *agoraTextoAuto(const char *marca) {
 static unsigned ultimoHashAuto;   // so muda depois de um envio que o servidor aceitou
 static void *enviarRegistro(void *u) {
   unsigned hAuto = 0;
-  static char aut[2200], via[40], chave[160];
+  static char aut[2200], via[40];
   const char *cab[5];
   char *texto = NULL, *corpo, *resp;
   size_t nTexto = 0;
@@ -477,7 +473,7 @@ static void *enviarRegistro(void *u) {
     for (k = 0; k < nTexto; k++) hAuto = (hAuto ^ (unsigned char)texto[k]) * 16777619u;
     if (hAuto == ultimoHashAuto) { free(texto); envioEstado = 0; return NULL; }
   }
-  if (!idHead(cab, aut, sizeof aut, via, sizeof via, chave, sizeof chave)) {
+  if (!idHead(cab, aut, sizeof aut, via, sizeof via)) {
     if (!automatico) { pthread_mutex_lock(&trava); envMotivo = AVISOS_ENVIO_CONTA; envHttp = 0; pthread_mutex_unlock(&trava); }
     free(texto); envioEstado = automatico ? 0 : 3; return NULL;
   }

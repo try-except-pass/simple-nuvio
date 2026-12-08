@@ -7,19 +7,7 @@ trap 'rm -rf "$work"' EXIT
 flags=(-Isrc -I/usr/include -I/usr/include/SDL2 -O1 -g
        -Wno-macro-redefined -Wno-deprecated-declarations)
 if [ "${SANITIZE:-0}" = 1 ]; then flags+=(-fsanitize=address,undefined -fno-omit-frame-pointer); fi
-case "${1:-todos}" in
-  corte|fallback|todos) ;;
-  *) echo 'uso: bash tests/cwleg.sh [corte|fallback|todos]' >&2; exit 2 ;;
-esac
-if [ "${1:-todos}" != fallback ]; then
-  cc src/trakt.c tests/stub_fichameta.c src/js.c src/metaprov.c tests/cwleg_corte.c \
-    "${flags[@]}" -ffunction-sections -fdata-sections -Wl,--gc-sections -lpthread -o "$work/corte"
-  "$work/corte"
-  REPRO_ON=1 "$work/corte"
-fi
-if [ "${1:-todos}" != corte ]; then
-  cc src/catalogo.c src/progresso.c src/cwordem.c src/cwretido.c tests/cwleg_fallback.c \
+cc src/catalogo.c src/progresso.c src/cwordem.c src/cwretido.c tests/cwleg_fallback.c \
     src/cotacat.c src/js.c src/metaprov.c src/colecoes.c src/redeurl.c src/catordem.c \
     "${flags[@]}" -o "$work/fallback"
-  "$work/fallback"
-fi
+"$work/fallback"

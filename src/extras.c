@@ -8,18 +8,14 @@
 #include "marco.h"
 #include "vistoep.h"
 #include "perfisessao.h"
-#include "contalib.h"
-#include "trakt.h"
 #include "rede.h"
 #include "js.h"
 #include "descoberta.h"
 #include "ajustes.h"
 #include "agenda.h"
-#include "comentordem.h"
 #include "idiomacod.h"
 #include "linguas.h"
 #include "idiomaorig.h"
-extern void cat_historico_definir_id(const char *imdb, const char *tipo, int visto);
 #include <pthread.h>
 #include <stdint.h>
 #include <string.h>
@@ -45,7 +41,6 @@ const char *ling_conta_audio_valor(void) { return testeAudioPref; }
 void extras_teste_audio_pref(const char *v) { testeAudioPref = v ? v : ""; }
 #endif
 
-static int  notaTrakt, votosTrakt;
 static int  notas[EX_NFONTES];
 static char mdbChave[80];
 static char mdbChavePacote[80];
@@ -133,7 +128,7 @@ const char *extras_caminho_marca(int fonte) {
   return cam;
 }
 
-// Caminho de uma marca que NAO e fonte de nota — o wordmark do Trakt, hoje.
+// Caminho de uma marca que NAO e fonte de nota.
 // Existe pelo mesmo motivo absoluto de cima: caminho relativo faz o IMG_Load
 // falhar em silencio, e o desenho some sem erro nenhum.
 const char *extras_caminho_marca_nome(const char *nome) {
@@ -142,98 +137,8 @@ const char *extras_caminho_marca_nome(const char *nome) {
   snprintf(cam, sizeof cam, "%s/marcas/%s.png", dirArteEx, nome);
   return cam;
 }
-// `nota` e o user_rating do Trakt (0..10); 0 quando quem comentou nao avaliou.
-// A referencia mostra "10/10  17 curtidas" no rodape do cartao, e sem a nota o
-// rodape ficava so com o numero de curtidas — metade da informacao.
-typedef struct {
-  char user[40], lingua[4], data[40];
-  char *texto;
-  int curtidas, nota, spoiler, respostas;
-} ExComentario;
-static ExComentario coment[EX_COMENT_MAX];
 
-static void comentariosLimpar(ExComentario *v) {
-  for (int i = 0; i < EX_COMENT_MAX; i++) { free(v[i].texto); memset(&v[i], 0, sizeof v[i]); }
-}
-static void comentarioPublicar(ExComentario *dst, ComentAchado *src) {
-  snprintf(dst->user, sizeof dst->user, "%s", src->u);
-  free(dst->texto); dst->texto = src->t; src->t = NULL;
-  dst->curtidas = src->c; dst->nota = src->nota;
-  snprintf(dst->lingua, sizeof dst->lingua, "%s", src->l);
-  snprintf(dst->data, sizeof dst->data, "%s", src->data);
-  dst->spoiler = src->spoiler; dst->respostas = src->respostas;
-}
-static int comentarioLer(ComentAchado *a, const char *p, const char *f) {
-  char cru[8] = "";
-  memset(a, 0, sizeof *a);
-  // Decoded UTF-8 cannot exceed the JSON object's byte length.
-  size_t cap = (size_t)(f - p) + 1;
-  a->t = malloc(cap);
-  if (!a->t) return 0;
-  a->t[0] = 0;
-  js_texto_linhas(p, f, "comment", a->t, cap);
-  js_texto(p, f, "username", a->u, sizeof a->u);
-  js_texto(p, f, "created_at", a->data, sizeof a->data);
-  js_bruto(p, f, "spoiler", cru, sizeof cru);
-  a->spoiler = !strcmp(cru, "true");
-  a->respostas = (int)js_num(p, f, "replies", 0);
-  a->c = (int)js_num(p, f, "likes", 0);
-  a->nota = (int)js_num(p, f, "user_rating", 0);
-  char lg[12] = ""; js_texto(p, f, "language", lg, sizeof lg);
-  if (lg[0] && lg[1]) { a->l[0] = lg[0] | 32; a->l[1] = lg[1] | 32; }
-  if (!a->t[0]) { free(a->t); a->t = NULL; return 0; }
-  return 1;
-}
-
-// COMENTARIOS DO EPISODIO, o outro lado do seletor "Série | Episódio" que a
-// referencia poe acima dos cartoes. Sao uma consulta DIFERENTE
-// (/shows/<id>/seasons/<t>/episodes/<e>/comments/likes), nao um filtro da lista
-// da serie: o Trakt guarda as duas separadas, e comentario de episodio nunca
-// aparece na lista da serie.
-//
-// Vem sob demanda — so quando o dono escolhe "Episódio" —, porque o custo e uma
-// viagem por episodio e a maioria das visitas nunca troca de aba.
-static ExComentario *comentEp;
-static int epCap, epPagina, epMais, epTmdb;
-#define EP_PAGINA 8
-static RedeGrupo *epGrupo;
-typedef struct {
-  char show[24], chaveTmdb[160];
-  int t, e, pagina, tmdb, serie;
-  long idTmdb;
-  NvPerfilSessao sessao;
-  RedeJob *job;
-} EpPedido;
-static ExEpNotas epNotas;
-static int  nComentEp;
-static int  epTempAtual, epNumAtual;    // de que episodio a lista acima e
-static int  epFioVivo;
-static char epShow[24];
-static int  epPedTemp, epPedNum;
-static NvPerfilSessao epComentSessao;
-static int  nComent;
 static struct { char titulo[120], ano[8], imdb[16], poster[NV_ARTE_URL_MAX]; } rel[EX_REL_MAX];
-// Vistos: um bit por episodio, ate 40 episodios em 20 temporadas. Vetor fixo
-// porque a consulta acontece no DESENHO de cada card, a cada quadro — uma
-// busca em lista ali custaria mais que a resposta.
-#define EX_VIS_T 20
-#define EX_VIS_E 40
-static unsigned char vistos[EX_VIS_T][EX_VIS_E];
-static int progressoPronto, proximoT, proximoE;
-// QUANTOS EPISODIOS JA EXIBIDOS E QUANTOS VISTOS, os dois numeros do TOPO da
-// resposta de /progress/watched. Nao sao derivaveis da matriz `vistos`: ela e
-// [EX_VIS_T][EX_VIS_E] e uma serie maior que isso cai fora dela em silencio — e
-// "aired" do Trakt ja desconta episodio que ainda nao foi ao ar, que e
-// justamente o denominador certo para uma porcentagem.
-static int epsExibidos, epsVistos;
-// QUANTOS VISTOS O MAPA (vistoep) TINHA quando epsVistos foi lido do Trakt. O
-// hero mostra epsVistos + (mapa agora - epsBase): marcar/desmarcar pelo menu,
-// player ou Agenda mexe no mapa na hora, e sem isto a linha "% assistido"
-// ficava congelada ate reabrir a pagina.
-static int epsBase;
-// Revisao do mapa vistoep na leitura do Trakt: se mudou, o que o Trakt disse do
-// "proximo episodio" e da matriz `vistos` ficou velho e o mapa manda.
-static unsigned epsRev;
 static int  nRel;
 static struct { int numero; int nEps; struct { int ep, nota; } eps[EX_EP_MAX]; }
             temps[EX_TEMP_MAX];
@@ -348,16 +253,7 @@ static int pedidoAindaAtual(const char *id) {
   return atual;
 }
 
-// O Trakt devolve a nota como fracao de 0 a 10 com casas ("7.83521"); o resto
-// do app guarda nota em 0..100 inteiro, como o campo `nota` do catalogo.
-static int para100(double v) {
-  int n = (int)(v * 10.0 + 0.5);
-  if (n < 0) n = 0;
-  if (n > 100) n = 100;
-  return n;
-}
-
-// Um comentario pode ter quebras de linha e aspas escapadas; o desenho e de uma
+// Um texto pode ter quebras de linha
 // caixa de texto corrida, entao troca-se tudo por espaco. js_texto ja resolve o
 // escape de aspas e transforma \\uXXXX em espaco.
 static void numaLinha(char *s) {
@@ -605,15 +501,15 @@ int extras_teste_trailers_ficha(const char *corpo, int serie, const char *idioma
 }
 #endif
 
-// `parte` 0 = Trakt, 1 = TMDB/MDBList, 2 = as duas em serie (sem fio). Os
+// `parte` 0 = nothing (was Trakt), 1 = TMDB/MDBList, 2 = as duas em serie (sem fio). Os
 // relacionados e a publicacao final ficam com quem terminar por ultimo
 // (relacionadosEPublicar), porque dependem das duas partes.
-static void relacionadosEPublicar(const char *id, int serie, int temTrakt);
+static void relacionadosEPublicar(const char *id);
 
 static int fonteDe(const char *fonte) {
   int k;
   if (!fonte || !fonte[0]) return -1;
-  for (k = 0; k < EX_NFONTES; k++)
+  for (k = EX_IMDB; k < EX_NFONTES; k++)   // Trakt scores are not shown
     if (!strcmp(fonte, FONTE[k])) return k;
   return -1;
 }
@@ -688,7 +584,7 @@ static int aplicarMdblist(const char *id, const char *corpo, long tmdbId,
     }
     return comNota;
   }
-  for (k = 0; k < EX_NFONTES; k++) {
+  for (k = EX_IMDB; k < EX_NFONTES; k++) {
     double v;
     if (k >= EX_METAUSER && !ajustes_nota_titulo(k)) continue;
     if (pedidas) (*pedidas)++;
@@ -700,15 +596,11 @@ static int aplicarMdblist(const char *id, const char *corpo, long tmdbId,
 }
 
 static void *buscar(void *arg) {
-  const char *cab[4];
-  char aut[200], chave[140], url[200], id[24];
-  const char *tipo;
+  char url[200], id[24];
   char *corpo;
   int serie;
   long tmdbId;
   int parte = (int)(intptr_t)arg;
-  unsigned long long historicoGeracao = cat_historico_geracao();
-  unsigned long long credencialGeracao = trakt_credencial_geracao();
   NvPerfilSessao perfilSessao;
 
   pthread_mutex_lock(&trava);
@@ -716,227 +608,20 @@ static void *buscar(void *arg) {
   snprintf(id, sizeof id, "%s", idEmCurso);
   serie = serieEmCurso;
   tmdbId = tmdbEmCurso;
-  tipo = serie ? "shows" : "movies";
   pthread_mutex_unlock(&trava);
   definirSessaoDoFio(perfilSessao);
   if (!id[0] || !nv_perfil_sessao_atual(perfilSessao)) return NULL;
 
-  // O Trakt E OPCIONAL. Os blocos que dependem dele (vistos, nota Trakt,
-  // comentarios, notas por episodio, related de sobra) rodam so quando ha
-  // sessao; a ficha TMDB, o MDBList e as recomendacoes nao precisam dele.
-  // Antes disto um Trakt desvinculado matava o fio inteiro — e junto com ele
-  // morriam os relacionados TMDB, que nao consultam o Trakt em nada.
-  int temTrakt = trakt_cabecalhos(cab, aut, sizeof aut, chave, sizeof chave);
-  // CABECALHOS SEM CONTA, para o unico bloco daqui que nao precisa de uma.
-  // MEDIDO em 16/09/2026: `seasons?extended=episodes,full` responde 200 com
-  // `trakt-api-key` sozinho — o token nunca fez falta ali, e era so por ele
-  // estar amarrado a trakt_cabecalhos() que quem nao vinculou o Trakt ficava
-  // sem NENHUMA nota por episodio (a aba "Avaliações" caia nos cartoes do
-  // filme) e sem os graficos de audiencia, que leem a mesma lista.
-  // Sao vetores PROPRIOS e nao um remendo em `cab`: o `cab` vale para o resto
-  // da funcao, que continua exigindo token de verdade.
-  const char *cabPub[3];
-  char chavePub[140];
-  int temChave = trakt_cabecalhos_publicos(cabPub, chavePub, sizeof chavePub);
-
-  // O QUE JA FOI VISTO VEM PRIMEIRO.
-  //
-  // Estava por ULTIMO, depois de ratings, comentarios e de um
-  // `seasons?extended=episodes,full` que traz a serie inteira — quatro viagens
-  // antes de a marca de assistido aparecer no card do episodio. E ela e o dado
-  // mais visivel da tela e o que decide o rotulo do botao primario
-  // ("Retomar"/"Próximo"), entao era exatamente o ultimo a chegar e o primeiro
-  // que o dono nota faltando.
-  // --- episodios ja assistidos (so serie) ---
-  if (parte != 1 && serie && temTrakt) {
-    snprintf(url, sizeof url,
-             "https://api.trakt.tv/shows/%s/progress/watched", id);
-    printf("[vistoep] %s: consulta trakt progress/watched\n", id);
-    corpo = rede_baixar_com(url, 20, cab);
-    if (corpo) {
-      unsigned char novo[EX_VIS_T][EX_VIS_E];
-      VistoFonte fonte;
-      const char *p = js_array(corpo, NULL, "seasons");
-      // OS DOIS CONTADORES SAEM DO CABECALHO, antes do array — e tem de ser
-      // antes MESMO: "completed" reaparece como BOOLEANO em cada episodio, e
-      // procurar no corpo inteiro acharia o do primeiro episodio em vez do
-      // total. js_num sobre a fatia que termina onde o array comeca resolve.
-      int exib = 0, vist = 0;
-      { const char *cab = strstr(corpo, "\"seasons\"");
-        const char *fimCab = cab ? cab : corpo + strlen(corpo);
-        exib = (int)js_num(corpo, fimCab, "aired", 0.0);
-        vist = (int)js_num(corpo, fimCab, "completed", 0.0); }
-      memset(novo, 0, sizeof novo);
-      memset(&fonte, 0, sizeof fonte);
-      while (p) {
-        const char *f = js_fim(p);
-        int t = (int)js_num(p, f, "number", -1.0);
-        // O TETO DA MATRIZ NAO PODE PODAR O MAPA. Este `if` era
-        // `t >= 0 && t < EX_VIS_T` e envolvia o laco inteiro: uma serie com
-        // 21 temporadas perdia a 21 em silencio. A matriz [20][40] continua
-        // limitada — ela e um vetor fixo —, mas vistoep guarda por chave e nao
-        // tem por que herdar o limite dela.
-        if (t >= 0) {
-          const char *q = js_array(p, f, "episodes");
-          while (q) {
-            const char *qf = js_fim(q);
-            int en = (int)js_num(q, qf, "number", -1.0);
-            // "completed" e booleano; js_num nao le true/false, entao a leitura
-            // e pelo texto — foi assim que a primeira versao marcou tudo como
-            // nao visto sem erro nenhum.
-            const char *c = strstr(q, "\"completed\"");
-            int visto = 0;
-            if (c && c < qf) { const char *v = c + 12;
-                               while (*v == ' ' || *v == ':') v++;
-                               visto = (*v == 't'); }
-            // O MAPA SEM TETO recebe o episodio inteiro, visto ou nao. A matriz
-            // abaixo so guarda o "sim" e nao distingue "nao viu" de "nao sei";
-            // vistoep distingue, e e nisso que as acoes de marcar em lote se
-            // apoiam. A matriz continua porque extras_ep_visto tem chamador no
-            // desenho, e trocar as duas coisas no mesmo passo seria demais.
-            //
-            // PELA PORTA DAS FONTES (vistoep_fonte), e nao por vistoep_definir:
-            // o Trakt repete `completed:true` enquanto o historico dele tiver o
-            // episodio, e era esta linha que re-marcava o que a pessoa tinha
-            // acabado de desmarcar (Silo, tt14688458). last_watched_at vai junto
-            // porque um visto MAIS NOVO que a desmarcacao ganha dela.
-            if (en > 0) {
-              int barrados = fonte.bloqueados;
-              long long quandoMs = 0;
-              if (visto) {
-                char quando[40];
-                if (js_texto(q, qf, "last_watched_at", quando, sizeof quando) && quando[0])
-                  quandoMs = js_ms_iso(quando);
-              }
-              vistoep_fonte_se_sessao(id, t, en, visto, quandoMs, &fonte, perfilSessao);
-              { char cru[16] = "ausente";
-                js_bruto(q, qf, "completed", cru, sizeof cru);
-                printf("[vistoep] %s T%dE%d: trakt completed=%s lido=%d last_ms=%lld mapa=%d\n",
-                       id, t, en, cru, visto, quandoMs, vistoep_estado(id, t, en)); }
-              // Barrado nao entra na matriz nem na conta de vistos do topo.
-              if (fonte.bloqueados != barrados) visto = 0;
-            }
-            if (visto && t < EX_VIS_T && en > 0 && en < EX_VIS_E) novo[t][en] = 1;
-            q = js_prox(qf);
-          }
-        }
-        p = js_prox(f);
-      }
-      // UMA LINHA, e ela existe porque silencio nao se diagnostica. Este e o
-      // unico ponto que enche o mapa de episodios vistos; sem o log, "a marca
-      // nao aparece na lista" nao distingue resposta vazia de parser errado de
-      // teto estourado. Foi exatamente essa duvida que custou tres deploys no
-      // dia em que o mapa nasceu.
-      printf("[vistoep] %s: %d episodios no mapa (%d vistos)\n",
-             id, vistoep_total(id), vistoep_contar(id));
-      // E A LINHA POR FONTE: quantos o TRAKT marcou nesta leitura, quantos ele
-      // tentou marcar e a desmarcacao da pessoa barrou (e quais). A conta Nuvio
-      // nao escreve no mapa com o Trakt ativo (sync.c), mas o que ela TEM para
-      // este titulo sai na linha seguinte — e o que responde, lendo o log da
-      // TV, "quem ainda acha que o episodio foi visto?".
-      vistoep_fonte_log(id, "trakt", &fonte);
-      { int discordam = 0, daConta = contalib_vistos_do_titulo(id, &discordam);
-        printf("[vistoep] %s: conta Nuvio tem %d episodios (%d deles desmarcados aqui); "
-               "nao aplicada ao mapa com Trakt ativo\n", id, daConta, discordam); }
-      // O TOPO DO TRAKT conta o que a pessoa desmarcou: sem descontar, a serie
-      // voltava a "100% assistida" e ao selo de vista com episodios desmarcados.
-      vist -= fonte.bloqueados;
-      if (vist < 0) vist = 0;
-      // A SERIE INTEIRA (#212): o selo do cartaz e o olho do detalhe leem o
-      // historico de titulo (cat_visto), e /sync/history nunca diz "serie
-      // vista" — so episodios. Os contadores do topo dizem: tudo o que ja foi
-      // ao ar foi visto. Com 0 exibidos nao se afirma nada.
-      if (exib > 0) trakt_historico_aplicar(id, "series", vist >= exib, historicoGeracao, credencialGeracao);
-      fflush(stdout);
-      int pt = 0, pe = 0;
-      const char *prox = strstr(corpo, "\"next_episode\"");
-      if (prox && (prox = strchr(prox, ':'))) {
-        prox++;
-        while (*prox == ' ' || *prox == '\n' || *prox == '\r' || *prox == '\t') prox++;
-        if (*prox == '{') {
-          const char *fim = js_fim(prox);
-          pt = (int)js_num(prox, fim, "season", 0);
-          pe = (int)js_num(prox, fim, "number", 0);
-        }
-      }
-      // O "PROXIMO" DO TRAKT e o seguinte ao ultimo que ELE tem como visto. Com
-      // episodio barrado ele aponta para depois do que a pessoa desmarcou; o
-      // primeiro nao visto do mapa e a resposta certa (a mesma regra de
-      // extras_proximo_episodio quando o mapa muda depois da leitura).
-      if (fonte.bloqueados > 0) {
-        int mt = 0, me = 0;
-        if (vistoep_primeiro_nao_visto(id, &mt, &me)) { pt = mt; pe = me; }
-      }
-      int valido = strstr(corpo, "\"seasons\"") != NULL;
-      free(corpo);
-      pthread_mutex_lock(&trava);
-      if (!strcmp(id, idPedido) && sessaoDoFioAtual() && valido) {
-        memcpy(vistos, novo, sizeof vistos);
-        proximoT = pt; proximoE = pe; progressoPronto = 1;
-        epsExibidos = exib; epsVistos = vist;
-        epsBase = vistoep_contar(id);
-        epsRev = vistoep_revisao();
-      }
-      pthread_mutex_unlock(&trava);
-    } else {
-      printf("[vistoep] %s: consulta trakt sem corpo; mapa preservado\n", id);
-      fflush(stdout);
-    }
-  }
-
-  // O usuario ja abriu outro titulo. Nao gastar varias viagens opcionais com
+  // O usuario ja abriu outro titulo. Nao gastar varias viagens
   // uma tela que nao existe mais; entrega o fio ao pedido pendente.
   if (!pedidoAindaAtual(id)) return NULL;
 
-  // --- nota ---
-  if (parte != 1 && temTrakt) {
-  snprintf(url, sizeof url, "https://api.trakt.tv/%s/%s/ratings", tipo, id);
-  corpo = rede_baixar_com(url, 12, cab);
-  // Diagnostico: "notas=0/11" nao dizia se o Trakt nao respondeu ou respondeu
-  // sem rating; uma linha por resultado separa rede de parse.
-  if (!corpo) printf("[extras] %s: ratings trakt sem resposta\n", id);
-  else if (js_num(corpo, NULL, "rating", 0.0) <= 0.0)
-    printf("[extras] %s: ratings trakt respondeu sem nota\n", id);
-  if (corpo) {
-    int n = para100(js_num(corpo, NULL, "rating", 0.0));
-    int v = (int)js_num(corpo, NULL, "votes", 0.0);
-    free(corpo);
-    pthread_mutex_lock(&trava);
-    if (!strcmp(id, idPedido) && sessaoDoFioAtual()) {
-      notaTrakt = n; votosTrakt = v;
-      // Sem chave do mdbList esta e a UNICA nota do Trakt que teremos; com
-      // chave, o passo seguinte sobrescreve com a que o mdbList devolver, que
-      // e a mesma fonte que o web mostra.
-      // notaTrakt esta em 0..100 (a api do Trakt devolve 0..10). No vetor a
-      // escala e "cru x 10" e a fonte trakt e percentual, entao 6.7 -> 67% ->
-      // 670. Sem esta conversao o cartao mostrava 6.7% quando nao havia
-      // mdbList.
-      if (!notas[EX_TRAKT]) notas[EX_TRAKT] = n * 10;
-    }
-    pthread_mutex_unlock(&trava);
-  }
-  }
-
-  // --- status da serie (Trakt; o TMDB ja trouxe o seu na ficha) ---
-  if (parte != 1 && serie && temTrakt && pedidoAindaAtual(id)) {
-    snprintf(url,sizeof url,"https://api.trakt.tv/shows/%s?extended=full",id);
-    corpo=rede_baixar_com(url,8,cab);
-    if(corpo) {
-      char estado[32]="";
-      js_texto(corpo,NULL,"status",estado,sizeof estado);
-      free(corpo);
-      pthread_mutex_lock(&trava);
-      if(!strcmp(id,idPedido) && sessaoDoFioAtual()) snprintf(fichaStatus,sizeof fichaStatus,"%s",estado);
-      pthread_mutex_unlock(&trava);
-    }
-  }
-
   //
-  // Um GET por titulo: /imdb/{movie|show}/{id} devolve todas as fontes em ratings[].
+  // Um GET por titulo: /imdb/{movie|show}/{id}
   // O antigo /?i= agora so responde a pagina de ajuda da api (http 200, sem notas).
   // O POST por provedor so lia "rating" e voltava 0/11 com o corpo novo.
   // mdblist_enabled corta a CONSULTA — as notas que o app tem por conta
-  // propria (Trakt direto, IMDb do catalogo) nao dependem desta chave.
+  // propria (IMDb do catalogo) nao dependem desta chave.
   if (parte != 0 && mdbChave[0] && ajustes_mdblist_ligado()) {
     char u[300], amostra[128];
     int status = 0, pedidas = 0, comNota = 0;
@@ -956,7 +641,7 @@ static void *buscar(void *arg) {
     }
     if (!comNota) {
       int k;
-      for (k = 0; k < EX_NFONTES; k++) {
+      for (k = EX_IMDB; k < EX_NFONTES; k++) {
         if (k >= EX_METAUSER && !ajustes_nota_titulo(k)) continue;
         pedidas++;
         if (mdblistPostProvedor(id, k, tmdbId, serie)) comNota++;
@@ -968,83 +653,6 @@ static void *buscar(void *arg) {
     // Ate aqui um "notas=0/11" parecia igual com ou sem chave configurada.
     printf("[extras] %s: mdblist nao consultado (%s)\n", id,
            !mdbChave[0] ? "sem chave" : "ajuste desligado");
-  }
-
-  // --- comentarios, os mais curtidos primeiro ---
-  // Public like the episode reviews: the comments row must not need a linked account.
-  if (parte != 1 && (temTrakt || temChave)) {
-  snprintf(url, sizeof url,
-           "https://api.trakt.tv/%s/%s/comments/likes?limit=%d", tipo, id,
-           EX_COMENT_MAX);
-  corpo = rede_baixar_com(url, 12, temTrakt ? cab : cabPub);
-  if (corpo) {
-    ComentAchado achado[EX_COMENT_MAX];
-    int n = 0;
-    const char *p = strchr(corpo, '[');
-    p = p ? p + 1 : NULL;
-    // js_fim expects an object, not array whitespace or the closing bracket.
-    while (p && *p && (unsigned char)*p <= ' ') p++;
-    while (p && *p == '{' && n < EX_COMENT_MAX) {
-      const char *f = js_fim(p);
-      if (comentarioLer(&achado[n], p, f)) n++;
-      p = js_prox(f);
-    }
-    free(corpo);
-    // Os que estao no idioma da interface primeiro (comentordem.h). Sem pedido
-    // novo: e so a ordem das oito linhas que ja chegaram.
-    coment_ordenar(achado, n, idioma_iso(ajustes_idioma()));
-    pthread_mutex_lock(&trava);
-    if (!strcmp(id, idPedido) && sessaoDoFioAtual()) {
-      int k;
-      comentariosLimpar(coment);
-      for (k = 0; k < n; k++) comentarioPublicar(&coment[k], &achado[k]);
-      nComent = n;
-    }
-    pthread_mutex_unlock(&trava);
-    for (int k = 0; k < n; k++) free(achado[k].t);
-  }
-  }
-
-  // --- notas por episodio, so em serie ---
-  // SEM CONTA TAMBEM. Ver a nota de cabPub la em cima: a chave do aplicativo
-  // basta para esta chamada, entao a condicao e "ha alguma credencial", e nao
-  // "ha token". Com token o cabecalho continua sendo o completo — nao ha
-  // motivo para pedir anonimamente quem esta logado.
-  if (parte != 1 && serie && (temTrakt || temChave)) {
-    snprintf(url, sizeof url,
-             "https://api.trakt.tv/shows/%s/seasons?extended=episodes,full", id);
-    corpo = rede_baixar_com(url, 20, temTrakt ? cab : cabPub);
-    if (corpo) {
-      int nt = 0;
-      const char *p = strchr(corpo, '[');
-      p = p ? p + 1 : NULL;
-      while (p && nt < EX_TEMP_MAX) {
-        const char *f = js_fim(p);
-        int num = (int)js_num(p, f, "number", -1.0);
-        // Temporada 0 e "especiais"; o web filtra `value > 0`.
-        if (num > 0) {
-          const char *q = js_array(p, f, "episodes");
-          int ne = 0;
-          while (q && ne < EX_EP_MAX) {
-            const char *qf = js_fim(q);
-            int en = (int)js_num(q, qf, "number", -1.0);
-            double r = js_num(q, qf, "rating", 0.0);
-            if (en > 0) {
-              temps[nt].eps[ne].ep = en;
-              temps[nt].eps[ne].nota = (int)(r * 10.0 + 0.5);
-              ne++;
-            }
-            q = js_prox(qf);
-          }
-          if (ne > 0) { temps[nt].numero = num; temps[nt].nEps = ne; nt++; }
-        }
-        p = js_prox(f);
-      }
-      free(corpo);
-      pthread_mutex_lock(&trava);
-      if (!strcmp(id, idPedido) && sessaoDoFioAtual()) nTemps = nt;
-      pthread_mutex_unlock(&trava);
-    }
   }
 
   // --- TMDB: ficha, trailers, produtoras, recomendacoes (filme E serie) ---
@@ -1401,11 +1009,11 @@ static void *buscar(void *arg) {
 
     // NOTAS DE EPISODIO DO TMDB — um pedido por temporada, como o
     // fetchEpisodeEnrichment do web. Os votos entram em temps[] completando o
-    // que o Trakt nao tem (nota 0 ou episodio ausente); a fileira de notas
+    // que falta (nota 0 ou episodio ausente); a fileira de notas
     // por episodio nao precisa saber de onde vieram.
     if (serie && ajustes_tmdb_eps() && idT > 0) {
       int sn[EX_TEMP_MAX], nsn = 0, t2;
-      // Uniao das temporadas que o Trakt ja deu com as que o TMDB declarou.
+      // Uniao das temporadas ja publicadas com as que o TMDB declarou.
       for (t2 = 0; t2 < nTemps && nsn < EX_TEMP_MAX; t2++)
         sn[nsn++] = temps[t2].numero;
       for (t2 = 0; t2 < nTNum && nsn < EX_TEMP_MAX; t2++) {
@@ -1414,7 +1022,7 @@ static void *buscar(void *arg) {
         if (!tem) sn[nsn++] = tNums[t2];
       }
       for (t2 = 0; t2 < nsn; t2++) {
-        // Temporada que o Trakt ja deu INTEIRA (todos os episodios com nota)
+        // Temporada que ja esta INTEIRA (todos os episodios com nota)
         // nao precisa de uma viagem ao TMDB — era o rabo mais longo da cadeia:
         // uma serie de 12 temporadas fazia 12 GETs para preencher lacuna nenhuma.
         { int t3, completa = 0, e3;
@@ -1467,8 +1075,7 @@ static void *buscar(void *arg) {
                 for (k = 0; k < temps[t3].nEps; k++)
                   if (temps[t3].eps[k].ep == eps[e2].ep) break;
                 if (k < temps[t3].nEps) {
-                  // Trakt sem nota (0) recebe a do TMDB; nota de verdade
-                  // fica — a do Trakt reflete a comunidade que o app ja usa.
+                  // So preenche o que esta sem nota (0).
                   if (!temps[t3].eps[k].nota)
                     temps[t3].eps[k].nota = eps[e2].nota;
                 } else if (temps[t3].nEps < EX_EP_MAX) {
@@ -1554,105 +1161,19 @@ static void *buscar(void *arg) {
     }
   }
 
-  marco(parte == 0 ? "extras: parte trakt pronta" : parte == 1 ? "extras: parte tmdb pronta" : "extras: partes prontas");
+  marco(parte == 0 ? "extras: parte 0 pronta" : parte == 1 ? "extras: parte tmdb pronta" : "extras: partes prontas");
   // As duas partes em serie (sem fio): os relacionados vem aqui mesmo.
-  if (parte == 2) relacionadosEPublicar(id, serie, temTrakt);
+  if (parte == 2) relacionadosEPublicar(id);
   return NULL;
 }
 
-static void relacionadosEPublicar(const char *id, int serie, int temTrakt) {
-  const char *cab[4];
-  char aut[200], chave[140], url[200];
-  const char *tipo = serie ? "shows" : "movies";
-  char *corpo;
-  if (!trakt_cabecalhos(cab, aut, sizeof aut, chave, sizeof chave)) temTrakt = 0;
-  // Relacionados sao opcionais e podem custar mais uma viagem. Se o usuario
-  // ja abriu outra obra, nem comeca.
+static void relacionadosEPublicar(const char *id) {
+  // "Mais como este" comes from the TMDB recommendations append (buscar).
   if (!pedidoAindaAtual(id)) return;
-
-  // --- relacionados ---
-  // "Mais como este": quando o TMDB ja encheu rel[] pelo append
-  // recommendations (tmdb_use_more_like_this), o Trakt nao e consultado —
-  // e o web faz a mesma escolha (TMDB primeiro, Trakt como o que sobra).
-  // Quando o append falhou ou veio vazio, o Trakt responde como sempre.
-  if (nRel == 0 && temTrakt)
-  {
-  snprintf(url, sizeof url,
-           "https://api.trakt.tv/%s/%s/related?limit=%d&extended=images",
-           tipo, id, EX_REL_MAX);
-  corpo = rede_baixar_com(url, 15, cab);
-  if (corpo) {
-    struct { char t[120], a[8], i[16], po[200]; } achado[EX_REL_MAX];
-    int n = 0;
-    // p+1 e nao js_prox: js_prox recebe o FIM do elemento anterior, e aqui
-    // ainda nao ha anterior. Com js_prox o primeiro item era pulado e, em
-    // resposta de tres itens, sobrava lixo — as duas listas vinham vazias.
-    const char *p = strchr(corpo, '[');
-    p = p ? p + 1 : NULL;
-    while (p && n < EX_REL_MAX) {
-      const char *f = js_fim(p);
-      double ano;
-      achado[n].t[0] = achado[n].i[0] = 0;
-      js_texto(p, f, "title", achado[n].t, sizeof achado[n].t);
-      js_texto(p, f, "imdb", achado[n].i, sizeof achado[n].i);
-      // Procurar "poster" no item inteiro pega o campo ERRADO: o Trakt manda
-      // `"colors":{"poster":["#D8D5CB",...]}` ANTES de
-      // `"images":{"poster":[...]}`, e o log da primeira versao mostrou
-      // `poster=https://#D8D5CB` — a cor media da arte, nao a arte. A busca
-      // comeca dentro do objeto `images`.
-      { const char *img = strstr(p, "\"images\"");
-        const char *v = (img && img < f) ? js_array(img, f, "poster") : NULL;
-        achado[n].po[0] = 0;
-        if (v && *v == '"') {
-          const char *e = strchr(v + 1, '"');
-          size_t k = e ? (size_t)(e - v - 1) : 0;
-          // O Trakt devolve o caminho SEM esquema ("media.trakt.tv/..."); sem o
-          // https o cache de textura trata como arquivo local e nao acha nada.
-          if (k > 0 && k + 9 < sizeof achado[n].po) {
-            memcpy(achado[n].po, "https://", 8);
-            memcpy(achado[n].po + 8, v + 1, k);
-            achado[n].po[8 + k] = 0;
-            // .webp FORA. MEDIDO na TV: o SDL_image deste pacote nao tem WebP
-            // e todo cartaz do Trakt chega como `...jpg.webp` — 19 linhas de
-            // "decode falhou (Unsupported image format)" num unico arranque, e
-            // o sintoma na tela era o card vazio dos relacionados, tanto na
-            // pagina de titulo quanto no fim da reproducao.
-            //
-            // O servidor guarda o ORIGINAL sob o mesmo caminho sem o sufixo:
-            // conferido com curl, `...jpg.webp` devolve image/webp e `...jpg`
-            // devolve image/jpeg dos mesmos bytes de arte. Tirar cinco
-            // caracteres custa menos que embarcar libwebp no pacote.
-            { size_t t = strlen(achado[n].po);
-              if (t > 5 && !strcmp(achado[n].po + t - 5, ".webp"))
-                achado[n].po[t - 5] = 0; }
-          }
-        } }
-      ano = js_num(p, f, "year", 0.0);
-      if (ano > 1800.0) snprintf(achado[n].a, sizeof achado[n].a, "%d", (int)ano);
-      else achado[n].a[0] = 0;
-      if (achado[n].t[0] && achado[n].i[0]) n++;
-      p = js_prox(f);
-    }
-    free(corpo);
-    pthread_mutex_lock(&trava);
-    if (!strcmp(id, idPedido) && sessaoDoFioAtual()) {
-      int k;
-      for (k = 0; k < n; k++) {
-        snprintf(rel[k].titulo, sizeof rel[k].titulo, "%s", achado[k].t);
-        snprintf(rel[k].ano, sizeof rel[k].ano, "%s", achado[k].a);
-        snprintf(rel[k].imdb, sizeof rel[k].imdb, "%s", achado[k].i);
-        snprintf(rel[k].poster, sizeof rel[k].poster, "%s", achado[k].po);
-      }
-      nRel = n;
-    }
-    pthread_mutex_unlock(&trava);
-  }
-  }
-
   { int k, q = 0;
     for (k = 0; k < EX_NFONTES; k++) if (notas[k]) q++;
-    printf("[extras] %s -> notas=%d/%d coment=%d rel=%d temps=%d\n", id, q,
-           EX_NFONTES, nComent, nRel, nTemps); }
+    printf("[extras] %s -> notas=%d/%d rel=%d temps=%d\n", id, q,
+           EX_NFONTES, nRel, nTemps); }
   { char lb[160];   // o poster vem do addon de meta: pode levar a config dele
     printf("[extras] colecao \"%s\" -> %d | rel[0] poster=%s\n", colNome, nCol,
            nRel ? rede_url_log(rel[0].poster, lb, sizeof lb) : "(sem)"); }
@@ -1668,21 +1189,18 @@ static void *lacoParte(void *arg) {
   int parte = (int)(intptr_t)arg;
   pthread_mutex_lock(&trava);
   for (;;) {
-    int g, serie, temTrakt;
+    int g;
     char id[24];
     while (gerFeita[parte] == gerPedida) pthread_cond_wait(&cvTrabalho, &trava);
     g = gerPedida;
     snprintf(id, sizeof id, "%s", idEmCurso);
-    serie = serieEmCurso;
     pthread_mutex_unlock(&trava);
     buscar((void *)(intptr_t)parte);
     pthread_mutex_lock(&trava);
     gerFeita[parte] = g;
     if (gerFeita[0] == g && gerFeita[1] == g && g == gerPedida) {
       pthread_mutex_unlock(&trava);
-      { const char *cab[4]; char aut[200], chave[140];
-        temTrakt = trakt_cabecalhos(cab, aut, sizeof aut, chave, sizeof chave); }
-      relacionadosEPublicar(id, serie, temTrakt);
+      relacionadosEPublicar(id);
       pthread_mutex_lock(&trava);
       if (g == gerPedida) fioVivo = 0;
     }
@@ -1693,17 +1211,13 @@ static void *lacoParte(void *arg) {
 // ZERA O QUE A TELA MOSTRA, com a trava. E o que cada pedido novo faz antes
 // de buscar — e o que um pedido que NAO VAI BUSCAR tambem tem de fazer.
 static void zerarPublicado(void) {
-  comentariosLimpar(coment);
-  notaTrakt = votosTrakt = nComent = nRel = nTemps = nCol = 0;
+  nRel = nTemps = nCol = 0;
   colNome[0] = colCapa[0] = colFundo[0] = colSinopse[0] = 0;
   nTrailer = fichaDur = nEstudio = 0;
   fichaStatus[0] = fichaPaises[0] = fichaCert[0] = fichaLanc[0] = fichaDigital[0] = 0;
   fichaIdiomaOrig[0] = 0;
   agStatus[0] = agDataProx[0] = agDataUlt[0] = agNomeEp[0] = 0;
   agTemp = agEp = 0;
-  memset(vistos, 0, sizeof vistos);
-  progressoPronto = proximoT = proximoE = 0;
-  epsExibidos = epsVistos = epsBase = 0;
   memset(notas, 0, sizeof notas);
 }
 
@@ -1728,12 +1242,9 @@ void extras_pedir(const char *imdb, int serie, long tmdbId) {
   const char *dp;
   if (!imdb || imdb[0] != 't' || !strncmp(imdb, "tmdb:", 5)) { esquecerPedido(); return; }
   extras_idioma_original_de(imdb, serie);   // a cadeia do idioma original comeca junto com a ficha
-  // Sem nenhuma fonte online nao ha o que buscar: o Trakt alimenta vistos,
-  // nota, comentarios e related de sobra; a chave TMDB alimenta ficha,
+  // Sem nenhuma fonte online nao ha o que buscar: a chave TMDB alimenta ficha,
   // produtoras e "Mais como este"; o MDBList alimenta as notas por fonte.
-  // Antes o teste era so trakt_ativo — e uma conta sem Trakt perdia ate o
-  // que nao depende dele.
-  if (!trakt_ativo() && !desc_chave_tmdb()[0] &&
+  if (!desc_chave_tmdb()[0] &&
       !(mdbChave[0] && ajustes_mdblist_ligado())) { esquecerPedido(); return; }
   // O campo do catalogo pode vir com episodio ("tt9737326:2:1"), que e o
   // formato que os addons de fonte usam. O Trakt so conhece o id do TITULO —
@@ -1750,9 +1261,6 @@ void extras_pedir(const char *imdb, int serie, long tmdbId) {
   // tem de ser refeitos por /tv e /shows (detail.c repede).
   if (!strcmp(idPedido, imdb) && seriePedido == serie &&
       !strcmp(audioPedido, PREF_AUDIO()) && nv_perfil_sessao_atual(sessaoPedido)) {
-    printf("[vistoep] %s: extras reutilizados; fio=%d pronto=%d; sem nova consulta\n",
-           imdb, fioVivo, progressoPronto);
-    fflush(stdout);
     pthread_mutex_unlock(&trava); return; }
   snprintf(idPedido, sizeof idPedido, "%s", imdb);
   snprintf(audioPedido, sizeof audioPedido, "%s", PREF_AUDIO());
@@ -1782,241 +1290,7 @@ void extras_pedir(const char *imdb, int serie, long tmdbId) {
   }
 }
 
-int extras_nota_trakt(void)  { return notaTrakt; }
-int extras_votos_trakt(void) { return votosTrakt; }
-
-int extras_n_comentarios(void) { return nComent; }
-const char *extras_comentario_usuario(int i) {
-  return (i >= 0 && i < nComent) ? coment[i].user : "";
-}
-// UI snapshots outlive worker publication/replacement of the heap text.
-static const char *comentarioTexto(int ep, int i) {
-  static char *copia[EX_COMENT_MAX], **copiaEp;
-  static int capEp;
-  if (i < 0 || (!ep && i >= EX_COMENT_MAX)) return "";
-  pthread_mutex_lock(&trava);
-  if (ep && i >= capEp) {
-    int cap = i + 16;
-    char **v = realloc(copiaEp, cap * sizeof *v);
-    if (!v) { pthread_mutex_unlock(&trava); return ""; }
-    memset(v + capEp, 0, (cap - capEp) * sizeof *v);
-    copiaEp = v; capEp = cap;
-  }
-  const char *src = i < (ep ? nComentEp : nComent) ? (ep ? comentEp[i].texto : coment[i].texto) : NULL;
-  if (!src) src = "";
-  char **dst = ep ? &copiaEp[i] : &copia[i];
-  if (!*dst || strcmp(*dst, src)) {
-    char *nova = strdup(src);
-    if (!nova) { pthread_mutex_unlock(&trava); return ""; }
-    free(*dst); *dst = nova;
-  }
-  pthread_mutex_unlock(&trava);
-  return *dst;
-}
-const char *extras_comentario_texto(int i) { return comentarioTexto(0, i); }
-int extras_comentario_curtidas(int i) {
-  return (i >= 0 && i < nComent) ? coment[i].curtidas : 0;
-}
-
-// --- comentarios do EPISODIO --------------------------------------------------
-
-static int epAtual(const EpPedido *p) {
-  return rede_job_estado(p->job) == REDE_OK && nv_perfil_sessao_atual(p->sessao) &&
-    !strcmp(p->show, epShow) && p->t == epPedTemp && p->e == epPedNum;
-}
-static char *epBaixar(EpPedido *p, const char *url, const char *const *cab) {
-  RedeResposta r = {0};
-  RedePedido q = {.url=url, .cabecalhos=cab, .prazo_ms=12000, .seguir=1, .job=p->job};
-  rede_pedir(&q, &r);
-  char *body = NULL;
-  if (r.erro == REDE_OK && r.status >= 200 && r.status < 300) { body = r.corpo; r.corpo = NULL; }
-  rede_resposta_limpar(&r);
-  return body;
-}
-static void *buscarEpComent(void *arg) {
-  EpPedido *p = arg;
-  const char *cab[4] = {0}; char chave[140], url[600];
-  char *corpo = NULL;
-  int n = 0, total = 0, raw = 0, source = p->tmdb, more = 0;
-  ComentAchado achado[20] = {0};
-  if (!source && trakt_cabecalhos_publicos(cab, chave, sizeof chave)) {
-    snprintf(url, sizeof url,
-      "https://api.trakt.tv/shows/%s/seasons/%d/episodes/%d/comments/likes?page=%d&limit=%d",
-      p->show, p->t, p->e, p->pagina, EP_PAGINA);
-    corpo = epBaixar(p, url, cab);
-    const char *v = corpo ? strchr(corpo, '[') : NULL;
-    v = v ? v + 1 : NULL;
-    while (v && *v && (unsigned char)*v <= ' ') v++;
-    while (v && *v == '{' && raw < EP_PAGINA) {
-      const char *end = js_fim(v); raw++;
-      if (comentarioLer(&achado[n], v, end)) n++;
-      v = js_prox(end);
-    }
-    more = raw == EP_PAGINA;
-    free(corpo); corpo = NULL;
-  }
-  if (!source && p->pagina == 1 && rede_job_estado(p->job) == REDE_OK) {
-    snprintf(url, sizeof url, "https://api.trakt.tv/shows/%s/seasons/%d/episodes/%d/ratings", p->show, p->t, p->e);
-    corpo = cab[0] ? epBaixar(p, url, cab) : NULL;
-    ExEpNotas notas = {0};
-    if (corpo) {
-      const char *dist = strstr(corpo, "\"distribution\"");
-      notas.nota = (int)(js_num(corpo, NULL, "rating", 0) * 10 + .5);
-      notas.votos = (int)js_num(corpo, NULL, "votes", 0);
-      for (int k=1; dist && k<=10; k++) {
-        char key[4]; snprintf(key, sizeof key, "%d", k);
-        notas.distribuicao[k] = (int)js_num(dist, NULL, key, 0);
-      }
-      free(corpo); corpo = NULL;
-    }
-    pthread_mutex_lock(&trava);
-    if (epAtual(p)) epNotas = notas;
-    pthread_mutex_unlock(&trava);
-  }
-  // TMDB has title-level reviews only. Never present these as episode reviews.
-  if ((source || (p->pagina == 1 && n == 0)) && p->chaveTmdb[0] && rede_job_estado(p->job) == REDE_OK) {
-    source = 1;
-    if (p->idTmdb <= 0) {
-      snprintf(url, sizeof url, "https://api.themoviedb.org/3/find/%s?api_key=%s&external_source=imdb_id", p->show, p->chaveTmdb);
-      corpo = epBaixar(p, url, NULL);
-      const char *v = corpo ? js_array(corpo, NULL, p->serie ? "tv_results" : "movie_results") : NULL;
-      if (v) p->idTmdb = (long)js_num(v, js_fim(v), "id", 0);
-      free(corpo); corpo = NULL;
-    }
-    if (p->idTmdb > 0) {
-      snprintf(url, sizeof url, "https://api.themoviedb.org/3/%s/%ld/reviews?api_key=%s&page=%d",
-        p->serie ? "tv" : "movie", p->idTmdb, p->chaveTmdb, p->pagina);
-      corpo = epBaixar(p, url, NULL);
-      total = corpo ? (int)js_num(corpo, NULL, "total_pages", 0) : 0;
-      const char *v = corpo ? js_array(corpo, NULL, "results") : NULL;
-      raw = 0;
-      while (v && *v == '{') {
-        const char *end = js_fim(v);
-        // TMDB pages contain at most 20 reviews; publish through the same feed.
-        ComentAchado a = {0};
-        a.t = malloc((size_t)(end-v)+1);
-        if (a.t) {
-          js_texto_linhas(v,end,"content",a.t,(size_t)(end-v)+1);
-          js_texto(v,end,"author",a.u,sizeof a.u);
-          js_texto(v,end,"created_at",a.data,sizeof a.data);
-          a.nota = (int)js_num(v,end,"rating",0);
-          if (n < 20 && a.t[0]) achado[n++] = a;
-          else free(a.t);
-        }
-        raw++; v = js_prox(end);
-      }
-      free(corpo); corpo = NULL;
-      more = p->pagina < total;
-    } else more = 0;
-  }
-  coment_ordenar(achado,n,idioma_iso(ajustes_idioma()));
-  pthread_mutex_lock(&trava);
-  if (epAtual(p)) {
-
-    for (int k=0; k<n; k++) {
-      int duplicate = 0;
-      for (int j=0; j<nComentEp; j++)
-        if (!strcmp(comentEp[j].user,achado[k].u) && !strcmp(comentEp[j].data,achado[k].data) &&
-            !strcmp(comentEp[j].texto,achado[k].t)) { duplicate=1; break; }
-      if (duplicate) continue;
-      if (nComentEp == epCap) {
-        int cap = epCap + 16;
-        ExComentario *v = realloc(comentEp,cap*sizeof *v);
-        if (!v) { more=0; break; }
-        memset(v+epCap,0,(cap-epCap)*sizeof *v); comentEp=v; epCap=cap;
-      }
-      comentarioPublicar(&comentEp[nComentEp++], &achado[k]);
-    }
-    epTempAtual=p->t; epNumAtual=p->e; epPagina=p->pagina;
-    epMais=more; epTmdb=source; epFioVivo=0;
-  }
-  pthread_mutex_unlock(&trava);
-  for (int k=0;k<n;k++) free(achado[k].t);
-  rede_job_soltar(p->job); free(p);
-  return NULL;
-}
-static void epIniciar(void) {
-  EpPedido *p=calloc(1,sizeof *p); pthread_t f;
-  if (!p) { epFioVivo=0; epMais=0; return; }
-  snprintf(p->show,sizeof p->show,"%s",epShow);
-  snprintf(p->chaveTmdb,sizeof p->chaveTmdb,"%s",desc_chave_tmdb());
-  p->t=epPedTemp; p->e=epPedNum; p->pagina=epPagina+1;
-  p->tmdb=epTmdb; p->sessao=epComentSessao; p->serie=1;
-  int idx=cat_indice_por_imdb(epShow); const CatItem *ci=cat_item(idx);
-  if (ci) { p->idTmdb=ci->tmdb; p->serie=strcmp(ci->tipo,"movie")!=0; }
-  if (!epGrupo) epGrupo=rede_grupo_criar();
-  p->job=rede_job_criar(epGrupo);
-  epFioVivo=1;
-  if (!p->job || pthread_create(&f,NULL,buscarEpComent,p)!=0) {
-    if (p->job) rede_job_soltar(p->job);
-    free(p); epFioVivo=0; epMais=0;
-  } else pthread_detach(f);
-}
-void extras_comentarios_ep_cancelar(void) {
-  pthread_mutex_lock(&trava);
-  if (epGrupo) rede_grupo_avancar(epGrupo);
-  epFioVivo=0;
-  pthread_mutex_unlock(&trava);
-}
-void extras_pedir_comentarios_ep(const char *imdbSerie,int t,int e) {
-  if (!imdbSerie || !*imdbSerie || t<0 || e<=0) return;
-  char show[24]; snprintf(show,sizeof show,"%s",imdbSerie);
-  char *dp=strchr(show,':'); if (dp) *dp=0;
-  pthread_mutex_lock(&trava);
-  if (!strcmp(show,epShow) && t==epPedTemp && e==epPedNum &&
-      nv_perfil_sessao_atual(epComentSessao) && (epFioVivo || (t==epTempAtual && e==epNumAtual))) {
-    pthread_mutex_unlock(&trava); return;
-  }
-  if (epGrupo) rede_grupo_avancar(epGrupo);
-  for (int i=0;i<nComentEp;i++) { free(comentEp[i].texto); memset(&comentEp[i],0,sizeof comentEp[i]); }
-  snprintf(epShow,sizeof epShow,"%s",show);
-  epPedTemp=t; epPedNum=e; epComentSessao=nv_perfil_sessao_ler();
-  epPagina=epTmdb=nComentEp=epTempAtual=epNumAtual=0; epMais=1;
-  memset(&epNotas,0,sizeof epNotas);
-  epIniciar();
-  pthread_mutex_unlock(&trava);
-}
-void extras_comentarios_ep_mais(void) {
-  pthread_mutex_lock(&trava);
-  if (epMais && !epFioVivo && nv_perfil_sessao_atual(epComentSessao)) epIniciar();
-  pthread_mutex_unlock(&trava);
-}
-int extras_comentarios_ep_tem_mais(void) { pthread_mutex_lock(&trava); int n=epMais; pthread_mutex_unlock(&trava); return n; }
-int extras_comentarios_ep_tmdb(void) { pthread_mutex_lock(&trava); int n=epTmdb; pthread_mutex_unlock(&trava); return n; }
-
-int extras_comentarios_ep_do(const char *imdb, int t, int e) {
-  char show[24]; int ok;
-  snprintf(show, sizeof show, "%s", imdb ? imdb : "");
-  { char *dp = strchr(show, ':'); if (dp) *dp = 0; }
-  pthread_mutex_lock(&trava);
-  ok = !strcmp(show, epShow) && t == epPedTemp && e == epPedNum && nv_perfil_sessao_atual(epComentSessao);
-  pthread_mutex_unlock(&trava);
-  return ok;
-}
-void extras_notas_ep(ExEpNotas *saida) {
-  pthread_mutex_lock(&trava); *saida = epNotas; pthread_mutex_unlock(&trava);
-}
-// Copy short fields while locked: append may realloc the feed on another thread.
-static const char *epCampo(int i,int field) {
-  static char copy[3][40];
-  pthread_mutex_lock(&trava);
-  const char *s="";
-  if (i>=0 && i<nComentEp) s=field==0?comentEp[i].user:field==1?comentEp[i].data:comentEp[i].lingua;
-  snprintf(copy[field],sizeof copy[field],"%s",s);
-  pthread_mutex_unlock(&trava); return copy[field];
-}
-static int epNumero(int i,int field) {
-  pthread_mutex_lock(&trava); int n=0;
-  if (i>=0 && i<nComentEp) n=field==0?comentEp[i].nota:field==1?comentEp[i].curtidas:field==2?comentEp[i].respostas:comentEp[i].spoiler;
-  pthread_mutex_unlock(&trava); return n;
-}
-const char *extras_comentario_ep_data(int i) { return epCampo(i,1); }
-int extras_comentario_ep_respostas(int i) { return epNumero(i,2); }
-int extras_comentario_ep_spoiler(int i) { return epNumero(i,3); }
-int extras_n_comentarios_ep(void) { pthread_mutex_lock(&trava); int n=nComentEp; pthread_mutex_unlock(&trava); return n; }
-int extras_comentarios_ep_carregando(void) { pthread_mutex_lock(&trava); int n=epFioVivo; pthread_mutex_unlock(&trava); return n; }
-
-// O fio de extras ainda esta no ar. Serve para separar "ainda nao chegou" de
+// O fio de extras ainda esta no ar.
 // "nao ha", que sao a mesma lista vazia — sem isso a pagina de filme mostrava
 // um buraco onde as recomendacoes vao ficar, ate elas chegarem.
 int extras_carregando(void) {
@@ -2026,40 +1300,6 @@ int extras_carregando(void) {
   pthread_mutex_unlock(&trava);
   return v;
 }
-const char *extras_comentario_ep_usuario(int i) {
-  return epCampo(i,0);
-}
-const char *extras_comentario_ep_texto(int i) { return comentarioTexto(1, i); }
-int extras_comentario_ep_curtidas(int i) {
-  return epNumero(i,1);
-}
-int extras_comentario_ep_nota(int i) {
-  return epNumero(i,0);
-}
-
-// Idioma do comentario quando NAO e o da interface ("" quando e, ou quando o
-// Trakt nao disse): e o que a etiqueta "EN" do cartao pergunta.
-const char *extras_comentario_lingua(int i) {
-  return (i >= 0 && i < nComent && !coment_mesmo_idioma(coment[i].lingua,
-          idioma_iso(ajustes_idioma()))) ? coment[i].lingua : "";
-}
-const char *extras_comentario_ep_lingua(int i) {
-  const char *s=epCampo(i,2);
-  return !coment_mesmo_idioma(s,idioma_iso(ajustes_idioma())) ? s : "";
-}
-const char *extras_comentario_data(int ep, int i) {
-  return ep ? extras_comentario_ep_data(i) : i>=0 && i<nComent ? coment[i].data : "";
-}
-int extras_comentario_spoiler(int ep, int i) {
-  return ep ? extras_comentario_ep_spoiler(i) : i>=0 && i<nComent ? coment[i].spoiler : 0;
-}
-int extras_comentario_respostas(int ep, int i) {
-  return ep ? extras_comentario_ep_respostas(i) : i>=0 && i<nComent ? coment[i].respostas : 0;
-}
-int extras_comentario_nota(int i) {
-  return (i >= 0 && i < nComent) ? coment[i].nota : 0;
-}
-
 const char *extras_ficha_status(void)        { return fichaStatus; }
 const char *extras_agenda_status(void)       { return agStatus; }
 const char *extras_agenda_data(void)         { return agDataProx; }
@@ -2403,58 +1643,10 @@ const char *extras_relacionado_poster(int i) {
 
 int extras_ep_visto(int temporada, int episodio) {
   char id[sizeof idPedido];
-  int visto, m;
   pthread_mutex_lock(&trava);
   snprintf(id, sizeof id, "%s", idPedido);
-  visto = (temporada >= 0 && temporada < EX_VIS_T && episodio >= 0 && episodio < EX_VIS_E)
-              ? vistos[temporada][episodio] : 0;
   pthread_mutex_unlock(&trava);
-  // O MAPA LOCAL MANDA: marcar/desmarcar muda o vistoep na hora, a matriz so
-  // muda no proximo fetch. -1 = o mapa nao sabe, vale a matriz.
-  m = id[0] ? vistoep_estado(id, temporada, episodio) : -1;
-  return m >= 0 ? m : visto;
-}
-
-int extras_progresso_pronto(void) {
-  pthread_mutex_lock(&trava);
-  int pronto = progressoPronto;
-  pthread_mutex_unlock(&trava);
-  return pronto;
-}
-// Devolve 1 so quando o historico chegou E a serie tem episodio exibido. Zero
-// exibidos nao e "0% assistido": e serie que ainda nao estreou, e 0% ali seria
-// uma afirmacao sobre nada.
-int extras_progresso_serie(int *vistosEp, int *exibidos) {
-  int pronto, v, e, base;
-  char idAtual[sizeof idPedido];
-  pthread_mutex_lock(&trava);
-  pronto = progressoPronto; v = epsVistos; e = epsExibidos;
-  base = epsBase; snprintf(idAtual, sizeof idAtual, "%s", idPedido);
-  pthread_mutex_unlock(&trava);
-  if (!pronto || e <= 0) return 0;
-  if (idAtual[0] && vistoep_conhecido(idAtual))
-    v = vistoep_ajustar_vistos(v, base, vistoep_contar(idAtual), e);
-  if (v > e) v = e;      // o Trakt conta reprise; a porcentagem nao passa de 100
-  if (vistosEp) *vistosEp = v;
-  if (exibidos) *exibidos = e;
-  return 1;
-}
-
-int extras_proximo_episodio(int *t, int *e) {
-  pthread_mutex_lock(&trava);
-  int ok = progressoPronto && proximoT >= 0 && proximoE > 0;
-  unsigned rev = epsRev;
-  char id[sizeof idPedido];
-  snprintf(id, sizeof id, "%s", idPedido);
-  if (ok) { *t = proximoT; *e = proximoE; }
-  pthread_mutex_unlock(&trava);
-  // Mapa mexido depois do fetch: o proximo e o primeiro nao visto DO MAPA.
-  if (ok && id[0] && rev != vistoep_revisao() && vistoep_conhecido(id)) {
-    int pt, pe;
-    if (!vistoep_primeiro_nao_visto(id, &pt, &pe)) return 0;
-    *t = pt; *e = pe;
-  }
-  return ok;
+  return id[0] && vistoep_estado(id, temporada, episodio) == 1;
 }
 
 #ifdef NV_SHOT_HOOKS
@@ -2492,11 +1684,9 @@ void extras_shot_relacionados_ids(const char *const *titulo, const char *const *
 // pedido (o ultimo vence — quem passeia segurando OK em varios cartazes so
 // precisa do atual) e um cache pequeno por IMDb, para reabrir o menu no mesmo
 // titulo nao custar viagem. O que se pede e o minimo:
-//   1. Trakt /<tipo>/<id>?extended=full com a chave publica do pacote: nota do
-//      Trakt, duracao, classificacao, sinopse (ingles) e situacao — UMA viagem;
-//   2. TMDB /find so quando o titulo nao trouxe sinopse (a do TMDB vem no
+//   1. TMDB /find so quando o titulo nao trouxe sinopse (a do TMDB vem no
 //      idioma da interface) — e a nota do TMDB vem junto;
-//   3. MDBList so para as fontes que a linha do titulo mostra
+//   2. MDBList so para as fontes que a linha do titulo mostra
 //      (ajustes_nota_titulo), um POST por fonte, como extras.c faz.
 // Cada passo publica ao terminar; quem desenha mostra o que ja chegou.
 #define EXR_CACHE 16
@@ -2536,8 +1726,7 @@ static ExrVaga *exrVaga(const char *id, int criar) {
 static void *lacoResumo(void *ignorado) {
   (void)ignorado;
   for (;;) {
-    char id[24], url[400], chaveT[140], chaveTmdb[140];
-    const char *cabPub[3];
+    char id[24], url[400], chaveTmdb[140];
     char *corpo;
     int serie, querSinopse, cortado = 0;
     NvPerfilSessao sessao;
@@ -2550,34 +1739,7 @@ static void *lacoResumo(void *ignorado) {
     pthread_mutex_unlock(&exrTrava);
     if (!id[0] || !nv_perfil_sessao_atual(sessao)) continue;
 
-    // 1. Trakt, uma viagem.
-    if (trakt_cabecalhos_publicos(cabPub, chaveT, sizeof chaveT)) {
-      snprintf(url, sizeof url, "https://api.trakt.tv/%s/%s?extended=full",
-               serie ? "shows" : "movies", id);
-      corpo = rede_baixar_com(url, 8, cabPub);
-      if (corpo) {
-        ExResumo t;
-        memset(&t, 0, sizeof t);
-        t.cru[EX_TRAKT] = para100(js_num(corpo, NULL, "rating", 0.0)) * 10;
-        t.duracao = (int)js_num(corpo, NULL, "runtime", 0.0);
-        js_texto_raiz(corpo, "certification", t.cert, sizeof t.cert);
-        js_texto_raiz(corpo, "overview", t.sinopseEn, sizeof t.sinopseEn);
-        js_texto_raiz(corpo, "status", t.status, sizeof t.status);
-        numaLinha(t.sinopseEn);
-        free(corpo);
-        pthread_mutex_lock(&exrTrava);
-        if (nv_perfil_sessao_atual(sessao)) { ExrVaga *v = exrVaga(id, 1);
-          if (!v->r.cru[EX_TRAKT]) v->r.cru[EX_TRAKT] = t.cru[EX_TRAKT];
-          v->r.duracao = t.duracao;
-          snprintf(v->r.cert, sizeof v->r.cert, "%s", t.cert);
-          snprintf(v->r.sinopseEn, sizeof v->r.sinopseEn, "%s", t.sinopseEn);
-          snprintf(v->r.status, sizeof v->r.status, "%s", t.status); }
-        pthread_mutex_unlock(&exrTrava);
-      }
-    }
-    if (!nv_perfil_sessao_atual(sessao)) continue;
-
-    // 2. TMDB, so pela sinopse no idioma da interface.
+    // 1. TMDB, so pela sinopse no idioma da interface.
     snprintf(chaveTmdb, sizeof chaveTmdb, "%s", desc_chave_tmdb());
     if (querSinopse && chaveTmdb[0]) {
       snprintf(url, sizeof url,
@@ -2602,7 +1764,7 @@ static void *lacoResumo(void *ignorado) {
     }
     if (!nv_perfil_sessao_atual(sessao)) continue;
 
-    // 3. MDBList, so o que a linha do titulo mostra.
+    // 2. MDBList, so o que a linha do titulo mostra.
     if (mdbChave[0] && ajustes_mdblist_ligado()) {
       int status = 0, comNota = 0;
       snprintf(url, sizeof url, "https://api.mdblist.com/imdb/%s/%s?apikey=%s",
@@ -2621,9 +1783,8 @@ static void *lacoResumo(void *ignorado) {
             f = fonteDe(fonte);
             if (f < 0 || !ajustes_nota_titulo(f) || !ajustes_mdblist_fonte(f)) continue;
             pthread_mutex_lock(&exrTrava);
-            { ExrVaga *g = exrVaga(id, 0);
-              if (exrGer != exrFeita || !nv_perfil_sessao_atual(sessao)) { cortado = 1; pthread_mutex_unlock(&exrTrava); break; }
-              if (g && g->r.cru[f] > 0 && f == EX_TRAKT) { pthread_mutex_unlock(&exrTrava); continue; } }
+            { if (exrGer != exrFeita || !nv_perfil_sessao_atual(sessao)) { cortado = 1; pthread_mutex_unlock(&exrTrava); break; }
+            }
             pthread_mutex_unlock(&exrTrava);
             if (cortado) break;
             v = js_num(p, fim, "score", -1.0);
@@ -2716,19 +1877,6 @@ void extras_resumo_definir(const char *imdb, const ExResumo *r) {
   pthread_mutex_unlock(&exrTrava);
 }
 
-// Costura de teste: o estado que o fetch de /progress/watched deixa. Sem rede.
-// INTENCIONAL na build de release: nenhum codigo de src/ a chama (so tests/progresso_serie.c); inalcancavel na TV.
-void extras_teste_progresso(const char *id, int nVistos, int exibidos, int pt, int pe) {
-  pthread_mutex_lock(&trava);
-  snprintf(idPedido, sizeof idPedido, "%s", id);
-  proximoT = pt; proximoE = pe; progressoPronto = 1;
-  epsExibidos = exibidos; epsVistos = nVistos;
-  epsBase = vistoep_contar(id); epsRev = vistoep_revisao();
-  memset(vistos, 0, sizeof vistos);
-  { int t, e; for (t = 1; t <= 3; t++) for (e = 1; e < 8 && t < 3; e++) vistos[t][e] = 1; }
-  pthread_mutex_unlock(&trava);
-}
-
 void extras_abrir_sessao(void) {
   snprintf(mdbChave, sizeof mdbChave, "%s", mdbChavePacote);
   pthread_mutex_lock(&trava);
@@ -2738,12 +1886,6 @@ void extras_abrir_sessao(void) {
   gerFeita[0] = gerFeita[1] = gerPedida;
   fioVivo = 0;
   zerarPublicado();
-  epShow[0] = 0;
-  memset(&epNotas, 0, sizeof epNotas);
-  if (epGrupo) rede_grupo_avancar(epGrupo);
-  for (int i=0;i<nComentEp;i++) { free(comentEp[i].texto); memset(&comentEp[i],0,sizeof comentEp[i]); }
-  epFioVivo=epMais=epPagina=epTmdb=0;
-  nComentEp = epTempAtual = epNumAtual = epPedTemp = epPedNum = 0;
   pthread_mutex_unlock(&trava);
   pthread_mutex_lock(&heroTrailerTrava);
   heroTrailerGer++;

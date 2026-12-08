@@ -17,8 +17,6 @@
 #else
 #  define NV_SEM_GIF 0
 #endif
-#include "trakt.h"
-#include "simkl.h"
 #include "idioma.h"
 #include "idiomacod.h"
 #include "catordem.h"
@@ -1270,7 +1268,7 @@ int home_proximo_desfocar(const CatItem *ci, const char *arte) {
   const char *still;
   if (!ci || !arte || !arte[0] || !ajustes_cw_desfocar_proximo() || !ajustes_cw_ligado()) return 0;
   if (strcmp(ci->tipo, "series") || ci->progresso != 0) return 0;
-  if (!(trakt_e_a_seguir(ci->imdb) || simkl_e_a_seguir(ci->imdb) || cwo_conta_a_seguir(ci->imdb))) return 0;
+  if (!cwo_conta_a_seguir(ci->imdb)) return 0;
   still = artehero_url_episodio(ci);
   return still && !strcmp(still, arte);
 }
@@ -4309,7 +4307,7 @@ static void heroPedirLogo(const CatItem *ci, int lay, int cheio) {
 // combinacao dos ajustes (tests/herometa.c).
 void hero_meta_linha(const CatItem *ci, char *dst, size_t n) {
   int contHero = (ci && ci->progresso > 0 && ci->restanteMin > 0);
-  int seguirHero = (ci && ci->progresso == 0 && (trakt_e_a_seguir(ci->imdb) || simkl_e_a_seguir(ci->imdb) || cwo_conta_a_seguir(ci->imdb)));
+  int seguirHero = (ci && ci->progresso == 0 && cwo_conta_a_seguir(ci->imdb));
   const char *generoHero = ci && ajustes_hero_genero() ? ci->genero : "";
   char cab[192];
   cab[0] = 0;
@@ -4370,7 +4368,7 @@ static float desenhaCopiaHero(const CatItem *ci, int principal, float x,
   logoH *= ajustes_hero_escala_logo();
   sinW = fminf(homeLarguraUtil(), sinW * ajustes_hero_escala_info());
   int contHero = (ci && ci->progresso > 0 && ci->restanteMin > 0);
-  int seguirHero = (ci && ci->progresso == 0 && (trakt_e_a_seguir(ci->imdb) || simkl_e_a_seguir(ci->imdb) || cwo_conta_a_seguir(ci->imdb)));
+  int seguirHero = (ci && ci->progresso == 0 && cwo_conta_a_seguir(ci->imdb));
 
   // Linha de meta. No web sao tokens juntados por "•"; ci->genero ja chega
   // como "Filme · Terror", que e o par (tipo, primeiro genero) do web.

@@ -9,8 +9,6 @@
 #include "text.h"
 #include "tex_cache.h"
 #include "extras.h"
-#include "trakt.h"
-#include "traktscrobble.h"
 #include "addons.h"
 #include "rede.h"
 #include "detail.h"
@@ -488,22 +486,6 @@ int main(int argc,char **argv) {
     printf("LIVE OpenSubtitles: %d legendas, todas confirmadas para T2E4 (nenhuma URL exposta).\n",
            addons_n_legendas());
     addons_encerrar();
-    if(trakt_carregar("deploy/app/art")) {
-      extras_pedir("tt14688458",1,0);
-      for(int i=0;i<300 && !extras_progresso_pronto();i++)SDL_Delay(100);
-      int t=0,e=0;
-      printf("LIVE Trakt: histórico=%s, próximo=%s",extras_progresso_pronto()?"recebido":"indisponível",extras_proximo_episodio(&t,&e)?"sim":"não informado");
-      if(t&&e)printf(" T%dE%d",t,e);
-      puts(" (consulta somente leitura)");
-      if(t&&e) {
-        CatItem c={0};strcpy(c.imdb,"tt14688458");strcpy(c.tipo,"series");strcpy(c.titulo,"Silo");
-        cat_definir(&c,1);
-        HomeItem it={0};it.indice=0;it.rect=(GfxRect){0,0,320,180};it.titulo=c.titulo;
-        detail_abrir(&it);int dt=0,de=0;
-        assert(detail_ep_foco(&dt,&de) && dt==t && de==e);
-        puts("PASS: alvo do botão Reproduzir coincide com o próximo episódio real do Trakt.");
-      }
-    }
     return 0;
   }
   IMG_Init(IMG_INIT_PNG|IMG_INIT_JPG);

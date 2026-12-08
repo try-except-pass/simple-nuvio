@@ -71,7 +71,6 @@ static TituloTempo detalheTempo;
 #include "detmais.h"
 #include "catalogo.h"
 #include "artehero.h"
-#include "serieaud.h"
 #include "seriefrases.h"
 #include "fundo.h"
 #include "notasui.h"
@@ -186,10 +185,7 @@ static GfxRect colecaoListaRect(void) {
 // 600x340 mantem a proporcao e as seis linhas de texto com leading de 30.
 // Glass UI (mockup "Detalhe", "O que estao dizendo"): tres blocos .gl de
 // 560x230 com vao de 24, padding 28, raio 26.
-#define COM_CARD_W   600.0f
-#define COM_CARD_H   340.0f
 #define COM_PAD       24.0f
-#define COM_CARD_GAP  (22.0f + 8.0f * NV_DETP_ESP)
 // Altura da CHAMADA das duas secoes sob demanda: a linha do titulo (TXT_HEADLINE,
 // 38), a da procedencia e a do custo (TXT_DET_META2, 23), com os mesmos vaos
 // que o cabecalho dos proprios modulos usa. Constante e nao medida por txt_linha
@@ -498,59 +494,22 @@ static int episodioPadrao(int *temp, int *epis, int *origem);
 static void sincronizarEpisodioPadrao(void);
 static RevelaVarre epVarre = {.alvo=-1};
 static float epSheen;
-// Comentarios: 0 = da SERIE, 1 = do EPISODIO. E o seletor que a referencia poe
-// sob "Avaliações do Trakt". Em filme nao existe e fica cravado em 0.
-static int comentEp = 0;
-// O EPISODIO DOS COMENTARIOS: o ultimo que o foco pisou na fileira de
-// episodios (temporada/numero), 0 enquanto o foco nao passou por la. O dono
-// (20/09/2026): "nao ta seguindo o episodio selecionado" — episodioAlvo() so
-// le o foco ENQUANTO ele esta na fileira; ao descer ate os cartoes o foco ja
-// saiu de la e a conta caia no "retomar"/"proximo", que e outro episodio.
+// The last episode the focus stepped on (season/number), used to restore the
+// episode column when the catalogue block is rebuilt.
 static int comEpT = 0, comEpE = 0;
-// Escolhendo o episodio dos comentarios (segurar OK na pilula "Episódio"): o
-// foco foi para as fileiras de temporada/episodio e o OK volta para a pilula
-// em vez de reproduzir.
-static int comPicando = 0;
-// Dica de primeira vez da pilula, por perfil (avisodisp.h).
-#define COM_DICA_CHAVE "dica:comentarios-episodio"
-static int comDicaPend;   // enfileirada, ainda nao vista na ilha
 static int abaInfo = 0;              // aba de informacao escolhida
 
-// AS DUAS SECOES QUE SO CARREGAM QUANDO ALGUEM ENTRA NELAS.
-//
-// serieaud custa 1 pedido do /stats da serie MAIS 1 por episodio (teto 24);
-// seriefrases custa 2 (um SPARQL no Wikidata, um parse do Wikiquote). Nenhum
-// dos dois pode sair na abertura da pagina: a maioria das visitas a um titulo
-// nunca rola ate aqui, e quem so quer apertar "Reproduzir" pagaria 25 viagens
-// por nada. A disciplina e a que a secao de comentarios ja tem para os
-// comentarios de EPISODIO (extras.h): o conteudo que custa so e pedido — e so e
-// DESENHADO — quando a pessoa escolhe ver.
-//
-// "Escolher ver" aqui e o FOCO ENTRAR na secao, e nao ela aparecer na tela.
-// A diferenca importa porque nesta pagina nao ha rolagem livre: a rolagem
-// persegue a secao focada, entao a secao de baixo fica meia visivel o tempo
-// todo em que o foco esta na de cima. Disparar por visibilidade faria os 25
-// pedidos so por alguem estar olhando as abas.
-//
-// Enquanto nao entrou, a secao mostra a CHAMADA (titulo + procedencia + o
-// custo) e nada mais. Nao e enfeite: os dois modulos desenham "sem dados" com
-// lista vazia e sem fio no ar, e essa frase seria MENTIRA antes do primeiro
-// pedido — o app estaria dizendo que o titulo nao tem frases sem nunca ter
-// perguntado.
-static int audAberta;         // a temporada aberta abaixo ja foi pedida
-static int audTempAberta = -1;// NUMERO da temporada que audAberta descreve
+// AS FRASES SO CARREGAM QUANDO O FOCO ENTRA nelas, nunca na abertura da pagina.
 // Ultimo NUMERO de temporada que a pagina mostrou. Serve a duas coisas de uma
-// vez: fechar a audiencia quando a escolha muda e manter a grade de pastilhas
-// da aba "Avaliações" na MESMA temporada dos graficos.
+// vez: perceber que a escolha mudou e manter a grade de pastilhas
+// da aba "Avaliações" na MESMA temporada.
 static int audTempVista = -1;
 static int frasesAberta;
 // Altura MEDIDA no ultimo desenho das frases: o modulo so diz quanto ocupou
 // DEPOIS de desenhar. Um quadro de atraso, so na troca chamada -> pronto, e a
-// secao e a ultima do documento (mexe so no docFim). Os graficos da serie nao
-// precisam disto: o bloco "Numeros da temporada" tem altura fixa.
+// secao e a ultima do documento (mexe so no docFim).
 static float frasesAlt = 520.0f;
-// 1 quando a fileira `r` e uma das tres bandas de audiencia (so SEC_AUD_ARCO,
-// o bloco "Numeros da temporada", tem colunas hoje).
+// 1 quando a fileira `r` e um dos slots da antiga audiencia (sem colunas).
 #define EH_AUD(r) ((r) >= SEC_AUD_ARCO && (r) <= SEC_AUD_DIGITAL)
 
 // As quatro secoes do web, com o topo do GRUPO em coordenada de documento — e
@@ -626,7 +585,6 @@ static const int ORDEM_SERIE[] = {
   SEC_TRAILERS, SEC_COLECAO, SEC_MUSICAS, SEC_COMENTARIOS,
   SEC_ESTUDIOS, SEC_FRASES, SEC_DETALHES };
 #define N_ORDEM ((int)(sizeof ORDEM_FILME / sizeof ORDEM_FILME[0]))
-#define SEC_NUMEROS SEC_AUD_ARCO
 static int ehSerie(void);
 static const int *ordemSecoes(void) { return ehSerie() ? ORDEM_SERIE : ORDEM_FILME; }
 // Definida adiante, junto do resto das consultas ao catalogo; declarada aqui
@@ -648,7 +606,6 @@ static float epTempY(void);
 static float epRowY(void);
 static float serieGrupo(int r);
 static const NotasSecao *notasDados(void);
-static float alturaCabComentarios(void);
 static int temporadaEm(int c);
 static int colTemp(int pos);   // coluna da fileira de temporadas (0 = shuffle)
 static int posTemp(int c);
@@ -680,35 +637,6 @@ static int audTemp(void) {
   for (t = 0; t < n; t++) if (extras_temporada_numero(t) == alvo) return t;
   return -1;
 }
-// Abre (ou troca) a audiencia para a temporada de audTemp(). As notas ja
-// estao em memoria; serieaud_abrir na mesma temporada e barato.
-static void abrirAudiencia(void) {
-  int t = audTemp();
-  const CatItem *ci = cat_item(idx);
-  if (ci && ci->imdb[0] && t >= 0) {
-    int numeros[EX_EP_MAX], notas[EX_EP_MAX];
-    int i, n = extras_n_eps(t);
-    if (n > EX_EP_MAX) n = EX_EP_MAX;
-    for (i = 0; i < n; i++) {
-      numeros[i] = extras_ep_numero(t, i);
-      notas[i]   = extras_ep_nota(t, i);
-    }
-    serieaud_abrir(ci->imdb, extras_temporada_numero(t), numeros, notas, n);
-    audAberta = 1;
-    audTempAberta = extras_temporada_numero(t);
-  }
-}
-// A fileira de comentarios e definida junto do desenho dela, la embaixo, mas a
-// contagem de colunas e a largura de item — que ficam aqui em cima — precisam
-// perguntar quantas pilulas e quantos cartoes ela tem.
-#define COM_PILL_GAP  16.0f
-static const char *COM_ROT[2];
-static const char *rotuloPilulaCom(int k);
-static int   nPilulasCom(void);
-static int   nCartoesCom(void);
-static int comLeitorIndice;
-static void abrirComentario(int i);
-static float larguraPilulaCom(const char *rot);
 static int  secaoN(int r);
 static float alturaSecao(int r);
 
@@ -1006,14 +934,11 @@ static void recalcularLayout(void) {
         topoSec[r] = conteudoSec[r] = notasTopoSerie();
         if (secaoN(r) > 0) conteudoSec[r] += NV_DETF_CAB_H + NV_DETF_CAB_GAP;
       }
-      // NUMEROS DA TEMPORADA logo depois das Notas; o titulo e do proprio bloco.
-      if (r == SEC_NUMEROS) topoSec[r] = conteudoSec[r] = numerosTopoSerie();
       if (r == SEC_PROGTEMP) topoSec[r] = conteudoSec[r] = progTopoSerie();
       alvoSec[r] = (r == SEC_ABAS_INFO) ? NV_DETP_ALVO_ABAS
                                         : NV_DETP_ALVO_FILEIRA;
     }
     alvoSec[SEC_NOTAS] = alvoQueCabe(alturaSecao(SEC_NOTAS));
-    alvoSec[SEC_NUMEROS] = alvoQueCabe(alturaSecao(SEC_NUMEROS));
     alvoSec[SEC_PROGTEMP] = alvoQueCabe(alturaSecao(SEC_PROGTEMP));
     docFim = ANC(NV_DETP_FIM);
     // SECAO DO TRAKT NA SERIE: empilhada abaixo do elenco, como na referencia.
@@ -1507,10 +1432,9 @@ static void abrirInterno(const HomeItem *it) {
   // uma pagina que ninguem esta mais vendo. Os dois modulos param na proxima
   // fronteira de episodio e descartam o resto; serieaud_abrir/seriefrases_abrir
   // limpam a marca sozinhos.
-  serieaud_fechar();
   seriefrases_fechar();
   trocaarte_fechar();
-  audAberta = 0; audTempAberta = -1; audTempVista = -1; frasesAberta = 0;
+  audTempVista = -1; frasesAberta = 0;
   item = *it;
   aberto = 1; saindo = 0; nivel = 0; botao = 0; focoSinopse = 0;
   detmais_zerar();
@@ -1613,9 +1537,7 @@ static void abrirInterno(const HomeItem *it) {
   temporada = 0;
   epAncora = 0;
   epEscolhido = 0;
-  comentEp = 0;  // Every title opens on show comments, never a previous episode.
   comEpT = comEpE = 0;
-  comPicando = 0;
   { const CatItem *ci0 = cat_item(idx);
     int t = 0, e = 0, achou = 0;
     achou = episodioPadrao(&t, &e, NULL);
@@ -1913,29 +1835,15 @@ static int episodioPadrao(int *temp, int *epis, int *origem) {
     if (origem) *origem = 2;
     return 1;
   }
-  // Local history works before the asynchronous progress response arrives.
+  // Local history.
   { int t, e;
-    if ((ci && vistoep_primeiro_nao_visto(ci->imdb, &t, &e)) ||
-        extras_proximo_episodio(&t, &e)) {
+    if (ci && vistoep_primeiro_nao_visto(ci->imdb, &t, &e)) {
       if (temp) *temp = t;
       if (epis) *epis = e;
       if (origem) *origem = 3;
       return 1;
     }
   }
-  { int t, i, nt = extras_progresso_pronto() ? extras_n_temporadas() : 0;
-    for (t = 0; t < nt; t++) {
-      int tn = extras_temporada_numero(t), ne = extras_n_eps(t);
-      for (i = 0; i < ne; i++) {
-        int en = extras_ep_numero(t, i);
-        if (en > 0 && !extras_ep_visto(tn, en)) {
-          if (temp) *temp = tn;
-          if (epis) *epis = en;
-          if (origem) *origem = 3;
-          return 1;
-        }
-      }
-    } }
   // No history or everything watched: start from the first regular episode.
   ep = primeiroEpRegular();
   if (!ep) return 0;
@@ -1977,59 +1885,6 @@ static void sincronizarEpisodioPadrao(void) {
   }
 }
 
-// Episodio que os COMENTARIOS seguem: o ultimo pisado pelo foco; antes de o
-// foco passar pela fileira, o mesmo alvo do botao de reproduzir.
-static int episodioDosComentarios(int *temp, int *epis) {
-  if (foco.fileira != SEC_EPISODIOS && comEpT >= 0 && comEpE > 0) {
-    *temp = comEpT; *epis = comEpE; return 1;
-  }
-  return episodioAlvo(temp, epis, NULL);
-}
-
-// De volta a pilula "Episódio" com o episodio que o foco pisou (comEpT/comEpE
-// seguem o foco na fileira de episodios, ver detail_atualizar).
-static void comentariosVoltar(void) {
-  // Captura o episodio focado AQUI: o laco SDL processa todos os eventos antes
-  // de detail_atualizar, entao Direita + OK no mesmo lote deixava comEpT/comEpE
-  // um episodio atras. A coluna lembrada tambem e a que a reabertura usa.
-  if (foco.fileira == SEC_EPISODIOS) {
-    const CatEp *ep = cat_episodio(idx, epAbsoluto(foco.coluna));
-    if (ep) { comEpT = ep->temporada; comEpE = ep->episodio; }
-    epAncora = foco.coluna;
-    foco.colunaLembrada[SEC_EPISODIOS] = foco.coluna;
-  }
-  comPicando = 0;
-  comentEp = 1;
-  foco.fileira = SEC_COMENTARIOS;
-  foco.coluna = 1;
-}
-
-static void comentariosEscolher(void) {
-  int n = foco.nColunas[SEC_EPISODIOS], k, c;
-  const CatItem *ci = cat_item(idx);
-  if (n <= 0) return;
-  // Voltar das temporadas deixa a pagina em outra temporada que a confirmada:
-  // reabrir volta para a do episodio de comEpT/comEpE.
-  if (comEpE > 0 && ci && ci->nTemporadas > 0 && temporadaEm(temporada) != comEpT)
-    for (k = 0; k < ci->nTemporadas; k++)
-      if (ci->temporadas[k] == comEpT) {
-        temporada = k;
-        irParaTemporada(k, 0);
-        foco.colunaLembrada[SEC_TEMPORADAS] = colTemp(k);
-        n = foco.nColunas[SEC_EPISODIOS] = epVisiveis();
-        for (c = 0; c < n; c++) {
-          const CatEp *e = cat_episodio(idx, epAbsoluto(c));
-          if (e && e->episodio == comEpE) { epAncora = c; foco.colunaLembrada[SEC_EPISODIOS] = c; break; }
-        }
-        break;
-      }
-  comPicando = 1;
-  foco.fileira = SEC_EPISODIOS;
-  foco.coluna = foco.colunaLembrada[SEC_EPISODIOS];
-  if (foco.coluna < 0 || foco.coluna >= n) foco.coluna = n - 1 < epAncora ? n - 1 : epAncora;
-  ilha_avisar("det-com-ep", ILHA_INFO, NULL,
-              i18n("Escolha a temporada e o episódio e aperte OK"), 6000u, 0);
-}
 
 int detail_ep_foco(int *temp, int *epis) {
   if (!aberto) return 0;
@@ -2201,13 +2056,11 @@ static float numerosTopoSerie(void) {
     y += NV_DETF_CAB_H + NV_DETF_CAB_GAP + alturaSecao(SEC_NOTAS) + NV_DETF_SEC_GAP;
   return y;
 }
-// Notas + Numeros da temporada empurram abas e elenco juntos.
+// Notas + progresso da temporada empurram abas e elenco juntos.
 static float notasBloco(void) {
   float fim;
-  if (!ehSerie() || (secaoN(SEC_NOTAS) <= 0 && secaoN(SEC_NUMEROS) <= 0 &&
-                     secaoN(SEC_PROGTEMP) <= 0)) return 0.0f;
+  if (!ehSerie() || (secaoN(SEC_NOTAS) <= 0 && secaoN(SEC_PROGTEMP) <= 0)) return 0.0f;
   fim = numerosTopoSerie();
-  if (secaoN(SEC_NUMEROS) > 0) fim += alturaSecao(SEC_NUMEROS) + NV_DETF_SEC_GAP;
   return fim - ANC(NV_DETP_G_ABAS) - epAppleExtra();
 }
 static float epExtraAltura(void) { return epAppleExtra() + notasBloco(); }
@@ -2239,7 +2092,6 @@ static float alturaSecao(int r) {
     case SEC_COLECAO:      return COL_CARD_H;
     // + o cabecalho: sem ele a secao seguinte ("Detalhes do Filme") era
     // empilhada usando so a altura dos cartoes e saia POR CIMA deles.
-    case SEC_COMENTARIOS:  return alturaCabComentarios() + COM_CARD_H;
     case SEC_ESTUDIOS:     return EST_CARD_H;
     case SEC_DETALHES:     return nLinhasDetalhe() * NV_DETF_DET_LINHA;
     // As duas sob demanda: a CHAMADA enquanto ninguem entrou (titulo +
@@ -2247,7 +2099,7 @@ static float alturaSecao(int r) {
     // depois disso.
     // NUMEROS DA TEMPORADA: altura fixa, carregando ou nao (os cartoes dizem
     // o estado por dentro), entao os dados chegam sem deslocar a pagina.
-    case SEC_AUD_ARCO:  return serieaud_bloco_altura();
+    case SEC_AUD_ARCO:
     case SEC_AUD_RADAR:
     case SEC_AUD_DIGITAL: return 0.0f;
     case SEC_FRASES:    return frasesAberta ? frasesAlt : CHAMADA_H;
@@ -2313,11 +2165,6 @@ static int secaoN(int r) {
         case ABA_RELACIONADOS: n = extras_n_relacionados(); break;
         // O mesmo mini card do filme: uma coluna so, o OK abre a lista.
         case ABA_COLECAO:      n = extras_n_colecao() > 1 ? 1 : 0; break;
-        // O cartao de comentario nao se escolhe um a um; o que RECEBE foco sao
-        // as duas pilulas do seletor "Série | Episódio". Em filme nao ha
-        // episodio: sobra uma coluna so, para o foco poder pousar na fileira e
-        // a pagina rolar ate os cartoes.
-        case ABA_COMENTARIOS:  n = ehSerie() ? 2 : 1; break;
         default:               n = (ci && ci->nElenco > 0) ? ci->nElenco : 0;
       }
       return n < NV_DETF_EL_MAX ? n : NV_DETF_EL_MAX;
@@ -2349,21 +2196,6 @@ static int secaoN(int r) {
     // MUSICAS: uma coluna (o painel inteiro), so quando a trilha chegou.
     case SEC_MUSICAS:
       return musEstadoAtual(NULL) == MUS_PRONTO ? 1 : 0;
-    // Comentario nao se escolhe um a um: UMA coluna, so para o foco pousar e a
-    // pagina rolar ate os cartoes.
-    // COMENTARIOS EXISTEM NOS DOIS. Na referencia a secao do Trakt fica
-    // EMPILHADA abaixo da fileira de elenco tambem na serie — nao e uma aba.
-    // Aqui ela so existia em filme, e na serie vivia atras de uma aba que a
-    // referencia nao tem; o dono viu isso como "falta a secao do trakt na de
-    // series".
-    //
-    // Colunas: as duas pilulas do seletor "Série | Episódio" na serie; em filme
-    // nao ha episodio, entao sobra uma coluna so para o foco pousar.
-    case SEC_COMENTARIOS: {
-      int nc = nCartoesCom();
-      if (nc <= 0 && extras_n_comentarios() <= 0) return 0;
-      return nPilulasCom() + nc;
-    }
     // Produtoras (filme) e redes+produtoras (serie) vindos do TMDB. Cada logo
     // e uma coluna focavel que abre o browse da entidade — o mesmo caminho das
     // pastas sinteticas TMDB das colecoes.
@@ -2377,23 +2209,7 @@ static int secaoN(int r) {
     case SEC_DETALHES:
       if (ehSerie()) return 0;
       return nLinhasDetalhe() > 0 ? 1 : 0;
-    // NUMEROS DA TEMPORADA: UMA COLUNA POR EPISODIO da temporada escolhida
-    // (ate o teto de pedidos do modulo, SA_EP_MAX). Esquerda/direita anda pelos
-    // episodios e o mesmo episodio fica em foco nos tres cartoes
-    // (serieaud_selecionar). A contagem sai de extras.h e nao do modulo de
-    // audiencia: ela precisa existir ANTES do primeiro pedido, senao a fileira
-    // teria zero colunas, focus_mover pularia por cima dela e o pedido (que sai
-    // quando o foco ENTRA) nunca poderia ser disparado.
-    //
-    // Sem a lista de episodios do Trakt o bloco NAO EXISTE: as notas por
-    // episodio e os numeros dos episodios saem todos do
-    // `seasons?extended=episodes,full`.
-    case SEC_AUD_ARCO: {
-      int t = audTemp(), n;
-      if (t < 0) return 0;
-      n = extras_n_eps(t);
-      return n < SA_EP_MAX ? n : SA_EP_MAX;
-    }
+    case SEC_AUD_ARCO:
     case SEC_AUD_RADAR:
     case SEC_AUD_DIGITAL:
       return 0;
@@ -2704,10 +2520,7 @@ static void detail_evento_(const SDL_Event *e) {
   if (musicaui_aberta()) { musicaui_evento(e); return; }
   pediuRelogio = 0;
   if (sinopse_aberta()) {
-    if (!episodios_menu_aberto() && sinopse_comentario_aberto() && e->type == SDL_KEYDOWN &&
-        (e->key.keysym.sym == SDLK_LEFT || e->key.keysym.sym == SDLK_RIGHT))
-      abrirComentario(comLeitorIndice + (e->key.keysym.sym == SDLK_RIGHT ? 1 : -1));
-    else sinopse_evento(e);
+    sinopse_evento(e);
     return;
   }
   if (corpoSobArte()) {
@@ -2832,9 +2645,8 @@ static void detail_evento_(const SDL_Event *e) {
       abaIdDe(abaInfo) == ABA_AVALIACOES && ehSerie() &&
       extras_n_temporadas() > 0) {
     int nt = extras_n_temporadas();
-    // Os graficos abaixo trocam junto, na hora, se ja estavam abertos.
-    if (e->key.keysym.sym == SDLK_RIGHT && ratTemp + 1 < nt) { ratTemp++; if (audAberta) abrirAudiencia(); return; }
-    if (e->key.keysym.sym == SDLK_LEFT  && ratTemp > 0)      { ratTemp--; if (audAberta) abrirAudiencia(); return; }
+    if (e->key.keysym.sym == SDLK_RIGHT && ratTemp + 1 < nt) { ratTemp++; return; }
+    if (e->key.keysym.sym == SDLK_LEFT  && ratTemp > 0)      { ratTemp--; return; }
   }
 
   // "Colecao" na serie: o MESMO mini card do filme, e o OK abre a lista.
@@ -3008,15 +2820,6 @@ static void detail_evento_(const SDL_Event *e) {
       }
     } else if (foco.fileira == SEC_ABAS_INFO) {
       abaInfo = foco.coluna;
-    } else if (foco.fileira == SEC_COMENTARIOS && foco.coluna < nPilulasCom()) {
-      // "Série | Episódio": a pilula escolhe a fonte dos cartoes (ver a nota
-      // em detail_atualizar sobre por que nao e ao passar o foco).
-      comentEp = foco.coluna;
-      // Segurar OK em "Episódio": escolher temporada e episodio nas proprias
-      // fileiras da pagina; o OK de la devolve o foco para ca.
-      if (comentEp && dur >= NV_HOLD_MS) comentariosEscolher();
-    } else if (foco.fileira == SEC_COMENTARIOS && dur < NV_HOLD_MS) {
-      abrirComentario(foco.coluna - nPilulasCom());
     } else if (foco.fileira == SEC_TRAILERS) {
       // OK num trailer. Onde ha pagina (Samsung), o trailer toca AQUI, em
       // tela cheia e com som, atras do canvas (trailer.h) — era o #82: o
@@ -3069,8 +2872,7 @@ static void detail_evento_(const SDL_Event *e) {
       // a folha so abre de dentro do player. Quem estava na pagina de detalhe —
       // que e onde qualquer um iria procurar — segurava o card e via as fontes.
       const CatEp *ep = cat_episodio(idx, epAbsoluto(foco.coluna));
-      if (comPicando) comentariosVoltar();
-      else if (dur >= NV_HOLD_MS && ep)
+      if (dur >= NV_HOLD_MS && ep)
         episodios_menu_visto(idx, ep->temporada, ep->episodio, ep->nome);
       else
         // ISSUE #57, SEGUNDA VOLTA. O toque curto no card do episodio abria a
@@ -3124,8 +2926,7 @@ static void detail_evento_(const SDL_Event *e) {
   if (k == SDLK_ESCAPE || k == SDLK_AC_BACK || k == SDLK_BACKSPACE ||
       k == SDLK_DELETE) {
     pessoaBuscaCancelar();
-    if (comPicando) comentariosVoltar();
-    else if (acoesAgrupadas() && maisAcoes && nivel == 0) { maisAcoes = 0; botao = temInicio() ? 1 : 0; }
+    if (acoesAgrupadas() && maisAcoes && nivel == 0) { maisAcoes = 0; botao = temInicio() ? 1 : 0; }
     else if (nivel > 0) nivel = 0;
     else if (carro && carCheia) carCheia = 0;   // tela cheia no topo -> cartao
     else if (nVolta > 0) { pedAbrir = voltaPilha[--nVolta]; voltando = 1; }   // volta ao titulo de onde veio
@@ -3288,8 +3089,6 @@ static float larguraItem(int r, int c) {
     case SEC_ABAS_INFO:   return larguraAbaInfo(c);
     case SEC_TRAILERS:     return NV_DETF_TR_W;
     case SEC_RELACIONADOS: return REL_CARD_W;
-    case SEC_COMENTARIOS:
-      return (c < nPilulasCom()) ? larguraPilulaCom(rotuloPilulaCom(c)) : COM_CARD_W;
     // A tabela e um bloco so, da largura da divisoria. Cair no `default` daria
     // a ela a largura de um avatar de elenco, e o culling horizontal cortaria
     // a tabela fora da tela.
@@ -3319,20 +3118,10 @@ static float xItem(int r, int c) {
     if (r == SEC_TRAILERS)  { x += NV_DETF_TR_PASSO;  continue; }
     if (r == SEC_RELACIONADOS) { x += REL_CARD_W + REL_CARD_GAP; continue; }
     if (r == SEC_ESTUDIOS)     { x += EST_CARD_W + EST_GAP; continue; }
-    if (r == SEC_COMENTARIOS) {
-      // As pilulas somam largura + vao; os CARTOES recomecam em NV_DETP_X
-      // porque ficam numa LINHA de baixo. xItem deixa de ser monotonico nesta
-      // fileira, e nao ha problema: a rolagem horizontal so consulta a coluna
-      // FOCADA, nunca a sequencia inteira.
-      int np = nPilulasCom();
-      if (c <= np) x += larguraPilulaCom(rotuloPilulaCom(k)) + COM_PILL_GAP;
-      else if (k >= np) x = ANC(NV_DETP_X) + (float)(c - np) * (COM_CARD_W + COM_CARD_GAP);
-      continue;
-    }
-    if (r == SEC_DETALHES)  { continue; }   // coluna unica: sempre em ANC(NV_DETP_X)
+    if (r == SEC_DETALHES)  { continue; }
     // Audiencia tem uma coluna por EPISODIO, mas elas nao sao itens lado a
     // lado: sao posicoes dentro de um grafico que ocupa a faixa inteira. Todas
-    // comecam em NV_DETP_X, e quem marca a escolhida e serieaud_selecionar.
+    // comecam em NV_DETP_X.
     // Frases idem, com a coluna unica.
     if (EH_AUD(r) || r == SEC_FRASES || r == SEC_NOTAS || r == SEC_NOTAS_EP ||
         r == SEC_PROGTEMP) continue;
@@ -3497,7 +3286,7 @@ static void detail_atualizar_(float dt, Uint32 agora) {
   // quadro nao custa nada (e um flag sob mutex) e evita precisar de uma borda:
   // `saindo` tambem e ligado por caminhos que nao passam pelo Voltar, como o
   // OK num estudio, que abre o vertudo e deixa esta tela para tras.
-  if (saindo) { serieaud_fechar(); seriefrases_fechar(); trocaarte_fechar(); }
+  if (saindo) { seriefrases_fechar(); trocaarte_fechar(); }
   if (colListaAberta) {
     // A linha em foco mira ~35% da altura, como o resto do app rola.
     float passo = COLL_LIN_H + COLL_LIN_GAP;
@@ -3636,94 +3425,13 @@ static void detail_atualizar_(float dt, Uint32 agora) {
   }
 
   // Saiu das fileiras de temporada/episodio sem confirmar: desfaz o modo.
-  if (comPicando && foco.fileira != SEC_EPISODIOS && foco.fileira != SEC_TEMPORADAS)
-    comPicando = 0;
-  // Primeira vez que o foco chega na pilula "Episódio" (por perfil): a ilha diz
-  // que segurar OK escolhe temporada e episodio. O rotulo "Segure OK" ao lado
-  // da pilula e a versao permanente.
-  // A dispensa so e gravada depois de a ilha MOSTRAR (ilha_mostrou): com a fila
-  // cheia ela descarta o aviso, e o perfil nunca mais veria a dica.
-  if (comDicaPend && ilha_mostrou(COM_DICA_CHAVE)) { avisodisp_por(COM_DICA_CHAVE); comDicaPend = 0; }
-  if (nivel >= 1 && foco.fileira == SEC_COMENTARIOS && ehSerie() && foco.coluna == 1 &&
-      !avisodisp_tem(COM_DICA_CHAVE)) {
-    if (!comDicaPend) {
-      ilha_avisar(COM_DICA_CHAVE, ILHA_INFO, NULL,
-                  i18n("Segure OK em Episódio para escolher a temporada e o episódio"), 6000u, 0);
-      comDicaPend = 1;
-    }
-  } else comDicaPend = 0;
-
-  // SELETOR DE COMENTARIOS: a fonte troca no OK, NAO ao passar o foco.
-  //
-  // Trocava ao passar (#78, Owlphibia: "the TV Show option not being able to
-  // scroll through"): as pilulas e os cartoes sao UMA fileira, entao chegar
-  // aos cartoes da serie obrigava a atravessar a pilula "Episódio" — que ja
-  // trocava a fonte no caminho. Os cartoes da serie eram inalcancaveis. Pior:
-  // `comentEp = foco.coluna` tambem corria nos cartoes (coluna 2, 3...) e
-  // qualquer valor nao-zero le como "episodio".
-  //
-  // O pedido do episodio continua saindo a cada quadro em que a fonte e a do
-  // episodio: e barato (o modulo sai na hora quando ja tem aquele T/E) e segue
-  // o episodio em foco na fileira la de cima sem borda de "mudou".
-  if (nivel >= 1 && foco.fileira == SEC_COMENTARIOS && ehSerie()) {
-    if (comentEp) {
-      const CatItem *ci = cat_item(idx);
-      int t = 0, ep = 0;
-      if (ci && episodioDosComentarios(&t, &ep) && t >= 0 && ep > 0)
-        extras_pedir_comentarios_ep(ci->imdb, t, ep);
-    }
-  }
-
-  // OS DOIS PEDIDOS SOB DEMANDA. Ver a nota em audAberta: saem quando o FOCO
-  // ENTRA na secao, nunca na abertura da pagina.
-  //
-  // Repetir e barato de proposito — os dois modulos saem na hora quando ja
-  // estao no mesmo titulo (e na mesma temporada, no caso da audiencia) —, entao
-  // chamar por quadro enquanto o foco esta aqui e a forma mais simples de nao
-  // precisar de uma borda de "entrou agora" que erra quando o catalogo remonta.
-  if (nivel >= 1 && foco.fileira == SEC_NUMEROS) {
-    // AS NOTAS JA ESTAO NA MAO. Vem do mesmo `seasons?extended=episodes,full`
-    // que desenha as pastilhas da aba "Avaliações"; so a retencao custa pedido.
-    abrirAudiencia();
-    // O episodio em foco nos tres cartoes e a COLUNA focada.
-    serieaud_selecionar(foco.coluna);
-  }
-  // TROCAR DE TEMPORADA LA EM CIMA MEXE EM DUAS COISAS AQUI EMBAIXO.
-  //
-  // 1. FECHA a audiencia de volta para a chamada. O modulo guarda uma temporada
-  //    por vez; sem isto as bandas continuariam desenhando os graficos da
-  //    temporada ANTERIOR sob o titulo da nova — um grafico com a cara certa e
-  //    os numeros de outra coisa, que e o defeito que serieaud.h manda evitar
-  //    acima de todos.
-  //
-  // 2. LEVA JUNTO a grade de pastilhas da aba "Avaliações" (`ratTemp`). Ela tem
-  //    um seletor de temporada PROPRIO, que nascia sempre na primeira e nunca
-  //    ouvia as pilulas do topo da pagina. Isso passou despercebido enquanto
-  //    ela era a unica coisa da aba; com os graficos logo abaixo dela viraram
-  //    duas leituras da mesma temporada, lado a lado, discordando — visivel na
-  //    captura como "T1" aceso na grade e "E1..E13 da T2" no arco. As pilulas do
-  //    topo sao a escolha da PAGINA; quem estiver dentro da aba continua livre
-  //    para espiar outra temporada com esquerda/direita.
-  //
-  // E A CONCILIACAO NAO PODE DEPENDER SO DA TROCA. O `agoraT != audTempVista`
-  // dispara uma vez, no primeiro quadro da pagina — e nesse instante a lista do
-  // Trakt quase sempre AINDA NAO CHEGOU (extras_n_temporadas() = 0), entao
-  // audTemp() devolve -1, ratTemp fica em 0 e, como o numero da temporada nao
-  // muda mais, a conciliacao nunca mais roda. Com uma serie cuja lista do Trakt
-  // comeca em "Especiais" (temporada 0) — ou que simplesmente nao tem a T1 —, o
-  // indice 0 aponta para outra temporada, e a grade volta a discordar das
-  // pilulas exatamente como antes da correcao acima. A captura escondia isso
-  // porque o duble de extras responde no quadro zero; a rede nao.
-  //
-  // `ratSinc` marca que a conciliacao chegou a acontecer com dado na mao. Quem
-  // entra na aba e anda com esquerda/direita continua livre: aquilo escreve
-  // ratTemp sem mexer nesta marca, e ela so e rearmada quando a PAGINA troca de
-  // temporada.
+  // TROCAR DE TEMPORADA LA EM CIMA leva junto a grade de pastilhas da aba
+  // "Avaliações" (`ratTemp`). A conciliacao nao pode depender so da troca: no
+  // primeiro quadro a lista de temporadas quase sempre ainda nao chegou.
   if (ehSerie()) {
     int agoraT = temporadaEm(temporada);
     if (agoraT != audTempVista) {
       audTempVista = agoraT;
-      if (audTempAberta != agoraT) audAberta = 0;
       ratSinc = 0;
     }
     if (!ratSinc) {
@@ -3819,7 +3527,6 @@ static void detail_atualizar_(float dt, Uint32 agora) {
     Uint32 dur = agora - okDesceEm;
     int alvoHold = (nivel >= 1 && (foco.fileira == SEC_EPISODIOS ||
                                    (foco.fileira == SEC_TEMPORADAS && !ehShuffle(foco.coluna)))) ||
-                   (nivel >= 1 && foco.fileira == SEC_COMENTARIOS && ehSerie() && foco.coluna == 1) ||
                    (nivel == 0 && !focoSinopse && acaoEm(botao) == ACAO_PRIMARIO);
     if (alvoHold && dur >= 150u) {
       float p = (float)(dur - 150u) / (float)(NV_HOLD_MS - 150);
@@ -3855,16 +3562,7 @@ static void detail_atualizar_(float dt, Uint32 agora) {
       float alvo = scrollSec[r];
       if (r == SEC_EPISODIOS) alvo = x;
       else {
-        // Pilula focada: a fileira volta ao inicio. As pilulas nao rolam junto
-        // com os cartoes (elas ficam numa linha propria, fixa), entao deixar o
-        // scroll de um cartao antigo pendurado esconderia o primeiro cartao
-        // assim que o foco subisse para o seletor.
-        if (r == SEC_COMENTARIOS && foco.coluna < nPilulasCom()) alvo = 0.0f;
-        // As duas secoes de painel NUNCA rolam na horizontal: a coluna e uma
-        // posicao DENTRO de um desenho de largura fixa, nao um item que possa
-        // sair da tela. Sem esta linha a regra geral abaixo empurrava a secao
-        // inteira 24 px para a esquerda assim que o foco saia da coluna 0.
-        else if (EH_AUD(r) || r == SEC_FRASES || r == SEC_NOTAS || r == SEC_NOTAS_EP ||
+        if (EH_AUD(r) || r == SEC_FRASES || r == SEC_NOTAS || r == SEC_NOTAS_EP ||
                  r == SEC_PROGTEMP) alvo = 0.0f;
         else if (foco.coluna == 0) alvo = 0.0f;
         else if (x + w > alvo + vista - 24.0f) alvo = x + w - vista + 24.0f;
@@ -3894,9 +3592,9 @@ static void detail_atualizar_(float dt, Uint32 agora) {
   // onde estava na tela) em vez de a mola arrastar a pagina depois.
   // O MESMO vale para os NUMEROS DA TEMPORADA (serie), que nascem logo abaixo
   // das Notas quando a lista de episodios do Trakt chega.
-  { static const int BLOCOS[3] = { SEC_NOTAS, SEC_NUMEROS, SEC_PROGTEMP };
+  { static const int BLOCOS[2] = { SEC_NOTAS, SEC_PROGTEMP };
     int kb;
-    for (kb = 0; kb < 3; kb++) {
+    for (kb = 0; kb < 2; kb++) {
       int sec = BLOCOS[kb];
       float bloco = secaoN(sec) > 0
           ? conteudoSec[sec] - topoSec[sec] + alturaSecao(sec) + NV_DETF_SEC_GAP
@@ -4359,7 +4057,6 @@ static Uint32 metaChegouEm;
 static void heroReiniciar(void) {
   textogate_reiniciar(&gateHero);
   notasui_reiniciar();
-  serieaud_bloco_reiniciar();
   tgraf_reiniciar();
   sinVisto[0] = sinAnt[0] = 0; sinVistoInit = 0; sinTrocaDesde = 0;
   hSinVis = 0.0f; hSinInit = 0; hSinTick = 0;
@@ -4986,38 +4683,6 @@ static void heroWeb(float a, float desloc) {
         algo = 1;
       }
     }
-    // QUANTO DA SERIE VOCE JA VIU, no fim da linha de meta.
-    //
-    // Fica AQUI e nao no bloco de estado logo acima dos botoes porque aquilo
-    // fala do PROXIMO PASSO ("Retomada disponivel 42%", "Proximo episodio
-    // T3E9") e isto fala da OBRA, como o ano e as notas ao lado. Sao dois
-    // assuntos e o hero ja empilha linhas demais.
-    //
-    // ZERO PEDIDO A MAIS: os dois contadores vem do topo da mesma resposta de
-    // /shows/<id>/progress/watched que a marca de "visto" no card do episodio
-    // ja baixa. Ver extras_progresso_serie.
-    //
-    // NAO APARECE quando o historico ainda nao chegou nem quando a serie nao
-    // estreou — 0% ali seria uma afirmacao sobre nada, e o denominador do
-    // Trakt ("aired") ja desconta o que ainda vai ao ar. Tambem nao aparece em
-    // filme, onde a pergunta e outra e a barra de retomada ja responde.
-    if (ehSerie()) {
-      int vis = 0, exib = 0;
-      if (extras_progresso_serie(&vis, &exib)) {
-        char pct[48];
-        int p100 = (vis * 200 + exib) / (exib * 2);   // arredonda, sem float
-        snprintf(pct, sizeof pct, i18n("%d%% assistido · %d de %d"),
-                 p100, vis, exib);
-        { TxtLinha lp = txt_linha(TXT_DET_SIN, pct, 179, 179, 179, 255);
-          if (x + NV_DETW2_SEP * 2 + NV_DETW2_PONTO_D + lp.w
-              <= NV_DETW2_X + larguraTextoHero()) {
-            desenhaPonto(x + NV_DETW2_SEP, yc, 0.502f, a);
-            x += NV_DETW2_SEP * 2 + NV_DETW2_PONTO_D;
-            txt_desenhar_alpha(lp, x, yc - lp.h * 0.5f, a);
-            x += lp.w;
-          } }
-      }
-    }
   }
 
   if (detalheRetrato()) gfx_sem_recorte();
@@ -5271,10 +4936,7 @@ static void veuEpisodio(GfxRect th, float a) {
 }
 
 // O SELO DE NOTA DO EPISODIO: o LOGO da fonte e o numero em NEGRITO (dono,
-// 08/10). Era "• Trakt 8.1": a palavra em 15 px cinza e o numero em Regular —
-// o que se lia primeiro era o nome do servico, e a nota, que e a informacao,
-// vinha depois e mais fraca. O logo diz a fonte sem leitura (o disco vermelho,
-// o letreiro azul) e sobra peso para o numero. `fonte` e EX_TRAKT ou EX_TMDB.
+// Brand mark plus score. `fonte` e EX_IMDB ou EX_TMDB.
 static float desenhaNotaEpisodio(float x, float y, int fonte, int nota, float a) {
   char valor[12];
   float ar, ag, ab;
@@ -5310,10 +4972,9 @@ static float epNotaPainel(float x, float y, int fonte, int nota, float a) {
            nota / 10, nota % 10);
   TxtLinha lm = txt_linha(TXT_G16B, marca, 8, 19, 27, 255);
   TxtLinha lv = txt_linha(TXT_G21B, valor, 232, 233, 236, 255);
-  float w = fonte == EX_TRAKT ? notasui_marca_largura(fonte, 26) : lm.w + 12.0f;
+  float w = lm.w + 12.0f;
   if (a > 0.0f) {
-    if (fonte == EX_TRAKT) notasui_marca(fonte, x, y + 18, 26, a);
-    else {
+    {
       gfx_cor((GfxRect){x, y + 5, w, 26}, 4.0f / 26.0f,
               fonte == EX_IMDB ? .961f : .004f,
               fonte == EX_IMDB ? .773f : .706f,
@@ -5504,10 +5165,10 @@ static void desenhaEpisodioCorpo(GfxRect r, int c, float f, float a, Uint32 agor
     // O titulo acende com a mola do foco, como nos outros layouts (#205).
     txt_desenhar_alpha(name,textX,textY+30,a*(0.86f+0.14f*ft));
     float y = textY+64;
-    const int fontes[] = {EX_IMDB, EX_TRAKT, EX_TMDB};
-    const int notas[] = {ep ? ep->notaImdb : 0, nota, ep ? ep->nota : 0};
-    float larg[3] = {0}, total = 0;
-    for (int i = 0; i < 3; i++) if (notas[i] > 0 && ajustes_nota_episodio(fontes[i])) {
+    const int fontes[] = {EX_IMDB, EX_TMDB};
+    const int notas[] = {ep ? ep->notaImdb : 0, ep && ep->nota > 0 ? ep->nota : nota};
+    float larg[2] = {0}, total = 0;
+    for (int i = 0; i < 2; i++) if (notas[i] > 0 && ajustes_nota_episodio(fontes[i])) {
       larg[i] = desenhaNotaEpisodio(0, 0, fontes[i], notas[i], 0);
       total += larg[i];
     }
@@ -5527,7 +5188,7 @@ static void desenhaEpisodioCorpo(GfxRect r, int c, float f, float a, Uint32 agor
       txt_desenhar_alpha(line,textX,ratingY+(30-line.h)*.5f,a);
       x += line.w + 12.0f;
     }
-    for (int i = 0; i < 3; i++) if (larg[i] > 0)
+    for (int i = 0; i < 2; i++) if (larg[i] > 0)
       x += desenhaNotaEpisodio(x, ratingY, fontes[i], notas[i], a);
     if (epNaoExibido(ep)) {
       TxtLinha status = txt_linha_corta(TXT_CAPTION2,i18n("NÃO EXIBIDO"),245,199,77,255,textW);
@@ -5540,15 +5201,15 @@ static void desenhaEpisodioCorpo(GfxRect r, int c, float f, float a, Uint32 agor
   const float textoX = r.x + NV_DETP_EPM_TEXTO_X;
   float tituloW = epTextoW();
   if (ep) {
-    const int fontes[] = {EX_IMDB, EX_TRAKT, EX_TMDB};
-    const int notas[] = {ep->notaImdb, nota, ep->nota};
-    float larg[3] = {0}, total = 0;
-    for (int i = 0; i < 3; i++) if (notas[i] > 0 && ajustes_nota_episodio(fontes[i])) {
+    const int fontes[] = {EX_IMDB, EX_TMDB};
+    const int notas[] = {ep->notaImdb, ep->nota > 0 ? ep->nota : nota};
+    float larg[2] = {0}, total = 0;
+    for (int i = 0; i < 2; i++) if (notas[i] > 0 && ajustes_nota_episodio(fontes[i])) {
       larg[i] = epNotaPainel(0, 0, fontes[i], notas[i], 0);
       total += larg[i] + (total > 0 ? 14.0f : 0.0f);
     }
     float x = r.x + r.w - NV_DETP_EPM_TEXTO_X - total;
-    for (int i = 0; i < 3; i++) if (larg[i] > 0) {
+    for (int i = 0; i < 2; i++) if (larg[i] > 0) {
       epNotaPainel(x, r.y + th.h + NV_DETP_EPM_TIT_DY, fontes[i], notas[i], a);
       x += larg[i] + 14.0f;
     }
@@ -6575,38 +6236,14 @@ static void desenhaListaColecao(float a) {
   }
 }
 
-// Aba "Comentarios": /comments/likes do Trakt, os mais curtidos primeiro. Uma
-// linha com o usuario e as curtidas, e o texto quebrado embaixo.
-// Comentarios em CARTOES lado a lado, com a mesma moldura dos cartoes de nota,
-// para nao ficarem como texto solto no meio de uma tela feita de componentes.
-// Cartao de comentario NO FORMATO DA REFERENCIA. MEDIDO na TCL: 722x466, vao
-// de 25, canto ~20. O que havia aqui era 560x240 com o nome e as curtidas na
-// MESMA linha — o cartao cabia tres linhas de texto e cortava o resto, e a nota
-// de quem comentou nao aparecia.
-//
-// A referencia separa em tres blocos, e a ordem importa: NOME sozinho no topo,
-// TEXTO no meio ocupando o que sobra, e um rodape "10/10  17 curtidas" colado
-// na base. Ler o nome, decidir se interessa e so entao ler — nessa ordem.
-// Cabecalho da secao, como na referencia: o WORDMARK do trakt, "Comentários" ao
-// lado, "Avaliações do Trakt" abaixo, e o seletor "Série | Episódio".
-//
-// Nada disto existia — os cartoes apareciam soltos, sem dizer de onde vinham
-// nem que havia dois conjuntos. O seletor nao e enfeite: comentario de EPISODIO
-// e outra consulta no Trakt, e sem ele metade do conteudo era inalcancavel.
-#define COM_PILL_H    64.0f
-#define COM_PILL_PAD  34.0f
-// Altura do cabecalho, medida do mesmo jeito que cabecalhoComentarios a
-// percorre: 46 do titulo + 44 do subtitulo + as pilulas (so em serie) + 28 de
-// respiro. Vem de uma funcao e nao de uma constante justamente porque a de
-// filme e menor — cravar um numero so faria uma das duas ficar errada.
-// BASE DA ABA ATIVA na serie: o y ABSOLUTO onde o conteudo do slot de
+// BASE DA ABA ATIVA na serie: o y ABSOLUTO
 // SEC_ELENCO termina.
 //
 // Existe porque esse slot desenha coisas de alturas MUITO diferentes conforme a
 // aba: o elenco tem ~230, mas "Mais como este" tem cartaz de 318 mais o rotulo.
-// A secao do Trakt era empilhada a partir da altura do ELENCO sempre, entao ao
+// A secao seguinte era empilhada a partir da altura do ELENCO sempre, entao ao
 // escolher "Recomendações" os cartazes desciam por cima dela. Nao da para usar
-// uma altura so: usar a maior afastaria o Trakt do elenco sem motivo, e usar a
+// uma altura so: usar a maior afastaria a seguinte do elenco sem motivo, e usar a
 // menor e o defeito que o dono viu.
 static float baseDaAbaAtiva(void) {
   // Elenco e desenhado no proprio epElencoY(); as outras abas em EL_Y + 40
@@ -6627,277 +6264,7 @@ static float baseDaAbaAtiva(void) {
   }
 }
 
-static float alturaCabComentarios(void) {
-  return NV_DETF_CAB_H + NV_DETF_CAB_GAP + (ehSerie() ? COM_PILL_H + 28.0f : 0.0f);
-}
-
-// Rotulos do seletor, em escopo de arquivo: a contagem de colunas e a largura
-// de item precisam deles fora do desenho.
-static const char *COM_ROT[2] = { "Série", "Episódio" };
-// A pilula do episodio DIZ qual episodio: "Episódio · T1E3". Sem isso a pessoa
-// nao tem como saber que os cartoes seguem o episodio em foco na fileira la de
-// cima (pedido do dono, #78). O texto ja sai traduzido pedaco a pedaco porque
-// a linha montada nao esta na tabela de idioma.
-static const char *rotuloPilulaCom(int k) {
-  static char buf[64];
-  int t = 0, ep = 0;
-  if (k != 1) return COM_ROT[0];
-  if (episodioDosComentarios(&t, &ep) && t >= 0 && ep > 0) {
-    char te[24];
-    snprintf(te, sizeof te, i18n("T%dE%d"), t, ep);
-    snprintf(buf, sizeof buf, "%s  \xc2\xb7  %s", i18n(COM_ROT[1]), te);
-    return buf;
-  }
-  return COM_ROT[1];
-}
-
-// A fileira de comentarios tem DUAS naturezas em sequencia: as pilulas do
-// seletor (so em serie) e, depois delas, os CARTOES.
-//
-// Os cartoes precisavam virar colunas: eles eram desenhados tres e ponto, sem
-// foco, entao os outros cinco que o Trakt manda (EX_COMENT_MAX = 8) eram
-// inalcancaveis — foi o "nao tava dando pra navegar nos comentarios".
-static int nPilulasCom(void) { return ehSerie() ? 2 : 0; }
-static int nCartoesCom(void) {
-  int n = (ehSerie() && comentEp) ? extras_n_comentarios_ep()
-                                 : extras_n_comentarios();
-  return n > EX_COMENT_MAX ? EX_COMENT_MAX : n;
-}
-
-static float larguraPilulaCom(const char *rot) {
-  TxtLinha l = txt_linha(TXT_PLR_CORPO, rot, 255, 255, 255, 255);
-  return l.w + COM_PILL_PAD * 2;
-}
-
-// Desenha o cabecalho e devolve o Y onde os CARTOES comecam.
-static float cabecalhoComentarios(float x, float y, float a) {
-  float yy = y;
-  // O cabecalho .dh do mockup: "O que estão dizendo" em 34/700, o complemento
-  // "avaliações no Trakt" a 45% e a contagem a direita a 40%. Era o wordmark
-  // do Trakt com o subtitulo embaixo — dois titulos para uma coisa so.
-  { int daSerie = !(ehSerie() && comentEp);
-    int n = daSerie ? extras_n_comentarios() : extras_n_comentarios_ep();
-    TxtLinha lc = txt_linha(TXT_LOG_T34, i18n("O que estão dizendo"), 243, 242, 239, 255);
-    TxtLinha ls = txt_linha(TXT_G18R, i18n("avaliações no Trakt"), 243, 242, 239, 115);
-    float base = yy + NV_DETF_CAB_H, yl = base - (float)lc.h;
-    txt_desenhar_alpha(lc, x, yl, a);
-    txt_desenhar_alpha(ls, x + (float)lc.w + 16.0f, yl + (float)lc.h - (float)ls.h - 4.0f, a);
-    if (n > 0) {
-      char b[12]; snprintf(b, sizeof b, "%d", n);
-      { TxtLinha ln = txt_linha(TXT_ILHA_NUM, b, 243, 242, 239, 102);
-        txt_desenhar_alpha(ln, NV_TELA_W - ANC(NV_DETP_X) - (float)ln.w,
-                           yl + (float)lc.h - (float)ln.h - 4.0f, a); } }
-    yy = base + NV_DETF_CAB_GAP; }
-
-  // As duas pilulas. Em FILME so existe a da serie — nao ha episodio —, entao a
-  // fileira inteira some em vez de mostrar um controle morto.
-  if (ehSerie()) {
-    float px = x;
-    int k;
-    int fileira = SEC_COMENTARIOS;
-    for (k = 0; k < 2; k++) {
-      float w = larguraPilulaCom(rotuloPilulaCom(k));
-      GfxRect r = { px, yy, w, COM_PILL_H };
-      // MEDIDO na referencia: a pilula ESCOLHIDA e BRANCA com texto escuro, e a
-      // outra e #2D2D2D com texto branco. E o oposto das pilulas de temporada,
-      // onde a escolhida continua escura e so o texto embranquece — sao dois
-      // componentes com regras proprias, e eu tinha aplicado a regra errada
-      // aqui.
-      //
-      // Por isso o FOCO nao pode ser a inversao: a inversao ja e o estado
-      // "escolhida". Fica o anel branco, que e a outra linguagem de foco do app
-      // e nao colide com nada.
-      float f = (nivel >= 1 && foco.fileira == fileira && foco.coluna == k)
-                ? animFoco[fileira][k] : 0.0f;
-      int sel = (comentEp == k);
-      // FOCO: anel branco na pilula ESCURA, CRESCIMENTO na pilula branca.
-      //
-      // Anel branco em volta de preenchimento branco deixa uma folga escura
-      // entre os dois, e essa folga e o "halo estranho" — dois brancos
-      // separados por uma linha preta, que nao le como foco nem como selecao.
-      // Na pilula ja invertida o foco se marca pelo TAMANHO, que e a mesma
-      // linguagem medida nos botoes circulares do heroi.
-      //
-      // REVISTO em 16/09/2026 (regra de NV_COR_FOCO, layout.h): o FOCO e a
-      // pilula preenchida na cor de realce com texto escuro, sem anel. A
-      // pilula ESCOLHIDA sem foco marca-se pela borda #6e6e6e (3,9:1 sobre
-      // o fundo) — "onde voce esta" e "onde esta o foco" sao
-      // duas coisas, e branco e so a segunda. Antes a escolhida era branca e
-      // a focada tinha anel; com o foco tambem branco seriam dois brancos.
-      // CORRIGIDO em 16/09/2026, o dono olhando a captura: "aqui tem que ser
-      // fill quando selecionado e nao o contorno". A escolhida-sem-foco era
-      // contorno #6e6e6e, e contorno e justamente o que a regra proibe.
-      //
-      // Os TRES estados viraram tres PREENCHIMENTOS da mesma familia, como a
-      // barra de abas da Biblioteca: realce cheio na focada, realce a 60% na
-      // escolhida em repouso, #2D2D2D na que nao e nenhuma das duas. Sao tres
-      // degraus de brilho bem separados, e nenhum deles e um anel.
-      { float cresce = 1.0f + 0.07f * f;
-        float dw = r.w * (cresce - 1.0f), dh = r.h * (cresce - 1.0f);
-        GfxRect rc = { r.x - dw * 0.5f, r.y - dh * 0.5f, r.w + dw, r.h + dh };
-        float lum = 0.176f;                     // #2D2D2D
-        foco_anel(rc, NV_RAIO_PILL, f, a);      // so com "Foco no cartaz" ligado
-        if (ajustes_vidro()) {
-          gfx_vidro_material(rc, NV_RAIO_PILL, GFX_VIDRO_DENS, a);
-          if (sel) { float ar, ag, ab; ajustes_acento(&ar, &ag, &ab);
-            gfx_cor(rc, NV_RAIO_PILL, ar, ag, ab, 0.20f * a); }
-          gfx_vidro_pilula_cheia(rc, NV_RAIO_PILL, f, a);
-        } else {
-        gfx_cor(rc, NV_RAIO_PILL, lum, lum, lum, a);
-        if (f > 0.01f) { float ar, ag, ab; ajustes_acento(&ar, &ag, &ab);
-                         gfx_cor(rc, NV_RAIO_PILL, ar, ag, ab, f * a); }
-        else if (sel) { float ar, ag, ab; ajustes_acento(&ar, &ag, &ab);
-                        gfx_cor(rc, NV_RAIO_PILL, ar * 0.6f, ag * 0.6f,
-                                ab * 0.6f, a); }
-        }
-        r = rc; }
-      // A TINTA DO TEXTO E CALCULADA, nao cravada: a cor de realce e escolha
-      // da pessoa nos Ajustes, e com um realce escuro o preto sobre os 60%
-      // dele seria o mesmo defeito de contraste ao contrario. Luminancia
-      // Rec.709 da superficie que o texto vai pisar, em DEGRAU no meio da
-      // mola (f > 0.5) porque a linha ja rasterizada nao muda de cor.
-      { float ar, ag, ab, ls; int cor;
-        ajustes_acento(&ar, &ag, &ab);
-        if (f > 0.5f)   ls = 0.2126f*ar + 0.7152f*ag + 0.0722f*ab;
-        else if (sel)   ls = (0.2126f*ar + 0.7152f*ag + 0.0722f*ab) * 0.6f;
-        else            ls = 0.176f;
-        cor = (ls > 0.55f) ? 17 : 255;
-        if (f > 0.5f) cor = ajustes_tinta_foco();   // a tinta do acento (claros: escura)
-        if (ajustes_vidro()) cor = f > 0.5f ? gfx_vidro_tinta(1.0f) : 255;   // so o foco e cheio
-        { TxtLinha l = txt_linha(TXT_PLR_CORPO, rotuloPilulaCom(k), cor, cor, cor, 255);
-          txt_peso(l, r.x + (r.w - l.w) * 0.5f, r.y + (r.h - l.h) * 0.5f, a, 0.5f); } }
-      px += w + COM_PILL_GAP;
-    }
-    // O gesto (segurar OK) so aparece na ilha, na primeira vez (COM_DICA_CHAVE).
-    yy += COM_PILL_H + 28.0f;
-  }
-  return yy;
-}
-
-// Match the B2 tint for both focused and resting comment cards.
-static void cartaoComentario(GfxRect card, float raio, float a) {
-  if (!ajustes_vidro()) {
-    gfx_cor(card, raio, 0.082f, 0.094f, 0.118f, 0.92f * a);
-    return;
-  }
-  cartaoVidro(card, 0, a);
-}
-
-static void abrirComentario(int i) {
-  int ep = ehSerie() && comentEp;
-  int n = ep ? extras_n_comentarios_ep() : extras_n_comentarios();
-  if (i < 0 || i >= n) return;
-  char data[64];
-  desc_data_extenso(extras_comentario_data(ep, i), data, sizeof data);
-  sinopse_comentario(ep ? extras_comentario_ep_usuario(i) : extras_comentario_usuario(i),
-                    ep ? extras_comentario_ep_texto(i) : extras_comentario_texto(i), data,
-                    ep ? extras_comentario_ep_nota(i) : extras_comentario_nota(i),
-                    ep ? extras_comentario_ep_curtidas(i) : extras_comentario_curtidas(i),
-                    extras_comentario_respostas(ep, i), extras_comentario_spoiler(ep, i), i + 1, n);
-  comLeitorIndice = i;
-}
-
-static void desenhaComentarios(float x, float y, float a) {
-  int daSerie = !(ehSerie() && comentEp);
-  int n = daSerie ? extras_n_comentarios() : extras_n_comentarios_ep();
-  int i;
-  y = cabecalhoComentarios(x, y, a);
-  // Carregando e "nao ha" sao a MESMA lista vazia; sem separar os dois o
-  // episodio parecia nunca ter comentario nenhum.
-  if (n == 0) {
-    const char *msg = (!daSerie && extras_comentarios_ep_carregando())
-                    ? "Carregando comentários…"
-                    : "Nenhum comentário ainda.";
-    TxtLinha l = txt_linha(TXT_DET_META2, msg, 150, 154, 163, 255);
-    txt_desenhar_alpha(l, x, y, a * 0.9f);
-    return;
-  }
-  // TODOS os cartoes, nao tres: os outros que o Trakt manda ficavam
-  // inalcancaveis. Quem limita o que aparece e o recorte lateral abaixo, e quem
-  // traz os de fora da tela e a rolagem horizontal da fileira.
-  for (i = 0; i < n; i++) {
-    float cx = x + i * (COM_CARD_W + COM_CARD_GAP) - scrollSec[SEC_COMENTARIOS];
-    GfxRect card = { cx, y, COM_CARD_W, COM_CARD_H };
-    int foc = (nivel >= 1 && foco.fileira == SEC_COMENTARIOS &&
-               foco.coluna - nPilulasCom() == i);
-    float px, larg;
-    // Fora da tela dos dois lados: nem desenha. Sao ate 8 cartoes de 722 px, e
-    // pintar os que ninguem ve custa preenchimento num aparelho onde ele e o
-    // recurso escasso.
-    if (cx > NV_TELA_W || cx + COM_CARD_W < 0.0f) continue;
-    char rodape[64];
-    px = cx + COM_PAD; larg = COM_CARD_W - COM_PAD * 2;
-    // FOCO PREENCHIDO, NAO CONTORNADO. Era um anel na cor de realce em volta
-    // do cartao; o dono mandou tirar o contorno daqui tambem. O cartao em foco
-    // vira a superficie clara #F5F5F5 e as tres linhas de texto invertem —
-    // mesma lingua do resto do app (folha de fontes, painel lateral, Agenda).
-    //
-    // A troca e em DEGRAU e nao interpolada: `txt_linha` guarda a linha ja
-    // rasterizada na cor pedida, entao uma cor que varia por quadro seria uma
-    // entrada nova de cache por quadro.
-    cartaoComentario(card, 20.0f / COM_CARD_H, a);
-    int tintaEsc = 1;   // tinta escura sobre o foco (realce claro); 0 = clara
-    // Shared translucent focus surface; glass text stays light.
-    const int focCor = foc && !ajustes_vidro();
-    if (foc && ajustes_vidro())
-      plrui_linha_foco(card, 20.0f, a);
-    else if (foc) { float fr, fg, fb; tintaEsc = ajustes_acento_tinta(&fr, &fg, &fb) < 0.5f;
-      gfx_cor(card, 20.0f / (COM_CARD_W < COM_CARD_H ? COM_CARD_W
-                                                     : COM_CARD_H),
-              fr, fg, fb, a); }
-
-    // ETIQUETA DE IDIOMA ("EN") quando o comentario NAO esta no idioma da
-    // interface: o texto e de uma pessoa e nao se traduz, mas a pessoa fica
-    // sabendo por que ele esta em outra lingua. Os do idioma dela vem primeiro
-    // (extras.c) e nao levam etiqueta.
-    const char *lingCom = daSerie ? extras_comentario_lingua(i)
-                                  : extras_comentario_ep_lingua(i);
-    float larguraTag = 0.0f;
-    if (lingCom[0]) {
-      char tag[8]; size_t q;
-      for (q = 0; q < sizeof tag - 1 && lingCom[q]; q++)
-        tag[q] = (char)((lingCom[q] >= 'a' && lingCom[q] <= 'z') ? lingCom[q] - 32 : lingCom[q]);
-      tag[q] = 0;
-      { TxtLinha lt = txt_linha(TXT_CAPTION2, tag,
-                                focCor ? (tintaEsc ? 88 : 215) : 132, focCor ? (tintaEsc ? 90 : 216) : 138,
-                                focCor ? (tintaEsc ? 96 : 222) : 150, 255);
-        txt_desenhar_alpha(lt, px + larg - lt.w, y + COM_PAD + 6.0f, a * 0.9f);
-        larguraTag = lt.w + 14.0f; }
-    }
-    { TxtLinha lu = txt_linha_corta(TXT_ROW_TITULO,
-                                    daSerie ? extras_comentario_usuario(i)
-                                            : extras_comentario_ep_usuario(i),
-                                    focCor ? (tintaEsc ? 17 : 255) : 238, focCor ? (tintaEsc ? 17 : 255) : 241,
-                                    focCor ? (tintaEsc ? 20 : 255) : 248, 255, larg - larguraTag);
-      txt_desenhar_alpha(lu, px, y + COM_PAD, a); }
-
-    // O texto para ANTES do rodape: sem o teto de linhas ele passava por cima
-    // das curtidas. 6 linhas de 30 terminam em 246; o rodape comeca em 288.
-    // Reuse Agenda's cached wrapping; focus colors do not change line breaks.
-    agendaui_sinopse(TXT_DET_META2, extras_comentario_spoiler(!daSerie, i)
-                       ? i18n("Spoiler — OK para revelar")
-                       : daSerie ? extras_comentario_texto(i) : extras_comentario_ep_texto(i),
-                     px, y + COM_PAD + 42.0f, larg, 30.0f, 6,
-                     focCor ? (tintaEsc ? 45 : 235) : 190,
-                     focCor ? (tintaEsc ? 47 : 236) : 195,
-                     focCor ? (tintaEsc ? 52 : 240) : 205, a * 0.95f);
-
-    { int nota = daSerie ? extras_comentario_nota(i)
-                         : extras_comentario_ep_nota(i);
-      int cur  = daSerie ? extras_comentario_curtidas(i)
-                         : extras_comentario_ep_curtidas(i);
-      if (nota > 0)
-        snprintf(rodape, sizeof rodape, i18n("%d/10   %d curtidas"), nota, cur);
-      else
-        snprintf(rodape, sizeof rodape, i18n("%d curtidas"), cur);
-      { TxtLinha lr = txt_linha(TXT_CAPTION2, rodape,
-                                focCor ? (tintaEsc ? 88 : 215) : 132, focCor ? (tintaEsc ? 90 : 216) : 138,
-                                focCor ? (tintaEsc ? 96 : 222) : 150, 255);
-        txt_desenhar_alpha(lr, px, y + COM_CARD_H - COM_PAD - lr.h, a * 0.9f); } }
-  }
-}
-
-// --- AS DUAS SECOES SOB DEMANDA ---------------------------------------------
+// --- AS DUAS SECOES SOB DEMANDA
 //
 // A CHAMADA: o que a secao mostra antes de alguem entrar nela. Tres linhas na
 // MESMA tipografia e nos MESMOS vaos que o cabecalho dos dois modulos usa
@@ -6906,8 +6273,7 @@ static void desenhaComentarios(float x, float y, float a) {
 //
 // A terceira linha diz o CUSTO. Nao e desculpa tecnica vazada para a tela: e a
 // resposta a pergunta que o desenho levanta sozinho ("por que isto esta vazio
-// se tudo o mais ja carregou?"). O mesmo que a secao de comentarios responde
-// com o seletor "Série | Episódio", que tambem so busca quando escolhido.
+// se tudo o mais ja carregou?").
 static float desenhaChamada(float x, float y, const char *titulo,
                             const char *fonte, const char *custo, float a) {
   // No Glass UI o titulo e o do cabecalho de secao (34/700) e as duas linhas
@@ -6921,24 +6287,6 @@ static float desenhaChamada(float x, float y, const char *titulo,
   txt_desenhar_alpha(lf, x, y + lt.h + 6.0f, a * 0.95f);
   txt_desenhar_alpha(lc, x, y + lt.h + 6.0f + lf.h + 10.0f, a * 0.9f);
   return lt.h + 6.0f + lf.h + 10.0f + lc.h;
-}
-
-// NUMEROS DA TEMPORADA (so serie): os tres cartoes de serieaud_bloco, com o
-// episodio em foco = a coluna focada (ou a ultima lembrada, com o foco fora).
-static void desenhaNumeros(float x, float y, float a) {
-  SaBloco b;
-  int t = audTemp();
-  if (t < 0) return;
-  memset(&b, 0, sizeof b);
-  b.temporada = extras_temporada_numero(t);
-  b.tempIdx = t;
-  b.sel = (nivel >= 1 && foco.fileira == SEC_NUMEROS) ? foco.coluna
-                                                      : foco.colunaLembrada[SEC_NUMEROS];
-  if (b.sel < 0 || b.sel >= secaoN(SEC_NUMEROS)) b.sel = 0;
-  b.selEp = extras_ep_numero(t, b.sel);
-  b.aberto = audAberta && audTempAberta == b.temporada;
-  b.notas = notasDados();
-  serieaud_bloco(x, y, &b, a);
 }
 
 // FRASES A ESQUERDA, FICHA A DIREITA. Sao duas fontes diferentes (Wikiquote e
@@ -7102,9 +6450,6 @@ static void desenhaSecao(int r, float a, Uint32 agora) {
       desenhaColecao(ANC(NV_DETP_X), yAba,
                      foco.fileira == SEC_ELENCO ? animFoco[SEC_ELENCO][0] : 0.0f, a);
       return;
-    }
-    if (r == SEC_ELENCO && aba == ABA_COMENTARIOS) {
-      desenhaComentarios(ANC(NV_DETP_X), yAba, a); return;
     } }
   if (n <= 0) return;
   // FILME le o layout empilhado; SERIE mantem as coordenadas medidas. Note que
@@ -7184,7 +6529,6 @@ static void desenhaSecao(int r, float a, Uint32 agora) {
   }
 
   // The row owns its card culling; column zero may already be offscreen.
-  if (r == SEC_COMENTARIOS) desenhaComentarios(ANC(NV_DETP_X), y, a);
 
   for (int c = 0; c < n && c < N_ITENS; c++) {
     float f = animFoco[r][c];
@@ -7233,14 +6577,10 @@ static void desenhaSecao(int r, float a, Uint32 agora) {
       case SEC_COLECAO:
         if (c == 0) desenhaColecao(x, y, f, a);
         break;
-      case SEC_COMENTARIOS: break; // Already drawn before column culling.
       // UMA VEZ SO, e nao uma por coluna: as colunas destas duas sao posicoes
       // dentro de um desenho unico (o episodio em destaque, a frase em
       // destaque), como os cartazes de "Mais como este" no filme. A altura
       // medida volta para o empilhamento do proximo quadro.
-      case SEC_AUD_ARCO:
-        if (c == 0) desenhaNumeros(ANC(NV_DETP_X), y, a);
-        break;
       case SEC_FRASES:
         if (c == 0) frasesAlt = desenhaFrases(ANC(NV_DETP_X), y, a);
         break;

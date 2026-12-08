@@ -190,7 +190,6 @@ int main(void) {
   // 23/09: tres fontes novas NO FIM de "Background do hero", com o mesmo
   // indice do contrato ARTEHERO_* (o gravado em heroFundoLocal).
   assert(OPCOES[AJ_HERO_FUNDO].n == ARTEHERO_N_ESCOLHAS);
-  assert(!strcmp(V_HERO_FONTE[ARTEHERO_TRAKT], "Trakt"));
   assert(!strcmp(V_HERO_FONTE[ARTEHERO_APPLE], "Apple TV"));
   assert(!strcmp(V_HERO_FONTE[ARTEHERO_FANART], "fanart.tv"));
   assert(!strcmp(V_HERO_FONTE[ARTEHERO_ANIME], "Anime (Kitsu / AniList)"));
@@ -278,7 +277,6 @@ int main(void) {
   assert(valor[AJ_LOG_REDE] == 1 && valorPadrao[AJ_LOG_REDE] == 1 &&
          uxValorPadrao(AJ_LOG_REDE) == 1 && !ajustes_log_rede()); // V_LIGA: 1 = Off
   // Comentarios do Trakt no painel de pausa: ligado de fabrica; fora do blob do web (como reacaoCreditosLocal).
-  assert(valor[AJ_PAUSA_COMENTARIOS] == 0 && valorPadrao[AJ_PAUSA_COMENTARIOS] == 0 && ajustes_pausa_comentarios());
   assert(!strcmp(CHAVE[AJ_PAUSA_COMENTARIOS], "pausaComentariosLocal") && somenteDesteAparelho(AJ_PAUSA_COMENTARIOS) && !dePerfil(AJ_PAUSA_COMENTARIOS));
   // Cada opcao nova confere a SUA posicao (depois das ja existentes), sem fixar
   // o fim da lista: duas opcoes acrescentadas em PRs diferentes nao se quebram.

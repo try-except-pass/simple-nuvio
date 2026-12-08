@@ -40,8 +40,8 @@ ALVO = {
     "f-seekr": "AJ_SEEKR_LIGADO", "f-assistido": "AJ_CW_CONCLUIDO",
     "f-debrid": "AJ_DEBRID_RD", "f-p2p": "AJ_P2P_LIGADO", "l-idiomas": "AJ_LEG_LINGUA",
     "l-app": "AJ_IDIOMA", "l-meta": "AJ_TMDB_IDIOMA", "i-saida": "AJ_SAIDA_PLAYER",
-    "i-posicao": "AJ_RELOGIO", "s-mais": "AJ_SALVOS_DEST",
-    "o-trakt": "AJ_TRAKT", "o-perfis": "AJ_ADDONS", "v-xtream": "AJ_XTREAM_SERVIDOR",
+    "i-posicao": "AJ_RELOGIO",
+    "o-perfis": "AJ_ADDONS", "v-xtream": "AJ_XTREAM_SERVIDOR",
     "v-pais": "AJ_EPG_PAIS", "v-diag": "AJ_LIVETV_DIAG", "a-vidro": "AJ_VIDRO", "a-cor": "AJ_TEMA",
     "a-logo": "AJ_COR_LOGO", "a-fonte": "AJ_FONTE_UI", "a-cartaz": "AJ_LARGURA_DP",
     "a-posters": "AJ_POSTER_PROV", "a-selo": "AJ_SELO_VISTO", "d-diag": "AJ_DIAGNOSTICO",
@@ -60,7 +60,7 @@ TELA = {"Abrir o Guia de TV": "GT_GUIA_TV", "Abrir a Biblioteca": "GT_BIBLIOTECA
 VISUAL = {
     "c-guia": "GV_GUIA", "h-layout": "GV_LAYOUTS", "h-fileiras": "GV_FILEIRAS",
     "f-folha": "GV_FONTES", "f-melhor": "GV_FONTES", "f-filtros": "GV_FONTES", "f-texto": "GV_FONTES",
-    "i-avisos": "GV_ILHA", "p-rede": "GV_ILHA", "p-addon": "GV_ILHA", "p-trakt": "GV_ILHA",
+    "i-avisos": "GV_ILHA", "p-rede": "GV_ILHA", "p-addon": "GV_ILHA",
     "l-ass": "GV_ASS", "a-vidro": "GV_VIDRO",
     "i-ilha": "GV_ILHA", "s-salvos": "GV_ILHA",
 }
@@ -73,7 +73,7 @@ def main():
     caps = g["caps"]
     ids = [k["id"] for k in caps]
     ent = g["entradas"]
-    assert len(ent) == 97 and len(caps) == 12, (len(ent), len(caps))
+    assert len(ent) == 93 and len(caps) == 12, (len(ent), len(caps))
     for k in list(ALVO) + list(VISUAL):
         assert any(e["id"] == k for e in ent), k
     out = ["// GERADO por tools/guia_inc.py a partir de design/guia-de-uso/guia.json.",

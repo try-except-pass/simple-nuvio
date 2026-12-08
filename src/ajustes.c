@@ -59,11 +59,6 @@
 #include "ltv.h"
 #include "guia.h"
 #include "perfilinfantil.h"
-#include "traktauth.h"
-#include "trakt.h"
-#include "simklauth.h"
-#include "simkl.h"
-#include "trakt.h"
 #include "qr.h"
 #include "avisos.h"
 #include "uisizing.h"
@@ -963,6 +958,8 @@ static const char *V_PS_FUNDO[]  = { "Filmes", "Listras", "Arte do perfil", "Luz
 static const char *V_TEX_MB[]    = { "Automático", "96 MB", "160 MB", "240 MB", "300 MB", "400 MB", "512 MB" };
 static const int   TEX_MB_DE[]   = { 0, 96, 160, 240, 300, 400, 512 };
 // Automatico continua disponivel, mesmo quando nenhum valor manual cabe.
+// Choice values that stay in the table only to keep the saved index in place.
+static int valorFora(int op, int v);
 static int texAcima(int i) { return i > 0 && i < 7 && TEX_MB_DE[i] > tex_teto_ram_mb(); }
 // "512 MB" ou, acima do teto, "512 MB → 160 MB nesta TV": o que vale de verdade.
 static const char *texValorTexto(int i, char *buf, size_t tam) {
@@ -1078,7 +1075,8 @@ static const char *V_HERO_SINOPSE[] = { "Normal", "Grande" };
 static const char *V_SINOPSE_MODO[] = { "Texto inteiro", "Resumida (3 linhas)" };   // sinopseCompletaLocal
 static const char *V_HERO_TAMANHO[] = { "Normal", "Grande", "Muito grande" };
 static const char *V_HERO_FONTE[] = {
-  "Automático", "Catálogo / Cinemeta", "IMDb / Metahub", "TMDB", "Trakt",
+  "Automático", "Catálogo / Cinemeta", "IMDb / Metahub", "TMDB",
+  "Automático",   // retired Trakt slot: never offered (valorFora)
   "Apple TV", "fanart.tv", "Anime (Kitsu / AniList)"
 };
 // ONDE O "+" ESCREVE ALEM DA LISTA LOCAL.
@@ -2449,6 +2447,7 @@ static const int SO_FORA[] = {
   AJ_FALHA_ADDON_LIMITE, AJ_PROVEDORES_ESCOPO, AJ_LEG2_ATRASO, AJ_LEG2_RESTAURAR, AJ_NT_ORDEM, AJ_HDR_INTERFACE,
   AJ_LIMPAR_CACHE, AJ_PERFIL_INFANTIL, AJ_NOVIDADES20, AJ_APOIAR, AJ_ATUALIZAR, AJ_DISCORD,
   AJ_PERFIL_EDITAR, AJ_REACAO_CREDITOS, AJ_ENQUETES, AJ_SOCIAL, AJ_AMIGOS_ESTILO, AJ_GAL_AMIGOS_ESTILO,   // social, retired
+  AJ_TRAKT, AJ_SIMKL,   // Trakt/Simkl, retired
 };
 static int ehFixa(int op) {
   for (unsigned i = 0; i < sizeof FIXAS / sizeof *FIXAS; i++) if (FIXAS[i].op == op) return 1;
@@ -2720,10 +2719,9 @@ int ajustes_pediu_livetv_diag(void) { int v = pediuLivetvDiag; pediuLivetvDiag =
 static int focoItem = 0;
 static int focoOp = -1;
 // One-shot requests: the next ajustes_iniciar lands on that row.
-static int abrirNaFonte, abrirNoLayout, abrirNoTrakt, abrirNaEspera;
+static int abrirNaFonte, abrirNoLayout, abrirNaEspera;
 void ajustes_abrir_na_fonte(void) { abrirNaFonte = 1; }
 void ajustes_abrir_no_layout(void) { abrirNoLayout = 1; }
-void ajustes_abrir_no_trakt(void) { abrirNoTrakt = 1; }
 void ajustes_abrir_na_espera_fonte(void) { abrirNaEspera = 1; }
 static int abrirNoGuia;
 void ajustes_abrir_no_guia(void) { abrirNoGuia = 1; }
@@ -2899,7 +2897,6 @@ int ajustes_720p(void)                { return valor[AJ_RESOLUCAO] == RES_720 &&
 int ajustes_dolby_vision(void)        { return lig(AJ_DV); }
 int ajustes_dolby_atmos(void)         { return lig(AJ_ATMOS); }
 int ajustes_pausa_overlay(void)       { return lig(AJ_PAUSA_OVERLAY); }
-int ajustes_pausa_comentarios(void)   { return lig(AJ_PAUSA_COMENTARIOS); }
 int ajustes_pausa_notas(void)         { return lig(AJ_PAUSA_NOTAS); }
 int ajustes_pausa_elenco(void)        { return lig(AJ_PAUSA_ELENCO); }
 int ajustes_plr_codec(void)           { return lig(AJ_PLR_CODEC); }
@@ -3623,28 +3620,9 @@ int ajustes_ocultar_nao_lancados(void){ return lig(AJ_OCULTAR_NLANC); }
 void ajustes_definir_ocultar_nao_lancados(int ligado) {
   valor[AJ_OCULTAR_NLANC] = ligado ? 0 : 1;
 }
-// 1 = o "+" tambem publica na watchlist do Trakt. A lista LOCAL e escrita nos
-// dois casos; ver a nota de V_SALVOS e a de abertura de salvos.h.
-int ajustes_salvos_no_trakt(void)     { return ajustes_fonte_biblioteca() == AJ_SALVOS_TRAKT; }
-int ajustes_salvos_no_simkl(void)     { return ajustes_fonte_biblioteca() == AJ_SALVOS_SIMKL; }
-// Setter para o explicador de primeira vez (salvosintro.c), que faz esta
-// pergunta antes de a pessoa chegar em Ajustes. Grava na hora: quem respondeu e
-// desligou a TV nao deve ser perguntado de novo.
-void ajustes_definir_salvos_no_trakt(int noTrakt) {
-  bibliotecaFonteEscolhida = 1;
-  valor[AJ_SALVOS_DEST] = noTrakt ? 1 : 0;
-  AJ_COM_ORIGEM(AJLOG_PRIMEIRA, gravar());
-}
+// The only library source left: the Nuvio account and this TV.
 int ajustes_fonte_biblioteca(void) {
-  if (!bibliotecaFonteEscolhida && contalib_tem_conta()) return AJ_SALVOS_LOCAL;
-  return ajustes_fonte_resolver(valor[AJ_SALVOS_DEST], trakt_ativo(), simkl_ativo());
-}
-void ajustes_definir_salvos_destino(int destino) {
-  if (destino < AJ_SALVOS_LOCAL || destino > AJ_SALVOS_SIMKL) return;
-  bibliotecaFonteEscolhida = 1;
-  valor[AJ_SALVOS_DEST] = destino;
-  AJ_COM_ORIGEM(AJLOG_CENTRAL, gravar());
-  desc_repetir();   // o mesmo que a linha de Ajustes faz ao mudar
+  return AJ_SALVOS_LOCAL;
 }
 int ajustes_data_completa(void)       { return lig(AJ_DET_DATA_CHEIA); }
 // dono (2026-10-26): o veu escuro a esquerda do titulo, na pagina do titulo, saiu; o ajuste fica sem efeito.
@@ -3774,7 +3752,6 @@ int ajustes_cw_ligado(void)           { return lig(AJ_CW_LIGADO); }
 int ajustes_cw_ok_toca(void)          { return valor[AJ_CW_OK] == 0; }
 int ajustes_cw_ok_auto(void)          { return valor[AJ_CW_OK] == 2; }   // filme toca, serie abre a pagina
 int ajustes_cw_estilo(void)           { return valor[AJ_CW_ESTILO]; }
-int ajustes_cw_fonte(void)            { return valor[AJ_CW_FONTE]; }
 int ajustes_cw_thumb_episodio(void)   { return lig(AJ_CW_THUMB); }
 int ajustes_cw_desfocar_proximo(void) { return lig(AJ_CW_BLUR_PROX); }
 int ajustes_cw_do_episodio_mais_alto(void) { return lig(AJ_CW_FURTHEST); }
@@ -4076,6 +4053,8 @@ static const char *const *literaisDe(int op) {
     default:            return NULL;
   }
 }
+
+static int valorFora(int op, int v) { return op == AJ_HERO_FUNDO && v == ARTEHERO_TRAKT; }
 
 static int limita(int op, int v) {
   const Opcao *o = &OPCOES[op];
@@ -6826,7 +6805,6 @@ int ajustes_iniciar(void) {
   // Os dois atalhos do cartao da 1.6.0: o layout da home (dentro do grupo
   // "Layout da Home", que focarOpcao abre) e a Interface de vidro.
   if (abrirNoLayout) { abrirNoLayout = 0; focarOpcao(AJ_HOME_LAYOUT); }
-  if (abrirNoTrakt) { abrirNoTrakt = 0; focarOpcao(AJ_TRAKT); }
   // #202: o OK da explicacao de espera na ilha do player cai na linha que manda
   // nela, dentro de Fontes e addons > Escolha da fonte.
   if (abrirNaEspera) { abrirNaEspera = 0; focarOpcao(AJ_FONTE_PRAZO); }
@@ -7214,30 +7192,6 @@ static const char *textoLeitura(int op) {
       case SYNC_FALHOU:  return i18n("falhou");
       case SYNC_PRONTO:  return sync_resumo();
       default:           return sessao_logada() ? i18n("aguardando") : i18n("sem conta");
-    }
-  }
-  if (op == AJ_TRAKT) {
-    if (traktauth_aguardando()) return traktauth_erro();
-    if (trakt_aguardando()) return i18n("Não foi possível agora. Tente novamente.");
-    if (trakt_ativo()) return i18n("Sair da conta");
-    switch (traktauth_estado()) {
-      case TRA_LIGADO:     return i18n("Sair da conta");
-      case TRA_PEDINDO:    return i18n("preparando…");
-      case TRA_AGUARDANDO: return i18n("aguardando");
-      case TRA_ERRO:       return i18n("falhou");
-      case TRA_INVALIDO:   return i18n("expirou — reconectar");
-      default:             return i18n("conectar");
-    }
-  }
-  if (op == AJ_SIMKL) {
-    if (simkl_aguardando()) return i18n("Não foi possível agora. Tente novamente.");
-    if (simkl_ativo()) return i18n("Sair da conta");
-    switch (simklauth_estado()) {
-      case SMK_LIGADO:     return i18n("Sair da conta");
-      case SMK_PEDINDO:    return i18n("preparando…");
-      case SMK_AGUARDANDO: return i18n("aguardando");
-      case SMK_ERRO:       return i18n("falhou");
-      default:             return i18n("conectar");
     }
   }
   if (op == AJ_PLUGINS) {
@@ -8085,11 +8039,6 @@ static const char *efeitoOpcao(int op) {
     case AJ_CW_PROXIMO:
       return "Vale para este perfil. Ao mudar, a fileira é remontada na hora.";
     case AJ_CW_FONTE:
-      // SEM VINCULO, "Simkl" e uma fileira vazia. Dizer isso aqui, na linha
-      // onde a escolha e feita, e o que impede a Home de so perder a fileira
-      // sem explicacao. Mesma frase de simkl.h, que as outras telas usam.
-      if (valor[op] == AJ_CWF_SIMKL && !simklauth_token()[0])
-        return "Vincule o Simkl em Ajustes: sem o vínculo, a fileira fica vazia.";
       return "Vale para este perfil. Ao mudar, a fileira é remontada na hora.";
     case AJ_IDIOMA:
       return "Ao mudar, as fileiras são remontadas para os títulos saírem no idioma novo.";
@@ -8107,10 +8056,6 @@ static const char *efeitoOpcao(int op) {
       return "Pede o OK duas vezes. Para voltar é preciso entrar de novo pelo QR.";
     case AJ_SALVOS_DEST:
       return "Escolhe de onde vem a Biblioteca e para onde o + também publica. A lista desta TV recebe o título em todos os casos.";
-    case AJ_TRAKT: case AJ_SIMKL:
-      return (op == AJ_TRAKT ? traktauth_estado() == TRA_LIGADO : simklauth_estado() == SMK_LIGADO)
-        ? "conectado — OK desconecta"
-        : "OK abre o vínculo, com QR e código. As setas laterais não fazem nada nesta linha.";
     case AJ_ADDONS: case AJ_PLUGINS:
       return "OK abre. As setas laterais não fazem nada nesta linha.";
     // 2.0.3 (M2): o "O que muda" das linhas do mockup v3 e das que dependem
@@ -8800,7 +8745,7 @@ static int passoAdiante(int op, int dir) {
     // Ao girar, pula o que esta TV nao suporta (o 512 numa TV de 160 so enganaria).
     for (k = 0; k < n; k++) {
       v = (v + (dir > 0 ? 1 : n - 1)) % n;
-      if (op == AJ_SALVOS_DEST && !ajustes_fonte_oferecida(v, trakt_ativo(), simkl_ativo())) continue;
+      if (valorFora(op, v)) continue;
       if (op != AJ_TEX_MB || !texAcima(v)) return v;
     }
     return 0; }
@@ -9448,7 +9393,7 @@ static int definirValorDireto(int op, int novo) {
       (OPCOES[op].tipo != OP_ESCOLHA && OPCOES[op].tipo != OP_NUMERO)) return 0;
   novo = limita(op, novo);
   if (ajFonte(op)) return ajFonteAplicar(op, novo);
-  if (op == AJ_SALVOS_DEST && !ajustes_fonte_oferecida(novo, trakt_ativo(), simkl_ativo())) return 0;
+  if (valorFora(op, novo)) return 0;
   if(op==AJ_GUIA_ORDEM) {
     antes=valor[op];valor[op]=novo;
     if(!gravar()) { valor[op]=antes;return 0; }
@@ -9586,25 +9531,6 @@ static void eventoTela(const SDL_Event *e) {
   if (e->key.repeat && (k == SDLK_RETURN || k == SDLK_KP_ENTER)) return;
   montarTela();   // barato depois da primeira vez; ver ajustes_iniciar
 
-  // Vinculo em andamento e uma pergunta: enquanto ele esta em pe, nada mais na
-  // tela responde ao controle.
-  { TraEstado ta = traktauth_estado();
-    SmkEstado sa = simklauth_estado();
-    int traAtivo = !traktauth_aguardando() && (ta == TRA_PEDINDO || ta == TRA_AGUARDANDO || ta == TRA_ERRO);
-    int smkAtivo = (sa == SMK_PEDINDO || sa == SMK_AGUARDANDO || sa == SMK_ERRO);
-    if (traAtivo || smkAtivo) {
-      if (k == SDLK_ESCAPE || k == SDLK_AC_BACK || k == SDLK_BACKSPACE) {
-        if (traAtivo) traktauth_cancelar();
-        else simklauth_cancelar();
-      } else if (k == SDLK_RETURN || k == SDLK_KP_ENTER) {
-        // OK so refaz o pedido quando deu erro; com o codigo na tela ele nao
-        // faz nada de proposito, para nao trocar o codigo que a pessoa acabou
-        // de digitar no celular.
-        if (traAtivo && ta == TRA_ERRO) traktauth_comecar();
-        else if (smkAtivo && sa == SMK_ERRO) simklauth_comecar();
-      }
-      return;
-    } }
   // A folha de aviso de memoria (mais fileiras/itens) e modal e vem antes de tudo.
   if (pfTela) { pfEvento(k); return; }
   if (riscoFolha) { riscoFolhaEvento(k); return; }
@@ -9813,24 +9739,11 @@ static void eventoTela(const SDL_Event *e) {
       return;
     }
     if (debTesteServico(focoOp) >= 0) { adTesteIniciar(debTesteServico(focoOp)); return; }
-    if (focoOp == AJ_TRAKT) {
-      if (traktauth_estado() == TRA_LIGADO || (traktauth_estado() == TRA_PARADO && trakt_ativo())) { traktauth_desconectar(); desc_repetir(); }
-      else traktauth_comecar();
-      return;
-    }
-    if (focoOp == AJ_SIMKL) {
-      if (simklauth_token()[0]) { simklauth_desconectar(); simkl_esquecer(); desc_repetir(); }
-      else simklauth_comecar();
-      return;
-    }
     if (focoOp == AJ_SAIR) {
       // Sair apaga a sessao do disco. Chega aqui so no SEGUNDO OK (ver
       // pedeConfirmacao, acima): o primeiro arma e a linha diz o que o
       // proximo faz; qualquer movimento desarma (focar).
       sessao_sair();
-      traktauth_esquecer();
-      simklauth_esquecer();
-      simkl_esquecer();
       // A ordem e o liga/desliga das fileiras sao da home de QUEM SAIU, como a
       // ordem que vem da conta (ver catordem_esquecer). Sem isto, a proxima
       // pessoa herda a home montada pela anterior.
@@ -10347,47 +10260,6 @@ static void desenhaGrupo(int item, float y, float f, float dx, float aPag) {
       txt_desenhar_alpha(t, tx, y + 58.0f, a); } }
 }
 
-// Sobreposicao do vinculo (Trakt ou Simkl). O codigo destes dois e CURTO — 8
-// caracteres no Trakt — e o endereco e fixo, entao da para ler da TV e digitar
-// no celular. Nao precisa de QR, ao contrario dos 32 digitos hexadecimais do
-// login da conta.
-// O QR DO VINCULO. A folha so mostrava o codigo curto e o endereco — a pessoa
-// tinha de abrir o navegador do celular, digitar trakt.tv/activate e DEPOIS o
-// codigo. Com o simbolo a camera abre a pagina direto. Mesmo cuidado da tela
-// de login (login.c): NEAREST, fundo claro com zona de silencio.
-static GLuint texQrVin;
-static char   qrVinDe[256];
-
-static void qrVinTex(const char *texto) {
-  Qr q; int lado, x, y; unsigned char *px;
-  if (!texto || !texto[0]) return;
-  if (!strcmp(qrVinDe, texto) && texQrVin) return;
-  if (!qr_gerar(&q, texto)) return;
-  lado = q.lado + 8;                    // 4 modulos de silencio por lado
-  px = (unsigned char *)malloc((size_t)lado * lado * 3);
-  if (!px) return;
-  memset(px, 255, (size_t)lado * lado * 3);
-  for (y = 0; y < q.lado; y++)
-    for (x = 0; x < q.lado; x++)
-      if (qr_modulo(&q, x, y)) {
-        size_t i = ((size_t)(y + 4) * lado + (x + 4)) * 3;
-        px[i] = px[i + 1] = px[i + 2] = 0;
-      }
-  if (!texQrVin) glGenTextures(1, &texQrVin);
-  glBindTexture(GL_TEXTURE_2D, texQrVin);
-  glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-  glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, lado, lado, 0, GL_RGB,
-               GL_UNSIGNED_BYTE, px);
-  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-  free(px);
-  snprintf(qrVinDe, sizeof qrVinDe, "%s", texto);
-}
-
-static void desenhaVinculo(const char *servico, const char *codigo,
-                           const char *endereco, const char *falha, int esperando);
 
 // --- COLUNA DE SECOES -------------------------------------------------------
 // Ela nao e enfeite: e o unico caminho entre categorias que o controle da TV
@@ -10698,19 +10570,6 @@ static void ajDesenharTudo(Uint32 agora) {
   else if (frAberta) desenhaFolhaPermitidos();
   if (hcAberta) desenhaFolhaHeroCat();
 
-  // Por cima de tudo: enquanto um vinculo esta em andamento, ele e a pergunta
-  // da tela.
-  { TraEstado ta = traktauth_estado();
-    SmkEstado sa = simklauth_estado();
-#ifdef AJUSTES_TESTE
-    if (ajVinculoTeste) desenhaVinculo("Trakt", "8F3K2QPA", "https://trakt.tv/activate", NULL, 1); else
-#endif
-    if (!traktauth_aguardando() && (ta == TRA_PEDINDO || ta == TRA_AGUARDANDO || ta == TRA_ERRO))
-      desenhaVinculo("Trakt", traktauth_codigo(), traktauth_url(),
-                     traktauth_erro(), ta == TRA_AGUARDANDO);
-    else if (sa == SMK_PEDINDO || sa == SMK_AGUARDANDO || sa == SMK_ERRO)
-      desenhaVinculo("Simkl", simklauth_codigo(), simklauth_url(),
-                     simklauth_erro(), sa == SMK_AGUARDANDO); }
 
   // A modal de digitacao e a ultima: ela e sempre a pergunta mais recente da
   // tela, e tem de ficar por cima ate do cartao de vinculo.
@@ -10720,12 +10579,7 @@ static void ajDesenharTudo(Uint32 agora) {
 float ajustes_ilha_x(void) { return aj2X0() * ajustes_tamanho_ajustes(); }
 int ajustes_edicao_ativa(void) { return uxEditor != 0; }
 int ajustes_relogio_cabe(void) {
-  TraEstado ta = traktauth_estado();
-  SmkEstado sa = simklauth_estado();
-  if (teclado_aberto() || (ajModalAberto() && !filAberta)) return 0;
-  if (!traktauth_aguardando() && (ta == TRA_PEDINDO || ta == TRA_AGUARDANDO || ta == TRA_ERRO)) return 0;
-  if (sa == SMK_PEDINDO || sa == SMK_AGUARDANDO || sa == SMK_ERRO) return 0;
-  return 1;
+  return !(teclado_aberto() || (ajModalAberto() && !filAberta));
 }
 
 int ajustes_relogio_navegavel(void) {
@@ -10900,7 +10754,7 @@ int ajustes_teste_quadro(const char *id) {
   scrollY = velY = 0; paginaA = 1;
   filAberta = 0; riscoFolha = 0;
   focarSecao(0); focoIndice = 1;
-  ajArteFundoN = 12; ajMemFixa = 0; ajQuadroAddons = 0; ajQuadroPlugins = 0; ajVinculoTeste = 0;
+  ajArteFundoN = 12; ajMemFixa = 0; ajQuadroAddons = 0; ajQuadroPlugins = 0;
   if (teclado_aberto()) { SDL_Event e = { 0 }; e.type = SDL_KEYDOWN; e.key.keysym.sym = SDLK_ESCAPE; teclado_evento(&e); }
   aj2PoseFixa = 0;
   if (!strncmp(id, "v2-", 3)) {   // Ajustes v2 (ajustes-v2.html): os quadros do mockup
@@ -10990,7 +10844,7 @@ int ajustes_teste_quadro(const char *id) {
   else if (!strcmp(id, "cor")) { ajArteFundoN = 9; focarOpcao(AJ_TEMA); uxAbrirEditor(AJ_TEMA); }
   else if (!strcmp(id, "relogio")) { ajArteFundoN = 0; focarOpcao(AJ_RELOGIO); }
   else if (!strcmp(id, "reproducao")) { ajArteFundoN = 15; valor[AJ_QUALIDADE] = 1; focarOpcao(AJ_DV); }
-  else if (!strcmp(id, "contas")) { ajArteFundoN = 13; focarOpcao(AJ_TRAKT); }
+  else if (!strcmp(id, "contas")) { ajArteFundoN = 13; focarOpcao(AJ_SAIR); }
   else if (!strcmp(id, "teclado")) {
     SDL_Event e = { 0 };
     ajArteFundoN = 13; focarOpcao(AJ_FANART_CHAVE);
@@ -10998,7 +10852,6 @@ int ajustes_teste_quadro(const char *id) {
     eventoTela(&e);
     teclado_teste_texto("3f9a2c"); teclado_teste_foco(0, 2);
   }
-  else if (!strcmp(id, "trakt")) { ajArteFundoN = 13; focarOpcao(AJ_TRAKT); ajVinculoTeste = 1; }
   else if (!strcmp(id, "editor-escolha")) { ajArteFundoN = 15; valor[AJ_QUALIDADE] = 1; focarOpcao(AJ_QUALIDADE); uxAbrirEditor(AJ_QUALIDADE); uxEvento(SDLK_DOWN); }
   else if (!strcmp(id, "editor-numero")) { focarOpcao(AJ_FIL_LIMITE); uxAbrirEditor(AJ_FIL_LIMITE); { int i; for (i = 0; i < 5; i++) uxEvento(SDLK_RIGHT); } }
   else if (!strcmp(id, "confirmacao")) { focarOpcao(AJ_FIL_LIMITE); uxAbrirEditor(AJ_FIL_LIMITE); uxPendente = 17; uxAvisoRisco = SEG_AVISO_FILEIRAS; uxConfirmar = 1; }

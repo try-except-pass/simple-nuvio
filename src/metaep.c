@@ -120,39 +120,3 @@ int metaep_proximo(const char *corpo, int t, int e, MetaEpInfo *out) {
   if (out) *out = melhor;
   return 1;
 }
-
-void metaep_scrobble_corpo(char *dst, size_t n, const char *showImdb,
-                           int t, int e, const MetaEpInfo *ep, double pct) {
-  if (!dst || !n) return;
-  if (pct < 0.0) pct = 0.0;
-  if (pct > 100.0) pct = 100.0;
-  if (!showImdb || !showImdb[0]) { dst[0] = 0; return; }
-  if (t >= 0 && e > 0) {
-    if (ep && (ep->tvdb[0] || ep->trakt[0])) {
-      char ids[220] = "";
-      // These IDs identify the episode, not the show. Trakt's episode
-      // contract supports TVDB/Trakt; TMDB-only metadata uses the pair below.
-      if (ep->tvdb[0]) {
-        size_t u = strlen(ids);
-        snprintf(ids + u, sizeof ids - u, "%s\"tvdb\":%s",
-                 ids[0] ? "," : "", ep->tvdb);
-      }
-      if (ep->trakt[0]) {
-        size_t u = strlen(ids);
-        snprintf(ids + u, sizeof ids - u, "%s\"trakt\":%s",
-                 ids[0] ? "," : "", ep->trakt);
-      }
-      snprintf(dst, n,
-               "{\"episode\":{\"ids\":{%s}},\"progress\":%.2f}",
-               ids, pct);
-      return;
-    }
-    snprintf(dst, n,
-             "{\"show\":{\"ids\":{\"imdb\":\"%s\"}},"
-             "\"episode\":{\"season\":%d,\"number\":%d},\"progress\":%.2f}",
-             showImdb, t, e, pct);
-    return;
-  }
-  snprintf(dst, n, "{\"movie\":{\"ids\":{\"imdb\":\"%s\"}},\"progress\":%.2f}",
-           showImdb, pct);
-}

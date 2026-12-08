@@ -993,11 +993,6 @@ static float ajPressao(void) {
   if (teto <= 0) teto = 1;
   return (float)bytes / (float)teto;
 }
-// O estado curto de uma acao leva o ponto no acento quando e um VINCULO ativo.
-static int ajEstadoLigado(int op) {
-  return (op == AJ_TRAKT && traktauth_estado() == TRA_LIGADO) ||
-         (op == AJ_SIMKL && simklauth_estado() == SMK_LIGADO);
-}
 static const char *ajEstadoAcao(int op) {
   static char b[64];
   if (op == AJ_FIL_ORDEM) {
@@ -1237,15 +1232,9 @@ static void ajDesenharLinha(int item, float y, float f, float a) {
     float x = xDir;
     if (!desligada) { aj2Chevron(x, yc, (emFoco ? 0.7f : 0.32f) * aT); x -= 22.0f + 12.0f; }
     if (st && st[0]) {
-      TxtLinha t = ajTxtC(TXT_V3_VAL, st, AJ_VMAX(x) - (ajEstadoLigado(op) ? 18.0f : 0.0f));
+      TxtLinha t = ajTxtC(TXT_V3_VAL, st, AJ_VMAX(x));
       txt_desenhar_alpha(t, x - t.w, yc - t.h * 0.5f, (emFoco ? 0.9f : 0.62f) * aT);
       x -= t.w;
-      if (ajEstadoLigado(op)) {
-        float ar, ag, ab;
-        ajustes_acento(&ar, &ag, &ab);
-        gfx_cor((GfxRect){ x - 10 - 8, yc - 4, 8, 8 }, 0.5f, ar, ag, ab, aT);
-        x -= 18.0f;
-      }
     }
     cauda = xDir - x;
   } else {
