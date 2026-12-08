@@ -53,7 +53,6 @@
 #include "artehero.h"
 #include "detail.h"
 #include "logotitulo.h"
-#include "extplayer.h"
 #include "corviva.h"
 
 // A CASCA DO TIZEN PRECISA SABER SE O PLAYER ESTA NA TELA. tools/tizen-shell.html

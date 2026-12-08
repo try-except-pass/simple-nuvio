@@ -2,7 +2,6 @@
 #include "ilhasinais.h"
 #include "ilha.h"
 #include "ilhasalvar.h"
-#include "extplayer.h"
 #include "avisodisp.h"
 #include "ilhaacao.h"
 #include "addons.h"

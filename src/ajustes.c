@@ -19,7 +19,6 @@
 #include "ajustes_ux.h"
 #include "trailerfonte.h"   // NV_TRAILER_CONTINUA_DETALHE, nas ajudas do trailer
 #include "dados.h"
-#include "extplayer.h"
 #include "resolucao.h"
 #include "gpunivel.h"
 #include "painel.h"
@@ -851,7 +850,6 @@ static const char *V_MENU_POS[] = { "Na lateral", "No topo" };   // #461
 static const char *V_ABAS_ESTILO[] = { "Chips", "Menu suspenso", "Barra central", "Páginas", "Menu no topo" };   // #205
 // F07: the order is cacheboost_cache_mb's (0, 256, 512, 1024 MB).
 // #338: indice -> MiB em cacheboost_buffer_mb (0 = o de sempre).
-// Os apps instalados vem depois destes tres (ppNome).
 static const char *V_PLAYER_EXTERNO[] = { "Interno", "Externo", "Perguntar sempre" };
 static const char *V_BUFFER[] = { "Automático", "64 MB", "128 MB", "256 MB" };
 // #338: o indice menos 1 e o tamanho de estatvivoui.h (0 = lembrar o ultimo).
@@ -2435,6 +2433,7 @@ static const int SO_FORA[] = {
   AJ_EPG_MEMORIA, AJ_GUIA_CATEGORIAS, AJ_URL_LISTA, AJ_URL_M3U_ADD, AJ_URL_XMLTV_ADD, AJ_URL_REM,
   AJ_LIVETV_SUGERIR, AJ_LIVETV_DIAG, AJ_LIVETV_RES, AJ_LIVETV_ESPERA, AJ_LIVETV_FORMATO, AJ_LIVETV_MODO,
   AJ_LIVETV_PROXY, AJ_MENU_GUIA,
+  AJ_PLAYER_EXTERNO, AJ_PLAYER_ANIME,   // external player, retired
 };
 static int ehFixa(int op) {
   for (unsigned i = 0; i < sizeof FIXAS / sizeof *FIXAS; i++) if (FIXAS[i].op == op) return 1;
@@ -3103,62 +3102,6 @@ void ajustes_definir_estat_lado(int esquerda) {
   valor[AJ_ESTAT_LADO] = v;
   AJ_COM_ORIGEM(AJLOG_CENTRAL, gravar());
 }
-// #205: PLAYER EXTERNO ESCOLHIDO. "Player" (filmes e series) e "Player para
-// anime" valem: 0 Interno, 1 Externo (seletor do sistema), 2 Perguntar sempre,
-// 3+i o app i da lista dos instalados. No anime o 0 e "Igual ao Player" e o resto
-// vem deslocado em 1. O indice de uma lista de apps nao e estavel (instala-se e
-// desinstala-se), entao o que vale e o PACOTE, em player-externo.txt (linha 1 filmes,
-// linha 2 anime); o numero em ajustes.txt e so o espelho dele (ppReconciliar).
-static char ppPkg[2][96];
-static int ppN(void) {
-  return 0;
-}
-static int ppBase(int op) { return op == AJ_PLAYER_ANIME ? 1 : 0; }
-static const char *ppNome(int op, int v) {
-  int b = v - ppBase(op);
-  if (op == AJ_PLAYER_ANIME && v == 0) return "Igual ao Player";
-  if (b >= 0 && b < 3) return V_PLAYER_EXTERNO[b];
-  return "";
-}
-static void ppGravar(void) {
-  char t[2 * 96 + 4];
-  snprintf(t, sizeof t, "%s\n%s\n", ppPkg[0], ppPkg[1]);
-  dados_gravar("player-externo.txt", t);
-}
-static void ppCarregar(void) {
-  char *t = dados_ler("player-externo.txt"), *q;
-  int i;
-  ppPkg[0][0] = ppPkg[1][0] = 0;
-  for (i = 0, q = t; q && i < 2; i++) {
-    size_t n = strcspn(q, "\r\n");
-    if (n < sizeof ppPkg[i]) { memcpy(ppPkg[i], q, n); ppPkg[i][n] = 0; }
-    q += n; q += strspn(q, "\r\n");
-  }
-  free(t);
-}
-// Alinha o valor mostrado com o pacote guardado. Pacote que sumiu da lista
-// (app desinstalado) cai em "Perguntar sempre", com log.
-static void ppReconciliar(void) {
-  int k, i, mudou = 0;
-  for (k = 0; k < 2; k++) {
-    int op = k ? AJ_PLAYER_ANIME : AJ_PLAYER_EXTERNO, b = ppBase(op), achou = -1;
-    for (i = 0; ppPkg[k][0] && i < ppN(); i++)
-      ;
-    if (achou >= 0) valor[op] = b + 3 + achou;
-    else {
-      if (ppPkg[k][0]) {
-        printf("[ajustes] player externo %s nao esta instalado; perguntando\n", ppPkg[k]);
-        ppPkg[k][0] = 0; mudou = 1;
-        valor[op] = b + 2;
-      } else if (valor[op] >= b + 3) valor[op] = b + 2;
-    }
-  }
-  if (mudou) ppGravar();
-}
-int ajustes_player_externo(int anime) {
-  return anime ? -1 : 0;
-}
-const char *ajustes_player_pacote(int anime) { return ppPkg[anime ? 1 : 0]; }
 int ajustes_buffer_preset(void) {
   int v = valor[AJ_BUFFER];
   return v >= 0 && v < 4 ? v : 0;
@@ -4519,7 +4462,6 @@ static void ajustesDirBase(const char *dir) {
   fanartCarregar();
   seekrCarregar();
   p2pCarregar();
-  ppCarregar();
   pstCarregar();
   fontefalha_dir(dirAjustes);
   ajustes_provedores_abrir_sessao();
@@ -4903,7 +4845,6 @@ static void ajustesDirBase(const char *dir) {
   if (valor[AJ_TEX_MB] > 0) tex_definir_orcamento_mb(ajustes_tex_mb());
   pstAplicar();
   legenda2_atualizar_offset_manual(ajustes_leg2_atraso());
-  ppReconciliar();
   ajSombraSync();   // o que veio do disco nao e mudanca de ninguem
 }
 
@@ -6475,7 +6416,6 @@ static int foraDestaPlataforma(int op) {
   // Only the shared parent appears in the category; these editors are its children.
   if (op == AJ_FILTRO_TAM_MAX || op == AJ_FILTRO_GRUPOS) return 1;
   if (op == AJ_INTERFACE_MODO) return 1;
-  if (op == AJ_PLAYER_EXTERNO || op == AJ_PLAYER_ANIME) return 1;   // #501: so ha outro player no Android
   if (op == AJ_RELOGIO_POS) return 1;   // saiu da tela em 7d69643a: a ilha e sempre no canto direito
   // 2.0.3: o Descobrir do web nao existe na TV; "Avancadas" e a pilula do alto
   // do indice; os oito AJ_MDB_* seguem as "Notas no titulo" (notaLigarPar).
@@ -6551,7 +6491,6 @@ static void conferirPadroes(void) {
 static void ajMovReiniciar(void);
 int ajustes_iniciar(void) {
   pediuRelogio = 0;
-  ppReconciliar();
   pfEntrada();
   ajMovReiniciar();
   faRetornarFolha = 0; faAddonEditar[0] = 0; ajFalhaEspelhar(); ajLegendaEspelhar();
@@ -7597,8 +7536,6 @@ static const char *ajudaOpcaoBase(int op) {
     case AJ_TRAILER_ZOOM_TPK: return "Amplia a imagem do trailer e libera os modos de recorte e zoom da proporção no player; em algumas TVs Samsung pode deixar a tela preta ou mostrar a tela inicial da TV.";
     case AJ_ESTAT_TAMANHO: return "Tamanho com que as Estatísticas ao vivo abrem pela Central de controle. Completo mostra todas as medidas; Compacto, as principais; Mínimo, uma linha fina. Lembrar o último reabre como você deixou. Com o painel aberto, OK troca o tamanho, Esquerda/Direita trocam o lado e Baixo fixa o painel no tamanho escolhido. Vale só nesta TV.";
     case AJ_ESTAT_LADO: return "O lado do player onde as Estatísticas ao vivo ficam, com a mesma margem das listas de Áudio e Legendas. Direita é o padrão. Com o painel aberto, Esquerda/Direita trocam o lado. Vale só nesta TV.";
-    case AJ_PLAYER_EXTERNO: return "Escolha onde o vídeo toca: neste app, em um player instalado (VLC, MX Player...) ou perguntando a cada vez. O player externo não sincroniza o progresso.";
-    case AJ_PLAYER_ANIME: return "Player só para anime (kitsu, MAL, AniList, ou animação japonesa). Igual ao Player usa a escolha acima. O player externo não sincroniza o progresso.";
     case AJ_BUFFER: return "Quanto vídeo o app guarda à frente. Automático é o de sempre; 64, 128 ou 256 MB ajudam arquivos 4K pesados e caem sozinhos se faltar memória na TV. No webOS vale para a conversão de DTS e Dolby Vision. Vale a partir do próximo vídeo.";
     case AJ_FONTE_IDIOMA_AUDIO: return "Na escolha automática, fontes com o seu Idioma do áudio ou áudio duplo passam na frente na mesma resolução. Não é filtro: sem elas, a melhor das outras toca.";
     case AJ_CACHE_SEEK: return "Com retomada rápida, guarda só o último título por até 3 horas. Trocar de perfil ou pouco espaço apagam o trecho.";
@@ -9109,11 +9046,6 @@ static int definirValorDireto(int op, int novo) {
   if (op == AJ_RESOLUCAO && novo == RES_AUTO) dados_apagar(RES_ARQ_AUTO);
   if (op == AJ_ADDONS_PRINCIPAL) sync_iniciar();
   if (op == AJ_SELOS_PACOTE) { selospacote_escolher(novo - 1); spEspelhar(); }
-  if (op == AJ_PLAYER_EXTERNO || op == AJ_PLAYER_ANIME) {
-    int b = novo - ppBase(op) - 3, k = op == AJ_PLAYER_ANIME;
-    ppPkg[k][0] = 0;
-    ppGravar();
-  }
   // Modelo de regex (#202): escolher um troca o padrao; "Personalizado" so
   // deixa o padrao como esta.
   if (op == AJ_FONTE_REGEX_MODELO && novo > 0) fonteregra_definir_regex(fonteregra_modelo(novo));
@@ -9497,8 +9429,6 @@ static int nValores(int op) {
   if (op == AJ_LEG_LINGUA || op == AJ_LEG_LINGUA2 || op == AJ_AUD_LINGUA || op == AJ_AUD_LINGUA2) return nLingua > 0 ? nLingua : 1;
   if (op == AJ_TRAILER_AUDIO) return nTrAud > 0 ? nTrAud : 1;
   if (op == AJ_SELOS_PACOTE) return 1 + selospacote_n();
-  if (op == AJ_PLAYER_EXTERNO) return 3 + ppN();
-  if (op == AJ_PLAYER_ANIME) return 4 + ppN();
   // "YouTube" (o 4o valor) so toca no .wgt da Samsung (trailerfonte.c, existe).
   // Aqui ele era escolhivel e deixava a TV sem trailer nenhum: sem trailer no
   // destaque e sem botao Trailer na pagina (#204, log da 1.6.5: "detalhe: sem
@@ -9558,7 +9488,6 @@ static const char *textoValor(int op) {
   }
   if (op == AJ_CACHE_SEEK && !cacheSeekExiste()) return "Não disponível nesta TV";
   if (op == AJ_DTS_AC3 && !dtsConversaoExiste()) return "Não disponível nesta TV";
-  if (op == AJ_PLAYER_EXTERNO || op == AJ_PLAYER_ANIME) return ppNome(op, valor[op]);
   if (op == AJ_SELOS_PACOTE) {
     int v = valor[op];
     return v > 0 && v <= selospacote_n() ? selospacote_nome(v - 1) : "Do Nuvio";
