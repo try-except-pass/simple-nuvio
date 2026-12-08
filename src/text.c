@@ -1349,33 +1349,20 @@ int txt_iniciar(const char *dirRecursos, float escala) {
       /* ESC_CJK (japones)  */ { "/usr/share/fonts/LG_Display_JP.ttf",
                                  "/usr/share/fonts/DroidSansFallback.ttf",
                                  "/usr/share/fonts/LG_Display-Regular.ttf",
-                                 "/System/Library/Fonts/ヒラギノ角ゴシック W3.ttc",
-                                 "/System/Library/Fonts/Hiragino Sans GB.ttc",
-                                 "/system/fonts/NotoSansCJK-Regular.ttc",
-                                 "/system/fonts/NotoSansCJKjp-Regular.otf",
                                  cjkEmbarcada, NULL },
       /* ESC_ARABE          */ { arabeEmbarcada,
                                  "/usr/share/fonts/DroidNaskh-Regular.ttf",
                                  "/usr/share/fonts/LG_Display_Urdu.ttf",
-                                 "/System/Library/Fonts/Supplemental/GeezaPro.ttc",
-                                 "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
-                                 "/system/fonts/NotoNaskhArabic-Regular.ttf",
-                                 "/system/fonts/NotoSansArabic-Regular.ttf",
                                  naskhEmbarcada, NULL },
-      /* ESC_TAILANDES      */ { tailandesEmbarcada,
-                                 "/system/fonts/NotoSansThai-Regular.ttf",
-                                 "/system/fonts/NotoSansThaiUI-Regular.ttf",
-                                 "/System/Library/Fonts/Supplemental/Thonburi.ttc", NULL },
+      /* ESC_TAILANDES      */ { tailandesEmbarcada, NULL },
       /* ESC_CIRILICO_ETC   */ { "/usr/share/fonts/DroidSansFallback.ttf",
                                  "/usr/share/fonts/DroidSans.ttf",
-                                 "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
-                                 "/system/fonts/NotoSansCJK-Regular.ttc",
-                                 "/system/fonts/Roboto-Regular.ttf", NULL },
+                                 NULL },
     };
-    const char *nomeEsc[ESC_N] = { "CJK", "CJK-sc", "CJK-tc", "arabe", "tailandes", "resto" };
+    const char *nomeEsc[ESC_N] = { "CJK", "arabe", "tailandes", "resto" };
     // NUVIO_SEM_RESERVA_DE_SISTEMA=1 finge o WASM da Samsung, onde so existe o
     // que vai em deploy/app/fonts: as fontes de sistema saem da lista. Serve
-    // para ver, no Mac, o que aquela plataforma desenha (e para o teste).
+    // para ver, no Linux, o que aquela plataforma desenha (e para o teste).
     const int soEmbarcada = getenv("NUVIO_SEM_RESERVA_DE_SISTEMA") != NULL;
     for (int e = 0; e < ESC_N; e++) {
       int n = 0;
