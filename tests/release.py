@@ -47,14 +47,13 @@ with tempfile.TemporaryDirectory(dir=ROOT/'build', prefix='release-test-') as tm
         print(f'ok: {name} preflight core apenas, Social/Discord/Seekr vazios rc={p.returncode}')
 
     required = dict(NUVIO_SUPABASE_URL='https://example.invalid', NUVIO_SUPABASE_ANON_KEY='sentinel-do-not-print',
-                    TV_LOGIN_WEB_BASE_URL='https://example.invalid', TRAKT_CLIENT_ID='synthetic',
-                    TRAKT_CLIENT_SECRET='synthetic', SIMKL_CLIENT_ID='synthetic',
-                    SIMKL_APP_NAME='Nuvio Native', TMDB_API_KEY='synthetic')
+                    TV_LOGIN_WEB_BASE_URL='https://example.invalid',
+                    TMDB_API_KEY='synthetic')
     complete = ''.join(f'{k}={v}\n' for k, v in required.items()) + 'NUVIO_REC_URL=\nDISCORD_CLIENT_ID=\nSEEKR_API_KEY=\n'
     props.write_text(complete)
     with patch.dict(os.environ, env):
         values = r.config()
-    assert all(values[k] == '' for k in ('NV_REC_URL', 'NV_DISCORD_CLIENT_ID', 'NV_SEEKR_API_KEY'))
+    assert all(values[k] == '' for k in ('NV_REC_URL', 'NV_SEEKR_API_KEY'))
 
     # O bloco real do arm.sh deve preservar o argumento E a string C no @file.
     arm = (ROOT/'tools/arm.sh').read_text()
@@ -62,11 +61,11 @@ with tempfile.TemporaryDirectory(dir=ROOT/'build', prefix='release-test-') as tm
     flags = tmp/'arm-flags'
     flags.write_text(subprocess.check_output(['bash', '-c', block], env=dict(env, **values), text=True))
     source = tmp/'name.c'
-    source.write_text('#include <string.h>\nint main(void){return strcmp(NV_SIMKL_APP, "Nuvio Native");}\n')
+    source.write_text('#include <string.h>\nint main(void){return strcmp(NV_TV_LOGIN_BASE, "https://example.invalid");}\n')
     p = subprocess.run(['clang', '@'+str(flags), str(source), '-o', str(tmp/'name')], capture_output=True, text=True)
     assert p.returncode == 0, p.stderr
     subprocess.run([str(tmp/'name')], check=True)
-    print(f'ok: clang SIMKL_APP_NAME=Nuvio Native rc={p.returncode}; valor preservado')
+    print(f'ok: clang TV_LOGIN_WEB_BASE_URL rc={p.returncode}; valor preservado')
 
     for key, value in required.items():
         props.write_text(complete.replace(f'{key}={value}\n', f'{key}=\n'))

@@ -38,10 +38,6 @@ valor() {
 URL=$(valor NUVIO_SUPABASE_URL)
 KEY=$(valor NUVIO_SUPABASE_ANON_KEY)
 TVB=$(valor TV_LOGIN_WEB_BASE_URL)
-TRK=$(valor TRAKT_CLIENT_ID)
-TRS=$(valor TRAKT_CLIENT_SECRET)
-SMK=$(valor SIMKL_CLIENT_ID)
-SMA=$(valor SIMKL_APP_NAME)
 TMD=$(valor TMDB_API_KEY)
 # Seekr exige a chave de cada pessoa nos Ajustes; nunca embutir a do pacote.
 SKR=""
@@ -62,10 +58,10 @@ if [ -z "$VER" ]; then
   echo "env.sh: nao achei \"version\" em deploy/app/appinfo.json" >&2; exit 2
 fi
 
-# Release unificada: conta, Trakt, Simkl e TMDB obrigatorios; demais opcionais.
+# Unified release: account and TMDB keys are required; the rest is optional.
 if [ "${NUVIO_REQUIRE_ALL:-0}" = 1 ]; then
   MISSING_ALL=()
-  for k in URL KEY TVB TRK TRS SMK SMA TMD; do
+  for k in URL KEY TVB TMD; do
     v="${!k}"
     [ -n "${v//[[:space:]]/}" ] || MISSING_ALL+=("$k")
   done
@@ -101,10 +97,6 @@ if [ "$1" = "--env-file" ]; then
     printf 'NV_SUPABASE_URL=%s\n' "$URL"
     printf 'NV_SUPABASE_ANON_KEY=%s\n' "$KEY"
     printf 'NV_TV_LOGIN_BASE=%s\n' "$TVB"
-    printf 'NV_TRAKT_CLIENT_ID=%s\n' "$TRK"
-    printf 'NV_TRAKT_CLIENT_SECRET=%s\n' "$TRS"
-    printf 'NV_SIMKL_CLIENT_ID=%s\n' "$SMK"
-    printf 'NV_SIMKL_APP=%s\n' "$SMA"
     printf 'NV_TMDB_API_KEY=%s\n' "$TMD"
     printf 'NV_SEEKR_API_KEY=%s\n' "$SKR"
     printf 'NV_REC_URL=%s\n' "$REC"
@@ -114,5 +106,5 @@ if [ "$1" = "--env-file" ]; then
   exit 0
 fi
 
-printf -- '-DNV_SUPABASE_URL=\\"%s\\" -DNV_SUPABASE_ANON_KEY=\\"%s\\" -DNV_TV_LOGIN_BASE=\\"%s\\" -DNV_TRAKT_CLIENT_ID=\\"%s\\" -DNV_TRAKT_CLIENT_SECRET=\\"%s\\" -DNV_SIMKL_CLIENT_ID=\\"%s\\" -DNV_SIMKL_APP=\\"%s\\" -DNV_TMDB_API_KEY=\\"%s\\" -DNV_SEEKR_API_KEY=\\"%s\\" -DNV_REC_URL=\\"%s\\" -DNV_VERSAO=\\"%s\\"' \
-  "$URL" "$KEY" "$TVB" "$TRK" "$TRS" "$SMK" "$SMA" "$TMD" "$SKR" "$REC" "$VER"
+printf -- '-DNV_SUPABASE_URL=\\"%s\\" -DNV_SUPABASE_ANON_KEY=\\"%s\\" -DNV_TV_LOGIN_BASE=\\"%s\\" -DNV_TMDB_API_KEY=\\"%s\\" -DNV_SEEKR_API_KEY=\\"%s\\" -DNV_REC_URL=\\"%s\\" -DNV_VERSAO=\\"%s\\"' \
+  "$URL" "$KEY" "$TVB" "$TMD" "$SKR" "$REC" "$VER"
