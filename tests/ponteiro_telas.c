@@ -36,7 +36,6 @@
 #include "avisos.h"
 #include "dvtela.h"
 #include "posplay.h"
-#include "salvosintro.h"
 #include "layout.h"
 #include "escala.h"
 #include <SDL2/SDL.h>
@@ -548,21 +547,6 @@ static void testePosplay(void) {
   posplay_fechar();
 }
 
-// Cartoes de duas escolhas: o hover troca o foco entre os botoes.
-static void (*cartaoDes)(Uint32);
-static void cartaoDesenhar(Uint32 t) { (void)t; cartaoDes(relogio); }
-static void cartaoAtualizarSi(float dt, Uint32 t) { (void)t; sintro_atualizar(dt, relogio); }
-static void testeCartoes(void) {
-  static const Tela SI  = { sintro_evento, cartaoAtualizarSi, cartaoDesenhar };
-  printf("\n== Cartoes (Salvos)\n");
-  tela = &SI; cartaoDes = sintro_desenhar;
-  sintro_primeira_vez();
-  mover(5, 5); quadros(60);
-  CONFERE(sintro_aberto(), "salvos (intro): cartao aberto");
-  captura("salvosintro-hover.png");
-
-}
-
 // --- central de avisos (painel proprio; NUVIO_AVISOS_DEMO tem linhas) -----
 static int lerAviso(void) { return avisos_teste_foco(); }
 static int avisosEv(const SDL_Event *e) { return avisos_evento(e); }
@@ -631,7 +615,6 @@ int main(int argc, char **argv) {
   testePlayer();
   testeDvtela();
   testePosplay();
-  testeCartoes();
 
   printf("\n%s: %d falha(s)\n", falhas ? "FALHOU" : "PASSOU", falhas);
   return falhas ? 1 : 0;

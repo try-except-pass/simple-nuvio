@@ -16,7 +16,6 @@
 #include "segurar.h"
 #include "idioma.h"
 #include "ajustes.h"
-#include "salvosintro.h"
 #include <math.h>
 #include "perfis.h"
 #include "catalogo.h"

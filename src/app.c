@@ -74,7 +74,6 @@
 #include "vistonao.h"
 #include "contalib.h"
 #include "salvospainel.h"
-#include "salvosintro.h"
 #include "dicascontrole.h"
 #include "avisos.h"
 #include "ilha.h"
@@ -2732,10 +2731,6 @@ void app_evento(const SDL_Event *e) {
     return;
   }
 
-  // O EXPLICADOR DE PRIMEIRA VEZ E O MAIS ALTO de todos, depois do login. Ele
-  // aparece uma unica vez e faz uma pergunta; qualquer coisa respondendo por
-  // baixo dele moveria o foco de uma tela que a pessoa nem esta vendo.
-  if (sintro_aberto()) { sintro_evento(e); return; }
   // A folha de fontes fica acima de tudo: ela e uma pergunta, e enquanto ela
   // esta em pe nada mais deve responder ao D-pad.
   if (faixas_pilula_tecla(e)) return;
@@ -2953,7 +2948,6 @@ static const char *homeTrailerBloqueio(void) {
   if (menu_aberto() || ctx_aberto()) return "menu";
   if (vertudo_aberta()) return "see-all";
   if (avisos_aberto()) return "notices";
-  if (sintro_aberto()) return "intro";
   if (dicascontrole_ocupado()) return "whats-new";
   if (faixas_aberta() || episodios_aberto() || stream_folha_aberta()) return "sheet";
   if (registro_aberto()) return "log";
@@ -4204,7 +4198,6 @@ void app_atualizar(float dt, Uint32 agora) {
     home_trailer_passo(porque == NULL, dt, agora); }
   trailer_atualizar(agora);
   spainel_atualizar(dt, agora);
-  sintro_atualizar(dt, agora);
   dicascontrole_home_livre(app_home_recebe_teclas(), dt);
   dicascontrole_atualizar(dt, agora);
   avisos_atualizar(dt, agora);
@@ -4404,8 +4397,7 @@ static void desenharTelas(Uint32 agora) {
 // ilha nao passam por aqui — eles aparecem em qualquer tela fora do player.
 static int spotVeuPronto;   // o veu do Spotlight ja esta na copia congelada
 static int relogioCamadaAberta(void) {
-  return sintro_aberto() ||
-      diagnostico_intro_aberto();
+  return diagnostico_intro_aberto();
 }
 // FPS scenes need the Home to own the D-pad, not merely be underneath a modal.
 int app_home_recebe_teclas(void) {
@@ -4509,11 +4501,6 @@ void app_desenhar(Uint32 agora) {
     } else desenharTelas(agora);
     if (!registro_aberto()) regCongelado = 0;
   }
-  // O explicador fica ACIMA de qualquer tela (menos do painel de log, que e
-  // ferramenta de diagnostico): ele e a primeira coisa que a pessoa ve depois
-  // desta atualizacao, e nada pode aparecer por cima dele.
-  CAMADA_SE(sintro_aberto());
-  if (!registro_aberto()) sintro_desenhar(agora);
   // A central so aparece com a pessoa DENTRO do app: no login e na escolha de
   // perfil nao ha para quem avisar, e o relogio do toast so comeca a contar
   // no primeiro quadro em que ele pode ser visto (ver avisos.c).
