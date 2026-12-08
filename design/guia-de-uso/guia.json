@@ -107,9 +107,7 @@
    "ic": "circle-dot",
    "txt": "AMARELO abre a busca de qualquer tela. AZUL ou CH+ abre Salvos, ou o cartão que estiver na ilha. No Guia de TV, AMARELO troca grade e cartões e VERDE testa os canais. Segurar CH+ abre a Central de controle.",
    "onde": "No controle da TV",
-   "acao": [
-    "Ver exemplo"
-   ],
+   "acao": [],
    "fonte": "novidades11.c:945-971 (página Os botões coloridos); novidades170.c:1182-1184",
    "prova": "app.c:1380 (AMARELO abre o Spotlight fora do guia); app.c:1559-1562 (AZUL/CH+); guia.c:1937-1944 (VERDE e AMARELO no guia); registro.c:21 (VERMELHO)",
    "visual": "Controle desenhado de novidades11.c:614-680, com as cores atualizadas",
@@ -122,9 +120,7 @@
    "ic": "search",
    "txt": "A tecla AMARELA abre o Spotlight por cima do que estiver na tela. A lista muda a cada letra e traz filmes, séries, pessoas e canais ao vivo.",
    "onde": "AMARELO no controle, ou Busca no menu",
-   "acao": [
-    "Ver exemplo"
-   ],
+   "acao": [],
    "fonte": "novidades170.c:1183-1184",
    "prova": "app.c:1380; spotlight.c (seções Melhor resultado, Canais ao vivo, Pesquisas recentes em novidades170.c:616-647)",
    "visual": "cenaSpot de novidades170.c (caixa e lista nas medidas do Spotlight)",
@@ -470,7 +466,6 @@
    "txt": "As fontes vêm agrupadas por resolução, do maior arquivo para o menor, com HDR e SDR separados. Cada addon tem a sua aba, e ← → troca a aba.",
    "onde": "Página do título › Segurar OK em Reproduzir; Ajustes › Fontes e addons › Escolher a fonte ao reproduzir",
    "acao": [
-    "Ver exemplo",
     "Abrir em Ajustes"
    ],
    "fonte": "Glass UI 1.8.0 (commits e1a31298, 09fea71c, f56d468e)",
@@ -485,9 +480,7 @@
    "novo": 0,
    "txt": "A fonte que o automático tocaria vem primeiro, com o selo Melhor para esta TV. A que está tocando e a sua escolha anterior também ficam marcadas.",
    "onde": "Folha de Fontes, primeira linha",
-   "acao": [
-    "Ver exemplo"
-   ],
+   "acao": [],
    "fonte": "Glass UI 1.8.0 (commit f56d468e)",
    "prova": "streams.c:1374, streams.c:1406, streams.c:1922",
    "visual": "Linha Melhor para esta TV em foco"
@@ -500,9 +493,7 @@
    "novo": 0,
    "txt": "Só MP4 deixa as fontes que tocam Dolby Vision na LG. Em cache mostra o que o debrid já tem pronto. Dublado separa as fontes com áudio dublado.",
    "onde": "Folha de Fontes, botões do topo",
-   "acao": [
-    "Ver exemplo"
-   ],
+   "acao": [],
    "fonte": "novidades1312.c:230-231 (Filtro MP4); Glass UI 1.8.0 (commit 7cd12a51)",
    "prova": "streams.c:1105-1120 (Só MP4, Em cache, Dublado, Sem HDR); streams.c:1988 (Fora do cache)",
    "visual": "Topo da folha com os filtros"
@@ -752,9 +743,7 @@
    "ic": "subtitles",
    "txt": "O app desenha legendas ASS com estilos, cores e posições em todas as TVs: LG, Samsung e Android. Elas carregam antes do vídeo começar.",
    "onde": "No player, em vídeos com legenda ASS",
-   "acao": [
-    "Ver exemplo"
-   ],
+   "acao": [],
    "fonte": "novidades1312.c:228-229; novidades142.c:257-258; novidades148.c:471-472",
    "prova": "assrender.c; mkvass.c; legenda.c",
    "visual": "Quadro do vídeo com letreiro no topo e duas falas",
@@ -855,9 +844,7 @@
    "ic": "clock",
    "txt": "A pílula no canto mostra a hora e o seu perfil. O episódio pela metade e a estreia nova ficam nela. AZUL ou CH+ abre, → leva aos Salvos.",
    "onde": "Canto de cima da tela; Ajustes › Aparência › Relógio na tela",
-   "acao": [
-    "Ver exemplo"
-   ],
+   "acao": [],
    "fonte": "novidades170.c:1181-1182",
    "prova": "ilha.c; app.c:1554-1562",
    "visual": "cenaIlha de novidades170.c",
@@ -871,9 +858,7 @@
    "novo": 0,
    "txt": "Sem internet, addon que não respondeu, Trakt desconectado, pedido de amizade e troca de perfil aparecem na própria pílula. Quando há o que fazer, ela cresce num cartão com botões.",
    "onde": "Ilha do relógio",
-   "acao": [
-    "Ver exemplo"
-   ],
+   "acao": [],
    "fonte": "Glass UI 1.8.0 (commits 0c3d2e4e, ad447739, addeac4d)",
    "prova": "ilhasinais.c:68-233; redesaude.h:3",
    "visual": "Estados da ilha: repouso, atividade, aviso e cartão"
@@ -885,9 +870,7 @@
    "ic": "inbox",
    "txt": "Recomendação de amigo, estreia, versão nova e recados de quem faz o app. Chegam pela ilha e ficam na aba Avisos, em Salvos.",
    "onde": "AZUL › Avisos",
-   "acao": [
-    "Ver exemplo"
-   ],
+   "acao": [],
    "fonte": "novidades132.c:126-132; Glass UI 1.8.0 (commit ed08575e)",
    "prova": "salvospainel.h:60-61; ilhacart.h:14; avisos.h",
    "visual": "Aba Avisos do painel de Salvos",
@@ -943,9 +926,7 @@
    "ic": "bookmark",
    "txt": "AZUL abre o painel com o que você guardou. As abas são Salvos, Atividade, Amigos e Avisos.",
    "onde": "AZUL ou CH+ na Home",
-   "acao": [
-    "Ver exemplo"
-   ],
+   "acao": [],
    "fonte": "novidades11.c:954-962; novidades1312.c:236-237",
    "prova": "app.c:1534-1560; salvospainel.h:60-61",
    "visual": "Painel de Salvos como ilha (glass-ilha tela 3)",
@@ -958,9 +939,7 @@
    "ic": "folders",
    "txt": "Crie categorias suas, mude a ordem e o estilo da lista, no próprio painel.",
    "onde": "Painel de Salvos › Organizar",
-   "acao": [
-    "Ver exemplo"
-   ],
+   "acao": [],
    "fonte": "novidades170.c:1185-1186",
    "prova": "salvosorg.c; salvospainel.c:2426",
    "visual": "Painel com as categorias",
@@ -974,9 +953,7 @@
    "novo": 1,
    "txt": "O cartaz vira um cartão com as informações e o menu ao lado: Salvar, Marcar como assistido, Recomendar a um amigo, Estilo da fileira e Tirar de Continuar assistindo.",
    "onde": "Qualquer cartaz, segurando OK",
-   "acao": [
-    "Ver exemplo"
-   ],
+   "acao": [],
    "fonte": "novidades148.c:474-475; Glass UI 1.8.0 (commit 83cd1e42)",
    "prova": "ctxmenu.c:220-240 (confirmação), ctxmenu.c:324-383 (opções)",
    "visual": "Menu do cartaz como ilha ao lado do pôster (glass-ilha tela 7)"
@@ -1064,9 +1041,7 @@
    "novo": 1,
    "txt": "Trakt, Simkl e Letterboxd viram uma pessoa só, sem amigo repetido. No painel Social, as abas ficam ao lado do título: Amigos, Atividade e Agenda.",
    "onde": "AZUL › Amigos",
-   "acao": [
-    "Ver exemplo"
-   ],
+   "acao": [],
    "fonte": "novidades160.c:831-832",
    "prova": "recomenda.c:180; amigoperfil.c; commit 5e89926a (depois da 1.7.2)",
    "visual": "Aba Amigos do painel"
@@ -1108,9 +1083,7 @@
    "ic": "send",
    "txt": "Segure OK num título e escolha Recomendar a um amigo. A recomendação chega na aba Amigos, em Salvos.",
    "onde": "Menu do cartaz (segurar OK)",
-   "acao": [
-    "Ver exemplo"
-   ],
+   "acao": [],
    "fonte": "novidades1312.c:236-237",
    "prova": "ctxmenu.c:377",
    "visual": "Menu do cartaz com a opção em foco",
@@ -1523,9 +1496,7 @@
    "novo": 0,
    "txt": "A ilha avisa e o app mostra o que já estava salvo. Quando a rede volta, a ilha diz.",
    "onde": "Ilha do relógio",
-   "acao": [
-    "Ver exemplo"
-   ],
+   "acao": [],
    "fonte": "Glass UI 1.8.0 (commit ad447739)",
    "prova": "ilhasinais.c:219-221; redesaude.h:3",
    "visual": "Ilha com Sem internet e Internet de volta"
@@ -1538,9 +1509,7 @@
    "novo": 0,
    "txt": "A ilha diz qual addon ficou de fora. As fontes e catálogos dos outros continuam.",
    "onde": "Ilha do relógio",
-   "acao": [
-    "Ver exemplo"
-   ],
+   "acao": [],
    "fonte": "Glass UI 1.8.0 (commit ad447739)",
    "prova": "ilhasinais.c:230-233",
    "visual": "Ilha com o aviso do addon"
@@ -1553,9 +1522,7 @@
    "novo": 0,
    "txt": "A ilha avisa e oferece Reconectar: um código na TV, e o celular confirma. Até lá, o que você assiste não vai para o Trakt.",
    "onde": "Ilha do relógio",
-   "acao": [
-    "Ver exemplo"
-   ],
+   "acao": [],
    "fonte": "Glass UI 1.8.0 (commit 0c3d2e4e)",
    "prova": "ilhasinais.c:140-149",
    "visual": "Cartão da ilha com Reconectar / Depois"

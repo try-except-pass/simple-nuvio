@@ -11,7 +11,7 @@ cd "$(dirname "$0")/.."
 tmp="${TMPDIR:-/tmp}"
 falhou=0
 # Telas que tinham predicado proprio de voltar.
-for f in src/central.c src/dvtela.c src/registro.c src/diagnostico.c src/novidades20.c; do
+for f in src/central.c src/dvtela.c src/registro.c src/diagnostico.c; do
   if ! grep -q '#include "teclavoltar.h"' "$f"; then echo "  FALHOU: $f nao inclui teclavoltar.h"; falhou=1; fi
   if ! grep -q 'nv_tecla_voltar(' "$f"; then echo "  FALHOU: $f nao chama nv_tecla_voltar"; falhou=1; fi
   if grep -nE 'static int (ehVoltar|teclaVoltar)\(' "$f"; then echo "  FALHOU: $f ainda tem predicado proprio"; falhou=1; fi

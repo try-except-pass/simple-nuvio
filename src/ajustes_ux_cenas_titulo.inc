@@ -701,16 +701,7 @@ static void ajcT_guia(void) {
     if (i == f) ajc_foco(x, y, 78, 84, 14, 1);
   }
 }
-static void ajcT_novidades(void) {
-  int i, a = ajc_passo(1.8f, 4);
-  float t = ajc_passo_t(1.8f);
-  ajcT_txtc("2.0", 110, 1, 70, 48, 243, 242, 239, 1);
-  ajc_icone("aj_sparkles", 300, 70, 52, 0.5f + 0.5f * ajc_onda(2.0f));
-  for (i = 0; i < 3; i++) ajc_cartaz(330 + i * 94, 140, 84, 120, i + a, i == 0 ? 1.0f : 0.7f);
-  ajc_foco(330, 140, 84, 120, 9, 1);
-  for (i = 0; i < 5; i++) ajc_bolinha(100 + i * 26, 300, i == a ? 14 : 8, 1, 1, 1, i == a ? 1.0f : 0.3f);
-  ajc_icone("aj_chevron-right", 596, 200, 28, 0.4f + 0.5f * t);
-}
+
 static void ajcT_apoiar(void) {
   int i, j;
   float s = ajc_fase(2.8f);
@@ -850,7 +841,6 @@ static int ajcNovaTitulo(int sec, int op) {
     case AJ_VELOCIDADE: ajcT_velocidade(); return 1;
     case AJ_ESPACO: case AJ_TEX_MB: ajcT_memImg(op); return 1;
     case AJ_GUIA: ajcT_guia(); return 1;
-    case AJ_NOVIDADES20: ajcT_novidades(); return 1;
     case AJ_APOIAR: ajcT_apoiar(); return 1;
     case AJ_VERSAO_I: ajcT_versao(); return 1;
     case AJ_ATUALIZAR: ajcT_atualizar(); return 1;

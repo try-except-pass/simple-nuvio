@@ -1,9 +1,7 @@
 #!/bin/bash
 export TMPDIR="${TMPDIR:-/tmp}"
 TMPDIR="${TMPDIR%/}"
-# Capturas da Busca para revisao visual. A compilacao exclui novidades1312.c
-# porque o pacote de trabalho atual tem esse arquivo em edicao por outro agente;
-# os simbolos da tela ficam neutros neste harness e nenhuma fonte e revertida.
+# Capturas da Busca para revisao visual.
 set -eu
 cd "$(dirname "$0")/.."
 saida="${1:-${TMPDIR:-/tmp}/nuvio-busca}"
@@ -12,20 +10,13 @@ trap 'rm -rf "$tmp"' EXIT
 sources=()
 for source in src/*.c src/dts/*.c; do
   [ "$source" = "src/main.c" ] && continue
-  [ "$source" = "src/novidades1312.c" ] && continue
   sources+=("$source")
 done
-cc "${sources[@]}" tests/busca_shot.c -x c - -Isrc -o "$tmp/shot" \
+cc "${sources[@]}" tests/busca_shot.c -Isrc -o "$tmp/shot" \
   -DNV_TRAKT_CLIENT_ID='"chave-de-teste"' -O1 -g \
   -I/usr/include -I/usr/include/SDL2 -L/usr/lib/x86_64-linux-gnu \
   -lSDL2 -lSDL2_image -lSDL2_ttf -lz -lGLESv2 -lEGL -lm -lpthread -ldl \
-  -Wno-deprecated-declarations -Wno-macro-redefined <<'EOF'
-int novidades1312_aberto(void) { return 0; }
-int novidades1312_primeira_vez(void) { return 0; }
-void novidades1312_atualizar(float dt, unsigned int agora) { (void)dt; (void)agora; }
-void novidades1312_desenhar(unsigned int agora) { (void)agora; }
-void novidades1312_evento(const void *e) { (void)e; }
-EOF
+  -Wno-deprecated-declarations -Wno-macro-redefined
 dados="$(mktemp -d "${TMPDIR:-/tmp}/nuvio-busca-dados-XXXXXX")"
 NUVIO_DADOS="$dados" "$tmp/shot" "$saida"
 # JPEG de 1400 px para olhar: o BMP de 1920x1080 tem 8 MB e nao abre em todo

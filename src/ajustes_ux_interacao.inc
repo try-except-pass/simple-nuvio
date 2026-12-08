@@ -470,7 +470,7 @@ static int uxEvento(SDL_Keycode k) {
         // Os cartoes de descoberta abrem o Guia de uso (o tour completo, com
         // "Ligar agora" por funcao, e da 2.1): o do problema ja no capitulo
         // "Problemas comuns". Voltar devolve a este cartao.
-        guiaAbrir(0); guiaDoIndice = 1;
+        guiaAbrir(); guiaDoIndice = 1;
         if (t == AJ2_T_RESOLVER) guiaIrCapitulo("aj_life-buoy");
         return 1;
       }

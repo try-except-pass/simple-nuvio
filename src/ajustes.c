@@ -454,8 +454,7 @@ typedef enum {
   // padrao 5) e brilho da interface do player (100/80/65/50%, padrao 80%). LOCAIS.
   // No fim: valor[]/CHAVE[] posicionais.
   AJ_ESMAECER, AJ_BRILHO_PLAYER,
-  // 2.0: "Novidades 2.0" (Sobre e ajuda) reabre o guia da 2.0 (novidades20.h).
-  // Acao. No fim: valor[]/CHAVE[] posicionais.
+  // Retired (What's new cards removed); the slot stays, valor[]/CHAVE[] are positional.
   AJ_NOVIDADES20,
   // RETOMADA (05/10): manter a sessao do player pausada por ate 2 min ao sair
   // para a ilha (player.c, PLR_RETIDO_MS). Avancada, LOCAL, padrao DESLIGADO:
@@ -2462,7 +2461,7 @@ static const int SO_FORA[] = {
   AJ_EM_ENTRAR, AJ_EM_SAIR, AJ_PX_ENTRAR, AJ_PX_SERVIDOR, AJ_PX_SAIR, AJ_DESCANSO_FONTE, AJ_FONTE_PLUGINS_PERM,
   AJ_FONTE_REGEX_PADRAO, AJ_FONTE_REGEX_MODELO, AJ_FALHA_PROVEDORES, AJ_FALHA_PROVEDOR_ORDEM, AJ_FALHA_ADDONS,
   AJ_FALHA_ADDON_LIMITE, AJ_PROVEDORES_ESCOPO, AJ_LEG2_ATRASO, AJ_LEG2_RESTAURAR, AJ_NT_ORDEM, AJ_HDR_INTERFACE,
-  AJ_LIMPAR_CACHE, AJ_PERFIL_INFANTIL,
+  AJ_LIMPAR_CACHE, AJ_PERFIL_INFANTIL, AJ_NOVIDADES20,
 };
 static int ehFixa(int op) {
   for (unsigned i = 0; i < sizeof FIXAS / sizeof *FIXAS; i++) if (FIXAS[i].op == op) return 1;
@@ -2720,8 +2719,6 @@ static int pediuPlugins;
 int ajustes_pediu_plugins(void) { int v = pediuPlugins; pediuPlugins = 0; return v; }
 static int pediuDicasControle;
 int ajustes_pediu_dicascontrole(void) { int v = pediuDicasControle; pediuDicasControle = 0; return v; }
-static int pediuNovidades20;
-int ajustes_pediu_novidades20(void) { int v = pediuNovidades20; pediuNovidades20 = 0; return v; }
 static int pediuDiagnostico;
 int ajustes_pediu_diagnostico(void) { int v = pediuDiagnostico; pediuDiagnostico = 0; return v; }
 static int pediuVelocidade;
@@ -2735,20 +2732,16 @@ int ajustes_pediu_livetv_diag(void) { int v = pediuLivetvDiag; pediuLivetvDiag =
 // escreve, e por isso os dois nunca discordam.
 static int focoItem = 0;
 static int focoOp = -1;
-// Pedido do cartao de novidades ("Experimentar a cor viva"): a proxima
-// abertura pousa na linha da cor, dentro de Aparencia (ver ajustes_iniciar).
-static int abrirNaCor, abrirNaFonte, abrirNoLayout, abrirNoVidro, abrirNoTrakt, abrirNaEspera;
-void ajustes_abrir_na_cor(void) { abrirNaCor = 1; }
+// One-shot requests: the next ajustes_iniciar lands on that row.
+static int abrirNaFonte, abrirNoLayout, abrirNoTrakt, abrirNaEspera;
 void ajustes_abrir_na_fonte(void) { abrirNaFonte = 1; }
 void ajustes_abrir_no_layout(void) { abrirNoLayout = 1; }
-void ajustes_abrir_no_vidro(void) { abrirNoVidro = 1; }
 void ajustes_abrir_no_trakt(void) { abrirNoTrakt = 1; }
 void ajustes_abrir_na_espera_fonte(void) { abrirNaEspera = 1; }
-static int abrirNoGuia, guiaDaNovidades, pediuNovidades;
-void ajustes_abrir_no_guia(int daNovidades) { abrirNoGuia = 1; guiaDaNovidades = daNovidades ? 1 : 0; }
-int  ajustes_pediu_novidades(void) { int v = pediuNovidades; pediuNovidades = 0; return v; }
+static int abrirNoGuia;
+void ajustes_abrir_no_guia(void) { abrirNoGuia = 1; }
 // A tela do Guia de uso (ajustes_ux_guia.inc), aberta por cima das ilhas.
-static void guiaAbrir(int daNov);
+static void guiaAbrir(void);
 static void guiaFechar(void);
 static void guiaEvento(const SDL_Event *e);
 static void guiaDesenhar(void);
@@ -6852,23 +6845,17 @@ int ajustes_iniciar(void) {
   focoIndice = 1; uxChipAv = 0; uxTopo = -1;
   focarSecao(secAtual);
   uxTopo = -1; uxCabLayout = 0;
-  // "Experimentar a cor viva" (cartao de novidades): abre em Aparencia com o
-  // foco JA na linha da cor, e nao no indice — quem apertou o botao quer
-  // trocar a cor, nao achar onde ela mora.
-  if (abrirNaCor) { abrirNaCor = 0; focarOpcao(AJ_TEMA); }
   if (abrirNaFonte) { abrirNaFonte = 0; focarOpcao(AJ_FONTE_UI); }
   // Os dois atalhos do cartao da 1.6.0: o layout da home (dentro do grupo
   // "Layout da Home", que focarOpcao abre) e a Interface de vidro.
   if (abrirNoLayout) { abrirNoLayout = 0; focarOpcao(AJ_HOME_LAYOUT); }
-  if (abrirNoVidro) { abrirNoVidro = 0; focarOpcao(AJ_VIDRO); }
   if (abrirNoTrakt) { abrirNoTrakt = 0; focarOpcao(AJ_TRAKT); }
   // #202: o OK da explicacao de espera na ilha do player cai na linha que manda
   // nela, dentro de Fontes e addons > Escolha da fonte.
   if (abrirNaEspera) { abrirNaEspera = 0; focarOpcao(AJ_FONTE_PRAZO); }
-  // "Abrir o guia" do cartao da 1.8.0: a linha do guia em Sobre e ajuda e o
-  // guia aberto por cima dela (Voltar devolve ao cartao).
+  // Open the user guide: its row in About and help, with the guide on top.
   guiaFechar();
-  if (abrirNoGuia) { abrirNoGuia = 0; focarOpcao(AJ_GUIA); guiaAbrir(guiaDaNovidades); guiaDaNovidades = 0; }
+  if (abrirNoGuia) { abrirNoGuia = 0; focarOpcao(AJ_GUIA); guiaAbrir(); }
   if (uxAbrirOp >= 0) { int op = uxAbrirOp; uxAbrirOp = -1; focarOpcao(op); }
   if (uxVoltarOp >= 0) { int op = uxVoltarOp; uxVoltarOp = -1; focarOpcao(op); }
   uxCancelar(); uxAviso[0] = 0; uxRetornarOp = -1;
@@ -8075,7 +8062,6 @@ static const char *ajudaOpcaoBase(int op) {
     case AJ_AVISO_LEGAL: return "Aviso legal";
     case AJ_GUIA: return "O que o Nuvio faz, em 12 capítulos. Cada recurso diz onde fica e tem um atalho para ele.";
     case AJ_DICASCONTROLE: return "Dicas do controle";
-    case AJ_NOVIDADES20: return "O tour do que mudou na 2.0, capítulo por capítulo, com o que vale neste aparelho. Abre do começo.";
     case AJ_APOIAR: return "Se o Nuvio te ajuda e você quiser apoiar quem faz o app, aponte a câmera do celular para um dos códigos. É opcional: nada muda no app.";
     case AJ_WEB_AJUSTES: return "Abre uma página na rede de casa para mudar estes ajustes pelo navegador do computador ou do celular, com o efeito vendo-se na TV. As mudanças vão só para o perfil em uso. Ligue, abra o endereço abaixo na mesma rede e desligue quando terminar.";
     case AJ_LOG_REDE: return "Mostra o registro desta TV numa página da sua rede: abra o endereço abaixo no celular ou no computador, na mesma rede. Sem senhas nem chaves; endereços vão cortados no host. Desligue quando terminar.";
@@ -9783,9 +9769,8 @@ static void eventoTela(const SDL_Event *e) {
     if (focoOp == AJ_ENVIAR_LOG) { registro_envio_abrir(); return; }
     if (focoOp == AJ_AVISO_LEGAL) { registro_legal_abrir(); return; }
     if (focoOp == AJ_VER_REGISTRO) { registro_abrir(); return; }
-    if (focoOp == AJ_GUIA) { guiaAbrir(0); return; }
+    if (focoOp == AJ_GUIA) { guiaAbrir(); return; }
     if (focoOp == AJ_DICASCONTROLE) { pediuDicasControle = 1; return; }
-    if (focoOp == AJ_NOVIDADES20) { pediuNovidades20 = 1; return; }
     if (focoOp == AJ_APOIAR) { apoioAbrir(); return; }
     if (focoOp == AJ_ADDONS) { pediuAddons = 1; return; }
     if (focoOp == AJ_PLUGINS) { pediuPlugins = 1; return; }
@@ -10745,7 +10730,7 @@ static AjPreview familiaPreviaOpcao(int op) {
       return AJPV_CONTA;
     case AJ_SALVOS_DEST: case AJ_TRAKT: case AJ_SIMKL: case AJ_DISCORD: case AJ_HIST_CONTA: case AJ_SOCIAL:
       return AJPV_RASTREIO;
-    case AJ_VERSAO_I: case AJ_ATUALIZAR: case AJ_ENVIAR_LOG: case AJ_GUIA: case AJ_NOVIDADES20: case AJ_DICASCONTROLE: case AJ_APOIAR:
+    case AJ_VERSAO_I: case AJ_ATUALIZAR: case AJ_ENVIAR_LOG: case AJ_GUIA: case AJ_DICASCONTROLE: case AJ_APOIAR:
     case AJ_ENVIO_AUTO: case AJ_VER_REGISTRO: case AJ_LOG_REDE: case AJ_WEB_AJUSTES:
       return AJPV_ABOUT;
     case AJ_TMDB_LIGADO: case AJ_TMDB_IDIOMA: case AJ_TMDB_ARTE:
@@ -11005,15 +10990,14 @@ void ajustes_teste_tema(int tema, int vidro) {
 // que a captura escolheu.
 // Os quadros do mockup do Guia de uso (guia-mockup.html).
 static int ajustesTesteGuia(const char *id) {
-  static const struct { const char *id; int arte, idx, col; const char *ent; int daNov; } Q[] = {
-    { "guia-capitulos", 13, GI_CAP0 + 1, GC_INDICE, NULL, 0 },
-    { "guia-fontes", 15, GI_CAP0 + 3, GC_LISTA, "f-folha", 0 },
-    { "guia-ilha", 0, GI_CAP0 + 5, GC_LISTA, "i-avisos", 0 },
-    { "guia-fileiras", 2, GI_CAP0 + 1, GC_BOTOES, "h-fileiras", 0 },
-    { "guia-legendas", 21, GI_CAP0 + 4, GC_LISTA, "l-ass", 0 },
-    { "guia-novo", 7, GI_NOVO, GC_LISTA, "a-vidro", 0 },
-    { "guia-vindo-do-whatsnew", 7, GI_CAP0, GC_LISTA, "c-guia", 1 },
-    { "guia-busca", 21, GI_BUSCA, GC_INDICE, NULL, 0 },
+  static const struct { const char *id; int arte, idx, col; const char *ent; } Q[] = {
+    { "guia-capitulos", 13, GI_CAP0 + 1, GC_INDICE, NULL },
+    { "guia-fontes", 15, GI_CAP0 + 3, GC_LISTA, "f-folha" },
+    { "guia-ilha", 0, GI_CAP0 + 5, GC_LISTA, "i-avisos" },
+    { "guia-fileiras", 2, GI_CAP0 + 1, GC_BOTOES, "h-fileiras" },
+    { "guia-legendas", 21, GI_CAP0 + 4, GC_LISTA, "l-ass" },
+    { "guia-novo", 7, GI_NOVO, GC_LISTA, "a-vidro" },
+    { "guia-busca", 21, GI_BUSCA, GC_INDICE, NULL },
   };
   int i, k;
   guiaFechar();
@@ -11022,7 +11006,7 @@ static int ajustesTesteGuia(const char *id) {
     if (strcmp(id, Q[i].id)) continue;
     ajArteFundoN = Q[i].arte;
     focarOpcao(AJ_GUIA);
-    guiaAbrir(Q[i].daNov);
+    guiaAbrir();
     gv.idx = Q[i].idx; gv.col = Q[i].col; gv.ent = -1; gv.botao = 0;
     if (Q[i].ent) for (k = 0; k < GUIA_NENT; k++) if (!strcmp(GUIA_ENT[k].id, Q[i].ent)) gv.ent = k;
     guiaRolar(); guiaRol = guiaRolAlvo;

@@ -19,17 +19,11 @@ redir=("${redir[@]/-Dcat_acrescentar_lote=teste_cat_acrescentar_lote/-Dcat_acres
 cc -c src/busca.c -DNV_BUSCA_TESTE "${redir[@]}" "${flags[@]}" -o "$tmp/busca.o"
 sources=()
 for source in src/*.c src/dts/*.c; do
-  case "$source" in src/main.c|src/busca.c|src/novidades1312.c) continue;; esac
+  case "$source" in src/main.c|src/busca.c) continue;; esac
   sources+=("$source")
 done
-cc "${sources[@]}" "$tmp/busca.o" tests/busca_debounce.c -x c - "${flags[@]}" \
-  -L/usr/lib/x86_64-linux-gnu -lSDL2 -lSDL2_image -lSDL2_ttf -lz -lGLESv2 -lEGL -lm -lpthread -ldl -o "$tmp/t" <<'EOS'
-int novidades1312_aberto(void) { return 0; }
-int novidades1312_primeira_vez(void) { return 0; }
-void novidades1312_atualizar(float dt, unsigned int agora) { (void)dt; (void)agora; }
-void novidades1312_desenhar(unsigned int agora) { (void)agora; }
-void novidades1312_evento(const void *e) { (void)e; }
-EOS
+cc "${sources[@]}" "$tmp/busca.o" tests/busca_debounce.c "${flags[@]}" \
+  -L/usr/lib/x86_64-linux-gnu -lSDL2 -lSDL2_image -lSDL2_ttf -lz -lGLESv2 -lEGL -lm -lpthread -ldl -o "$tmp/t"
 dados="$(mktemp -d "${TMPDIR:-/tmp}/nuvio-busca-deb-dados-XXXXXX")"
 NUVIO_DADOS="$dados" SDL_AUDIODRIVER=dummy "$tmp/t"
 rm -rf "$dados"

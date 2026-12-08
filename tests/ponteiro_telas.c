@@ -31,7 +31,6 @@
 #include "guia.h"
 #include "diagnostico.h"
 #include "livetvdiag.h"
-#include "novidades142.h"
 #include "faixas.h"
 #include "legendasui.h"
 #include "plrilha.h"
@@ -473,18 +472,6 @@ static void testeLiveTvDiag(void) {
   livetvdiag_encerrar();
 }
 
-static int lerN142(void) { return novidades142_teste_foco(); }
-static void testeNovidades142(void) {
-  static const Tela T = { novidades142_evento, novidades142_atualizar, novidades142_desenhar };
-  int n, d;
-  printf("\n== Novidades 1.4.2\n");
-  tela = &T;
-  novidades142_abrir();
-  mover(5, 5); quadros(20);
-  d = distintos(lerN142, &n);
-  CONFERE(n >= 2 && d >= 2, "novidades 1.4.2: passar por cima foca os botoes");
-}
-
 // --- player: folhas de Audio e Legendas, hospedadas pela ilha -------------
 static void plrEvento(const SDL_Event *e) { if (!faixas_pilula_tecla(e) && faixas_aberta()) faixas_evento(e); }
 // A ilha anima pelo `agora` que recebe: o relogio do teste (o mesmo do
@@ -774,7 +761,6 @@ int main(int argc, char **argv) {
   testeGuia();
   testeDiagnostico();
   testeLiveTvDiag();
-  testeNovidades142();
   testeAgenda();
   setenv("NUVIO_AVISOS_DEMO", "1", 1);
   avisos_iniciar();

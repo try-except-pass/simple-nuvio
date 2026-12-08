@@ -26,7 +26,6 @@ src/telemetria.c|gfx_vidro_material
 src/atualizacao.c|gfx_vidro_material
 src/teclado.c|gfx_vidro_material
 src/celbotao.c|gfx_vidro_material
-src/novidades170.c|gfx_vidro_ou_solido
 src/ajustes_ux_desenho.inc|gfx_vidro_material
 src/ilha.c|gfx_vidro_material
 src/menu.c|gfx_vidro\(
@@ -36,7 +35,6 @@ src/home.c|gfx_vidro_ou_solido
 src/badges.c|gfx_vidro_ou_solido
 src/vertudo.c|gfx_vidro_ou_solido
 src/avisos.c|gfx_vidro_ou_solido
-src/novidades.c|gfx_vidro_ou_solido
 src/diagnostico.c|gfx_vidro_ou_solido
 src/telefonecartao.h|gfx_vidro_ou_solido
 src/streams.c|gfx_vidro_folha

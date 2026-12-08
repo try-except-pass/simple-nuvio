@@ -12,9 +12,6 @@ novo e mande os dois juntos:
 O QUE O JSON NAO DIZ e mora aqui, conferido no codigo de hoje:
   ALVO     a opcao de Ajustes que "Abrir em Ajustes" foca (AJ_*);
   TELA     a tela que "Abrir o Guia de TV" e cia. abrem (GT_*);
-  EXEMPLO  a cena de demonstracao de "Ver exemplo". SO entra quem tem cena de
-           verdade (a previa das Novidades da 1.8.0 ou da 1.7); sem cena, o
-           botao sai — botao que nao faz o que diz nao existe;
   VISUAL   a imagem do inspetor (GV_*). Sem visual proprio, o inspetor usa a
            previa da opcao-alvo em Ajustes (ou nenhuma).
 Os icones sao os Lucide de deploy/app/art/icones (aj_<nome>.png).
@@ -60,18 +57,12 @@ ALVO = {
 TELA = {"Abrir o Guia de TV": "GT_GUIA_TV", "Abrir a Biblioteca": "GT_BIBLIOTECA",
         "Abrir a Agenda": "GT_AGENDA", "Abrir o Explorar": "GT_EXPLORAR",
         "Abrir Perfil e Stats": "GT_PERFIL"}
-# Cena de "Ver exemplo": (cartao, cena). Nenhuma outra entrada mostra o botao.
-EXEMPLO = {
-    "c-spotlight": "GX_N170_SPOT", "i-ilha": "GX_N170_ILHA", "s-salvos": "GX_N170_ILHA",
-    "f-folha": "GX_N180_FONTES", "f-melhor": "GX_N180_FONTES", "f-filtros": "GX_N180_FONTES",
-    "i-avisos": "GX_N180_ILHA",
-}
 VISUAL = {
     "c-guia": "GV_GUIA", "h-layout": "GV_LAYOUTS", "h-fileiras": "GV_FILEIRAS",
     "f-folha": "GV_FONTES", "f-melhor": "GV_FONTES", "f-filtros": "GV_FONTES", "f-texto": "GV_FONTES",
     "i-avisos": "GV_ILHA", "p-rede": "GV_ILHA", "p-addon": "GV_ILHA", "p-trakt": "GV_ILHA",
     "l-ass": "GV_ASS", "a-vidro": "GV_VIDRO",
-    "c-spotlight": "GV_N170_SPOT", "i-ilha": "GV_N170_ILHA", "s-salvos": "GV_N170_ILHA",
+    "i-ilha": "GV_ILHA", "s-salvos": "GV_ILHA",
 }
 
 def c(s):
@@ -83,7 +74,7 @@ def main():
     ids = [k["id"] for k in caps]
     ent = g["entradas"]
     assert len(ent) == 104 and len(caps) == 12, (len(ent), len(caps))
-    for k in list(ALVO) + list(EXEMPLO) + list(VISUAL):
+    for k in list(ALVO) + list(VISUAL):
         assert any(e["id"] == k for e in ent), k
     out = ["// GERADO por tools/guia_inc.py a partir de design/guia-de-uso/guia.json.",
            "// NAO EDITE A MAO: mude o JSON (ou as tabelas do script) e rode de novo.",
@@ -102,19 +93,17 @@ def main():
         tela = "GT_NADA"
         for a in acoes:
             if a in TELA: tela = TELA[a]
-        ex = EXEMPLO.get(e["id"], "GX_NADA") if "Ver exemplo" in acoes else "GX_NADA"
         trilhas = [[p.strip() for p in t.split(" › ")] for t in e["onde"].split("; ")]
         onde = " | ".join(" › ".join(t) for t in trilhas)
-        out.append("  { %d, %s, %s, %d, %s,\n    %s,\n    %s, %s, %s, %s, %s }," % (
+        out.append("  { %d, %s, %s, %d, %s,\n    %s,\n    %s, %s, %s, %s }," % (
             ids.index(e["cap"]), c(e["t"]), c("aj_" + ICONE.get(e["ic"], e["ic"])), 1 if e.get("novo") else 0,
-            c(e["id"]), c(e["txt"]), c(onde), alvo, tela, ex, VISUAL.get(e["id"], "GV_NADA")))
+            c(e["id"]), c(e["txt"]), c(onde), alvo, tela, VISUAL.get(e["id"], "GV_NADA")))
     out.append("};")
     out.append("#define GUIA_NCAPS %d" % len(caps))
     out.append("#define GUIA_NENT %d" % len(ent))
     out.append("")
     SAIDA.write_text("\n".join(out), encoding="utf-8")
-    print("%s: %d capitulos, %d recursos, %d com Ver exemplo" % (SAIDA.relative_to(RAIZ), len(caps), len(ent),
-          sum(1 for e in ent if "Ver exemplo" in e["acao"] and e["id"] in EXEMPLO)))
+    print("%s: %d capitulos, %d recursos" % (SAIDA.relative_to(RAIZ), len(caps), len(ent)))
 
 if __name__ == "__main__":
     main()

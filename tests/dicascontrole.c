@@ -11,8 +11,6 @@
 #include "home.h"
 #include "ilha.h"
 #include "menu.h"
-#include "novidades20.h"
-#include "novidades_cartao.h"
 #include "salvospainel.h"
 #include "spotlight.h"
 #include <SDL2/SDL_image.h>

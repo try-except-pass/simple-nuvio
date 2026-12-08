@@ -98,24 +98,6 @@
 #include "pessoas.h"
 #include "salvospainel.h"
 #include "salvosintro.h"
-#include "novidades.h"
-#include "novidades11.h"
-#include "novidades12.h"
-#include "novidades13.h"
-#include "novidades131.h"
-#include "novidades132.h"
-#include "novidades133.h"
-#include "novidades134.h"
-#include "novidades139.h"
-#include "novidades1312.h"
-#include "novidades142.h"
-#include "novidades148.h"
-#include "novidades170.h"
-#include "novidades180.h"
-#include "novidades20.h"
-#include "novidades201.h"
-#include "novidades202.h"
-#include "novidades_cartao.h"
 #include "dicascontrole.h"
 #include "apoio.h"
 #include "telemetria.h"
@@ -3560,15 +3542,6 @@ int app_iniciar(const char *dirArte) {
   stream_fit_fonte_metadados(fitRuntimeMeta);
   arranque_etapa("app_iniciar/home_iniciar");
   homePronta = home_iniciar(dirArte);
-  arranque_etapa("app_iniciar/novidades148_dir");
-  novidades148_dir(dirArte);
-  novidades170_dir(dirArte);
-  novidades180_dir(dirArte);
-  arranque_etapa("app_iniciar/novidades20_dir");
-  novidades20_dir(dirArte);
-  novidades201_dir(dirArte);
-  novidades202_dir(dirArte);
-  novcartao_dir(dirArte);
   arranque_etapa("app_iniciar/apoio_dir");
   apoio_dir(dirArte);
   if (!homePronta)
@@ -3812,7 +3785,7 @@ static void spotAtender(void) {
       trocarTela(TELA_ADDONS);
       break;
     case SPOT_GUIA:
-      if (tela != TELA_AJUSTES) { ajustes_abrir_no_guia(0); trocarTela(TELA_AJUSTES); menu_definir_destino(MENU_AJUSTES); }
+      if (tela != TELA_AJUSTES) { ajustes_abrir_no_guia(); trocarTela(TELA_AJUSTES); menu_definir_destino(MENU_AJUSTES); }
       ajustes_guia_ir(p.indice);
       break;
     case SPOT_AJUSTE:
@@ -3836,8 +3809,7 @@ int app_no_login(void) { return tela == TELA_LOGIN; }
 
 int app_na_home(void) {
   return tela == TELA_HOME && homePronta && !player_aberto() && !detail_aberto() &&
-         !novidades170_aberto() && !novidades180_aberto() && !novidades20_aberto() &&
-         !novcartao_aberto() && !dicascontrole_ocupado();
+         !dicascontrole_ocupado();
 }
 
 // ONDE A AZUL/CH+ ABRE O PAINEL DE SALVOS/AVISOS (dono, 04/10: "tem que dar
@@ -4145,37 +4117,6 @@ void app_evento(const SDL_Event *e) {
   // O CARTAO DO CELULAR (celbotao.h), aberto de qualquer campo de texto: come
   // o teclado todo ate fechar.
   if (celb_evento(e)) return;
-  // O GUIA DA 2.0 (novidades20.h) e tela inteira e come o teclado todo,
-  // inclusive a AZUL (pula para o resumo). "Abrir o Guia de uso" leva a
-  // Ajustes › Sobre e ajuda › Guia de uso.
-  // O CARTAO DA 2.0.1 (novidades201.h): come o teclado todo; "Abrir a
-  // Central" fecha o cartao e abre a Central de controle no lugar.
-  // O DA 2.0.2 (novidades202.h) e igual, sem a Central.
-  // O CARTAO DA VERSAO ATUAL (novidades_cartao.h, 2.0.3 em diante) tambem.
-  if (novcartao_aberto()) {
-    novcartao_evento(e);
-    return;
-  }
-  if (novidades202_aberto()) {
-    novidades202_evento(e);
-    return;
-  }
-  if (novidades201_aberto()) {
-    novidades201_evento(e);
-    if (novidades201_pedido() == N201_PEDIU_CENTRAL && app_central_pode()) central_abrir();
-    return;
-  }
-  if (novidades20_aberto()) {
-    novidades20_evento(e);
-    if (novidades20_pedido() == N20_PEDIU_GUIA) {
-      menu_fechar();
-      ajustes_abrir_no_guia(0);
-      trocarTela(TELA_AJUSTES);
-      menu_definir_destino(MENU_AJUSTES);
-    }
-    return;
-  }
-
   // PORTA DE TESTE: F10 abre o Guia de TV de onde quer que o app esteja.
   //
   // Existe pelo mesmo motivo que "log" (F9) e "azul" (S) em main.c: exercitar
@@ -4249,87 +4190,8 @@ void app_evento(const SDL_Event *e) {
   // aparece uma unica vez e faz uma pergunta; qualquer coisa respondendo por
   // baixo dele moveria o foco de uma tela que a pessoa nem esta vendo.
   if (sintro_aberto()) { sintro_evento(e); return; }
-  // O cartao de novidades e o outro "primeira vez": mesmo motivo, mesma altura.
-  // A PERGUNTA DO PiP vem ANTES dele: ela decide o destino de um video que
-  // esta no ar — o Voltar aqui escolhe "fechar o video", nao so fecha cartao.
+  // The PiP question: it decides what happens to a video that is on air.
   if (pipintro_aberto()) { pipintro_evento(e); return; }
-  if (novidades_aberto()) { novidades_evento(e); return; }
-  // O cartao da 1.1 vem logo depois, e come esquerda/direita como o do Social:
-  // sao sete paginas, e deixar a tecla vazar moveria o foco da home debaixo
-  // dele. O OK dele AVANCA e so fecha na ultima pagina — ver novidades11.c.
-  if (novidades11_aberto()) { novidades11_evento(e); return; }
-  if (novidades12_aberto()) { novidades12_evento(e); return; }
-  if (novidades13_aberto()) { novidades13_evento(e); return; }
-  if (novidades131_aberto()) { novidades131_evento(e); return; }
-  if (novidades132_aberto()) { novidades132_evento(e); return; }
-  if (novidades133_aberto()) { novidades133_evento(e); return; }
-  if (novidades134_aberto()) { novidades134_evento(e); return; }
-  if (novidades139_aberto()) { novidades139_evento(e); return; }
-  // O DA 1.4.2 VEM ANTES DO DA 1.4, e so um dos dois aparece (ver
-  // novidades142.c). "Rodar o diagnostico" abre a tela AQUI, no mesmo evento:
-  // deixar para o quadro seguinte daria ao proximo cartao da fila (telemetria)
-  // a chance de abrir por cima da tela nova.
-  if (novidades142_aberto()) {
-    novidades142_evento(e);
-    if (novidades142_pediu_diagnostico()) {
-      diagDaHome = 1;
-      trocarTela(TELA_DIAGNOSTICO);
-      menu_definir_destino(MENU_AJUSTES);
-    }
-    return;
-  }
-  // O DA 1.4.8 abre Ajustes (na cor) ou o teste de velocidade AQUI, no mesmo
-  // evento, pelo mesmo motivo do da 1.4.2 logo acima.
-  if (novidades148_aberto()) {
-    novidades148_evento(e);
-    switch (novidades148_pedido()) {
-      case N148_PEDIU_COR:
-        ajustes_abrir_na_cor();
-        trocarTela(TELA_AJUSTES);
-        menu_definir_destino(MENU_AJUSTES);
-        break;
-      case N148_PEDIU_VELOCIDADE:
-        // Mesmo caminho do atalho de Ajustes, mas o Voltar devolve a home, de
-        // onde a pessoa veio (diagDaHome), como o do cartao da 1.4.2.
-        diagDaHome = 1;
-        diagnostico_abrir_velocidade();
-        trocarTela(TELA_DIAGNOSTICO);
-        menu_definir_destino(MENU_AJUSTES);
-        break;
-      default: break;
-    }
-    return;
-  }
-  // O DA 1.7 (no lugar do da 1.6.6, que nunca saiu): "Abrir o Spotlight" fecha
-  // o cartao e abre a busca por cima da home. Aqui, no mesmo evento, pelo
-  // mesmo motivo do da 1.4.2 acima.
-  // O DA 1.8.0, o unico cartao de primeira vez daqui em diante
-  // (novidadesfila.h). "Abrir o guia" leva a Ajustes › Sobre e ajuda › Guia
-  // de uso, com "Voltar às novidades"; "Vidro ou sólido" pousa na Interface de
-  // vidro. Aqui, no mesmo evento, pelo mesmo motivo do da 1.4.2.
-  if (novidades180_aberto()) {
-    novidades180_evento(e);
-    switch (novidades180_pedido()) {
-      case N180_PEDIU_GUIA:
-        ajustes_abrir_no_guia(1);
-        trocarTela(TELA_AJUSTES);
-        menu_definir_destino(MENU_AJUSTES);
-        break;
-      case N180_PEDIU_VIDRO:
-        ajustes_abrir_no_vidro();
-        trocarTela(TELA_AJUSTES);
-        menu_definir_destino(MENU_AJUSTES);
-        break;
-      default: break;
-    }
-    return;
-  }
-  if (novidades170_aberto()) {
-    novidades170_evento(e);
-    if (novidades170_pedido() == N170_PEDIU_SPOT && spotPode()) spotAbrir(0);
-    return;
-  }
-  if (novidades1312_aberto()) { novidades1312_evento(e); return; }
   if (telemetria_aberto()) { telemetria_evento(e); return; }
   // O explicador do Social e da mesma familia, e come esquerda/direita:
   // deixar a tecla vazar para a home moveria o foco dela debaixo do cartao.
@@ -4636,12 +4498,7 @@ static const char *homeTrailerBloqueio(void) {
   if (vertudo_aberta()) return "see-all";
   if (avisos_aberto() || avisos_cartao_aberto()) return "notices";
   if (sintro_aberto() || pipintro_aberto() || recintro_aberto() || telemetria_aberto()) return "intro";
-  if (novidades_aberto() || novidades11_aberto() || novidades12_aberto() ||
-      novidades13_aberto() || novidades131_aberto() || novidades132_aberto() ||
-      novidades133_aberto() || novidades134_aberto() || novidades139_aberto() || novidades1312_aberto() ||
-      novidades142_aberto() || novidades148_aberto() || novidades170_aberto() || novidades180_aberto() ||
-      novidades20_aberto() || novidades201_aberto() || novidades202_aberto() ||
-      novcartao_aberto() || dicascontrole_ocupado()) return "whats-new";
+  if (dicascontrole_ocupado()) return "whats-new";
   if (atualizacao_aberta() || agendaviso_aberto()) return "update-notice";
   if (recomenda_aberta() || recenviar_aberto() || pessoas_aberto()) return "recommend";
   if (faixas_aberta() || episodios_aberto() || stream_folha_aberta()) return "sheet";
@@ -4925,131 +4782,11 @@ void app_atualizar(float dt, Uint32 agora) {
     perfilsel_iniciar();
     return;
   }
-  // AVISO DE PRIMEIRA EXECUCAO, e AQUI e nao antes.
-  //
-  // Ele ensina a tecla vermelha, e o lugar errado para isso e a frente do
-  // login: la a pessoa esta tentando enquadrar um QR com o celular, e um cartao
-  // por cima atrapalha a unica coisa que ela precisa fazer. Depois da escolha
-  // de perfil, na primeira vez que a home aparece de verdade (homePronta, sem
-  // player nem detalhe por cima), o cartao nao disputa com nada.
-  //
-  // Chamar em todo quadro nao custa: a decisao acontece uma vez e o modulo a
-  // guarda — a leitura do arquivo de bandeira nao se repete.
-  // A 1.8.0 PRIMEIRO, e antes da fila antiga: novidades180_primeira_vez
-  // prepara a fila (grava as marcas antigas, novidadesfila.h) e abre o cartao;
-  // os *_primeira_vez() de baixo ja encontram tudo visto.
-  // DA 2.0 EM DIANTE o guia novo e o unico "primeira vez" (novidades20.h):
-  // ele prepara a fila antiga, grava a marca da 1.8.0 e abre uma vez, para
-  // quem atualiza e para quem instala do zero. novidades180_primeira_vez nao
-  // e mais chamada: o cartao da 1.8.0 so vive como cena do Guia de uso.
-  // A 2.0.1 decide ANTES do guia da 2.0, no mesmo quadro: ela olha se o guia
-  // ja foi visto antes de ele gravar a marca (novidades201.h).
-  // O CARTAO DA VERSAO ATUAL (novidades_cartao.h) decide antes de todos: ele
-  // grava as marcas da 2.0.1 e da 2.0.2, que entao nao abrem nunca mais. A
-  // condicao (Home pronta, sem player nem pagina do titulo) mora nele, onde o
-  // teste a exercita.
-  novcartao_decidir(tela == TELA_HOME && homePronta, player_aberto(), detail_aberto());
-  if (tela == TELA_HOME && homePronta && !player_aberto() && !detail_aberto()) {
-    // A 2.0.2 antes da 2.0.1: ela substitui o cartao da 2.0.1.
-    novidades202_primeira_vez();
-    novidades201_primeira_vez();
-    novidades20_primeira_vez();
-  }
-  if (tela == TELA_HOME && homePronta && !player_aberto() && !detail_aberto() && !novidades170_aberto() && !novidades180_aberto() && !novidades20_aberto() && !novidades201_aberto() && !novidades202_aberto() && !novcartao_aberto() && !dicascontrole_ocupado()) {
-    // Esta e a primeira explicacao da versao: aparece antes dos demais
-    // cartoes de onboarding. Depois de OK, o bloco abaixo continua a fila
-    // antiga no quadro seguinte.
-    // Com o cartao da 1.4.2 ainda por vir, a apresentacao espera: ele mesmo
-    // convida para o diagnostico e, ao fechar, dispensa a apresentacao nesta
-    // sessao (novidades142.c) — dois avisos seguidos sobre a mesma coisa.
-    if (!novidades142_pendente()) diagnostico_intro_primeira_vez();
+  // First-run prompts: only here, with the Home really on screen (after login
+  // and profile choice, no player or title page on top).
+  if (tela == TELA_HOME && homePronta && !player_aberto() && !detail_aberto() && !dicascontrole_ocupado()) {
     if (!diagnostico_intro_aberto()) {
-    registro_aviso_primeira_vez();
-    // Mesmo lugar e mesma razao: o explicador de "Salvos" fala de uma tecla do
-    // controle, e ensinar tecla enquanto a pessoa enquadra um QR no celular nao
-    // ensina nada. Ele tambem espera o cartao do log sair — dois cartoes de
-    // primeira vez ao mesmo tempo seria um em cima do outro.
-    if (!registro_aberto()) sintro_primeira_vez();
-    // O cartao do Guia de TV espera o de Salvos sair — dois cartoes de
-    // primeira vez ao mesmo tempo seria um em cima do outro.
-    if (!registro_aberto() && !sintro_aberto()) novidades_primeira_vez();
-    // O CARTAO DA 1.1 VEM DEPOIS DO DO GUIA, e nao antes: quem instala esta
-    // versao vindo de uma anterior a do Guia recebe os dois, e o do Guia fala
-    // de um recurso que a 1.1 pressupoe (o botao AZUL abrindo o guia aparece na
-    // pagina dos botoes coloridos). Ler na ordem em que as coisas chegaram e o
-    // unico jeito de a segunda explicacao fazer sentido.
-    //
-    // Ele vem ANTES do aviso de versao nova, e isso importa: o de versao nova
-    // fala da PROXIMA atualizacao, e a pagina 5 deste explica como ela se
-    // instala. Invertido, a pessoa apertaria "Atualizar agora" antes de saber
-    // o que acontece sem o Homebrew Channel.
-    if (!registro_aberto() && !sintro_aberto() && !novidades_aberto() &&
-        !pipintro_aberto())
-      novidades11_primeira_vez();
-    // O cartao da 1.2 so depois do da 1.1: quem nunca viu nenhum ve na ordem
-    // em que as coisas chegaram, e quem ja viu o da 1.1 ve so o da 1.2.
-    if (!registro_aberto() && !sintro_aberto() && !novidades_aberto() &&
-        !novidades11_aberto() && !novidades12_aberto() && !pipintro_aberto())
-      novidades12_primeira_vez();
-    // O da 1.3 depois do da 1.2, pela mesma razao.
-    if (!registro_aberto() && !sintro_aberto() && !novidades_aberto() &&
-        !novidades11_aberto() && !novidades12_aberto() && !novidades13_aberto() &&
-        !pipintro_aberto())
-      novidades13_primeira_vez();
-    if (!registro_aberto() && !sintro_aberto() && !novidades_aberto() &&
-        !novidades11_aberto() && !novidades12_aberto() && !novidades13_aberto() &&
-        !novidades131_aberto() && !pipintro_aberto())
-      novidades131_primeira_vez();
-    if (!registro_aberto() && !sintro_aberto() && !novidades_aberto() &&
-        !novidades11_aberto() && !novidades12_aberto() && !novidades13_aberto() &&
-        !novidades131_aberto() && !novidades132_aberto() && !pipintro_aberto())
-      novidades132_primeira_vez();
-    if (!registro_aberto() && !sintro_aberto() && !novidades_aberto() &&
-        !novidades11_aberto() && !novidades12_aberto() && !novidades13_aberto() &&
-        !novidades131_aberto() && !novidades132_aberto() && !novidades133_aberto() && !pipintro_aberto())
-      novidades133_primeira_vez();
-    if (!registro_aberto() && !sintro_aberto() && !novidades_aberto() &&
-        !novidades11_aberto() && !novidades12_aberto() && !novidades13_aberto() &&
-        !novidades131_aberto() && !novidades132_aberto() && !novidades133_aberto() &&
-        !novidades134_aberto() && !pipintro_aberto())
-      novidades134_primeira_vez();
-    if (!registro_aberto() && !sintro_aberto() && !novidades_aberto() &&
-        !novidades11_aberto() && !novidades12_aberto() && !novidades13_aberto() &&
-        !novidades131_aberto() && !novidades132_aberto() && !novidades133_aberto() &&
-        !novidades134_aberto() && !novidades139_aberto() && !pipintro_aberto())
-      novidades139_primeira_vez();
-    if (!registro_aberto() && !sintro_aberto() && !novidades_aberto() &&
-        !novidades11_aberto() && !novidades12_aberto() && !novidades13_aberto() &&
-        !novidades131_aberto() && !novidades132_aberto() && !novidades133_aberto() &&
-        !novidades134_aberto() && !novidades139_aberto() && !novidades142_aberto() &&
-        !pipintro_aberto())
-      novidades142_primeira_vez();
-    // O da 1.4.8 depois do da 1.4.2: na ordem em que as coisas chegaram.
-    if (!registro_aberto() && !sintro_aberto() && !novidades_aberto() &&
-        !novidades11_aberto() && !novidades12_aberto() && !novidades13_aberto() &&
-        !novidades131_aberto() && !novidades132_aberto() && !novidades133_aberto() &&
-        !novidades134_aberto() && !novidades139_aberto() && !novidades142_aberto() &&
-        !novidades148_aberto() && !novidades170_aberto() && !novidades180_aberto() && !novidades20_aberto() && !pipintro_aberto())
-      novidades148_primeira_vez();
-    // A 1.7 no lugar da 1.6.0 (a 1.6.6 nunca saiu; como a 1.6.0 tomou o da
-    // 1.5.2): uma apresentacao por aparelho, depois da cor viva. Quem nao viu
-    // a da 1.6.0 nao a recebe mais; a desta versao cobre.
-    if (!registro_aberto() && !sintro_aberto() && !novidades_aberto() &&
-        !novidades11_aberto() && !novidades12_aberto() && !novidades13_aberto() &&
-        !novidades131_aberto() && !novidades132_aberto() && !novidades133_aberto() &&
-        !novidades134_aberto() && !novidades139_aberto() && !novidades142_aberto() &&
-        !novidades148_aberto() && !novidades170_aberto() && !novidades180_aberto() && !novidades20_aberto() && !pipintro_aberto())
-      novidades170_primeira_vez();
-    if (!registro_aberto() && !sintro_aberto() && !novidades_aberto() &&
-        !novidades11_aberto() && !novidades12_aberto() && !novidades13_aberto() &&
-        !novidades131_aberto() && !novidades132_aberto() && !novidades133_aberto() &&
-        !novidades134_aberto() && !novidades139_aberto() && !novidades142_aberto() && !novidades148_aberto() && !novidades170_aberto() && !novidades180_aberto() &&
-        !novidades1312_aberto() && !pipintro_aberto())
-      novidades1312_primeira_vez();
-    if (!registro_aberto() && !sintro_aberto() && !novidades_aberto() &&
-        !novidades11_aberto() && !novidades12_aberto() && !novidades13_aberto() &&
-        !novidades131_aberto() && !novidades132_aberto() && !novidades133_aberto() &&
-        !novidades134_aberto() && !novidades139_aberto() && !novidades1312_aberto() && !novidades142_aberto() && !novidades148_aberto() && !novidades170_aberto() && !novidades180_aberto() && !novidades20_aberto() && !telemetria_aberto() && !pipintro_aberto())
+    if (!registro_aberto() && !pipintro_aberto())
       telemetria_primeira_vez();
     // AVISO DE VERSAO NOVA: a consulta ao GitHub so parte quando a home esta
     // de pe (nao disputa a rede com o catalogo), e o cartao so abre quando
@@ -5057,8 +4794,7 @@ void app_atualizar(float dt, Uint32 agora) {
     // a agenda (atualizacao_agenda_vence) decide se ja e hora de reconsultar
     // (~6 h), e nunca com o mini player tocando.
     if (!player_mini_ativo()) atualizacao_verificar();
-    if (!registro_aberto() && !sintro_aberto() && !novidades_aberto() &&
-        !novidades11_aberto() && !novidades12_aberto() && !novidades13_aberto() && !novidades131_aberto() && !novidades132_aberto() && !novidades133_aberto() && !novidades142_aberto() && !novidades148_aberto() && !novidades170_aberto() && !novidades180_aberto() && !novidades20_aberto() && !pipintro_aberto())
+    if (!registro_aberto() && !sintro_aberto() && !pipintro_aberto())
       atualizacao_mostrar_se_houver();
     // RECOMENDACAO DE UM AMIGO: a sondagem parte daqui pelo mesmo motivo que a
     // do GitHub — com a home de pe ela nao disputa a rede com o catalogo. Sem
@@ -5068,30 +4804,26 @@ void app_atualizar(float dt, Uint32 agora) {
 #ifndef NV_LEVE
     recomenda_verificar();
 #endif
-    if (!registro_aberto() && !sintro_aberto() && !novidades_aberto() &&
-        !novidades11_aberto() && !novidades12_aberto() && !novidades13_aberto() && !novidades131_aberto() && !novidades132_aberto() && !novidades133_aberto() && !novidades134_aberto() && !novidades139_aberto() && !novidades1312_aberto() && !novidades142_aberto() && !novidades148_aberto() && !novidades170_aberto() && !novidades180_aberto() && !novidades20_aberto() && !telemetria_aberto() && !pipintro_aberto() && !atualizacao_aberta())
+    if (!registro_aberto() && !sintro_aberto() && !telemetria_aberto() && !pipintro_aberto() && !atualizacao_aberta())
       recomenda_mostrar_se_houver();
     // EXPLICADOR DAS TELAS SOCIAIS: mesmas guardas de todos os outros, mais
     // a do cartao de recomendacao recebida — dois cartoes ao mesmo tempo
     // seria um por cima do outro. Ele proprio nao abre num pacote sem
     // NUVIO_REC_URL (recomenda_ativo), e por isso nao ha guarda aqui: um
     // anuncio de recurso que nao esta no pacote e pior que silencio.
-    if (!registro_aberto() && !sintro_aberto() && !novidades_aberto() &&
-        !novidades11_aberto() && !novidades12_aberto() && !novidades13_aberto() && !novidades131_aberto() && !novidades132_aberto() && !novidades133_aberto() && !novidades134_aberto() && !novidades139_aberto() && !novidades1312_aberto() && !novidades142_aberto() && !novidades148_aberto() && !novidades170_aberto() && !novidades180_aberto() && !novidades20_aberto() && !telemetria_aberto() && !pipintro_aberto() && !atualizacao_aberta() &&
+    if (!registro_aberto() && !sintro_aberto() && !telemetria_aberto() && !pipintro_aberto() && !atualizacao_aberta() &&
         !recomenda_aberta())
       recintro_primeira_vez();
     // LEMBRETE VENCIDO: o unico aviso que esta TV consegue dar. Ultimo da fila
     // pela mesma razao de todos os outros — dois cartoes juntos seria um por
     // cima do outro —, e sem consulta de rede nenhuma: o que ele mostra ja
     // esta em disco desde que o dono apertou "Lembrar-me".
-    if (!registro_aberto() && !sintro_aberto() && !novidades_aberto() &&
-        !novidades11_aberto() && !novidades12_aberto() && !novidades13_aberto() && !novidades131_aberto() && !novidades132_aberto() && !novidades133_aberto() && !novidades134_aberto() && !novidades139_aberto() && !novidades1312_aberto() && !novidades142_aberto() && !novidades148_aberto() && !novidades170_aberto() && !novidades180_aberto() && !novidades20_aberto() && !telemetria_aberto() && !pipintro_aberto() && !atualizacao_aberta() &&
+    if (!registro_aberto() && !sintro_aberto() && !telemetria_aberto() && !pipintro_aberto() && !atualizacao_aberta() &&
         !recomenda_aberta() && !recintro_aberto())
       agendaviso_mostrar_se_houver();
     // O CARTAO DO CRASH, depois do lembrete e pelas mesmas regras: um cartao
     // por vez, com a home de pe.
-    if (!registro_aberto() && !sintro_aberto() && !novidades_aberto() &&
-        !novidades11_aberto() && !novidades12_aberto() && !novidades13_aberto() && !novidades131_aberto() && !novidades132_aberto() && !novidades133_aberto() && !novidades134_aberto() && !novidades139_aberto() && !novidades1312_aberto() && !novidades142_aberto() && !novidades148_aberto() && !novidades170_aberto() && !novidades180_aberto() && !novidades20_aberto() && !telemetria_aberto() && !pipintro_aberto() && !atualizacao_aberta() &&
+    if (!registro_aberto() && !sintro_aberto() && !telemetria_aberto() && !pipintro_aberto() && !atualizacao_aberta() &&
         !recomenda_aberta() && !recintro_aberto() && !agendaviso_aberto())
       avisos_mostrar_se_houver();
     }
@@ -5332,17 +5064,7 @@ void app_atualizar(float dt, Uint32 agora) {
     if (buscaAjustes == 2) spot_reabrir_ajustes();
     else if (buscaAjustes == 1) spot_abrir_ajustes(0);
   }
-  // "Voltar às novidades" no Guia de uso aberto pelo cartao da 1.8.0: a home
-  // e o cartao de novo, com o foco no guia.
-  // Ajustes › Sobre e ajuda › Novidades 2.0: o guia por cima de Ajustes, do
-  // comeco; ao fechar, Ajustes continua onde estava.
-  if (tela == TELA_AJUSTES && ajustes_pediu_novidades20()) novidades20_abrir(0);
   if (tela == TELA_AJUSTES && ajustes_pediu_dicascontrole()) dicascontrole_abrir();
-  if (tela == TELA_AJUSTES && ajustes_pediu_novidades()) {
-    trocarTela(TELA_HOME);
-    menu_definir_destino(MENU_INICIO);
-    novidades180_reabrir();
-  }
   // Os atalhos de tela do Guia de uso ("Abrir o Guia de TV" e cia.): a tela e
   // o item do menu, como se a pessoa tivesse ido pelo menu.
   if (tela == TELA_AJUSTES) {
@@ -6666,24 +6388,6 @@ void app_atualizar(float dt, Uint32 agora) {
   recenviar_atualizar(dt, agora);
   pessoas_atualizar(dt, agora);
   sintro_atualizar(dt, agora);
-  novidades_atualizar(dt, agora);
-  novidades11_atualizar(dt, agora);
-  novidades12_atualizar(dt, agora);
-  novidades13_atualizar(dt, agora);
-  novidades131_atualizar(dt, agora);
-  novidades132_atualizar(dt, agora);
-  novidades133_atualizar(dt, agora);
-  novidades134_atualizar(dt, agora);
-  novidades139_atualizar(dt, agora);
-  novidades1312_atualizar(dt, agora);
-  novidades142_atualizar(dt, agora);
-  novidades148_atualizar(dt, agora);
-  novidades170_atualizar(dt, agora);
-  novidades180_atualizar(dt, agora);
-  novidades20_atualizar(dt, agora);
-  novidades201_atualizar(dt, agora);
-  novidades202_atualizar(dt, agora);
-  novcartao_atualizar(dt, agora);
   dicascontrole_home_livre(app_home_recebe_teclas(), dt);
   dicascontrole_atualizar(dt, agora);
   telemetria_atualizar(dt, agora);
@@ -6918,11 +6622,7 @@ static void desenharTelas(Uint32 agora) {
 // ilha nao passam por aqui — eles aparecem em qualquer tela fora do player.
 static int spotVeuPronto;   // o veu do Spotlight ja esta na copia congelada
 static int relogioCamadaAberta(void) {
-  return sintro_aberto() || novidades_aberto() || novidades11_aberto() || novidades12_aberto() ||
-      novidades13_aberto() || novidades131_aberto() || novidades132_aberto() ||
-      novidades133_aberto() || novidades134_aberto() || novidades139_aberto() ||
-      novidades1312_aberto() || novidades142_aberto() || novidades148_aberto() ||
-      novidades170_aberto() || novidades180_aberto() || novidades20_aberto() || novidades201_aberto() || novidades202_aberto() || novcartao_aberto() || telemetria_aberto() || recintro_aberto() ||
+  return sintro_aberto() || telemetria_aberto() || recintro_aberto() ||
       atualizacao_aberta() || agendaviso_aberto() || avisos_cartao_aberto() ||
       glem_cartao_aberto() || recenviar_aberto() || pessoas_aberto() ||
       recomenda_aberta() || pipintro_aberto() || diagnostico_intro_aberto();
@@ -6966,53 +6666,6 @@ static int relogioCabe(void) {
 
 void app_desenhar(Uint32 agora) {
   relogioFocoValidar();
-  // O GUIA DA 2.0 e tela inteira e opaco: nada do app por baixo (uma camada
-  // de tela cheia a menos; o fundo dele e o assado do Borrada).
-  if (novidades20_aberto() && !registro_aberto() && !player_aberto()) {
-    gfx_sem_recorte();
-    gfx_cor((GfxRect){0, 0, NV_TELA_W, NV_TELA_H}, 0,
-            NV_COR_FUNDO_R, NV_COR_FUNDO_G, NV_COR_FUNDO_B, 1.0f);
-    ponteiro_camada();
-    novidades20_desenhar(agora);
-    return;
-  }
-  // O CARTAO DA 2.0.1 cobre quase a tela inteira: o app por baixo nao e
-  // pintado (uma camada de tela cheia a menos na Mali). O esmaecer de saida
-  // vem pelo caminho de baixo, por cima do app que ja voltou.
-  if (novidades201_aberto() && !registro_aberto() && !player_aberto()) {
-    gfx_sem_recorte();
-    gfx_cor((GfxRect){0, 0, NV_TELA_W, NV_TELA_H}, 0,
-            NV_COR_FUNDO_R, NV_COR_FUNDO_G, NV_COR_FUNDO_B, 1.0f);
-    ponteiro_camada();
-    novidades201_desenhar(agora);
-    return;
-  }
-  if (novidades202_aberto() && !registro_aberto() && !player_aberto()) {
-    gfx_sem_recorte();
-    gfx_cor((GfxRect){0, 0, NV_TELA_W, NV_TELA_H}, 0,
-            NV_COR_FUNDO_R, NV_COR_FUNDO_G, NV_COR_FUNDO_B, 1.0f);
-    ponteiro_camada();
-    novidades202_desenhar(agora);
-    return;
-  }
-  if (novcartao_aberto() && !registro_aberto() && !player_aberto()) {
-    gfx_sem_recorte();
-    gfx_cor((GfxRect){0, 0, NV_TELA_W, NV_TELA_H}, 0,
-            NV_COR_FUNDO_R, NV_COR_FUNDO_G, NV_COR_FUNDO_B, 1.0f);
-    ponteiro_camada();
-    novcartao_desenhar(agora);
-    return;
-  }
-  // The highlights modal owns input and covers almost the whole screen.
-  // Do not rasterize Home text or punch trailer holes through its backdrop.
-  if (novidades180_aberto() && !registro_aberto() && !player_aberto()) {
-    gfx_sem_recorte();
-    gfx_cor((GfxRect){0, 0, NV_TELA_W, NV_TELA_H}, 0,
-            NV_COR_FUNDO_R, NV_COR_FUNDO_G, NV_COR_FUNDO_B, 1.0f);
-    ponteiro_camada();
-    novidades180_desenhar(agora);
-    return;
-  }
   // COM O PAINEL DE LOG ABERTO A INTERFACE NAO E PINTADA.
   //
   // O painel e um cartao de tela quase cheia e opaco (alpha 0.94): pintar a
@@ -7084,39 +6737,6 @@ void app_desenhar(Uint32 agora) {
   player_mini_desenhar(agora);
   CAMADA_SE(sintro_aberto());
   if (!registro_aberto()) sintro_desenhar(agora);
-  CAMADA_SE(novidades_aberto());
-  if (!registro_aberto()) novidades_desenhar(agora);
-  CAMADA_SE(novidades11_aberto());
-  if (!registro_aberto()) novidades11_desenhar(agora);
-  CAMADA_SE(novidades12_aberto());
-  if (!registro_aberto()) novidades12_desenhar(agora);
-  CAMADA_SE(novidades13_aberto());
-  if (!registro_aberto()) novidades13_desenhar(agora);
-  CAMADA_SE(novidades131_aberto());
-  if (!registro_aberto()) novidades131_desenhar(agora);
-  CAMADA_SE(novidades132_aberto());
-  if (!registro_aberto()) novidades132_desenhar(agora);
-  CAMADA_SE(novidades133_aberto());
-  if (!registro_aberto()) novidades133_desenhar(agora);
-  CAMADA_SE(novidades134_aberto());
-  if (!registro_aberto()) novidades134_desenhar(agora);
-  CAMADA_SE(novidades139_aberto());
-  if (!registro_aberto()) novidades139_desenhar(agora);
-  CAMADA_SE(novidades1312_aberto());
-  if (!registro_aberto()) novidades1312_desenhar(agora);
-  CAMADA_SE(novidades142_aberto());
-  if (!registro_aberto()) novidades142_desenhar(agora);
-  CAMADA_SE(novidades148_aberto());
-  if (!registro_aberto()) novidades148_desenhar(agora);
-  CAMADA_SE(novidades170_aberto());
-  if (!registro_aberto()) novidades170_desenhar(agora);
-  CAMADA_SE(novidades180_aberto());
-  if (!registro_aberto()) novidades180_desenhar(agora);
-  // O esmaecer de saida do guia da 2.0, por cima do app que ja voltou.
-  if (!registro_aberto() && novidades20_visivel()) novidades20_desenhar(agora);
-  if (!registro_aberto()) novidades201_desenhar(agora);   // so o esmaecer de saida
-  if (!registro_aberto()) novidades202_desenhar(agora);
-  if (!registro_aberto()) novcartao_desenhar(agora);      // so o esmaecer de saida
   CAMADA_SE(telemetria_aberto());
   if (!registro_aberto()) telemetria_desenhar(agora);
   CAMADA_SE(recintro_aberto());
@@ -7242,8 +6862,7 @@ int app_central_pode(void) {
   if (central_aberta()) return 1;   // o CH+ que fecha passa pelo mesmo caminho
   return tela != TELA_LOGIN && tela != TELA_ESCOLHA_PERFIL && login_concluido() &&
          perfilsel_concluido() && !registro_aberto() && !spot_aberto() &&
-         !teclado_aberto() && !diagnostico_intro_aberto() && !novidades20_aberto() &&
-         !novidades201_aberto() && !novidades202_aberto() && !novcartao_aberto() && !dicascontrole_ocupado();
+         !teclado_aberto() && !diagnostico_intro_aberto() && !dicascontrole_ocupado();
 }
 
 void app_encerrar(void) {

@@ -32,12 +32,7 @@ typedef struct { float x,y,w,h; } GfxRect;
  X(guia_overlay_aberta) X(detail_aberto) X(detail_relogio_navegavel) \
  X(ajustes_relogio_navegavel) X(busca_relogio_navegavel) X(agendaui_menu_aberto) \
  X(vertudo_aberta) X(ajustes_relogio_cabe) X(detail_relogio_oculto) \
- X(sintro_aberto) X(novidades_aberto) X(novidades11_aberto) X(novidades12_aberto) \
- X(novidades13_aberto) X(novidades131_aberto) X(novidades132_aberto) \
- X(novidades133_aberto) X(novidades134_aberto) X(novidades139_aberto) \
- X(novidades1312_aberto) X(novidades142_aberto) X(novidades148_aberto) \
- X(novidades170_aberto) X(novidades180_aberto) X(novidades20_aberto) \
- X(novidades201_aberto) X(novidades202_aberto) X(novcartao_aberto) \
+ X(sintro_aberto) \
  X(telemetria_aberto) X(recintro_aberto) X(atualizacao_aberta) X(agendaviso_aberto) \
  X(avisos_cartao_aberto) X(glem_cartao_aberto) X(recenviar_aberto) X(pessoas_aberto) \
  X(recomenda_aberta) X(pipintro_aberto) X(diagnostico_intro_aberto) \

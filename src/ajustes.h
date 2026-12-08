@@ -34,7 +34,6 @@ int  ajustes_quer_sair(void);
 // 1 quando a linha "Addons" foi acionada. Lido e zerado na chamada.
 int  ajustes_pediu_addons(void);
 int  ajustes_pediu_dicascontrole(void); // Settings > About and help
-int  ajustes_pediu_novidades20(void);   // OK em Sobre e ajuda › Novidades 2.0: o app.c abre o guia
 int  ajustes_pediu_plugins(void);   // OK em Plugins (F09): o app.c abre a tela   // 1 quando o Back deve fechar a tela
 int  ajustes_pediu_diagnostico(void);
 // OK em "Teste de velocidade" (Ajustes › Diagnóstico). Lido e zerado pelo app.c.
@@ -58,16 +57,10 @@ int  ajustes_trailer_cartaz(void);
 int  ajustes_itens_fileira(void);
 // Effects, all platforms/resolutions: 0 automatic, 1 full, 2 light, 3 minimal.
 int  ajustes_gpu_efeitos(void);
-// A proxima abertura da tela (ajustes_iniciar) pousa o foco em "Cor de
-// destaque" em vez da primeira linha. E o "Experimentar a cor viva" do cartao
-// da 1.4.8: chamar ANTES de trocar para TELA_AJUSTES.
-void ajustes_abrir_na_cor(void);
-// Atalho do cartão de novidades para a tipografia da interface.
+// Lands on the interface typeface row.
 void ajustes_abrir_na_fonte(void);
-// Atalhos do cartao da 1.6.0: Ajustes › Layout na linha "Layout da home", e
-// Ajustes › Aparência na linha "Interface de vidro". Mesma regra da cor.
+// Lands on the Home layout row.
 void ajustes_abrir_no_layout(void);
-void ajustes_abrir_no_vidro(void);
 // O "Reconectar" do modal do Trakt na ilha (02/10): pousa na linha do Trakt,
 // onde o OK comeca o pareamento.
 void ajustes_abrir_no_trakt(void);
@@ -75,11 +68,8 @@ void ajustes_abrir_no_trakt(void);
 // do OK na explicacao da espera na ilha do player (#202).
 void ajustes_abrir_na_espera_fonte(void);
 // GUIA DE USO (Ajustes › Sobre e ajuda): a proxima abertura vai direto ao
-// guia. `daNovidades` = 1 quando quem abriu foi o cartao da 1.8.0: o guia
-// ganha "Voltar às novidades" e o Voltar dele devolve ao cartao
-// (ajustes_pediu_novidades, lido e zerado pelo app.c).
-void ajustes_abrir_no_guia(int daNovidades);
-int  ajustes_pediu_novidades(void);
+// guia.
+void ajustes_abrir_no_guia(void);
 // O guia esta na tela (por cima das ilhas de Ajustes).
 int  ajustes_guia_aberto(void);
 // Os atalhos "Abrir o Guia de TV / a Biblioteca / a Agenda / o Explorar /
