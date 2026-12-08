@@ -4,6 +4,7 @@
 #   bash tools/windows.sh --build   # build only
 #   bash tools/windows.sh --preview # browse UI without an account
 #   bash tools/windows.sh --check   # self-check of src/win/compat.c
+#   bash tools/windows.sh --video-test   # playback self-test (needs ffmpeg, mkvtoolnix-cli, python)
 # build/windows/ is self-contained: Nuvio.exe, DLLs and assets (double-click it).
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -16,9 +17,11 @@ if [ "${1:-}" = --check ]; then   # self-check of the POSIX shim
 fi
 
 BUILD_ONLY=0
+VIDEO_TEST=0
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --build) BUILD_ONLY=1; shift ;;
+    --video-test) BUILD_ONLY=1; VIDEO_TEST=1; shift ;;
     --preview) export NUVIO_UI_PREVIEW=1; shift ;;
     *) break ;;
   esac
@@ -43,13 +46,15 @@ done < "$ENVF"
 read -r -a DEP_CFLAGS <<< "$(pkg-config --cflags "${DEPS[@]}")"
 read -r -a DEP_LIBS <<< "$(pkg-config --libs "${DEPS[@]}")"
 OUT=build/windows
+# The test builds apart: Windows cannot replace an exe that is running.
+[ "$VIDEO_TEST" = 0 ] || OUT=build/windows-test
 mkdir -p "$OUT"
 windres src/win/nuvio.rc "$OUT/manifest.o"
+FLAGS=(-std=gnu17 -Isrc -isystem src/win/posix -include src/win/compat.h -O2 -g "${DEFINES[@]}" "${DEP_CFLAGS[@]}")
+LIBS=("${DEP_LIBS[@]}" -lGLESv2 -lEGL -lws2_32 -ladvapi32 -pthread -lm -Wl,--stack,8388608)
 # gnu17: the shared code uses ATOMIC_VAR_INIT, gone from gcc's C23 default.
 # 8 MB stack like Linux: some screens keep large buffers on it.
-"$CC" -std=gnu17 src/*.c src/dts/*.c src/win/*.c "$OUT/manifest.o" -Isrc -isystem src/win/posix \
-  -include src/win/compat.h -o "$OUT/Nuvio.exe" -O2 -g "${DEFINES[@]}" "${DEP_CFLAGS[@]}" \
-  "${DEP_LIBS[@]}" -lGLESv2 -lEGL -lws2_32 -ladvapi32 -pthread -lm -Wl,--stack,8388608
+"$CC" src/*.c src/dts/*.c src/win/*.c "$OUT/manifest.o" "${FLAGS[@]}" -o "$OUT/Nuvio.exe" "${LIBS[@]}"
 rm -f "$OUT/manifest.o"
 
 # DLLs: what the exe links, plus the ones only loaded at run time (SDL2 is sdl2-compat over SDL3, EGL; rede.c; webp.c).
@@ -60,6 +65,7 @@ cp -u "${RUNTIME[@]}" "$OUT/"
 rm -rf "$OUT/art" "$OUT/fonts" "$OUT/licencas"
 cp -r deploy/app/art deploy/app/fonts deploy/app/licencas "$OUT/"
 echo "Windows build: $PWD/$OUT/Nuvio.exe"
+if [ "$VIDEO_TEST" = 1 ]; then exec bash tests/windows_video.run "$CC" "$OUT" "${FLAGS[@]}" -- "${LIBS[@]}"; fi
 if [ "$BUILD_ONLY" = 1 ]; then exit 0; fi
 
 rm -f "$ENVF"

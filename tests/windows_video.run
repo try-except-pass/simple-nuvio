@@ -1,0 +1,73 @@
+#!/bin/bash
+# Builds tests/windows_video.c, generates its media and runs it. Not *.sh on
+# purpose: tools/testes.sh runs those on Linux. Called by:
+#   bash tools/windows.sh --video-test
+set -euo pipefail
+CC=$1 OUT=$2; shift 2
+FLAGS=()
+while [ "$1" != -- ]; do FLAGS+=("$1"); shift; done
+shift
+# Next to the app, so it runs with the same DLLs.
+mapfile -t SRC < <(ls src/*.c src/dts/*.c src/win/*.c | grep -v '^src/main\.c$')
+"$CC" tests/windows_video.c "${SRC[@]}" "${FLAGS[@]}" -o "$OUT/video-test.exe" "$@" -mconsole
+
+T="$PWD/build/videotest"
+M="$T/media"
+mkdir -p "$M" "$T/dados"
+python3 - "$M" <<'EOF'
+import sys
+m = sys.argv[1]
+def srt(path, text):
+    t = lambda s: "00:00:%02d,000" % s
+    open(path, "w", encoding="utf-8").write("".join(
+        "%d\n%s --> %s\n%s %d\n\n" % (i + 1, t(i * 2), t(i * 2 + 2), text, i) for i in range(20)))
+srt(m + "/pt.srt", "Legenda PT linha")
+srt(m + "/en.srt", "English subtitle line")
+open(m + "/ext.srt", "w").write("1\n00:00:00,000 --> 00:00:40,000\nEXTERNA\n")
+open(m + "/chapters.txt", "w").write("CHAPTER01=00:00:00.000\nCHAPTER01NAME=Start\n"
+                                     "CHAPTER02=00:00:30.000\nCHAPTER02NAME=End Credits\n")
+open(m + "/broken.mkv", "wb").write(b"not a video" * 1000)
+EOF
+# Audio: English AC3 5.1 first, then Portuguese AAC and Japanese DTS.
+ffmpeg -v error -y -f lavfi -i testsrc2=size=1280x720:rate=30:duration=40 \
+  -f lavfi -i sine=frequency=300:duration=40 -f lavfi -i sine=frequency=500:duration=40 \
+  -f lavfi -i sine=frequency=700:duration=40 -map 0:v -map 1:a -map 2:a -map 3:a \
+  -c:v libx264 -preset ultrafast -pix_fmt yuv420p -g 30 \
+  -c:a:0 ac3 -ac:a:0 6 -c:a:1 aac -ac:a:1 2 -c:a:2 dca -ac:a:2 2 -strict -2 \
+  -metadata:s:a:0 language=eng -metadata:s:a:1 language=por -metadata:s:a:2 language=jpn "$M/av.mkv"
+mkvmerge -q -o "$M/filme.mkv" --chapters "$M/chapters.txt" "$M/av.mkv" \
+  --language 0:pt-PT "$M/pt.srt" --language 0:en "$M/en.srt"
+ffmpeg -v error -y -f lavfi -i color=red:size=640x720:rate=30:duration=20 \
+  -f lavfi -i color=blue:size=640x720:rate=30:duration=20 \
+  -filter_complex hstack,drawbox=h=120:color=white:t=fill \
+  -c:v libx264 -preset ultrafast -pix_fmt yuv420p "$M/halves.mkv"
+
+# The same server, plus /headers/<file>: 403 unless the test's request headers arrive.
+cat > "$T/server.py" <<'EOF'
+import runpy, sys
+import http.server
+original = http.server.BaseHTTPRequestHandler.parse_request
+def parse_request(self):
+    if not original(self):
+        return False
+    if self.path.startswith("/headers/"):
+        h = self.headers
+        if (h.get("User-Agent"), h.get("Referer"), h.get("X-Test")) != ("NuvioTest/1", "http://example.invalid/", "a,b"):
+            self.send_error(403)
+            return False
+        self.path = self.path[len("/headers"):]
+    return True
+http.server.BaseHTTPRequestHandler.parse_request = parse_request
+sys.argv = sys.argv[1:]
+runpy.run_path(sys.argv[0], run_name="__main__")
+EOF
+python3 "$T/server.py" tests/servidor_range.py "$M" > "$T/server.txt" 2>/dev/null &
+SERVER=$!
+trap 'kill $SERVER 2>/dev/null || true' EXIT
+for _ in $(seq 50); do grep -q porta "$T/server.txt" && break; sleep 0.1; done
+PORT=$(awk '/porta/ { print $2; exit }' "$T/server.txt")
+# No desktop or sound card needed: ANGLE over OpenGL, silent audio output.
+NV_BASE="http://127.0.0.1:$PORT" NV_SHOT="$(cygpath -m "$T/player.bmp")" \
+  NUVIO_DADOS="$(cygpath -m "$T/dados")" NUVIO_MPV_AO=null \
+  ANGLE_DEFAULT_PLATFORM="${ANGLE_DEFAULT_PLATFORM:-gl}" timeout 240 "$OUT/video-test.exe"
+echo "frame: $T/player.bmp"
