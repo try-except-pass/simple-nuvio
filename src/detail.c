@@ -71,9 +71,6 @@ static TituloTempo detalheTempo;
 #include "detmais.h"
 #include "catalogo.h"
 #include "artehero.h"
-#include "recomenda.h"
-#include "reacao.h"
-#include "recenviar.h"
 #include "serieaud.h"
 #include "seriefrases.h"
 #include "fundo.h"
@@ -89,9 +86,6 @@ static TituloTempo detalheTempo;
 #include "rolagemtoque.h"
 #include "plrui.h"
 #include "avisodisp.h"
-#include "svdesenho.h"
-#include "amigostitulo.h"
-#include "amigostitulo_ui.h"
 #include "temporadas_grafico.h"
 #include "detrotulo.h"
 static void ponteiroDetalhe(int r, int c);   // ponteiro do Magic Remote (#99)
@@ -303,25 +297,9 @@ static int pessoaColunas(void) {
 static int maisAcoes;
 static int  botao = 0;      // botao em foco no hero
 static GfxRect maisAncora;  // onde o "..." foi desenhado (ilha detmais.h)
-// A ILHA DE AMIGOS (quem assistiu/gostou deste titulo), logo abaixo dos botoes:
-// um alvo focavel do nivel 0, entre os botoes e as secoes. Baixo nos botoes cai
-// nela, baixo nela entra nas secoes, cima volta aos botoes. OK pede ao roteador
-// (app.c) para abrir o painel Social na atividade deste titulo.
-static int  focoAmigos = 0;
-static int  focoSinopse = 0;   // foco na sinopse (abaixo dos botoes e dos amigos); OK abre o texto inteiro
-static int  pedAmigos = 0;
+static int  focoSinopse = 0;   // foco na sinopse (abaixo dos botoes); OK abre o texto inteiro
 static int  pedExplorar = 0;   // circular "Explorar": o roteador abre a toca neste titulo
-#define DET_PTR_AMIGOS 99
 #define DET_PTR_SINOPSE 98
-#define NV_DETW_AMIGOS_H   76.0f
-#define NV_DETW_AMIGOS_GAP 18.0f
-static int  amigosDoTitulo(AmigosTitulo *t) {
-  const CatItem *c = cat_item(idx);
-  return c && c->imdb[0] && amigostitulo_obter(c->imdb, t);
-}
-// O ULTIMO EPISODIO da serie (a ultima temporada que o extras conhece), para
-// "Rafa terminou a série". 0/0 = nao se sabe ainda: a frase nunca e afirmada.
-static void ultimoEpisodio(int *t, int *e);
 static int  pedReproduzir = 0, pedMarcar = 0, pedFontes = 0;
 // O EPISODIO TRAVADO COM O PEDIDO DE FONTES (#513). A folha rouba o foco do
 // teclado: uma seta na folha nao chega a detail_evento, mas o menu do
@@ -1534,8 +1512,7 @@ static void abrirInterno(const HomeItem *it) {
   trocaarte_fechar();
   audAberta = 0; audTempAberta = -1; audTempVista = -1; frasesAberta = 0;
   item = *it;
-  aberto = 1; saindo = 0; nivel = 0; botao = 0; focoAmigos = 0; focoSinopse = 0;
-  amtui_fechar();
+  aberto = 1; saindo = 0; nivel = 0; botao = 0; focoSinopse = 0;
   detmais_zerar();
   heroReiniciar();
   t = 0.0f; pg = 0.0f; scrollY = 0.0f; velY = 0.0f; abaInfo = 0; pessoaAberta = 0;
@@ -1884,15 +1861,11 @@ const char *detail_transicao(void) {
   return pgAlvo < pg || velY < 0.0f ? "sobe" : "desce";
 }
 int detail_relogio_oculto(void) { return musicaui_aberta() || (aberto && carro && !carCheia && nivel == 0); }
-// #407: detail_pediu_social saiu (CIMA no topo nao abre mais o painel); a
-// accessor fica para o linkage e diz 0, para o caminho de app.c nao crescer
-// um #ifdef a mais por causa de um atalho que nao existe mais.
-int detail_pediu_social(void) { return 0; }
 int detail_pediu_relogio(void) { int p = pediuRelogio; pediuRelogio = 0; return p; }
 int detail_relogio_navegavel(void) {
   return aberto && !musicaui_aberta() && !saindo && !sinopse_aberta() && !corpoSobArte() &&
-         !trailer_cheia() && !trocaarte_aberto() && !reacao_aberta() &&
-         !amtui_aberta() && !detmais_aberto() && !episodios_menu_aberto() &&
+         !trailer_cheia() && !trocaarte_aberto() &&
+         !detmais_aberto() && !episodios_menu_aberto() &&
          !trailerCinema.oculta;
 }
 
@@ -2489,20 +2462,6 @@ static int temInicio(void) {
   { int t0 = 0, e0 = 0, de = 0;
     return episodioAlvo(&t0, &e0, &de) && de == 2; }
 }
-// "RECOMENDAR A UM AMIGO" — hoje uma linha da ilha "Mais opcoes" (detmais.h).
-//
-// SO EXISTE SE O PACOTE TEM O SERVICO. Sem NUVIO_REC_URL compilada,
-// recomenda_ativo() e 0 e o botao nao aparece — a mesma regra do item de menu
-// do cartaz e da aba Social, e pelo mesmo motivo: o dono publica builds sem a
-// URL, e um circular que so da erro e pior que circular nenhum.
-//
-// E so em filme e serie, como o item de menu: canal e evento nao tem IMDb
-// estavel para o amigo abrir do outro lado.
-static int temRecomendar(void) {
-  const CatItem *ci = cat_item(idx);
-  if (!recomenda_ativo() || !ci || !ci->imdb[0]) return 0;
-  return !strcmp(ci->tipo, "movie") || !strcmp(ci->tipo, "series");
-}
 // O BOTAO "LEMBRAR-ME", e as duas condicoes para ele existir.
 //
 // SO EM SERIE COM DATA FUTURA. Serie encerrada, cancelada ou sem data
@@ -2573,7 +2532,6 @@ static void maisDisponiveis(int d[DMAIS_N]) {
   d[DMAIS_TRAILER] = temTrailer();
   d[DMAIS_EXPLORAR] = temExplorar();
   d[DMAIS_ARTE] = temArte();
-  d[DMAIS_RECOMENDAR] = temRecomendar();
   { const char *sin = sinopseDe(idx);
     d[DMAIS_SINOPSE] = sin && sin[0]; }
 }
@@ -2608,7 +2566,7 @@ static int nBotoes(void) {
 // acoes e do detail que apertou, e o roteador pode trocar de titulo antes de
 // consumir o pedido.
 enum { ACAO_PRIMARIO = 0, ACAO_LISTA = 1, ACAO_ASSISTIDO = 2, ACAO_FONTES = 3,
-       ACAO_INICIO = 4, ACAO_RECOMENDAR = 5, ACAO_LEMBRAR = 6, ACAO_ARTE = 7,
+       ACAO_INICIO = 4, ACAO_LEMBRAR = 6, ACAO_ARTE = 7,
        ACAO_TRAILER = 8, ACAO_EXPLORAR = 9, ACAO_MAIS = 10 };
 static int acaoEm(int n) {
   if (n == 0) return ACAO_PRIMARIO;
@@ -2662,7 +2620,7 @@ static int listaAceitaMenu(void) {
   if (pessoaAberta)
     return pessoaFoco >= 0 && pessoaFoco < pessoa_n_creditos() &&
            (pessoa_credito_imdb(pessoaFoco)[0] || pessoa_credito_tmdb(pessoaFoco) > 0);
-  return nivel >= 1 && foco.fileira == SEC_RELACIONADOS && !focoAmigos &&
+  return nivel >= 1 && foco.fileira == SEC_RELACIONADOS &&
          foco.coluna >= 0 && foco.coluna < extras_n_relacionados() &&
          extras_relacionado_imdb(foco.coluna)[0];
 }
@@ -2739,12 +2697,6 @@ static void executarMais(int dm) {
     // A tela de escolha come o teclado ate fechar (topo de detail_evento).
     trailer_fechar();
     trocaarte_abrir(cat_item(idx));
-  } else if (dm == DMAIS_RECOMENDAR) {
-    // A MESMA MODAL DO MENU DO CARTAZ, e nao uma segunda copia dela: ver
-    // recenviar.h. Aberta, ela fica acima desta tela no roteador de app.c e
-    // recebe o D-pad ate fechar.
-    const CatItem *ci = cat_item(idx);
-    if (ci) recenviar_abrir(ci);
   }
 }
 
@@ -2763,8 +2715,6 @@ static void detail_evento_(const SDL_Event *e) {
     return;
   }
   if (saindo) return;
-  // O CARTAO "O QUE ACHOU?" aberto pela pagina e modal: a tecla e dele.
-  if (reacao_aberta() && reacao_evento(e, 1)) return;
   // CARROSSEL ANDANDO: as setas laterais continuam andando pela fileira (a
   // pagina do titulo do meio do caminho nem chegou a ser montada); qualquer
   // outra tecla monta a pagina do titulo em cena antes de agir nela.
@@ -2783,8 +2733,6 @@ static void detail_evento_(const SDL_Event *e) {
   // "TROCAR ARTE" COME TUDO enquanto aberta (#142): e a coisa mais recente na
   // tela, e o Voltar dela fecha so ela.
   if (trocaarte_aberto()) { trocaarte_evento(e); return; }
-  // A LISTA DOS AMIGOS (OK na ilha de amigos) e modal enquanto aberta.
-  if (amtui_aberta()) { amtui_evento(e); return; }
   // "MAIS OPCOES" aberta come o teclado; o OK nela devolve a acao.
   if (detmais_aberto()) {
     int dm = detmais_evento(e);
@@ -2970,15 +2918,6 @@ static void detail_evento_(const SDL_Event *e) {
     if (nivel == 0 && focoSinopse) {
       const CatItem *ci = cat_item(idx);
       sinopse_abrir(ci ? ci->titulo : "", sinopseDe(idx));
-    } else if (nivel == 0 && focoAmigos) {
-      // A lista do que cada amigo achou, AQUI (dono, 06/10/2026), e nao mais a
-      // aba Atividade do painel — que repetia so "viu".
-      AmigosTitulo at;
-      int ut, ue;
-      if (amigosDoTitulo(&at)) {
-        ultimoEpisodio(&ut, &ue);
-        amtui_abrir(&at, ut, ue, tituloDe(idx));
-      }
     } else if (nivel == 0) {
       // Ordem FIXA: primario, adicionar a lista, marcar como visto, fontes.
       //
@@ -3195,22 +3134,13 @@ static void detail_evento_(const SDL_Event *e) {
   }
   if (nivel == 0) {
     // Up opens the existing rating card; rated titles can edit their stars.
-    // CIMA na ilha de amigos volta ao botao em que estava; BAIXO entra nas secoes;
     // ESQUERDA pede o menu lateral como o primeiro botao.
     if (focoSinopse) {
-      if (k == SDLK_UP) { AmigosTitulo at; focoSinopse = 0; focoAmigos = amigosDoTitulo(&at); return; }
+      if (k == SDLK_UP) { focoSinopse = 0; return; }
       if (k == SDLK_LEFT) { pediuMenu = 1; return; }
       if (k != SDLK_DOWN) return;
       focoSinopse = 0;
-    } else if (focoAmigos) {
-      if (k == SDLK_UP) { focoAmigos = 0; return; }
-      if (k == SDLK_LEFT) { pediuMenu = 1; return; }
-      if (k != SDLK_DOWN) return;
-      focoAmigos = 0;
-      if (sinopseDe(idx)) { focoSinopse = 1; return; }
     } else if (k == SDLK_DOWN && !(carro && !carCheia)) {
-      AmigosTitulo at;
-      if (amigosDoTitulo(&at)) { focoAmigos = 1; return; }
       if (sinopseDe(idx)) { focoSinopse = 1; return; }
     }
     // CIMA na linha do Play abre a barra lateral, como a ESQUERDA (dono, 2026-10-28; antes, #407, ia para o relogio).
@@ -3297,7 +3227,7 @@ static void detail_evento_(const SDL_Event *e) {
     }
   }
   else if (k == SDLK_DOWN)  moverFileira(1);
-  else if (k == SDLK_UP)    { if (!moverFileira(-1)) { nivel = 0; focoAmigos = 0; focoSinopse = sinopseDe(idx) != NULL; } }   // sobe passo a passo: a sinopse antes dos botoes (dono, 2026-10-26)
+  else if (k == SDLK_UP)    { if (!moverFileira(-1)) { nivel = 0; focoSinopse = sinopseDe(idx) != NULL; } }   // sobe passo a passo: a sinopse antes dos botoes (dono, 2026-10-26)
 }
 
 // Pilulas de "Producao": largura pelo nome; quebram linha na largura da
@@ -3890,7 +3820,7 @@ static void detail_atualizar_(float dt, Uint32 agora) {
     int alvoHold = (nivel >= 1 && (foco.fileira == SEC_EPISODIOS ||
                                    (foco.fileira == SEC_TEMPORADAS && !ehShuffle(foco.coluna)))) ||
                    (nivel >= 1 && foco.fileira == SEC_COMENTARIOS && ehSerie() && foco.coluna == 1) ||
-                   (nivel == 0 && !focoAmigos && !focoSinopse && acaoEm(botao) == ACAO_PRIMARIO);
+                   (nivel == 0 && !focoSinopse && acaoEm(botao) == ACAO_PRIMARIO);
     if (alvoHold && dur >= 150u) {
       float p = (float)(dur - 150u) / (float)(NV_HOLD_MS - 150);
       if (p > 1.0f) p = 1.0f;
@@ -4584,13 +4514,9 @@ static void heroWeb(float a, float desloc) {
   // a linha dos generos. O bloco inteiro desce o que ela ocupava.
   float yMeta1 = ANC(NV_DETW2_BASE) - NV_DETW2_M1_H;
   float ySin   = yMeta1 - NV_DETW2_GAP_SIN - hSin;
-  AmigosTitulo amg;
-  int temAmg = amigosDoTitulo(&amg);
-  if (!temAmg) focoAmigos = 0;
   if (!sin) focoSinopse = 0;
-  float hAmg = temAmg ? NV_DETW_AMIGOS_H + NV_DETW_AMIGOS_GAP : 0.0f;
   float hAcoesExtra = detalheRetrato() ? NV_DETW2_CIRC + NV_DETW2_BTN_GAP : 0;
-  float yAcoes = ySin - NV_DETW2_GAP_ACOES - NV_DETW2_BTN_H - hAcoesExtra - hCaption - hAmg;
+  float yAcoes = ySin - NV_DETW2_GAP_ACOES - NV_DETW2_BTN_H - hAcoesExtra - hCaption;
   // BLOCO DE LINHAS DE ESTADO, empilhado de baixo para cima logo acima dos
   // botoes. Sao duas, e a ordem tem razao: a retomada explica o BOTAO e fica
   // colada nele; a agenda ("Próximo episódio T2E5 · em 3 dias") explica o
@@ -4648,7 +4574,7 @@ static void heroWeb(float a, float desloc) {
     float asp = tex_aspecto(arqLogo);
     if (asp <= 0.0f) asp = 2.5f;
     // ALTURA ASSENTA SUAVE: o espaco do logo depende do que esta empilhado
-    // embaixo (sinopse, amigos, retomar, agenda). Quando uma dessas linhas
+    // embaixo (sinopse, retomar, agenda). Quando uma dessas linhas
     // aparecia ou sumia, o logo trocava de tamanho num quadro ("cresce do
     // nada", dono, 05/10). Agora persegue o alvo como a altura da sinopse.
     static float hLogoVis;
@@ -4874,35 +4800,6 @@ static void heroWeb(float a, float desloc) {
       bx += NV_DETW2_CIRC + ext + NV_DETW2_BTN_GAP;
     }
   }
-
-  // --- ILHA DE AMIGOS, logo abaixo dos botoes ----------------------------------
-  if (temAmg) {
-    static const float ANEL[3] = { 0.075f, 0.08f, 0.095f };
-    float y0 = yAcoes + NV_DETW2_BTN_H + hAcoesExtra + hCaption + NV_DETW_AMIGOS_GAP;
-    float d = 52.0f, pad = (NV_DETW_AMIGOS_H - d) * 0.5f;
-    int foc = nivel == 0 && focoAmigos;
-    char l1[200], l2[220];
-    TxtLinha t1, t2;
-    float pw, larg, tintaF = ajustes_acento_tinta(NULL, NULL, NULL);
-    int c1 = foc ? (int)(tintaF * 255.0f) : 255, c2 = foc ? (int)(tintaF * 255.0f * 0.85f) : 179;
-    int nr = amg.n < 3 ? amg.n : 3, ut, ue;
-    // Informacao UTIL e nao so "viu" (dono, 06/10/2026): quem recomendou, o
-    // que acharam, ate onde foram — e embaixo o que nao coube na manchete.
-    ultimoEpisodio(&ut, &ue);
-    amigostitulo_resumo(&amg, ut, ue, (long long)time(NULL), l1, sizeof l1, l2, sizeof l2);
-    t1 = txt_linha_corta(TXT_DET_META2, l1, c1, c1, c1, 255, larguraTextoHero() - 200.0f);
-    t2 = txt_linha_corta(TXT_HERO_META, l2, c2, c2, c2, 255, larguraTextoHero() - 200.0f);
-    pw = d + d * 0.71f * (float)(nr - 1);
-    larg = pad + pw + 18.0f + (t1.w > t2.w ? t1.w : t2.w) + 30.0f;
-    { GfxRect ilha = { NV_DETW2_X, y0, larg, NV_DETW_AMIGOS_H };
-      if (foc) plrui_pilula_foco(ilha, a);
-      else plrui_material(ilha, NV_DETW_AMIGOS_H * 0.5f, 0, a);
-      svd_amigos_pilha(ilha.x + pad, y0 + pad, d, &amg, nr, 1, ANEL, a);
-      { float tx = ilha.x + pad + pw + 18.0f;
-        float bloco = t1.h + 2.0f + t2.h, ty = y0 + (NV_DETW_AMIGOS_H - bloco) * 0.5f;
-        txt_desenhar_alpha(t1, tx, ty, a);
-        txt_desenhar_alpha(t2, tx, ty + t1.h + 2.0f, a * (foc ? 0.9f : 0.8f)); }
-      if (a > 0.3f) ponteiro_alvo(ilha.x, ilha.y, ilha.w, ilha.h, ponteiroDetalhe, NULL, -1, DET_PTR_AMIGOS); } }
 
   // --- linha da AGENDA ------------------------------------------------------
   // Cor de realce e nao branco: e a unica linha do hero que fala de uma data
@@ -7075,10 +6972,9 @@ static float desenhaFrases(float x, float y, float a) {
 // c (nivel 1) — as mesmas variaveis que as setas mexem em detail_evento.
 static void ponteiroDetalhe(int r, int c) {
   if (corpoSobArte()) return;
-  if (r < 0 && c == DET_PTR_AMIGOS) { nivel = 0; focoAmigos = 1; focoSinopse = 0; return; }
-  if (r < 0 && c == DET_PTR_SINOPSE) { nivel = 0; focoAmigos = 0; focoSinopse = 1; return; }
+  if (r < 0 && c == DET_PTR_SINOPSE) { nivel = 0; focoSinopse = 1; return; }
   if (r < 0) {
-    focoAmigos = 0; focoSinopse = 0;
+    focoSinopse = 0;
     if (c < 0 || c >= nBotoes()) return;
     nivel = 0; botao = c;
     return;
@@ -7776,7 +7672,6 @@ static void maisDesenhar(void) {
 static void detail_desenhar_(Uint32 agora) {
   if (musicaui_aberta()) { musicaui_desenhar(agora); return; }
   if (!aberto) return;
-  amigostitulo_atualizar();   // barato: so remonta quando o feed social mudou
   // COR VIVA: a pagina do titulo manda na cor, acima da home que pode estar
   // desenhada por baixo (a prioridade resolve o mesmo quadro). A chave e a
   // MESMA arte que o fundo pede em tela cheia logo abaixo.
@@ -7861,7 +7756,6 @@ static void detail_desenhar_(Uint32 agora) {
     if (colListaAberta) { ponteiro_camada(); desenhaListaColecao(s); }
     if (episodios_menu_aberto()) ponteiro_camada();
     maisDesenhar();
-    if (amtui_aberta()) { ponteiro_camada(); amtui_desenhar(agora); }
   if (sinopse_aberta()) sinopse_desenhar();
     return;
   }
@@ -7880,21 +7774,7 @@ static void detail_desenhar_(Uint32 agora) {
   if (episodios_menu_aberto()) ponteiro_camada();
   menuDeVisto(agora);
   maisDesenhar();
-  if (amtui_aberta()) { ponteiro_camada(); amtui_desenhar(agora); }
   if (sinopse_aberta()) sinopse_desenhar();
-}
-
-static void ultimoEpisodio(int *t, int *e) {
-  int nt, ti;
-  *t = *e = 0;
-  if (!ehSerie()) return;
-  nt = extras_n_temporadas();
-  for (ti = nt - 1; ti >= 0; ti--) {
-    int num = extras_temporada_numero(ti), ne = extras_n_eps(ti);
-    if (num <= 0 || ne <= 0) continue;     // especiais (T0) nao fecham a serie
-    *t = num; *e = extras_ep_numero(ti, ne - 1);
-    return;
-  }
 }
 
 int detail_indice(void) { return idx; }
@@ -7926,13 +7806,6 @@ int detail_pediu_assistido(void) {
   return v && ci && !strcmp(ci->imdb, id);
 }
 int detail_pediu_marcar(void)     { int v = pedMarcar;     pedMarcar = 0;     return v; }
-int detail_pediu_amigos(char *imdb, size_t tam) {
-  const CatItem *c = cat_item(idx);
-  if (!pedAmigos) return 0;
-  pedAmigos = 0;
-  if (imdb && tam) snprintf(imdb, tam, "%s", c ? c->imdb : "");
-  return 1;
-}
 int detail_pediu_fontes(void)     { int v = pedFontes;     pedFontes = 0;     return v; }
 // O episodio travado com o pedido, se havia um card/menu por tras dele.
 // 0/0 = a folha e do titulo (hold no primario, botao "..."): sem trava.

@@ -543,10 +543,9 @@ int main(void) {
   // correto o comportamento que o #18 questiona, e o laco de "nenhum catalogo
   // removido" teria de ser afrouxado junto — que e a asserção que da valor ao
   // arquivo. Quando o #18 for decidido, esta linha vira a prova da decisao.
-  assert(nFileiras == 17);
-  assert(foco.nFileiras == 17);
-  assert(fileiras[1].tipo == FILEIRA_SOCIAL && fileiras[1].ini == -1 && fileiras[1].n == 1);
-  assert(fileiras[2].tipo == FILEIRA_DESTAQUE);
+  assert(nFileiras == 16);
+  assert(foco.nFileiras == 16);
+  assert(fileiras[1].tipo == FILEIRA_DESTAQUE);
   for (int i = 0; i < 16; i++) {
     int achou = 0;
     for (int r = 0; r < nFileiras; r++)
@@ -560,19 +559,19 @@ int main(void) {
     for (lay = 0; lay < HOME_LAYOUT_N; lay++) {
       homeCom(lay, 1);
       sincronizarFileiras();
-      assert(!strcmp(fileiras[2].chave, "catalogo_1"));
+      assert(!strcmp(fileiras[1].chave, "catalogo_1"));
       for (r = 0, destaques = 0; r < nFileiras; r++)
         destaques += fileiras[r].tipo == FILEIRA_DESTAQUE;
       if (lay == HOME_LAYOUT_DINAMICA) {
-        assert(fileiras[2].tipo == FILEIRA_DESTAQUE && destaques == 1);
+        assert(fileiras[1].tipo == FILEIRA_DESTAQUE && destaques == 1);
       } else {
-        assert(fileiras[2].tipo == FILEIRA_NORMAL && destaques == 0);
-        assert(fileiras[2].tipo == fileiras[3].tipo);   // igual a seguinte
+        assert(fileiras[1].tipo == FILEIRA_NORMAL && destaques == 0);
+        assert(fileiras[1].tipo == fileiras[2].tipo);   // igual a seguinte
       }
     }
     homeCom(HOME_LAYOUT_MODERNA, 0);
     sincronizarFileiras();
-    assert(fileiras[2].tipo == FILEIRA_DESTAQUE);
+    assert(fileiras[1].tipo == FILEIRA_DESTAQUE);
   }
   foco.fileira = 0; foco.coluna = 0;
   for (int i = 0; i < 16; i++) assert(focus_mover(&foco, 0, 1));
@@ -603,14 +602,13 @@ int main(void) {
   // (fil_unir) — a montagem nao renomeia nem reordena por cima da escolha.
   // O que a home acrescenta sozinha entra nos lugares fixos dela: "Entre
   // amigos" em segundo, grupos de colecao no FIM, na ordem declarada.
-  assert(nFileiras>=11);
-  assert(fileiras[1].tipo==FILEIRA_SOCIAL);
-  // O primeiro catalogo com conteudo vira o destaque (destaque desligado, ver
+  assert(nFileiras>=10);
+    // O primeiro catalogo com conteudo vira o destaque (destaque desligado, ver
   // homeCom); o resto segue a ordem. "Continuar assistindo" fica em [0] e
   // "Entre amigos" em [1], entao o destaque e o [2] — a assercao antiga pedia
   // o [0] e abortava aqui antes do #201 tambem.
-  assert(fileiras[2].tipo==FILEIRA_DESTAQUE);
-  assert(!strcmp(fileiras[2].chave,"catalogo_1"));
+  assert(fileiras[1].tipo==FILEIRA_DESTAQUE);
+  assert(!strcmp(fileiras[1].chave,"catalogo_1"));
   assert(fileiras[nFileiras-2].tipo==FILEIRA_CATALOGOS);
   assert(!strcmp(fileiras[nFileiras-2].titulo,"Streaming"));
   assert(!strcmp(col_folder(fileiras[nFileiras-2].folders[0])->title,"Netflix"));
@@ -661,14 +659,6 @@ int main(void) {
   }
   fileiras[9].n=3;fileiras[9].stackN=0;fileiras[9].verTudo=1;
   for(int i=0;i<nFileiras;i++)assert(strcmp(fileiras[i].titulo,"Seus catálogos"));
-  snprintf(fils[15].chave,sizeof fils[15].chave,"social_activity");
-  fils[15].base[0]=fils[15].catId[0]=0;
-  cat_definir_tudo(itensTeste,48,fils,16);sincronizarFileiras();
-  int sociais=0;
-  for(int i=0;i<nFileiras;i++)if(fileiras[i].tipo==FILEIRA_SOCIAL){
-    sociais++;assert(fileiras[i].ini==45 && fileiras[i].n==3);
-  }
-  assert(sociais==1); // dados reais substituem vazio, nunca duplicam a fileira
   assert(fileiras[9].stackN==0 && fileiras[9].n==3 && fileiras[9].verTudo);
 
   // O destaque continua mostrando uma terceira alternativa quando a primeira
@@ -855,8 +845,8 @@ int main(void) {
     }
     testeImdb = 0; homeCom(HOME_LAYOUT_MODERNA, 1);
     // So o destaque: COLECAO/SERVICO/SOCIAL mantem genero e selo.
-    TipoFileira outras[] = { FILEIRA_COLECAO, FILEIRA_SERVICO, FILEIRA_SOCIAL };
-    for (int k = 0; k < 3; k++) {
+    TipoFileira outras[] = { FILEIRA_COLECAO, FILEIRA_SERVICO };
+    for (int k = 0; k < 2; k++) {
       int on, onB, off, offB;
       testeGenero = 1; nTxtDesenhado = 0; nBadge = 0;
       desenhaEditorialCard(&it, outras[k], 0, 0, 640, 360, 8);

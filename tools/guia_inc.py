@@ -37,10 +37,10 @@ ALVO = {
     "t-trailer-ajuste": "AJ_TRAILER_FONTE", "t-notas": "AJ_NT_IMDB", "t-dados": "AJ_TMDB_LIGADO",
     "t-colecao": "AJ_COL_ARTE_CONTA", "f-folha": "AJ_FONTE_MANUAL", "f-texto": "AJ_FONTE_TEXTO",
     "f-auto": "AJ_FONTE_PRIORIDADE", "f-imagem": "AJ_QUALIDADE", "f-pausa": "AJ_PAUSA_OVERLAY",
-    "f-seekr": "AJ_SEEKR_LIGADO", "f-reacao": "AJ_REACAO_CREDITOS", "f-assistido": "AJ_CW_CONCLUIDO",
+    "f-seekr": "AJ_SEEKR_LIGADO", "f-assistido": "AJ_CW_CONCLUIDO",
     "f-debrid": "AJ_DEBRID_RD", "f-p2p": "AJ_P2P_LIGADO", "l-idiomas": "AJ_LEG_LINGUA",
     "l-app": "AJ_IDIOMA", "l-meta": "AJ_TMDB_IDIOMA", "i-saida": "AJ_SAIDA_PLAYER",
-    "i-posicao": "AJ_RELOGIO", "s-mais": "AJ_SALVOS_DEST", "o-privacidade": "AJ_PERFIL_PESQ",
+    "i-posicao": "AJ_RELOGIO", "s-mais": "AJ_SALVOS_DEST",
     "o-trakt": "AJ_TRAKT", "o-perfis": "AJ_ADDONS", "v-xtream": "AJ_XTREAM_SERVIDOR",
     "v-pais": "AJ_EPG_PAIS", "v-diag": "AJ_LIVETV_DIAG", "a-vidro": "AJ_VIDRO", "a-cor": "AJ_TEMA",
     "a-logo": "AJ_COR_LOGO", "a-fonte": "AJ_FONTE_UI", "a-cartaz": "AJ_LARGURA_DP",
@@ -51,7 +51,7 @@ ALVO = {
     # 2.0.3: o guia passa a contar a 2.0 (docs/releases/2.0.x/NOTAS.md).
     "f-regras": "AJ_FONTE_REGEX", "f-rapido": "AJ_FONTE_CONFERIR_VARIAS", "f-som": "AJ_DTS_AC3",
     "f-proporcao": "AJ_PROPORCAO_PADRAO", "f-servidores": "AJ_JF_LIGADO", "f-plugins": "AJ_PLUGINS",
-    "l-forcada": "AJ_LEG_FORCADA", "l-segunda": "AJ_LEG_LINGUA2", "o-social": "AJ_SOCIAL",
+    "l-forcada": "AJ_LEG_FORCADA", "l-segunda": "AJ_LEG_LINGUA2",
     "a-descanso": "AJ_ESMAECER", "a-abertura": "AJ_LOGO_APP", "p-som": "AJ_DTS_AC3",
 }
 TELA = {"Abrir o Guia de TV": "GT_GUIA_TV", "Abrir a Biblioteca": "GT_BIBLIOTECA",
@@ -73,7 +73,7 @@ def main():
     caps = g["caps"]
     ids = [k["id"] for k in caps]
     ent = g["entradas"]
-    assert len(ent) == 103 and len(caps) == 12, (len(ent), len(caps))
+    assert len(ent) == 97 and len(caps) == 12, (len(ent), len(caps))
     for k in list(ALVO) + list(VISUAL):
         assert any(e["id"] == k for e in ent), k
     out = ["// GERADO por tools/guia_inc.py a partir de design/guia-de-uso/guia.json.",

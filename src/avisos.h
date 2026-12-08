@@ -3,15 +3,13 @@
 // Nem webOS nem Tizen entregam notificacao a um app fechado, e este app nao
 // tem servico de fundo (ver agendaviso.h). O que da para fazer e avisar com o
 // app ABERTO, e antes disto cada coisa avisava do seu jeito: o cartao de
-// atualizacao abria sozinho, o lembrete de serie abria outro cartao, e a
-// recomendacao de amigo so aparecia para quem abrisse o painel de Salvos.
+// atualizacao abria sozinho, o lembrete de serie abria outro cartao.
 // Pedido do dono (19/09/2026): um toast quando chega algo, AZUL/CH+ abre, e
 // uma lista com tudo — mais um canal para ELE avisar de defeito conhecido
 // enquanto nao esta consertado, e um jeito de mandar o registro quando o app
 // cai.
 //
-// QUATRO ORIGENS, um mesmo item:
-//   rec      recomendacao de amigo (recomenda.c)         -> abre Salvos
+// TRES ORIGENS, um mesmo item:
 //   agenda   episodio de serie com lembrete estreou      -> abre o titulo
 //   canal    aviso do dono, de avisos.json no proprio    -> so le
 //            repositorio (raw.githubusercontent.com)
@@ -76,10 +74,6 @@ int  avisos_teste_foco(void);
 // ACOES PEDIDAS PELO PAINEL, entregues a app.c uma vez cada (o mesmo contrato
 // de spainel_pediu_abrir): o IMDb de um titulo a abrir, ou um dos codigos.
 const char *avisos_pediu_abrir(void);
-// AVISOS_ABRIR_AMIGOS: a linha dos pedidos de amizade (o painel vai para a
-// aba Amigos, onde cada pedido tem Aceitar e Recusar).
-enum { AVISOS_NADA = 0, AVISOS_ABRIR_SALVOS, AVISOS_ABRIR_AMIGOS };
-int  avisos_pediu(void);
 
 // ENVIO MANUAL DO REGISTRO DESTA SESSAO, pela linha "Enviar registro" dos
 // Ajustes. Mesmo destino e mesmo teto (200 KB) do cartao de crash; o estado
@@ -139,15 +133,13 @@ void  avisos_lista_desenhar(float x, float y, float w, float a, int focoLinha);
 // a faixa [clipY0, clipY1). focar NULL = nao registra (= avisos_lista_desenhar).
 void  avisos_lista_desenhar_ptr(float x, float y, float w, float a, int focoLinha,
                                 void (*focar)(int, int), float clipY0, float clipY1);
-// 1 = fez algo e o hospedeiro fecha; 2 = so trocou de lugar (pedidos de
-// amizade: o painel vai para a aba Amigos e fica aberto).
+// 1 = fez algo e o hospedeiro fecha.
 int   avisos_lista_ok(int linha);
 void  avisos_marcar_lidos(void);
 
 // DISPENSAR (06/10, avisodisp.h). Tira o item da lista e grava a chave por
 // perfil: a mesma chave nao volta, nem depois de reiniciar; um evento novo
-// (outro episodio, outra versao) volta. "rec" e excecao: responde a
-// recomendacao em vez de gravar. A ULTIMA LINHA da lista, quando ha itens, e
+// (outro episodio, outra versao) volta. A ULTIMA LINHA da lista, quando ha itens, e
 // "Dispensar todos": avisos_lista_linhas() = n + 1 (o hospedeiro navega por
 // ela; avisos_lista_n() continua sendo a contagem de avisos), e
 // avisos_lista_ok(n) dispensa todos e devolve 0 (a lista fica, vazia).

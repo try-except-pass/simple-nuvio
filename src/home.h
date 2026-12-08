@@ -13,7 +13,6 @@ typedef enum {
   FILEIRA_TOP10,       // ranking usa poster retrato no legacy
   FILEIRA_COLECAO,     // premiações / coleções: landscape intermediário
   FILEIRA_SERVICO,     // catálogo por serviço: landscape compacto
-  FILEIRA_SOCIAL,      // atividade dos amigos: editorial largo com autoria
   FILEIRA_RETORNO,     // sessão recém-interrompida: faixa compacta de retomar
   FILEIRA_CATALOGOS,   // atalhos para catálogos existentes, não títulos
   // SO NO LAYOUT DINAMICA (ajustes_home_layout): formas que a Apple TV usa e a
@@ -136,8 +135,6 @@ int  home_pediu_tocar(void);   // OK num card de retomada com "OK no card" = Ret
 int  home_pediu_menu(void);    // ESQUERDA na primeira coluna: chama o menu
 int  home_pediu_relogio(void); // CIMA alem do topo; consumido pelo roteador
 int  home_pediu_ilha(void);   // CIMA no alto da home: foco na ilha (#495)
-int home_pediu_social(void);
-int home_pediu_pessoa_social(CatItem *saida);
 // OK numa fileira de canal ("Ver tudo" dela, ou num cartao de canal — que ai
 // recebe o id para o guia ja abrir focado nele). `id` pode ser NULL.
 int  home_pediu_guia(char *id, int tam);

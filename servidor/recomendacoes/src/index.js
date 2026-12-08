@@ -18,8 +18,6 @@ import { rotaMusica, rotaPaginaMusica } from "./musica.js";
 import { rotaAmigos, limpezaAmigos, despublicar, garantirPerfil, avatarPublico, limitar, seloDe, mesmaConta } from "./amigos.js";
 import { rotaEuNome, rotaAlcance, rotaEvento, rotaFeed, rotaAmigo, limpezaSocial,
          limparNome, avatarPerfilOk, resolverNome, rotaRecResposta } from "./social.js";
-import { rotaEnquete } from "./enquete.js";
-import { rotaSala, limpezaSala } from "./sala.js";
 import { rotaDiario, DIARIO_CORPO_MAX, DIARIO_CORPO_MAX_LB } from "./diario.js";
 import { rotaCaca } from "./conquista.js";
 import { rotaTrava, travaRev } from "./trava.js";
@@ -1111,13 +1109,6 @@ export default {
       return rotaRecResposta(env, quem, corpo, h, limitar, limparTexto);
     if (rota === "/v1/registro" && req.method === "POST")   return rotaRegistro(env, quem, corpo);
 
-    // Enquete na ilha (enquete.js; exige migracao-009).
-    const enq = await rotaEnquete(rota, req.method, env, quem, corpo, h);
-    if (enq) return enq;
-
-    // Watch Together: salas, convites e bilhetes (sala.js; exige migracao-010).
-    const sala = await rotaSala(rota, req.method, env, quem, corpo, url, h, limitar);
-    if (sala) return sala;
     // Diario por perfil, cofre e Letterboxd (diario.js; exige migracao-011).
     const dia = await rotaDiario(rota, req.method, env, quem, corpo, url, h);
     if (dia) return dia;
@@ -1148,9 +1139,6 @@ export default {
     // 150 KB segura o unico escritor do D1. 4 dias para o comum, 30 para
     // 'arranque:%'; cada passo apaga ate 200 por id, com teto de passos.
     await limparRegistro(env, t);
-    // Separado de proposito: sem a migracao 010 aplicada, a tabela `sala` nao
-    // existe e o lote inteiro (90 dias de retencao) falharia junto.
-    try { await env.DB.batch(limpezaSala(env, t)); } catch {}
     try { await env.DB.prepare("DELETE FROM ident_hora WHERE hora < ?").bind(t - 30 * 86400).run(); } catch {}
   },
 };

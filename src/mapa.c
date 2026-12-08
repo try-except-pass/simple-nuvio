@@ -18,7 +18,6 @@
 #include "salvos.h"
 #include "dados.h"
 #include "rede.h"
-#include "amigostitulo.h"
 #include <pthread.h>
 #endif
 
@@ -919,17 +918,6 @@ void mapa_vizinhos_montar(const MapaVizEntrada *e, MapaVizinhos *v) {
   }
   if (f->quando) v->remoto = 1;
 
-  // AMIGOS. O que eles gostaram, o mais novo primeiro; `sub` leva os nomes.
-  g = &v->g[MAPA_VIZ_AMIGOS];
-  g->tipo = MAPA_GR_AMIGOS;
-  for (i = 0; i < e->nAmigos; i++) {
-    if (!vizPoe(e, g, &u, &e->amigos[i].obra, e->amigos[i].quem)) continue;
-    if (!strstr(g->sub, e->amigos[i].quem)) {
-      size_t n = strlen(g->sub);
-      if (g->ref < 2) snprintf(g->sub + n, sizeof g->sub - n, "%s%s", n ? ", " : "", e->amigos[i].quem);
-      g->ref++;
-    }
-  }
 }
 
 // ---------------------------------------------------------------------------
@@ -1819,7 +1807,6 @@ void mapa_pedir(void) {
 #define VIZ_DISCO    12      // titulos guardados em disco
 #define VIZ_MEM      10      // retratos prontos em memoria (subir a trilha)
 #define VIZ_POOL     160     // candidatos do catalogo por pedido
-#define VIZ_AMIGOS   12
 #define VIZ_VISTOS   256
 
 static pthread_mutex_t travaViz = PTHREAD_MUTEX_INITIALIZER;
@@ -1834,8 +1821,6 @@ static char vizTemaPub[48];
 static MapaSemente vizFocoTrab;
 static MapaVizCand vizPoolTrab[VIZ_POOL];
 static int vizNPool;
-static MapaVizAmigo vizAmgTrab[VIZ_AMIGOS];
-static int vizNAmg;
 static unsigned vizVistosTrab[VIZ_VISTOS];
 static int vizNVistos;
 static long vizPessoaPref;
@@ -1931,38 +1916,6 @@ static int vizColetarPool(const MapaSemente *foco, MapaVizCand *pool, int max) {
   return n;
 }
 
-// O que os amigos gostaram: os titulos do feed (socialvis) que o indice de
-// amigostitulo marca com "gostou". O mais novo primeiro, um por titulo.
-static int vizColetarAmigos(MapaVizAmigo *a, int max) {
-  int n = 0, i, k, total;
-  amigostitulo_atualizar();
-  total = socialvis_n_eventos();
-  for (i = 0; i < total && n < max; i++) {
-    const SvEvento *ev = socialvis_evento(i);
-    AmigosTitulo t;
-    int idx;
-    if (!ev || !ev->imdb[0] || !ev->titulo[0]) continue;
-    if (!amigostitulo_obter(ev->imdb, &t) || t.nGostou <= 0 || t.n <= 0 || !t.a[0].gostou) continue;
-    for (k = 0; k < n; k++) if (!strcmp(a[k].obra.imdb, ev->imdb)) break;
-    if (k < n) continue;
-    memset(&a[n], 0, sizeof a[n]);
-    idx = itemPorImdb(ev->imdb);
-    if (idx >= 0) obraDoItem(cat_item(idx), idx, &a[n].obra);
-    else {
-      snprintf(a[n].obra.imdb, sizeof a[n].obra.imdb, "%s", ev->imdb);
-      snprintf(a[n].obra.tipo, sizeof a[n].obra.tipo, "%s", !strcmp(ev->tipo, "series") ? "series" : "movie");
-      copiaLimpa(a[n].obra.titulo, sizeof a[n].obra.titulo, ev->titulo);
-      snprintf(a[n].obra.poster, sizeof a[n].obra.poster, "%s", ev->poster);
-      snprintf(a[n].obra.fundo, sizeof a[n].obra.fundo, "%s", ev->arte);
-      a[n].obra.catIndice = -1;
-    }
-    if (!a[n].obra.poster[0]) continue;
-    amigostitulo_primeiro_nome(t.a[0].nome, a[n].quem, sizeof a[n].quem);
-    n++;
-  }
-  return n;
-}
-
 static int vizColetarVistos(unsigned *v, int max) {
   int n = 0, i, total = cat_n();
   for (i = 0; i < total && n < max; i++) {
@@ -2014,7 +1967,6 @@ static int listaDoTmdb(const char *caminho, int serie, const char *chave, const 
 static void *vizTrabalhar(void *arg) {
   static MapaSemente foco;
   static MapaVizCand pool[VIZ_POOL];
-  static MapaVizAmigo amg[VIZ_AMIGOS];
   static unsigned vistos[VIZ_VISTOS];
   static MapaVizinhos novo;
   static MapaCreditos cred;
@@ -2027,7 +1979,7 @@ static void *vizTrabalhar(void *arg) {
     const char *temaNome = NULL;
     long pessoaPref, temaId = 0;
     unsigned seq;
-    int nPool, nAmg, nVistos, i, k, gi = -1, temCred = 0, temTema = 0, mudou = 0, ok = 0, serie;
+    int nPool, nVistos, i, k, gi = -1, temCred = 0, temTema = 0, mudou = 0, ok = 0, serie;
     long long agora = (long long)time(NULL);
 
     pthread_mutex_lock(&travaViz);
@@ -2036,7 +1988,6 @@ static void *vizTrabalhar(void *arg) {
     seq = vizSeq;
     foco = vizFocoTrab;
     nPool = vizNPool; memcpy(pool, vizPoolTrab, sizeof(MapaVizCand) * (size_t)nPool);
-    nAmg = vizNAmg; memcpy(amg, vizAmgTrab, sizeof(MapaVizAmigo) * (size_t)nAmg);
     nVistos = vizNVistos; memcpy(vistos, vizVistosTrab, sizeof(unsigned) * (size_t)nVistos);
     pessoaPref = vizPessoaPref;
     snprintf(temaPref, sizeof temaPref, "%s", vizTemaPref);
@@ -2130,7 +2081,6 @@ static void *vizTrabalhar(void *arg) {
       if (temCred) { e.cred = &cred; e.credNome = foco.gente[gi].nome; }
       if (temTema) { e.tema = tema.o; e.nTema = tema.n; e.temaNome = temaNome; e.temaId = temaId; e.temaKw = temaKw; }
       e.pool = pool; e.nPool = nPool;
-      e.amigos = amg; e.nAmigos = nAmg;
       e.vistos = vistos; e.nVistos = nVistos;
       novo.revisao = 0;
       mapa_vizinhos_montar(&e, &novo);
@@ -2144,9 +2094,9 @@ static void *vizTrabalhar(void *arg) {
         ca.s[0] = foco;
         cacheGravar(&ca, VIZ_NOME, idioma);
       }
-      printf("[mapa] vizinhanca: %d pessoa, %d tema, %d rec, %d amigos%s\n",
+      printf("[mapa] vizinhanca: %d pessoa, %d tema, %d rec%s\n",
              novo.g[MAPA_VIZ_PESSOA].n, novo.g[MAPA_VIZ_TEMA].n, novo.g[MAPA_VIZ_REC].n,
-             novo.g[MAPA_VIZ_AMIGOS].n, mudou ? "" : " (cache)");
+             mudou ? "" : " (cache)");
       fflush(stdout);
     } else {
       // Sem rede (ou o TMDB nao conhece o titulo): fica o retrato local, sem o
@@ -2163,13 +2113,12 @@ static void *vizTrabalhar(void *arg) {
 void mapa_vizinhos_pedir(const MapaObra *obra, long pessoaPref, const char *temaPref) {
   static MapaSemente foco;
   static MapaVizCand pool[VIZ_POOL];
-  static MapaVizAmigo amg[VIZ_AMIGOS];
   static unsigned vistos[VIZ_VISTOS];
   static MapaVizinhos local;
   MapaVizEntrada e;
   const char *chave = desc_chave_tmdb();
   unsigned h, seq;
-  int i, idx, comTmdb, nPool, nAmg, nVistos, criar = 0;
+  int i, idx, comTmdb, nPool, nVistos, criar = 0;
   if (!obra || !obra->titulo[0]) return;
   if (!temaPref) temaPref = "";
   if (!chave || !chave[0]) chave = desc_chave_tmdb_reserva();
@@ -2218,12 +2167,10 @@ void mapa_vizinhos_pedir(const MapaObra *obra, long pessoaPref, const char *tema
       foco.obra.catIndice = -1;
     } }
   nPool = vizColetarPool(&foco, pool, VIZ_POOL);
-  nAmg = vizColetarAmigos(amg, VIZ_AMIGOS);
   nVistos = vizColetarVistos(vistos, VIZ_VISTOS);
   memset(&e, 0, sizeof e);
   e.foco = &foco;
   e.pool = pool; e.nPool = nPool;
-  e.amigos = amg; e.nAmigos = nAmg;
   e.vistos = vistos; e.nVistos = nVistos;
   // O fio na reserva local: a pessoa pelo nome (o id local e um hash dele), o
   // genero pelo proprio rotulo que o grupo mostrou.
@@ -2238,7 +2185,6 @@ void mapa_vizinhos_pedir(const MapaObra *obra, long pessoaPref, const char *tema
   pthread_mutex_lock(&travaViz);
   vizFocoTrab = foco;
   vizNPool = nPool; memcpy(vizPoolTrab, pool, sizeof(MapaVizCand) * (size_t)nPool);
-  vizNAmg = nAmg; memcpy(vizAmgTrab, amg, sizeof(MapaVizAmigo) * (size_t)nAmg);
   vizNVistos = nVistos; memcpy(vizVistosTrab, vistos, sizeof(unsigned) * (size_t)nVistos);
   vizPessoaPref = pessoaPref;
   snprintf(vizTemaPref, sizeof vizTemaPref, "%s", temaPref);

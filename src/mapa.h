@@ -136,7 +136,6 @@ void mapa_esquecer(void);
 //   MAPA_VIZ_TEMA     /discover com a palavra-chave    genero em comum do catalogo
 //                                                      (MAPA_GR_GENERO)
 //   MAPA_VIZ_REC      recommendations do titulo        generos + ano do catalogo
-//   MAPA_VIZ_AMIGOS   o que os amigos gostaram (amigostitulo.h), nos dois casos
 //
 // CUSTO. mapa_vizinhos_pedir roda no fio principal e publica NA HORA o retrato
 // local (catalogo, sem arquivo, sem rede); com chave do TMDB um fio proprio
@@ -144,23 +143,23 @@ void mapa_esquecer(void);
 // (dados_dir()/explorar-viz.txt, 7 dias, e os ultimos em memoria: subir um
 // degrau da trilha nao faz rede nem disco). Quem desenha so copia o retrato
 // quando a revisao muda.
-#define MAPA_VIZ_GRUPOS 4
+#define MAPA_VIZ_GRUPOS 3
 #define MAPA_VIZ_ITENS  5
-enum { MAPA_VIZ_PESSOA = 0, MAPA_VIZ_TEMA, MAPA_VIZ_REC, MAPA_VIZ_AMIGOS };
+enum { MAPA_VIZ_PESSOA = 0, MAPA_VIZ_TEMA, MAPA_VIZ_REC };
 enum { MAPA_GR_PESSOA = 0, MAPA_GR_EPOCA, MAPA_GR_TEMA, MAPA_GR_GENERO,
-       MAPA_GR_REC, MAPA_GR_AMIGOS };
+       MAPA_GR_REC };
 
 typedef struct {
   MapaObra obra;
-  char motivo[64];      // o "porque" deste titulo: pessoa, tema, genero, decada, amigo
+  char motivo[64];      // o "porque" deste titulo: pessoa, tema, genero, decada
   int  visto;           // a pessoa ja comecou este titulo
 } MapaVizItem;
 
 typedef struct {
   int  tipo;            // MAPA_GR_*
-  char sub[64];         // rotulo do grupo: nome da pessoa, tema (chave pt), "2000", amigos
+  char sub[64];         // rotulo do grupo: nome da pessoa, tema (chave pt), "2000"
   char kw[48];          // MAPA_GR_TEMA: a palavra-chave do TMDB (ingles), para manter o fio
-  long ref;             // id da pessoa / da palavra-chave no TMDB; amigos: quantos
+  long ref;             // id da pessoa / da palavra-chave no TMDB
   int  n;               // 0 = o grupo nao existe para este titulo
   MapaVizItem itens[MAPA_VIZ_ITENS];
 } MapaVizGrupo;
@@ -272,7 +271,6 @@ typedef struct {
   unsigned gen[MAPA_GEN_MAX];     int nGen;
   unsigned gente[MAPA_GENTE_MAX]; int nGente;
 } MapaVizCand;
-typedef struct { MapaObra obra; char quem[32]; } MapaVizAmigo;
 
 typedef struct {
   const MapaSemente *foco;
@@ -283,7 +281,6 @@ typedef struct {
   const char *temaKw;             // a mesma palavra em ingles
   long temaId;
   const MapaVizCand *pool; int nPool;
-  const MapaVizAmigo *amigos; int nAmigos;
   const unsigned *vistos; int nVistos;   // hashes de titulo ja comecados
   unsigned pessoaPref;            // hash do nome preferido na reserva local (0 = nenhum)
   unsigned generoPref;            // hash do genero preferido na reserva local (0 = nenhum)

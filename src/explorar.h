@@ -1,5 +1,5 @@
 // Explorar 2.0: climas na entrada e, por titulo, a vizinhanca (pessoa, tema,
-// recomendados, amigos) com uma trilha de onde a pessoa veio. Os dados vem de
+// recomendados) com uma trilha de onde a pessoa veio. Os dados vem de
 // mapa.c (catalogo local na hora, TMDB num fio, com cache); este modulo so
 // desenha e navega.
 #ifndef NV_EXPLORAR_H

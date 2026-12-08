@@ -144,7 +144,7 @@ int main(void) {
                     .visto = vistoep_estado(SILO, tt, ee)};
   }
   memset(&d, 0, sizeof d);
-  tgraf_montar(&d, graf, 30, 1, 0, 0, 0, NULL);
+  tgraf_montar(&d, graf, 30, 1, 0, 0, 0);
   CHECK(d.t[tgraf_coluna(&d, 1)].vistos == 10);
   CHECK(d.t[tgraf_coluna(&d, 2)].vistos == 5);
   CHECK(d.t[tgraf_coluna(&d, 3)].vistos == 0);

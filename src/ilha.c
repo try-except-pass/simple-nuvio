@@ -22,7 +22,6 @@
 #include "gfx.h"
 #include "layout.h"
 #include "menu.h"
-#include "recomenda.h"
 #include "salvosintro.h"
 #include "text.h"
 #include "central.h"
@@ -37,6 +36,7 @@
 #include "telefoneui.h"
 #include "rolagemtoque.h"
 #include <math.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
@@ -77,9 +77,6 @@ static Uint32 atvVisto;         // SDL_GetTicks da ultima renovacao
 static int relogioQuer;
 static int relogioFocado;
 // Bolinha de acento no relogio em repouso: "ha enquete aberta" (enquete.c).
-static int pontoEnquete;
-static int pontoPediu;
-#define PONTO_ENQ 10.0f
 static int ancDef, ancDir;
 static float ancX, ancY;
 
@@ -415,8 +412,6 @@ static void desenharFocoRelogio(GfxRect r, float raio, float alpha) {
 }
 void ilha_relogio_focar(int foco) { relogioFocado = foco ? 1 : 0; }
 int ilha_relogio_focado(void) { return relogioFocado; }
-void ilha_ponto_enquete(int aberto) { pontoEnquete = aberto ? 1 : 0; if (!pontoEnquete) pontoPediu = 0; }
-int  ilha_ponto_pediu(void) { int p = pontoPediu; pontoPediu = 0; return p; }
 
 void ilha_cartao(int qual, const IlhaCartao *c) {
   if (qual < 0 || qual >= ILHA_N_CARTOES) return;
@@ -491,7 +486,7 @@ static const char *rotuloBotao(int i) {
   if (modalAtividade) return i18n("Fechar");
   if (modalAviso) return modalM.botao[i];
   if (modalQual == ILHA_ESTREIA) return i == 0 ? i18n("Assistir") : i == 1 ? i18n("Depois") : i18n("Dispensar");
-  if (i == 0) return modalQual == ILHA_AMIGO ? i18n("Ver também") : i18n("Retomar");
+  if (i == 0) return i18n("Retomar");
   if (i == 1) return i18n("Detalhes");
   return i18n("Dispensar");   // a mesma palavra do menu do cartao "Retomar agora"
 }
@@ -616,14 +611,6 @@ int ilha_evento(const SDL_Event *e) {
         teclaAzul(e->key.keysym.sym, e->key.keysym.scancode) &&
         A > 0.5f && mostra == M_AVISO && abrirDoAviso())
       return 1;
-    // AZUL/CH+ COM A BOLINHA NO RELOGIO PARADO: reabre a enquete. Quem a tem
-    // (enquete.c) le o pedido por ilha_ponto_pediu e poe o convite de novo.
-    if (e->type == SDL_KEYDOWN && !e->key.repeat && pontoEnquete && relogioQuer &&
-        teclaAzul(e->key.keysym.sym, e->key.keysym.scancode) &&
-        A > 0.5f && mostra == M_RELOGIO) {
-      pontoPediu = 1;
-      return 1;
-    }
     return 0;
   }
   if (e->type != SDL_KEYDOWN) return e->type == SDL_KEYUP;
@@ -756,7 +743,7 @@ float ilha_relogio_largura(void) {
   float w, bw, bh;
   atualizarHora();
   w = PAD_E + PAD_D + (float)txt_largura(TXT_PG_RELOGIO, hora) +
-      (pontoEnquete ? 12.0f + PONTO_ENQ : 0.0f) + desempenho_linha_w(ds);
+      desempenho_linha_w(ds);
   desempenho_corpo_tam(ds, &bw, &bh);
   if (bw > w) w = bw;
   return w * gfx_escala_ui();
@@ -824,18 +811,43 @@ static void fraseDesenhar(const Frase *f, float x, float yc, float a) {
     txt_desenhar_alpha(f->l[i], x + f->x[i], yc - (float)f->l[i].h * 0.5f, a);
 }
 
-// O ROSTO de 36 (ou o do modal): a foto, ou a inicial num disco com a cor da
-// pessoa — rec_avatar, o MESMO desenho da aba Social, para a mesma pessoa ter
-// a mesma cor nas duas superficies.
+// The 36px face (or the modal's): the photo, or the initial on a disc coloured by the person.
+static void corDoId(const char *id, float *r, float *g, float *b) {
+  static const float PALETA[6][3] = {
+    { 0.180f, 0.490f, 0.910f }, { 0.400f, 0.733f, 0.416f }, { 0.855f, 0.420f, 0.290f },
+    { 0.560f, 0.420f, 0.850f }, { 0.910f, 0.650f, 0.200f }, { 0.180f, 0.680f, 0.700f } };
+  uint32_t h = 2166136261u;
+  while (*id) { h ^= (unsigned char)*id++; h *= 16777619u; }
+  h %= 6;
+  *r = PALETA[h][0]; *g = PALETA[h][1]; *b = PALETA[h][2];
+}
 static void rostoEm(GfxRect r, const char *url, const char *nome, float a) {
   // A letra acompanha o disco: 15 Bold no de 28-36, 28 no de 64, 48 Bold no
   // de 150 (o mockup: 13-16/700, 26/700, 60/700).
-  int es = r.w >= 100.0f ? TXT_TITULO3 : r.w >= 48.0f ? TXT_CALLOUT : TXT_MINI;
-  rec_avatar_estilo(r, url, nome && nome[0] ? nome : "?", nome, a, es);
+  TxtEstilo es = r.w >= 100.0f ? TXT_TITULO3 : r.w >= 48.0f ? TXT_CALLOUT : TXT_MINI;
+  GLuint foto = (url && url[0]) ? tex_obter_larg(url, r.w) : 0;
+  float cr, cg, cb;
+  char ini[8] = "?";
+  TxtLinha l;
+  gfx_rect(r, 0, GFX_DISCO, 0, 0, 0, 0, 0.09f, 0.09f, 0.10f, a);
+  if (foto) {
+    gfx_tex_aspect_atual = tex_aspecto(url);
+    gfx_rect(r, foto, GFX_AVATAR, 0, 0, 0, 0, 1, 1, 1, a);
+    gfx_tex_aspect_atual = 0.0f;
+    return;
+  }
+  if (!nome || !nome[0]) nome = "?";
+  corDoId(nome, &cr, &cg, &cb);
+  gfx_rect(r, 0, GFX_DISCO, 0, 0, 0, 0, cr, cg, cb, a);
+  { size_t z = 1;   // first UTF-8 character of the name
+    while (z < 4 && (nome[z] & 0xc0) == 0x80) z++;
+    memcpy(ini, nome, z);
+    ini[z] = 0; }
+  l = txt_linha(es, ini, 255, 255, 255, 255);
+  txt_desenhar_alpha(l, r.x + (r.w - l.w) * 0.5f, r.y + (r.h - l.h) * 0.5f, a);
 }
 static void capaEm(GfxRect r, const char *url, float a) {
-  // "-" = lugar de capa sem url (o duo do cartao do amigo): so o esqueleto.
-  GLuint tex = url && url[0] && strcmp(url, "-") ? tex_obter_larg(url, r.w) : 0;
+  GLuint tex = url && url[0] ? tex_obter_larg(url, r.w) : 0;
   if (tex) {
     gfx_tex_aspect_atual = tex_aspecto(url);
     gfx_rect(r, tex, GFX_CARD, 0.0f, 0.0f, 0.0f, 6.0f / r.h, 0, 0, 0, a);
@@ -1013,7 +1025,7 @@ static float larguraConteudo(int m, TxtLinha *t1, TxtLinha *t2) {
   t1->w = t1->h = 0; t2->w = t2->h = 0;
   if (m == M_RELOGIO) {
     *t1 = txt_linha(TXT_PG_RELOGIO, hora, 244, 245, 248, 255);
-    return (float)t1->w + (pontoEnquete ? 12.0f + PONTO_ENQ : 0.0f);
+    return (float)t1->w;
   }
   if (atvV2) {
     // v2: recuo de 30 dos dois lados (a diferenca para PAD_E/PAD_D entra aqui).
@@ -1059,12 +1071,7 @@ static void desenharConteudo(int m, GfxRect r, float a, Uint32 agora) {
     if (bh > 0.0f) yc = r.y + NV_ILHA_H * 0.5f;
     x = dsMostra == DS_GRANDE ? r.x + 28.0f : r.x + (r.w - cw - dw) * 0.5f;
     txt_desenhar_alpha(t1, x, yc - (float)t1.h * 0.5f, a);
-    if (pontoEnquete) {
-      float cr, cg, cb;
-      ajustes_acento(&cr, &cg, &cb);
-      gfx_cor((GfxRect){ x + (float)t1.w + 12.0f, yc - PONTO_ENQ * 0.5f, PONTO_ENQ, PONTO_ENQ }, 0.5f, cr, cg, cb, a);
-    }
-    desempenho_linha(dsMostra, x + (float)t1.w + (pontoEnquete ? 12.0f + PONTO_ENQ : 0.0f), yc, a);
+    desempenho_linha(dsMostra, x + (float)t1.w, yc, a);
     if (bh > 0.0f) desempenho_corpo(dsMostra, (GfxRect){ r.x, r.y + NV_ILHA_H, r.w, r.h - NV_ILHA_H }, a);
     return;
   }
@@ -1121,7 +1128,6 @@ typedef struct { TxtLinha hora, tit, meta; float ds; } LinhasCartao;
 // quando existe; na estreia sao duas partes ja traduzidas juntadas por " · ",
 // que nao e palavra.
 static void metaCartao(const IlhaCartao *c, int qual, char *b, size_t n) {
-  if (qual == ILHA_AMIGO) { snprintf(b, n, i18n("%s · agora"), c->titulo); return; }
   if (qual == ILHA_ESTREIA) {
     char te[32] = "";
     if (c->serie && c->t > 0 && c->e > 0) snprintf(te, sizeof te, i18n("T%dE%d"), c->t, c->e);
@@ -1139,25 +1145,22 @@ static float larguraCartao(const IlhaCartao *c, int qual, LinhasCartao *L) {
   char meta[96];
   float w;
   L->hora = txt_linha(TXT_PG_RELOGIO, hora, 244, 245, 248, 255);
-  // No cartao do amigo o nome vai em destaque e o titulo vira a meta.
   metaCartao(c, qual, meta, sizeof meta);
   L->meta = txt_linha_corta(TXT_CAPTION2, meta, 176, 180, 190, 255, CT_TIT_MAX);
   { // dono (2026-10-26): a pilula nunca cobre a barra do topo; o titulo cede o que faltar.
     float titMax = CT_TIT_MAX;
     if (cartaoTeto > 0.0f) {
       float fixo = PAD_E + PAD_D + (float)L->hora.w + CT_VAO * 2.0f + 1.5f +
-                   (qual == ILHA_VIVO ? CT_CAPA_W : qual == ILHA_AMIGO ? ROSTO + MINI_W - DUO_SOBRE : ICONE) + VAO +
+                   (qual == ILHA_VIVO ? CT_CAPA_W : ICONE) + VAO +
                    10.0f + (float)L->meta.w + (qual != ILHA_VIVO ? 22.0f : 0.0f);
       if (cartaoTeto - fixo < titMax) titMax = fmaxf(60.0f, cartaoTeto - fixo);
     }
     // O que esta tocando: so a capa e o tempo que falta, sem o titulo (dono, 2026-10-26).
     if (qual == ILHA_VIVO) memset(&L->tit, 0, sizeof L->tit);
-    else L->tit = qual == ILHA_AMIGO
-           ? txt_linha_corta(TXT_ILHA_FORTE, c->pessoa, 240, 242, 246, 255, titMax)
-           : txt_linha_corta(TXT_BODY, c->titulo, 240, 242, 246, 255, titMax);
+    else L->tit = txt_linha_corta(TXT_BODY, c->titulo, 240, 242, 246, 255, titMax);
   }
   w = (float)L->hora.w + CT_VAO * 2.0f + 1.5f +
-      (qual == ILHA_VIVO ? CT_CAPA_W : qual == ILHA_AMIGO ? ROSTO + MINI_W - DUO_SOBRE : ICONE) + VAO +
+      (qual == ILHA_VIVO ? CT_CAPA_W : ICONE) + VAO +
       (L->tit.w ? (float)L->tit.w + 10.0f : 0.0f) + (float)L->meta.w;
   if (qual != ILHA_VIVO) w += 12.0f + 10.0f;   // o ponto de nao lido / de "agora"
   // O medidor em Minimo depois do cartao, so se a pilula ainda couber.
@@ -1203,14 +1206,6 @@ static void desenharCartao(const IlhaCartao *c, int qual, GfxRect r, float a) {
       gfx_tex_aspect_atual = 0.0f;
     } else gfx_cor(capa, 6.0f / CT_CAPA_H, NV_COR_ESQUELETO_R, NV_COR_ESQUELETO_G, NV_COR_ESQUELETO_B, a);
     x += CT_CAPA_W + VAO;
-  } else if (qual == ILHA_AMIGO) {
-    Aviso duo;
-    memset(&duo, 0, sizeof duo);
-    snprintf(duo.rosto, sizeof duo.rosto, "%s", c->rosto);
-    snprintf(duo.rostoNome, sizeof duo.rostoNome, "%s", c->pessoa[0] ? c->pessoa : "?");
-    snprintf(duo.capa, sizeof duo.capa, "%s", c->poster[0] ? c->poster : "-");
-    desenharLead(&duo, x, yc, a);
-    x += ROSTO + MINI_W - DUO_SOBRE + VAO;
   } else {
     gfx_icone((GfxRect){ x, yc - ICONE * 0.5f, ICONE, ICONE }, "aj_calendar", cr, cg, cb, a);
     x += ICONE + VAO;
@@ -1224,8 +1219,6 @@ static void desenharCartao(const IlhaCartao *c, int qual, GfxRect r, float a) {
   x += (float)L.meta.w;
   if (qual == ILHA_ESTREIA)
     gfx_cor((GfxRect){ x + 12.0f, yc - 5.0f, 10.0f, 10.0f }, 0.5f, cr, cg, cb, a);
-  else if (qual == ILHA_AMIGO)   // vermelho de "ao vivo", como no aviso
-    gfx_cor((GfxRect){ x + 12.0f, yc - 5.0f, 10.0f, 10.0f }, 0.5f, 1.0f, 0.353f, 0.322f, a);
   if (L.ds > 0.0f) desempenho_linha(DS_MINIMO, x + (qual != ILHA_VIVO ? 22.0f : 0.0f), yc, a);
   if (barra) {
     // A BARRA FINA vai sob o texto (nao sob a capa): ela mede o titulo.
@@ -1672,15 +1665,13 @@ static void desenharModal(GfxRect m, float a) {
     if (modalQual == ILHA_VIVO) {
       int mi = c->restanteMin < 1 ? 1 : c->restanteMin;
       snprintf(b, sizeof b, i18n("%d min restantes"), mi);
-    } else if (modalQual == ILHA_AMIGO) snprintf(b, sizeof b, i18n("%s · agora"), c->pessoa);
-    else if (c->quando[0]) snprintf(b, sizeof b, "%s · %s", i18n("Episódio novo"), c->quando);
+    } else if (c->quando[0]) snprintf(b, sizeof b, "%s · %s", i18n("Episódio novo"), c->quando);
     else snprintf(b, sizeof b, "%s", i18n("Episódio novo"));
     t = txt_linha(TXT_CAPTION, b, 200, 204, 212, 255);
     sy = y;
-    if (modalQual == ILHA_ESTREIA || modalQual == ILHA_AMIGO) {
-      // O ponto: acento no episodio novo, vermelho de "agora" no amigo.
-      if (modalQual == ILHA_AMIGO) gfx_cor((GfxRect){ cx, sy + (float)t.h * 0.5f - 5.0f, 10.0f, 10.0f }, 0.5f, 1.0f, 0.353f, 0.322f, a);
-      else gfx_cor((GfxRect){ cx, sy + (float)t.h * 0.5f - 5.0f, 10.0f, 10.0f }, 0.5f, cr, cg, cb, a);
+    if (modalQual == ILHA_ESTREIA) {
+      // O ponto: acento no episodio novo.
+      gfx_cor((GfxRect){ cx, sy + (float)t.h * 0.5f - 5.0f, 10.0f, 10.0f }, 0.5f, cr, cg, cb, a);
       txt_desenhar_alpha(t, cx + 20.0f, sy, a);
     } else {
       // O trilho de 220 primeiro e o tempo depois (mockup do player, 03/10).
@@ -2258,7 +2249,7 @@ void ilha_abrir_sessao(void) {
   voo = vooDissolve = vooAlvoOk = svooQuer = svoo = 0;
   vooDesde = svooDesde = pousouEm = altBase = 0; vooT = svooT = 0.0f;
   vooArte[0] = vooCapa[0] = svooPoster[0] = 0; svooIconeA = 1.0f;
-  pontoEnquete = pontoPediu = coberta = ultRectOk = relogioFocado = 0;
+  coberta = ultRectOk = relogioFocado = 0;
   W = vW = H = vH = A = conteudoA = 0.0f; ultQuadro = 0;
   dsMostra = dsVez = dsCartao = 0;
 }

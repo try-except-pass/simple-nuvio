@@ -113,7 +113,6 @@ char *redeTeste(const char *u, int timeout, long *n);
 #undef rede_baixar_bin
 #include "salvos.h"
 #include "agenda.h"
-#include "atividade.h"
 #include "contalib.h"
 #include "dados.h"
 #include <unistd.h>
@@ -242,11 +241,6 @@ static int testar(size_t alvo) {
                    "Piloto", "2030-10-11", "2026-10-10");
   CONFERE("agenda: registro conserva poster inteiro", agenda_registro(ci->imdb) &&
           !strcmp(agenda_registro(ci->imdb)->poster, url));
-  { AtivEvento ev = {0}; char evento[9000], lido[PUL_URL + 1];
-    snprintf(ev.poster, sizeof ev.poster, "%s", ci->poster);
-    CONFERE("atividade: serializacao conserva poster inteiro",
-            atividade_json(&ev, evento, sizeof evento) &&
-            js_texto(evento, NULL, "poster", lido, sizeof lido) && !strcmp(lido, url)); }
   { CatFileira f = {0}; CatItem copia;
     snprintf(f.chave, sizeof f.chave, "addon_movie_top"); f.n = 1;
     cat_definir_tudo(ci, 1, &f, 1);

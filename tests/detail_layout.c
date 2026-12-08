@@ -207,7 +207,7 @@ int main(void) {
   // de Salvos/Avisos. O atalho existia para controles sem tecla AZUL, mas na
   // Samsung o CH+ ja abre o painel (e o relogio continua clicavel); a seta
   // disparando um menu era o que o relato pedia para sair.
-  nivel = 0; focoAmigos = 0; botao = 0; saindo = 0;
+  nivel = 0; botao = 0; saindo = 0;
   e.type = SDL_KEYDOWN; e.key.keysym.sym = SDLK_UP;
   detail_evento(&e);
   assert(!detail_pediu_social() && !saindo && nivel == 0 && botao == 0);
@@ -229,7 +229,7 @@ int main(void) {
     assert(acaoEm(nBotoesTodos() - 1) == ACAO_MAIS);
     for (i = 0; i < nBotoesTodos(); i++) {
       int ac = acaoEm(i);
-      assert(ac != ACAO_TRAILER && ac != ACAO_EXPLORAR && ac != ACAO_ARTE && ac != ACAO_RECOMENDAR);
+      assert(ac != ACAO_TRAILER && ac != ACAO_EXPLORAR && ac != ACAO_ARTE);
     }
     botao = nBotoesTodos() - 1;
     SDL_Delay(2);
@@ -237,10 +237,10 @@ int main(void) {
     e.type = SDL_KEYUP; detail_evento(&e);
     assert(detmais_aberto() && !detail_pediu_explorar());
     for (i = 0; i < detmais_n(); i++) if (detmais_acao(i) == DMAIS_EXPLORAR) achou = i;
-    // Fixed order, only what this title has: no Recomendar without the service.
+    // Fixed order, only what this title has: .
     assert(achou >= 0 && detmais_acao(detmais_n()) == -1);
     for (i = 1; i < detmais_n(); i++) assert(detmais_acao(i) > detmais_acao(i - 1));
-    assert(temArte() && detmais_n() == (temTrailer() ? 1 : 0) + 2 + (temRecomendar() ? 1 : 0));
+    assert(temArte() && detmais_n() == (temTrailer() ? 1 : 0) + 2);
     // Back closes the island and keeps the focus on "..." (the page stays).
     e.type = SDL_KEYDOWN; e.key.keysym.sym = SDLK_ESCAPE; detail_evento(&e);
     assert(!detmais_aberto() && !saindo && botao == nBotoesTodos() - 1);

@@ -15,7 +15,7 @@ static int vistosTemp(const char *id, int t) {
     eps[k].visto = (signed char)vistoep_estado(id, tt, e); k++;
   }
   memset(&d, 0, sizeof d);
-  tgraf_montar(&d, eps, k, vistoep_conhecido(id), 0, 0, 0, NULL);
+  tgraf_montar(&d, eps, k, vistoep_conhecido(id), 0, 0, 0);
   c = tgraf_coluna(&d, t);
   return c < 0 ? -1 : d.t[c].vistos;
 }

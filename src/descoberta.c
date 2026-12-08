@@ -20,7 +20,6 @@
 #include "nuvem.h"
 #include "cwordem.h"
 #include "js.h"
-#include "recomenda.h"
 #include "trakt.h"
 #include "simkl.h"
 #include "progresso.h"
@@ -52,7 +51,6 @@ extern int addons_travar_lista(unsigned, int) NV_PERFIL_OPCIONAL;
 extern void addons_destravar_lista(void) NV_PERFIL_OPCIONAL;
 extern int fil_podar_catalogos_de(const char *const *, const char *const *, int, int, unsigned) NV_PERFIL_OPCIONAL;
 extern int trakt_enfeitar_lote_sessao(CatItem *, int, uint64_t) NV_PERFIL_OPCIONAL;
-extern int recomenda_social_mesclar_sessao(CatItem *, int, int, uint64_t) NV_PERFIL_OPCIONAL;
 
 // Detached jobs retain the session of their request, including A -> B -> A.
 static pthread_key_t descSessaoChave;
@@ -4379,8 +4377,7 @@ static int estruturaNovaPedeRede(const CatFileira *fils, int nFils,
   if (qual && tamQual) qual[0] = 0;
   if (nDeclsMontagem < 1) return 0;
   for (t = 0; t < nFils; t++)
-    if (!strcmp(fils[t].chave, "continue_watching") ||
-        !strcmp(fils[t].chave, "social_activity")) nFixas++;
+    if (!strcmp(fils[t].chave, "continue_watching")) nFixas++;
   lerPrefs();
   nOrdem = ordenarCandidatos(declsMontagem, nDeclsMontagem, ordem, nFixas, 0, &teto);
   cheias = nFixas;
@@ -4559,38 +4556,6 @@ static void publicarParcial(CatItem **lote, int *cap, int n,
   parcialNaTela = 1;
 }
 
-typedef struct { int refs, pronto, semFio, n; CatItem itens[8]; NvPerfilSessao sessao; } SocialFio;
-static void socialSoltar(SocialFio *f) {
-  if (f && __atomic_sub_fetch(&f->refs, 1, __ATOMIC_ACQ_REL) == 0) free(f);
-}
-static void socialLer(SocialFio *f) {
-  if (!descSessaoVincular(f->sessao)) return;
-  // "Recursos sociais" desligado: sem feed do Trakt, sem amigos do Nuvio.
-  if (!ajustes_social()) { f->n = 0; return; }
-  f->n = trakt_social(f->itens, 8);
-  if (descSessaoAtual()) {
-    f->n = recomenda_social_mesclar_sessao
-         ? recomenda_social_mesclar_sessao(f->itens, f->n, 8, f->sessao)
-         : recomenda_social_mesclar(f->itens, f->n, 8);
-  } else f->n = 0;
-}
-static void *fioSocial(void *u) {
-  SocialFio *f = u;
-  socialLer(f);
-  __atomic_store_n(&f->pronto, 1, __ATOMIC_RELEASE);
-  socialSoltar(f);
-  return NULL;
-}
-static SocialFio *socialLargar(void) {
-  SocialFio *f = calloc(1, sizeof *f);
-  pthread_t fio;
-  if (!f) return NULL;
-  f->refs = 2; f->sessao = descSessao();
-  if (pthread_create(&fio, NULL, fioSocial, f) == 0) pthread_detach(fio);
-  else { f->refs = 1; f->semFio = 1; }
-  return f;
-}
-
 // Uma espera por execucao, MAIS uma por troca de perfil (desc_esperar_conta):
 // a troca zera o ciclo da conta (sync_perfil_pronto = 0) e a volta pedida logo
 // depois leria a lista de addons ainda vazia, publicando um catalogo ralo por
@@ -4626,8 +4591,7 @@ static void *montar(void *u) {
   int cap = 128;
   CatItem *lote = malloc(sizeof(CatItem) * (size_t)cap);
   int n = 0, i;
-  int nContinuar = 0, nSocial = 0;
-  unsigned socialGeracao;
+  int nContinuar = 0;
   unsigned minhaGeracao = montagemGeracao;
   if (!descSessaoVincular(montagemSessao)) {
     printf("[desc] volta largada: a sessao do perfil mudou antes de ela comecar\n");
@@ -4666,7 +4630,6 @@ static void *montar(void *u) {
   // Onde a volta estava quando foi condenada, para a linha do log.
   const char *ondeParou = "";
   ListasTrakt *listas = NULL;
-  SocialFio *social = NULL;
   // Versao da lista de addons que maniLargar viu. Ver o relargar na leitura.
   unsigned versaoLargada;
   (void)u;
@@ -4712,8 +4675,6 @@ static void *montar(void *u) {
   // ele. O fio existente publica a fileira assim que fica pronta, na frente
   // das fileiras de catalogo que ja chegaram.
   desc_refazer_continuar();
-  socialGeracao = recomenda_geracao();
-  social = socialLargar();
   // OS MANIFESTOS COMECAM A CHEGAR AGORA, nao daqui a seis segundos. Ver o
   // cabecalho de maniLargar: eles nao dependem do Trakt, e eram o bloco de 7 s
   // logo depois dele.
@@ -5395,38 +5356,6 @@ static void *montar(void *u) {
     }
   }
 
-  // As fileiras e seus posters ja puderam chegar enquanto o feed social
-  // trabalhava. Seu resultado entra na mesma posicao de antes, sem segurar
-  // a primeira publicacao de catalogos. O buffer e do pedido: uma troca de
-  // perfil abandona-o sem esperar a rede do perfil que saiu.
-  if (social) {
-    if (social->semFio) socialLer(social);
-    else while (!__atomic_load_n(&social->pronto, __ATOMIC_ACQUIRE)) {
-      if (CONDENADA("waiting for friends activity")) goto condenada;
-      LISTAS_SE_PRONTAS();
-      SDL_Delay(10);
-    }
-    if (CONDENADA("after friends activity")) goto condenada;
-    nSocial = social->n;
-    if (nSocial > 0 && nFilsLote < CAT_FIL_MAX - (nContinuar ? 0 : 1)) {
-      GARANTE(nSocial);
-      if (nSocial <= cap - n) {
-        CatFileira *fs;
-        memcpy(lote + n, social->itens, sizeof(CatItem) * (size_t)nSocial);
-        int pos = nContinuar > 0 ? 1 : 0;
-        memmove(filsLote + pos + 1, filsLote + pos,
-                sizeof(CatFileira) * (size_t)(nFilsLote - pos));
-        fs = &filsLote[pos]; memset(fs, 0, sizeof *fs);
-        snprintf(fs->chave, sizeof fs->chave, "social_activity");
-        snprintf(fs->titulo, sizeof fs->titulo, "Amigos assistindo");
-        snprintf(fs->tipo, sizeof fs->tipo, "social");
-        fs->ini = n; fs->n = nSocial; fs->socialGeracao = socialGeracao;
-        n += nSocial; nFilsLote++;
-      }
-    }
-    socialSoltar(social); social = NULL;
-    marco("trakt atividade dos amigos");
-  }
 
   // Watchlist e colecao entram DEPOIS das recomendacoes, e nao antes.
   // A home usa as PRIMEIRAS posicoes do catalogo nas suas fileiras; com as
@@ -5738,7 +5667,6 @@ condenada:
   printf("[desc] montagem interrompida (%s): remontagem pedida "
          "(credencial/addons/idioma); recomecando ja\n", ondeParou);
   fflush(stdout);
-  socialSoltar(social);
   listasAbandonar(listas);
   free(lote);
   repetirAoFim = 0;

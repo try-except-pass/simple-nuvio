@@ -37,7 +37,6 @@ src/avisos.c|gfx_vidro_ou_solido
 src/diagnostico.c|gfx_vidro_ou_solido
 src/telefonecartao.h|gfx_vidro_ou_solido
 src/streams.c|gfx_vidro_folha
-src/amigosfil.c|gfx_vidro_folha
 src/ctxmenu.c|gfx_vidro_folha
 src/agendaui.c|gfx_vidro_folha
 src/plrilha.c|plrui_material

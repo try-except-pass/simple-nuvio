@@ -3,7 +3,6 @@
 #include "player_visto_trailer.c"
 #undef main
 #include "posplay.h"
-#include "reacao.h"
 
 int main(void) {
   static const char *const nomes[] = {
@@ -129,7 +128,6 @@ int main(void) {
     assert(posplay_visivel());
     pos = dur; terminou = 1; quadro();
     assert(!player_quer_sair() && posplay_visivel());
-    reacao_fechar(); // The separate rating prompt otherwise consumes Back.
     ev.type = SDL_KEYDOWN;
     ev.key.keysym.sym = key ? SDLK_DOWN : SDLK_AC_BACK;
     player_evento(&ev);

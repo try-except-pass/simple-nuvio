@@ -1269,7 +1269,6 @@ unsigned long cat_assinatura_de(const CatItem *lista, int qtd,
     MIX(fl[i].base); MIX(fl[i].catId);
     h ^= (unsigned long)fl[i].ini * 31UL + (unsigned long)fl[i].n; h *= 16777619UL;
     h ^= (unsigned long)fl[i].estado; h *= 16777619UL;
-    h ^= (unsigned long)fl[i].socialGeracao; h *= 16777619UL;
   }
   for (i = 0; i < qtd; i++) {
     MIX(lista[i].imdb); MIX(lista[i].tipo); MIX(lista[i].titulo);
@@ -1904,10 +1903,9 @@ int cat_home_apenas_fixas(void) {
   int r, i, inicial = 1;
   catTravar();
   for (r = 0; r < nFils; r++)
-    if (strcmp(fils[r].chave, "continue_watching") &&
-        strcmp(fils[r].chave, "social_activity")) { inicial = 0; break; }
+    if (strcmp(fils[r].chave, "continue_watching")) { inicial = 0; break; }
   /* Lists may have been merged before any catalogue row. Replacing those
-   * items with an early CW/social batch would erase ready watchlist data.
+   * items with an early CW batch would erase ready watchlist data.
    * Treat unassigned metadata and collection/list flags conservatively too. */
   for (i = 0; inicial && i < n; i++) {
     int dentro = 0;
@@ -2362,8 +2360,7 @@ void cat_republicar_fileiras(const CatFileira *novasFils, int nNovas) {
           strcmp(novasFils[k].base, fils[k].base) ||
           strcmp(novasFils[k].catId, fils[k].catId) ||
           novasFils[k].ini != fils[k].ini || novasFils[k].n != fils[k].n ||
-          novasFils[k].estado != fils[k].estado ||
-          novasFils[k].socialGeracao != fils[k].socialGeracao) igual = 0;
+          novasFils[k].estado != fils[k].estado) igual = 0;
     if (igual) { pthread_mutex_unlock(&pubTrava); return; }
   }
   nFils = 0;                 // ver a nota em catalogo.h: zera antes de mexer

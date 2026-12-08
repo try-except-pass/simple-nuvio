@@ -25,7 +25,7 @@ sources=()
 for source in src/*.c src/dts/*.c; do
   case "$source" in src/main.c|src/detail.c) continue;; esac
   case "$source" in
-    src/reacao.c|src/notasui.c)
+    src/notasui.c)
       if [ -n "${NV_REACAO_BASELINE:-}" ]; then source="$NV_REACAO_BASELINE/${source#src/}"; fi;;
   esac
   sources+=("$source")

@@ -453,45 +453,6 @@ static void ajcSvSync(void) {
   ajc_bolinha(400, 330, 18, C.ar, C.ag, C.ab, 1);
   ajc_icone_tinta("aj_check", 400, 330, 11, 1);
 }
-static void ajcSvPesq(void) {
-  float k = ajcLig(AJ_PERFIL_PESQ), f = ajc_fase(4.0f);
-  ajc_painel(90, 50, 460, 46, 23, 1);
-  gfx_anel(ajc_r(90, 50, 460, 46), 23.0f / 46.0f, 1.5f, 1, 1, 1, 0.22f);
-  ajc_icone("aj_search", 122, 73, 20, 0.85f);
-  ajc_ret(150, 69, 130 * ajcSvTr(f, 0.05f, 0.5f), 7, 3.5f, 0.95f, 0.95f, 0.94f, 0.85f);
-  if (k > 0.5f) {
-    float s = ajcSvTr(f, 0.5f, 0.7f);
-    ajc_vidro(150, 130 + 14 * (1 - s), 340, 130, 18, s);
-    ajcSvAvatar(210, 195 + 14 * (1 - s), 64, 2, s);
-    ajc_barra(260, 172 + 14 * (1 - s), 130, 0.85f * s); ajc_barra(260, 190 + 14 * (1 - s), 180, 0.4f * s); ajc_barra(260, 206 + 14 * (1 - s), 90, 0.3f * s);
-    ajc_acento_ret(260, 232 + 14 * (1 - s), 90, 14, 7, s);
-  } else {
-    ajc_icone("aj_eye-off", 320, 190, 56, 0.4f);
-    ajc_barra(270, 240, 100, 0.2f);
-  }
-  ajcChaveCanto(k);
-}
-static void ajcSvPerfilEditar(void) {
-  float f = ajc_fase(4.0f);
-  int i;
-  ajc_vidro(40, 40, 330, 280, 20, 1);
-  ajcSvAvatar(110, 120, 80, 3, 1);
-  ajc_ladrilho("aj_pencil", 142, 150, 30, 1, 1);
-  ajc_barra(170, 100, 160, 0.9f);
-  ajcSvCampo(166, 114, 176, ajc_passo(4.0f, 2) == 0, 1);
-  ajc_ret(178, 127, 100 * ajcSvTr(f, 0.1f, 0.6f), 7, 3.5f, 0.95f, 0.95f, 0.94f, 0.85f);
-  ajc_barras(70, 200, 270, 3, 1);
-  for (i = 0; i < 3; i++) ajc_ladrilho(i == 0 ? "aj_film" : i == 1 ? "aj_heart" : "aj_star", 90 + i * 52, 282, 38, i == (int)(f * 3) % 3, 1);
-  for (i = 0; i < 3; i++) {   // o que mostrar: tres chaves, a atividade comecando desligada
-    float y = 60 + i * 66;
-    ajc_neutro(400, y, 200, 52, 12, 1);
-    ajc_icone(i == 0 ? "aj_eye" : i == 1 ? "aj_users" : "aj_activity", 428, y + 26, 20, 0.85f);
-    ajc_chave(500, y + 15, i == 2 ? 0.0f : 1.0f, 1);
-  }
-  ajc_icone("aj_users", 440, 290, 24, 0.7f);
-  ajc_acento_ret(470, 280, 22, 22, 11, 1);
-  ajc_icone_tinta("aj_user-plus", 481, 291, 12, 1);
-}
 static void ajcSvSair(void) {
   float f = ajc_fase(4.0f), sai = ajcSvTr(f, 0.35f, 0.75f);
   static const char *IC[3] = { "aj_puzzle", "aj_clock", "aj_database" };
@@ -591,47 +552,6 @@ static void ajcSvHist(void) {
   ajc_bolinha(224 + 196 * f, 161.5f, 9, 1, 1, 1, 0.9f);
   ajcSvMarca("Trakt", "aj_link", 440, 140, 1);
   ajcSvMarca("Simkl", "aj_link", 440, 190, 1);
-  ajcChaveCanto(k);
-}
-static void ajcSvSocial(void) {
-  float k = ajcLig(AJ_SOCIAL), f = ajc_fase(3.0f);
-  int i;
-  ajcSvAvatar(320, 228, 84, 0, 1);
-  for (i = 0; i < 3; i++) {
-    float cx = 120 + i * 200, cy = i == 1 ? 50 : 90;
-    ajcSvAvatar(cx, cy, 56, i + 1, 0.25f + 0.75f * k);
-    ajc_ret(320 + (cx - 320) * 0.5f - 1, 130 + (cy - 130) * 0.2f, 2, 2, 1, 1, 1, 1, 0);
-    if (k > 0.5f) {
-      float p = fmodf(f + i * 0.3f, 1.0f);
-      ajc_vidro(cx - 50, cy + 40, 100, 40, 12, k);
-      ajc_cartaz(cx - 44, cy + 46, 22, 28, i + 4, k);
-      ajc_barra(cx - 16, cy + 53, 56, 0.7f * k); ajc_barra(cx - 16, cy + 65, 36, 0.3f * k);
-      ajc_bolinha(cx + (320 - cx) * p * 0.8f, cy + 60 + (228 - cy - 60) * p * 0.8f, 9, C.ar, C.ag, C.ab, k * (1 - p * 0.6f));
-    } else {
-      ajc_icone("aj_eye-off", cx, cy + 60, 22, 0.35f);
-    }
-  }
-  ajc_icone("aj_users", 320, 304, 24, 0.4f + 0.5f * k);
-  ajcChaveCanto(k);
-}
-static void ajcSvEnquete(void) {
-  float k = ajcLig(AJ_ENQUETES), f = ajc_fase(4.0f), s = k > 0.5f ? ajcSvTr(f, 0.1f, 0.3f) : 0.0f;
-  ajc_painel(220, 26, 200, 40, 20, 1);
-  gfx_anel(ajc_r(220, 26, 200, 40), 0.5f, 1.5f, 1, 1, 1, 0.22f);
-  ajcTexto("20:30", 18, 1, 290, 36, 1);
-  ajc_icone("aj_bell", 246, 46, 16, 0.5f + 0.5f * s);
-  if (k > 0.5f) {
-    float y = 76 + 14 * (1 - s), v1 = ajcSvTr(f, 0.45f, 0.75f);
-    ajc_vidro(150, y, 340, 220, 22, s);
-    ajc_barra(180, y + 26, 160, 0.8f * s);
-    ajc_neutro(180, y + 66, 280, 40, 12, s); ajc_acento_ret(180, y + 66, 280 * (0.6f * v1), 40, 12, 0.8f * s); ajcTexto("60%", 14, 1, 196, y + 78, s);
-    ajc_neutro(180, y + 118, 280, 40, 12, s); ajc_ret(180, y + 118, 280 * (0.4f * v1), 40, 12, 1, 1, 1, 0.3f * s); ajcTexto("40%", 14, 1, 196, y + 130, s);
-    ajc_foco(180, y + 66, 280, 40, 12, s);
-    ajc_icone("aj_check", 440, y + 86, 18, s * v1);
-  } else {
-    ajc_icone("aj_bell", 320, 190, 60, 0.18f);
-    ajc_ret(272, 170, 96, 4, 2, 1, 1, 1, 0.55f);
-  }
   ajcChaveCanto(k);
 }
 
@@ -747,16 +667,12 @@ static int ajcNovaServicos(int sec, int op) {
     case AJ_LIVETV_PROXY: ajcSvProxy(); return 1;
     case AJ_PERFIL_ATIVO: ajcSvPerfilAtivo(); return 1;
     case AJ_SYNC: ajcSvSync(); return 1;
-    case AJ_PERFIL_PESQ: ajcSvPesq(); return 1;
-    case AJ_PERFIL_EDITAR: ajcSvPerfilEditar(); return 1;
     case AJ_SAIR: ajcSvSair(); return 1;
     case AJ_TRAKT: ajcSvLista(0); return 1;
     case AJ_SIMKL: ajcSvLista(1); return 1;
     case AJ_SALVOS_DEST: ajcSvSalvos(); return 1;
     case AJ_CW_FONTE: ajcSvContinuar(); return 1;
     case AJ_HIST_CONTA: ajcSvHist(); return 1;
-    case AJ_SOCIAL: ajcSvSocial(); return 1;
-    case AJ_ENQUETES: ajcSvEnquete(); return 1;
     default: return 0;
   }
 }

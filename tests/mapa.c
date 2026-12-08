@@ -105,7 +105,6 @@ static void testarVizinhanca(void) {
   static MapaSemente foco;
   static MapaVizinhos v;
   MapaVizCand pool[8];
-  MapaVizAmigo amg[2];
   MapaVizEntrada e;
   MapaObra lista[4];
   unsigned visto;
@@ -138,13 +137,10 @@ static void testarVizinhanca(void) {
   pool[3] = cand("Heat", 1995, "Crime", NULL, NULL, 4);
   pool[4] = cand("Logan", 2017, "Action", NULL, "Hugh Jackman", 5);
   pool[5] = cand("Prisoners", 2013, "Crime", NULL, NULL, 6);   // o proprio foco nunca volta
-  amg[0].obra = pool[2].obra; snprintf(amg[0].quem, sizeof amg[0].quem, "Ana");   // ja usado acima
-  amg[1].obra = pool[3].obra; snprintf(amg[1].quem, sizeof amg[1].quem, "Bia");
   visto = mapa_hash_titulo("Sicario");
   memset(&e, 0, sizeof e);
   e.foco = &foco;
   e.pool = pool; e.nPool = 6;
-  e.amigos = amg; e.nAmigos = 2;
   e.vistos = &visto; e.nVistos = 1;
   v.revisao = 42;
   mapa_vizinhos_montar(&e, &v);
@@ -160,7 +156,6 @@ static void testarVizinhanca(void) {
   assert(v.g[MAPA_VIZ_TEMA].tipo == MAPA_GR_GENERO && !strcmp(v.g[MAPA_VIZ_TEMA].sub, "Crime"));
   assert(temTitulo(&v.g[MAPA_VIZ_TEMA], "Zodiac"));    // divide os DOIS generos: primeiro
   assert(!strcmp(v.g[MAPA_VIZ_TEMA].itens[0].obra.titulo, "Zodiac"));
-  assert(v.g[MAPA_VIZ_AMIGOS].n == 0 || !temTitulo(&v.g[MAPA_VIZ_AMIGOS], "Zodiac"));
   // Nenhum titulo em dois grupos, e o foco em nenhum.
   for (gi = 0; gi < MAPA_VIZ_GRUPOS; gi++)
     for (i = 0; i < v.g[gi].n; i++) {

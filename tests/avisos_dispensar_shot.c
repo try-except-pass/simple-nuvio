@@ -144,7 +144,7 @@ int main(int argc, char **argv) {
   setenv("NUVIO_AVISOS_DEMO", "1", 1);
   avisos_iniciar();
   spainel_abrir();
-  spainel_ir_aba(3);   // SP_ABA_AVISOS
+  tecla(SDLK_RIGHT, SDL_KEYDOWN);   // Salvos -> Avisos
   quadros(60, NULL);
   tecla(SDLK_DOWN, SDL_KEYDOWN);     // a estreia (segunda linha)
   quadros(40, "4-aba-avisos");

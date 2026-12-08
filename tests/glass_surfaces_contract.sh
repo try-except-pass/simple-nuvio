@@ -4,8 +4,8 @@ set -eu
 ROOT=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
 cd "$ROOT"
 
-# Focused syntax gate for the three surfaces in this change; no link or full app build.
-cc -fsyntax-only src/guia.c src/streams.c src/recenviar.c \
+# Focused syntax gate for the surfaces in this change; no link or full app build.
+cc -fsyntax-only src/guia.c src/streams.c \
   -Isrc -I/usr/include -I/usr/include/SDL2 \
   -Wno-deprecated-declarations -Wno-macro-redefined
 
@@ -15,12 +15,9 @@ rg -q 'if \(ajustes_vidro\(\)\) gfx_vidro_folha\(p, raio, a\)' src/guia.c
 rg -q 'else gfx_cor\(p, raio, 0\.071f, 0\.075f, 0\.086f, 0\.98f \* a\)' src/guia.c
 
 # The Sources sheet uses adjustable opacity/Frost in Glass mode and the shared
-# opaque material when Glass is off. Send-to-friend rows use the poster-menu focus surface.
+# opaque material when Glass is off.
 rg -q 'gfx_vidro_folha\(corpo,FOLHA_RAIO_IL/corpo.h,anim\)' src/streams.c
 rg -q 'else plrui_material\(corpo,FOLHA_RAIO_IL,0,anim\)' src/streams.c
-rg -q '^  plrui_material\(p, RE_RAIO, 1, a\);' src/recenviar.c
-rg -q 'gfx_vidro_painel\(b, 14\.0f / RE_COD_H, 0\.55f, a\)' src/recenviar.c
-rg -q 'plrui_linha_foco\(r, h \* \.5f, k \* a\)' src/recenviar.c
 
 # The row style/order menu uses the shared Glass leaf (follows glass opacity),
 # with no opaque base under it; the solid island stays for Glass off.

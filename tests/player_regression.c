@@ -19,10 +19,8 @@
 #include "continuar.h"
 #include "legenda.h"
 #include "intro.h"
-#include "perfil.h"
 #include "salvospainel.h"
 #include "salvos.h"
-#include "social.h"
 #include <SDL2/SDL_image.h>
 #include <assert.h>
 #include <stdio.h>
@@ -75,27 +73,6 @@ static void testar(void) {
   assert(saidaVisto(5950, 6000, 0, 2350, 3600));    // retomou em 60% e foi ate o fim
   assert(!saidaVisto(2824, 2843, 0, 133, 0));       // tocou 2 min e buscou o fim: nao viu
   assert(!saidaVisto(69, 129, 0, 69, 0));           // duracao falsa de trailer, sem catalogo
-  perfil_iniciar();perfil_abrir();
-  assert(perfil_aberto());
-  { PerfilDados pd={0};
-    snprintf(pd.nome,sizeof pd.nome,"Perfil de teste");
-    snprintf(pd.usuario,sizeof pd.usuario,"teste");
-    pd.periodo[0]='J'; pd.periodo[1]=0;
-    perfil_definir_dados(&pd);
-    perfil_definir_carregando(1);
-    perfil_definir_erro("rede indisponível");
-    perfil_definir_dados(NULL);
-  }
-  // Sem snapshot, OK na tela inteira pede nova tentativa. (Este trecho cobria
-  // o painel lateral "Sua atividade", removido: os tres botoes dele — Fechar,
-  // Atualizar, Ver perfil completo — nao existem mais, porque os dois atalhos
-  // que abriam o painel agora vao direto ao destino. O que sobrou de testavel
-  // e o pedido de atualizacao e o Voltar.)
-  SDL_Event pe={0};pe.type=SDL_KEYDOWN;pe.key.keysym.sym=SDLK_RETURN;
-  perfil_evento(&pe);
-  assert(perfil_pediu_atualizar());
-  pe.key.keysym.sym=SDLK_ESCAPE;perfil_evento(&pe);
-  assert(!perfil_aberto() && perfil_quer_sair());
 
   // PAINEL DE SALVOS, o que a tecla AZUL abre agora. Com a lista vazia ele nao
   // tem linha nenhuma, entao OK nao pode inventar um pedido de abrir — era o
@@ -459,9 +436,6 @@ static void captura(const char *nome,SDL_Window *win,int painel) {
     stream_folha_atualizar(1.f/60,SDL_GetTicks());faixas_atualizar(1.f/60,SDL_GetTicks());
     glClearColor(.025,.025,.03,1);glClear(GL_COLOR_BUFFER_BIT);
     if(painel<4) player_desenhar(SDL_GetTicks());
-    if(painel==5) {
-      perfil_atualizar(1.f/60,SDL_GetTicks());perfil_desenhar(SDL_GetTicks());
-    }
     if(painel==4) {
       CatItem c=*cat_item(0);c.temporada=2;c.episodio=4;c.restanteMin=85;c.progresso=34;
       strcpy(c.nomeEpisodio,"The Harmonium");
@@ -489,13 +463,6 @@ int main(int argc,char **argv) {
   assert(SDL_Init(SDL_INIT_VIDEO|SDL_INIT_TIMER)==0);
   testar();
   if(argc<2)return 0;
-  if(!strcmp(argv[1],"--social")) {
-    rede_preparar();assert(trakt_carregar("deploy/app/art"));
-    CatItem *social=calloc(8,sizeof *social);assert(social);
-    int n=trakt_social(social,8);assert(n>0);
-    for(int i=0;i<n;i++)assert(social[i].imdb[0]&&social[i].pais[0]&&social[i].titulo[0]);
-    printf("PASS: %d atividades reais, com autoria e titulo.\n",n);free(social);return 0;
-  }
   if(!strcmp(argv[1],"--live")) {
     rede_preparar();
     addons_carregar("deploy/app/art");addons_buscar("tt14688458:2:4","series");
@@ -546,22 +513,6 @@ int main(int argc,char **argv) {
   glViewport(0,0,1920,1080);gfx_tamanho_alvo(1920,1080);assert(gfx_iniciar());
   assert(txt_iniciar("deploy/app",1));tex_iniciar(64);
   gfx_icones_dir("deploy/app/art");
-  if(!strcmp(argv[1],"--profile")) {
-    PerfilDados d={0};rede_preparar();
-    tex_cache_dir("deploy/app/art/cache");
-    assert(trakt_carregar("deploy/app/art"));assert(trakt_perfil(&d));
-    perfil_iniciar();perfil_abrir();perfil_definir_dados(&d);
-    captura(nvt("/nuvio-profile.bmp"),w,5);
-    SDL_Event e={0};e.type=SDL_KEYDOWN;e.key.keysym.sym=SDLK_DOWN;
-    perfil_evento(&e);captura(nvt("/nuvio-profile-calendar.bmp"),w,5);
-    for(int i=0;i<6;i++)perfil_evento(&e);
-    captura(nvt("/nuvio-profile-ranks.bmp"),w,5);
-    // O painel lateral do perfil deixou de existir; a captura equivalente hoje
-    // e a do painel de Salvos, que ocupa a mesma moldura.
-    spainel_abrir();spainel_atualizar(1.0f,SDL_GetTicks());
-    captura(nvt("/nuvio-salvos-painel.bmp"),w,5);
-    return 0;
-  }
   cat_carregar("deploy/app/art");
   CatItem c={0};if(cat_n())c=*cat_item(0);
   for(int i=0;i<cat_n();i++) if(!strcmp(cat_item(i)->titulo,"Silo")){c=*cat_item(i);break;}

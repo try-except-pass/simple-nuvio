@@ -3,7 +3,6 @@
 #include "extras.h"
 #include "notasui.h"
 #include "imdbnota.h"
-#include "amigostitulo.h"
 #include "agenda.h"
 #include "logotitulo.h"
 #include "descoberta.h"
@@ -120,7 +119,7 @@ typedef struct {
   int  cru[EX_NFONTES], notasCarregando, temNotas;
   const char *sinopse;
   char prog[200]; float progFrac;
-  char amigos[220], agenda[200];
+  char agenda[200];
   int  salvo, visto;
 } Modelo;
 static ExResumo resumo;   // copia do quadro (a sinopse aponta para ca)
@@ -208,9 +207,6 @@ static void montar(const CatItem *ci, const CtxInfoEstado *st, Modelo *m) {
       if (ci->nomeEpisodio[0]) juntar(m->prog, sizeof m->prog, ci->nomeEpisodio);
     } }
 
-  { AmigosTitulo t;
-    if (temId(ci) && amigostitulo_obter(ci->imdb, &t))
-      amigostitulo_linha_ilha(&t, m->amigos, sizeof m->amigos); }
   if (serie && temId(ci)) agenda_frase(ci->imdb, m->agenda, sizeof m->agenda);
   m->salvo = st && st->salvo;
   m->visto = st && st->visto == 1;
@@ -382,8 +378,8 @@ static float fazer(const CatItem *ci, const CtxInfoEstado *st, float x, float y,
                          (SIN_LEAD - sinopse_entrelinha(TXT_ILHA_TEXTO, 24.0f));
   }
 
-  // ONDE PAROU, AMIGOS, AGENDA.
-  if (m.prog[0] || m.amigos[0] || m.agenda[0]) y += 14.0f;
+  // ONDE PAROU, AGENDA.
+  if (m.prog[0] || m.agenda[0]) y += 14.0f;
   if (m.prog[0]) {
     y += linhaIcone("aj_circle-play", m.prog, cx, y, cw, ca, desenhar);
     if (m.progFrac > 0.0f) {
@@ -397,7 +393,6 @@ static float fazer(const CatItem *ci, const CtxInfoEstado *st, float x, float y,
       y += 10.0f;
     }
   }
-  if (m.amigos[0]) y += linhaIcone("aj_users", m.amigos, cx, y, cw, ca, desenhar);
   if (m.agenda[0]) y += linhaIcone("aj_calendar", m.agenda, cx, y, cw, ca, desenhar);
 
   // SELOS de estado: o que ja e verdade sobre o titulo nesta conta.
@@ -434,9 +429,9 @@ void ctxinfo_texto(const CatItem *ci, const CtxInfoEstado *st, char *dst, size_t
   for (f = 0; f < EX_NFONTES; f++)
     if (m.cru[f] > 0) { n = strlen(dst); snprintf(dst + n, cap - n, " %d=%d", f, m.cru[f]); }
   n = strlen(dst);
-  snprintf(dst + n, cap - n, "%s\nsynopsis: %.60s\nprogress: %s\nfriends: %s\nschedule: %s\nbadges:%s%s\n",
+  snprintf(dst + n, cap - n, "%s\nsynopsis: %.60s\nprogress: %s\nschedule: %s\nbadges:%s%s\n",
            m.notasCarregando ? " (loading)" : "", m.sinopse ? m.sinopse : "", m.prog,
-           m.amigos, m.agenda, m.salvo ? " saved" : "", m.visto ? " watched" : "");
+           m.agenda, m.salvo ? " saved" : "", m.visto ? " watched" : "");
 }
 
 // A VERSAO COMPACTA, para dentro da linha expandida do painel de Salvos: meta +

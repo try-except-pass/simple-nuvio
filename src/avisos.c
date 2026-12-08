@@ -16,7 +16,6 @@
 #include "segurar.h"
 #include "idioma.h"
 #include "ajustes.h"
-#include "recomenda.h"
 #include "salvosintro.h"
 #include "registro.h"
 #include "regcodigo.h"
@@ -74,7 +73,7 @@
 // olhando um card do outro lado da tela leva um tempo para notar o canto.
 #define AV_TOAST_MS   20000.0f
 
-enum { AV_REC, AV_AGENDA, AV_CANAL, AV_CRASH, AV_PEDIDO };
+enum { AV_AGENDA, AV_CANAL, AV_CRASH };
 typedef struct {
   char id[72];
   int  tipo;
@@ -101,12 +100,10 @@ static Uint32 okDesde;              // OK afundado numa linha da central (soltar
 static void soltarOk(int longo);
 static float entrada, rol;
 static int   toastN;
-static long long recAnunciada = -1;   // id da ultima recomendacao dita na ilha
 static int   vistosSujos;
 
 // Acoes entregues a app.c.
 static char pediuAbrir[24];
-static int  pediuCodigo;
 
 // Crash da sessao anterior e envio do registro.
 static int   crashDetectado;
@@ -760,8 +757,6 @@ void avisos_iniciar(void) {
       // DADO DE MENTIRA, nao rotulo: os textos abaixo imitam o que a rede
       // traria (nome de amigo, titulo, aviso do dono), por isso passam por
       // demoAviso e nao por i18n — a varredura de i18n sabe disso.
-      novos += demoAviso("demo:rec", AV_REC, i18n("Recomendação de amigo"),
-                   "Gustavo recomendou \"The Gentlemen\": \"vale cada minuto\". Abra Salvos para ver.", NULL);
       novos += demoAviso("demo:agenda", AV_AGENDA, i18n("Episódio novo"),
                    "Outlander — T7E9 · Unfinished Business", "tt3006802");
       novos += demoAviso("demo:canal", AV_CANAL, "Guia de TV demorando",
@@ -894,43 +889,6 @@ void avisos_encerrar(void) {
 static void colherLocais(void) {
   int novos = 0;
   pthread_mutex_lock(&trava);
-  // Recomendacoes
-  { int k = recomenda_ativo() ? recomenda_n_novas() : 0;
-    if (k > 0) {
-      char txt[200];
-      RecItem r;
-      snprintf(txt, sizeof txt, k == 1 ? i18n("%d recomendação nova de um amigo. Abra Salvos para ver.")
-                                       : i18n("%d recomendações novas de amigos. Abra Salvos para ver."), k);
-      novos += por("rec", AV_REC, i18n("Recomendação de amigo"), txt, NULL);
-      // UMA VEZ POR RECOMENDACAO, nao por item da lista: o item "rec" e um so
-      // (a contagem troca no lugar), mas cada recomendacao nova que chega e um
-      // assunto novo para a ilha ("Ana recomendou Fallout"). Guarda o id da
-      // ultima anunciada; a mais nova diferente dela e ainda nao vista anuncia.
-      if (recomenda_item(0, &r) && !r.visto && r.id != recAnunciada) {
-        int i;
-        recAnunciada = r.id;
-        for (i = 0; i < n; i++) if (!strcmp(itens[i].id, "rec")) {
-          if (!itens[i].anunciar) { itens[i].anunciar = 1; novos++; }
-        }
-      }
-    } else tirar("rec"); }
-  // PEDIDOS DE AMIZADE: uma linha so, com a contagem, que leva a aba Amigos.
-  // A chave e o pedido mais novo: um pedido novo acende o ponto de "novo" de
-  // novo; o mesmo pedido relido nao. A ilha ja disse o assunto
-  // (ilhasinais.c), entao a linha nao vai para a ilha (anunciar = 0).
-  { int k = recomenda_ativo() ? recomenda_n_pedidos() : 0, i;
-    char id[40] = "";
-    RecPessoa p;
-    if (k > 0 && recomenda_pedido(0, &p) && p.pub[0]) snprintf(id, sizeof id, "pedidos:%s", p.pub);
-    for (i = n - 1; i >= 0; i--)
-      if (!strncmp(itens[i].id, "pedidos:", 8) && strcmp(itens[i].id, id)) tirar(itens[i].id);
-    if (id[0]) {
-      char txt[200];
-      snprintf(txt, sizeof txt, k == 1 ? i18n("%d pessoa quer ser sua amiga.")
-                                       : i18n("%d pessoas querem ser suas amigas."), k);
-      (void)por(id, AV_PEDIDO, i18n("Pedidos de amizade"), txt, NULL);
-      for (i = 0; i < n; i++) if (!strcmp(itens[i].id, id)) itens[i].anunciar = 0;
-    } }
   // Agenda: lembretes vencidos (agendaviso.c continua abrindo o cartao dele;
   // aqui fica o rastro na lista para quem fechou o cartao sem ler).
   { const AgItem *dev[8];
@@ -983,18 +941,17 @@ const char *avisos_pediu_abrir(void) {
   pediuAbrir[0] = 0;
   return saida;
 }
-int avisos_pediu(void) { int c = pediuCodigo; pediuCodigo = 0; return c; }
 
 void avisos_abrir_sessao(void) {
   pthread_mutex_lock(&trava);
   // As marcas ja possuem o dono no id; gravar nao as transfere para o novo perfil.
   vistosGravar();
   for (int i = n - 1; i >= 0; i--)
-    if (itens[i].tipo == AV_REC || itens[i].tipo == AV_AGENDA || itens[i].tipo == AV_PEDIDO)
+    if (itens[i].tipo == AV_AGENDA)
       tirar(itens[i].id);
   aberto = foco = 0; entrada = rol = 0.0f; okDesde = 0;
-  toastN = toastPendente = 0; recAnunciada = -1;
-  pediuAbrir[0] = 0; pediuCodigo = 0;
+  toastN = toastPendente = 0;
+  pediuAbrir[0] = 0;
   pthread_mutex_unlock(&trava);
 }
 
@@ -1075,10 +1032,8 @@ int avisos_evento(const SDL_Event *e) {
 
 static const char *icone(int tipo) {
   switch (tipo) {
-    case AV_REC:    return "recomendar";
     case AV_AGENDA: return "lembrete";
     case AV_CRASH:  return "fluxo";
-    case AV_PEDIDO: return "aj_users";
     default:        return "menu_settings";
   }
 }
@@ -1093,15 +1048,14 @@ static const char *icone(int tipo) {
 // fechada e sem o cartao do crash na frente (avisos_desenhar).
 //
 // Os que tem para onde ir levam o MODAL da ilha (a pilula cresce, AZUL/CH+):
-// recomendacao (Ver / Salvar / Dispensar), versao nova (Atualizar / Depois),
+// versao nova (Atualizar / Depois),
 // queda (Enviar registro / Agora não / Dispensar) e o aviso do dono (o texto
 // inteiro; Fechar / Dispensar). Voltar recolhe sem mudar nada; "Dispensar"
 // tira o item da lista de vez (avisos_dispensar, avisodisp.h). O
 // episodio novo abre o modal do cartao de estreia (ilhacart.c), quando ele
 // esta na pilula. Quem executa o botao e avisos_ilha_acao.
-static RecItem recDaIlha;              // a recomendacao que o modal mostra
 static void anunciarItem(const Aviso *it) {
-  char chave[96], txt[240], f1[200], f2[200];
+  char chave[96], txt[240], f1[200];
   IlhaAvisoEx e;
   static IlhaModal m;
   memset(&e, 0, sizeof e);
@@ -1109,37 +1063,6 @@ static void anunciarItem(const Aviso *it) {
   snprintf(chave, sizeof chave, "av:%s", it->id);
   e.chave = chave; e.grupo = 1; e.texto = txt;
   switch (it->tipo) {
-    case AV_REC: {
-      RecItem *r = &recDaIlha;
-      int idx;
-      if (!recomenda_item(0, r) || !r->titulo[0]) { snprintf(txt, sizeof txt, "%s", it->texto); e.tipo = ILHA_ACENTO; e.icone = "recomendar"; e.tecla = 1; e.ms = 8000u; break; }
-      snprintf(txt, sizeof txt, i18n("%s recomendou %s"),
-               ilha_forte(f1, sizeof f1, r->deNome[0] ? r->deNome : "?"), ilha_forte(f2, sizeof f2, r->titulo));
-      e.tipo = ILHA_ACENTO; e.ms = 8000u;
-      e.rosto = r->deAvatar; e.rostoNome = r->deNome[0] ? r->deNome : "?"; e.capa = r->poster;
-      snprintf(m.kicker, sizeof m.kicker, i18n("Recomendação de %s"), r->deNome[0] ? r->deNome : "?");
-      snprintf(m.titulo, sizeof m.titulo, "%s", r->titulo);
-      { char nota[24] = "";
-        if (r->nota > 0) snprintf(nota, sizeof nota, " · IMDb %d,%d", r->nota / 10, r->nota % 10);
-        snprintf(m.linha, sizeof m.linha, "%s%s%s%s", i18n(!strncmp(r->tipo, "series", 6) ? "Série" : "Filme"),
-                 r->ano[0] ? " · " : "", r->ano, nota); }
-      { const char *fr = rec_frase(r);
-        if (fr && fr[0]) snprintf(m.fala, sizeof m.fala, "\xe2\x80\x9c%s\xe2\x80\x9d", fr); }
-      if (r->criado > 0) rec_quando_texto(m.estado, sizeof m.estado, r->criado);
-      // A ARTE 16:9 do titulo quando ele esta no catalogo; senao o cartaz.
-      idx = r->imdb[0] ? cat_indice_por_imdb(r->imdb) : -1;
-      { const CatItem *ci = idx >= 0 ? cat_item(idx) : NULL;
-        snprintf(m.arte, sizeof m.arte, "%s", ci && ci->backdrop[0] ? ci->backdrop : r->poster); }
-      snprintf(m.rosto, sizeof m.rosto, "%s", r->deAvatar);
-      snprintf(m.rostoNome, sizeof m.rostoNome, "%s", r->deNome[0] ? r->deNome : "?");
-      m.salvos = 1; m.nBotoes = 3;
-      snprintf(m.botao[0], sizeof m.botao[0], "%s", i18n("Ver"));
-      snprintf(m.botaoIcone[0], sizeof m.botaoIcone[0], "play");
-      snprintf(m.botao[1], sizeof m.botao[1], "%s", i18n("Salvar"));
-      snprintf(m.botaoIcone[1], sizeof m.botaoIcone[1], "aj_bookmark");
-      snprintf(m.botao[2], sizeof m.botao[2], "%s", i18n("Dispensar"));
-      e.modal = &m;
-      break; }
     case AV_AGENDA: {
       const AgItem *ag = it->alvo[0] ? agenda_registro(it->alvo) : NULL;
       const char *tit = ag && ag->titulo[0] ? ag->titulo : it->texto;
@@ -1209,11 +1132,10 @@ static void anunciarItem(const Aviso *it) {
 // marcado e com contagem (o toast(N) dos testes), o "N avisos novos" de antes.
 //
 // LIMITE DE RUIDO (06/10): UMA VEZ POR SESSAO POR CHAVE. Um item que sai e
-// volta a lista (o "rec" quando a contagem zera e sobe, a versao nova depois de
+// volta a lista (a versao nova depois de
 // uma lista cheia) entrava de novo com `anunciar` e passava outra vez pela
 // pilula. Ja dito nesta sessao (avisodisp_sessao_*) nao passa de novo; um
-// evento novo e outra chave e passa. A recomendacao nova e a excecao: o item e
-// um so ("rec") e cada recomendacao e um assunto novo (recAnunciada).
+// evento novo e outra chave e passa.
 static void anunciarNaIlha(void) {
   static Aviso copia[AV_MAX];
   int i, k = 0;
@@ -1222,7 +1144,7 @@ static void anunciarNaIlha(void) {
     char ch[96];
     itens[i].anunciar = 0;
     snprintf(ch, sizeof ch, "av:%s", itens[i].id);
-    if (strcmp(itens[i].id, "rec") && avisodisp_sessao_tem(ch)) continue;
+    if (avisodisp_sessao_tem(ch)) continue;
     avisodisp_sessao_por(ch);
     copia[k++] = itens[i];
   }
@@ -1244,34 +1166,7 @@ void avisos_ilha_acao(const char *chave, int botao) {
   const char *id;
   if (!chave || strncmp(chave, "av:", 3)) return;
   id = chave + 3;
-  if (!strcmp(id, "rec")) {
-    if (botao == 1 && recDaIlha.imdb[0]) snprintf(pediuAbrir, sizeof pediuAbrir, "%s", recDaIlha.imdb);
-    else if (botao == 2 && recDaIlha.imdb[0]) {
-      // SALVAR: o titulo do catalogo quando existe, senao o que a
-      // recomendacao trouxe (o mesmo minimo que salvos.c guarda).
-      int idx = cat_indice_por_imdb(recDaIlha.imdb);
-      const CatItem *ci = idx >= 0 ? cat_item(idx) : NULL;
-      static CatItem tmp;
-      if (!ci) {
-        memset(&tmp, 0, sizeof tmp);
-        snprintf(tmp.imdb, sizeof tmp.imdb, "%s", recDaIlha.imdb);
-        snprintf(tmp.tipo, sizeof tmp.tipo, "%s", recDaIlha.tipo);
-        snprintf(tmp.titulo, sizeof tmp.titulo, "%s", recDaIlha.titulo);
-        snprintf(tmp.poster, sizeof tmp.poster, "%s", recDaIlha.poster);
-        ci = &tmp;
-      }
-      // Primeira vez: a ilha pergunta onde o + salva e grava depois (ilhasalvar.c).
-      if (!ilhasalvar_perguntar(ci, 1)) {
-        salvos_definir(ci, 1);
-        // O Trakt so se a pessoa pediu (o mesmo criterio do "+", app.c).
-        if (ajustes_salvos_no_trakt()) trakt_watchlist(ci->imdb, 1);
-        ilhasalvar_aviso(ci, 1);
-      }
-    }
-    // As tres respondem a recomendacao: o selo apaga (o mesmo que abrir Salvos).
-    recomenda_marcar_vistas();
-    if (botao == 3) { avisos_dispensar(id); return; }
-  } else if (!strncmp(id, "crash:", 6)) {
+  if (!strncmp(id, "crash:", 6)) {
     if (botao == 1) enviarAgora();
     else if (botao == 3) { avisos_dispensar(id); return; }
   } else if (botao == 2) {
@@ -1310,8 +1205,7 @@ static int ehCanalExpansivel(int i) { return i >= 0 && i < n && itens[i].tipo ==
 // primeiro, a da aba Avisos do painel Social.
 static float larguraTextoAviso = 610.0f;
 static int temAcaoAviso(const Aviso *av) {
-  return av->tipo == AV_REC || av->tipo == AV_AGENDA || av->tipo == AV_CRASH ||
-         av->tipo == AV_PEDIDO;
+  return av->tipo == AV_AGENDA || av->tipo == AV_CRASH;
 }
 // A LINHA EM FOCO SEMPRE TEM A LINHA DE ACAO (06/10): e onde mora "Segure OK
 // para dispensar". Fora do foco so quem tem acao a desenha.
@@ -1412,8 +1306,6 @@ void avisos_lista_desenhar_ptr(float x, float y0, float w, float a, int focoLinh
     }
     else txt_bloco(TXT_ILHA_SUB, av->texto, 243, 242, 239, tx, y + 51.0f, tw, 25.0f, a * 0.62f, 2);
     switch (av->tipo) {
-      case AV_REC:    acao = i18n("OK abre Salvos"); break;
-      case AV_PEDIDO: acao = i18n("OK abre Amigos para aceitar"); break;
       case AV_AGENDA: acao = i18n("OK abre o título"); break;
       case AV_CRASH:  acao = envioEstado == 1 ? i18n("Enviando…") : envioEstado == 2 ? i18n("Registro enviado. Obrigado.")
                            : envioEstado == 3 ? i18n("Não foi possível enviar. OK tenta de novo.") : i18n("OK envia o registro"); break;
@@ -1466,9 +1358,6 @@ int avisos_lista_ok(int linha) {
     return 0;
   }
   switch (a.tipo) {
-    case AV_REC:    pediuCodigo = AVISOS_ABRIR_SALVOS; return 1;
-    // 2 = o painel fica aberto (so troca de aba); a central fecha como sempre.
-    case AV_PEDIDO: pediuCodigo = AVISOS_ABRIR_AMIGOS; return 2;
     case AV_AGENDA: snprintf(pediuAbrir, sizeof pediuAbrir, "%s", a.alvo); return 1;
     case AV_CRASH:
       if (envioEstado == 0 || envioEstado == 3) {
@@ -1517,11 +1406,7 @@ void avisos_marcar_lidos(void) {
 }
 
 // --- dispensar (06/10) ---------------------------------------------------------------
-// Ver avisodisp.h. A recomendacao e a excecao: o item "rec" e a CONTAGEM das
-// novas, e gravar "rec" calaria toda recomendacao futura. Dispensar responde a
-// recomendacao (o mesmo que o "Dispensar" do modal sempre fez): a contagem zera
-// e o item sai sozinho na proxima colheita; uma recomendacao nova o traz de
-// volta. A estreia tambem marca o lembrete daquele episodio como avisado
+// Ver avisodisp.h. A estreia tambem marca
 // (agenda.c), para o cartao "Estreou hoje" nao abrir por ela — o lembrete
 // continua ligado e o proximo episodio avisa.
 void avisos_dispensar(const char *id) {
@@ -1536,8 +1421,7 @@ void avisos_dispensar(const char *id) {
     break;
   }
   pthread_mutex_unlock(&trava);
-  if (!strcmp(ch, "rec")) recomenda_marcar_vistas();
-  else avisodisp_por(ch);
+  avisodisp_por(ch);
   if ((tipo == AV_AGENDA || (tipo < 0 && !strncmp(ch, "agenda:", 7))) && imdb[0]) agenda_marcar_avisado(imdb);
   pthread_mutex_lock(&trava);
   marcarVisto(ch);

@@ -2,7 +2,7 @@
 // pilula (ilha.h). Mockup aprovado pelo dono em 02/10 (design/ilha), listas
 // (a) e (b) de design/ilha/oportunidades.md.
 //
-// POR QUE UM MODULO SO: cada sinal mora num lugar (recomenda.c, traktauth.c,
+// POR QUE UM MODULO SO: cada sinal mora num lugar (traktauth.c,
 // debrid.c, sync.c, perfis.c, rede.c, addons.c), e espalhar "uma vez por
 // evento" por todos eles seria ensinar cada um a falar com a ilha e a lembrar
 // do que ja disse. Aqui fica a SONDAGEM (barata: leitura de estado, sem rede,
@@ -10,9 +10,6 @@
 // estado que ja tinham. Tambem e daqui que sai o que cada botao de modal faz.
 //
 // O QUE ESTA LIGADO (texto, tipo, prazo e chave do mockup):
-//   pedido de amizade   ACENTO  6 s "pedido:<pub>"  modal Aceitar / Recusar;
-//                       "dito" (avisodisp) so depois de APARECER (ilha_mostrou)
-//   amizade nova        OK      6 s "amigo:<id>"    (contatos que entraram)
 //   Trakt desconectado  ERRO    9 s "trakt"         modal Reconectar / Depois
 //   debrid sem plano    ERRO    8 s "debrid-plano"  uma vez por servico/sessao
 //   fonte baixando      INFO    9 s "debrid-baixa"  dito na home depois do Voltar
@@ -31,9 +28,8 @@
 // encoste no limite de pedidos de cada um — fica para quando houver como
 // provar numa conta de verdade. Hoje a ilha diz uma vez que ficou baixando.
 //
-// Os da CENTRAL (recomendacao, episodio novo, versao, aviso do dono, queda)
-// moram em avisos.c (anunciarItem); o cartao e o aviso do amigo vendo agora,
-// em ilhacart.c.
+// Os da CENTRAL (episodio novo, aviso do dono, queda) moram em avisos.c
+// (anunciarItem).
 //
 // FIO PRINCIPAL.
 #ifndef NV_ILHASINAIS_H
@@ -52,7 +48,5 @@ void ilhasinais_perfil_trocado(void);
 void ilhasinais_debrid_baixando(const char *servico, const char *titulo);
 // app.c: o "Reconectar" do Trakt pediu os Ajustes (consumido uma vez).
 int  ilhasinais_pediu_trakt(void);
-// OK no aviso agregado "N pedidos de amizade": app.c abre a aba Amigos.
-int  ilhasinais_pediu_amigos(void);
 
 #endif

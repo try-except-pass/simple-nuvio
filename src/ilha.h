@@ -187,11 +187,6 @@ typedef struct { const char *etapa; unsigned ms; int prontos, total, fileiras, f
 void ilha_atividade_carga(const IlhaAtvCarga *c);
 int ilha_atividade_expansivel(void);
 
-// Bolinha de acento no relogio em repouso: "ha enquete aberta" (enquete.c).
-// Com ela, AZUL/CH+ no relogio parado nao abre a central: ilha_ponto_pediu()
-// devolve 1 uma vez para quem a liga reabrir a enquete.
-void ilha_ponto_enquete(int aberto);
-int  ilha_ponto_pediu(void);
 
 // Onde o relogio pode ficar, decidido por quadro por app.c (a home tem o topo
 // esquerdo livre; Ajustes e Explorar tem titulo ali).
@@ -226,10 +221,7 @@ int  ilha_ocupada(void);
 // avisos e a atividade continuam passando na frente; dois cartoes alternam a
 // cada ILHA_ALTERNA_MS. AZUL/CH+ com um cartao na pilula abre o MODAL — a
 // pilula cresce ate um cartao maior com a arte e os botoes (ilha_evento).
-// ILHA_AMIGO (02/10, mockup aprovado): o terceiro cartao, "Ana · Severance ·
-// agora", com o rosto dela e a capa — o evento de inicio mais novo do feed
-// enquanto ele tiver menos de 15 min (a regra de RecAmigo.temAgora).
-enum { ILHA_VIVO = 0, ILHA_ESTREIA, ILHA_AMIGO, ILHA_N_CARTOES };
+enum { ILHA_VIVO = 0, ILHA_ESTREIA, ILHA_N_CARTOES };
 #define ILHA_ALTERNA_MS 6000u
 typedef struct {
   char chave[80];        // muda = outro conteudo (a pilula remorfa)
@@ -241,7 +233,6 @@ typedef struct {
   int  restanteMin;      // ILHA_VIVO
   char quando[24];       // ILHA_ESTREIA: "hoje" (ja traduzido) ou ""
   char avisoId[72];      // ILHA_ESTREIA: id do aviso em avisos.c
-  char pessoa[64], rosto[256];   // ILHA_AMIGO: nome e avatar de quem esta vendo
 } IlhaCartao;
 int ilha_retomar_focado(IlhaCartao *c);
 // NULL tira o cartao. A copia e da ilha; quem chama pode descartar o seu.
@@ -268,8 +259,8 @@ int  ilha_evento(const SDL_Event *e);
 //     aviso continua na lista como estava;
 //   - "Depois" / "Agora nao" ADIA: o cartao da estreia sai da pilula ate o app
 //     fechar (ILHA_PEDIU_DEPOIS; avisodisp_sessao_*), o item fica na lista;
-//   - "Dispensar" (ou "Fechar" no cartao ao vivo e no do amigo, que nao
-//     guardam nada) DISPENSA: some da pilula e da lista e a mesma chave nao
+//   - "Dispensar" (ou "Fechar" no cartao ao vivo, que nao
+//     guarda nada) DISPENSA: some da pilula e da lista e a mesma chave nao
 //     volta, nem depois de reiniciar (ILHA_PEDIU_DISPENSAR; avisodisp.h).
 // Estreia: Assistir · Depois · Dispensar.
 enum { ILHA_PEDIU_NADA = 0, ILHA_PEDIU_TOCAR, ILHA_PEDIU_DETALHES,
@@ -293,7 +284,7 @@ int  ilha_minimizando(void);
 // quadro: e de onde o painel de Salvos nasce e para onde ele recolhe. 0 quando
 // a ilha nao esta na tela.
 int  ilha_rect(float *x, float *y, float *w, float *h);
-// Largura do relogio em pixels reais, incluindo recuos e ponto de enquete.
+// Largura do relogio em pixels reais, incluindo recuos.
 float ilha_relogio_largura(void);
 // 1 = outra superficie nasceu da pilula e esta no lugar dela (o painel de
 // Salvos): a ilha continua medindo, mas nao se desenha. Vale um quadro.

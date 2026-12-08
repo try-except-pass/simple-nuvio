@@ -121,8 +121,6 @@ typedef struct {
   // sozinho com esta mudanca.
   char imdb[64];
   char tipo[8];
-  // Autoria do feed social, separada dos metadados do filme.
-  char socialNome[96], socialSlug[128], socialAvatar[768], socialAcao[64];
   // Id do titulo no TMDB, quando a busca por imdb_id ja o resolveu (ver
   // fotosDoElenco em descoberta.c). Era descartado; e por ele que se chega a
   // COLECAO do filme, que o TMDB so expoe por id proprio.
@@ -461,9 +459,6 @@ typedef struct {
   // 1 = resposta valida explicitamente vazia. A linha permanece na
   // estrutura para que uma resposta parcial nao desloque as seguintes.
   int estado;
-  // Social-only account generation captured BEFORE fetching its source data.
-  // Metadata/progress revisions never make an old account row current.
-  unsigned socialGeracao;
 } CatFileira;
 
 int cat_n_fileiras(void);

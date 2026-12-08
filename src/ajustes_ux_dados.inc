@@ -427,7 +427,6 @@ int ajustes_buscar(const char *consulta, AjusteBuscaResultado *resultados, int c
     if (op < 0 || op >= AJ_N || visto[op]) continue;
     if (!ajOpcaoDisponivel(op)) continue;
     visto[op] = 1;
-    if ((op == AJ_PERFIL_PESQ || op == AJ_PERFIL_EDITAR) && !recomenda_ativo()) continue;
     if (op == AJ_BUSCA_CINEMETA && valor[op] == 0 && !cinemetaInstalado()) continue;
     uxNormalizar(i18n(rotuloOpcao(op)), titulo, sizeof titulo);
     uxNormalizar(rotuloOpcao(op), tituloPt, sizeof tituloPt);

@@ -6,7 +6,6 @@
 //   bash tests/estiloanim_shot.sh [pasta]
 #include "ajustes.h"
 #include "nvtmp.h"
-#include "amigostitulo.h"
 #include "agenda.h"
 #include "artehero.h"
 #include "catalogo.h"

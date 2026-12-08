@@ -73,7 +73,7 @@ int main(int argc, char **argv) {
   item(&seed[0], "ttCW", 0); seed[0].progresso = 20;
   item(&seed[1], "ttSocial", 0);
   snprintf(f[0].chave, sizeof f[0].chave, "continue_watching"); f[0].ini = 0; f[0].n = 1;
-  snprintf(f[1].chave, sizeof f[1].chave, "social_activity"); f[1].ini = 1; f[1].n = 1; f[1].socialGeracao = 1;
+  snprintf(f[1].chave, sizeof f[1].chave, "social_activity"); f[1].ini = 1; f[1].n = 1;
   if (modo == 1) { /* warm catalogue: old rows must never shrink */
     for (k = 0; k < 3; k++) {
       char id[32]; snprintf(id, sizeof id, "ttOld%c", 'a' + k);

@@ -24,9 +24,6 @@
 #include "ilhasalvar.h"
 #include "ilhaacao.h"
 #include "ilha.h"
-#include "recomenda.h"
-#include "atividade.h"
-#include "recenviar.h"
 #include "botoes.h"
 #include "badges.h"
 #include "idioma.h"
@@ -248,7 +245,7 @@ static struct { const char *rot; int acao; } ops[CTX_MAX];
 static int nOps;
 static float focoAnim[CTX_MAX];
 static int holdObservador;
-enum { OP_LISTA = 1, OP_ASSISTIDO, OP_TIRAR_CONTINUAR, OP_RECOMENDAR, OP_DISPENSAR,
+enum { OP_LISTA = 1, OP_ASSISTIDO, OP_TIRAR_CONTINUAR, OP_DISPENSAR,
        OP_ESTILO, OP_CATEGORIA, OP_DETALHES, OP_L_ABRIR, OP_L_FIXAR, OP_L_HOME,
        OP_EXTRA = 100 };   // OP_EXTRA + k = extras[k] (modo social)
 // "Mover para categoria" pedido no modo painel: o IMDb do titulo, consumido
@@ -312,14 +309,6 @@ static int   estOrigTipo, estOrigOrdem, estVivo;
 static GfxRect estAncora;
 static int     temAncora;
 
-// --- RECOMENDAR: O FLUXO NAO MORA MAIS AQUI ---------------------------------
-//
-// "Para quem" e "o que dizer" foram DUAS PAGINAS DENTRO DESTE MODAL ate a tela
-// de detalhe pedir o mesmo fluxo pelo botao circular. Duas copias das mesmas
-// listas divergiriam na primeira mudanca — e a primeira mudanca ja estava
-// pedida: o pareamento por codigo e o estado vazio honesto. As telas viraram
-// recenviar.c, e este arquivo faz o que a tela de detalhe tambem faz: abre a
-// modal compartilhada e sai da frente.
 
 // Os DELETE remotos de "Tirar de Continuar assistindo", fora do fio de
 // desenho. Nenhum dos dois e obrigatorio: sem Trakt nao ha id de playback, sem
@@ -512,13 +501,6 @@ static void montar(void) {
   // antiga nunca o oferecia; sem a opcao ele nao saia da fileira.
   if (!doPainel && (ci->progresso > 0 || itemASeguir(ci)) && ci->imdb[0]) {
     juntar("Tirar de Continuar assistindo", OP_TIRAR_CONTINUAR);
-  }
-  // SO EXISTE SE O PACOTE TEM O SERVICO. Sem NUVIO_REC_URL compilada,
-  // recomenda_ativo() e 0 e esta linha nunca aparece — o dono publica builds
-  // assim, e um item de menu que so da erro e pior que item nenhum.
-  if (!doPainel && recomenda_ativo() && ci->imdb[0] &&
-      (!strcmp(ci->tipo, "movie") || !strcmp(ci->tipo, "series"))) {
-    juntar("Recomendar a um amigo", OP_RECOMENDAR);
   }
   // Por ULTIMO: e da fileira, nao do titulo. So quando a home disse qual e a
   // fileira e ela tem forma para escolher (Continuar assistindo, Top 10 e o
@@ -991,7 +973,6 @@ static void aplicar(void) {
       // acontece fora do jogo de estados abaixo; ver salvos.h para por que ele
       // e o unico destino que sobrevive ao fechamento do app.
       salvos_definir(ci, intencao);
-      atividade_salvo(ci, intencao);   // ev=salvo para o Social (atividade.h)
       ilhasalvar_aviso(ci, intencao);  // voo da capa + "Salvo em ..." / "Removido da lista"
 
       // TRAKT ESCOLHIDO E SEM VINCULO cai no ramo local, como o Simkl sem
@@ -1038,12 +1019,6 @@ static void aplicar(void) {
       snprintf(pedCategoriaImdb, sizeof pedCategoriaImdb, "%s", ci->imdb);
       aberto = 0;
       break;
-    case OP_RECOMENDAR:
-      // FECHA ESTE MODAL E ABRE O COMPARTILHADO. O menu do cartaz falou de um
-      // INDICE da home; dali em diante quem manda e uma copia do CatItem, pela
-      // mesma razao que salvospainel.c copia: o vetor do catalogo troca de
-      // bloco a cada republicacao da descoberta.
-      if (recenviar_abrir(ci)) aberto = 0;
       break;
     case OP_DETALHES:
       home_pedir_abrir();
@@ -2168,7 +2143,7 @@ static void ctx_desenharCorpo_(Uint32 agora) {
     // O ICONE DIZ O QUE A OPCAO FAZ antes de a pessoa ler — o traco fino do
     // Lucide (aj_*, tools/icones-lucide.sh), o mesmo do mockup: info =
     // detalhes, a estante = salvar/remover dos Salvos, olho (riscado) =
-    // historico, X = tirar da fileira, duas pessoas = recomendar.
+    // historico, X = tirar da fileira.
     const char *icone = "aj_info";
     switch (ops[i].acao) {
       case OP_LISTA:     icone = "aj_library"; break;
@@ -2176,7 +2151,6 @@ static void ctx_desenharCorpo_(Uint32 agora) {
                                  ? "aj_eye-off" : "aj_eye"; break;
       case OP_TIRAR_CONTINUAR: icone = "aj_x"; break;
       case OP_DISPENSAR:  icone = "aj_x"; break;
-      case OP_RECOMENDAR: icone = "aj_users"; break;
       case OP_DETALHES:   icone = "aj_info"; break;
       case OP_ESTILO:     icone = "aj_rows-3"; break;
       case OP_CATEGORIA:  icone = "aj_folders"; break;

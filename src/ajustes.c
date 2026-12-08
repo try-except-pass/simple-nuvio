@@ -23,7 +23,6 @@
 #include "resolucao.h"
 #include "gpunivel.h"
 #include "painel.h"
-#include "enquete.h"
 #include "stalker.h"
 #include "xtream.h"
 #include "m3u.h"
@@ -86,8 +85,6 @@
 #include "p2p.h"
 #include "curadoria.h"
 #include "p2pmotor.h"
-#include "pessoas.h"
-#include "recomenda.h"
 #include "posterprov.h"
 #include "rede.h"
 #include "debrid.h"
@@ -2423,24 +2420,24 @@ static const struct { int op, v; } FIXAS[] = {
   { AJ_MDB_LIGADO, 1 }, { AJ_MENU_EXPLORAR, 1 }, { AJ_MENU_AGENDA, 1 }, { AJ_MENU_PERFIL, 1 }, { AJ_P2P_LIGADO, 1 },
   { AJ_DET_SO_CINEMETA, 1 }, { AJ_NT_IMDB, 0 }, { AJ_NT_TOMATES, 1 }, { AJ_NT_AUDIENCIA, 1 }, { AJ_NT_META, 1 },
   { AJ_NT_METAUSER, 1 }, { AJ_NT_TRAKT, 1 }, { AJ_NT_TMDB, 1 }, { AJ_NT_LETTER, 1 }, { AJ_NT_MAL, 1 },
-  { AJ_NT_EBERT, 1 }, { AJ_NT_SCORE, 1 }, { AJ_SELOS_CORES, 1 }, { AJ_RELOGIO, 0 }, { AJ_REACAO_CREDITOS, 1 },
+  { AJ_NT_EBERT, 1 }, { AJ_NT_SCORE, 1 }, { AJ_SELOS_CORES, 1 }, { AJ_RELOGIO, 0 },
   { AJ_MEDIDOR, 0 }, { AJ_FUNDO, 2 }, { AJ_CACHE_SEEK, 0 }, { AJ_JF_LIGADO, 1 }, { AJ_LEG2_POS, 0 },
   { AJ_LEG2_TAMANHO, 0 }, { AJ_LEG2_COR, 0 }, { AJ_LEG2_FUNDO, 0 }, { AJ_LEG2_BORDA, 0 }, { AJ_FONTE_PRIORIDADE, 3 },
-  { AJ_FONTE_HDR, 2 }, { AJ_LOGO_APP, 0 }, { AJ_ABERTURA, 0 }, { AJ_ENQUETES, 1 }, { AJ_ESMAECER, 3 },
+  { AJ_FONTE_HDR, 2 }, { AJ_LOGO_APP, 0 }, { AJ_ABERTURA, 0 }, { AJ_ESMAECER, 3 },
   { AJ_MANTER_VIDEO, 1 }, { AJ_DESCANSO_ESTILO, 0 }, { AJ_RELOGIO_12H, 0 }, { AJ_TAM_MAX, 0 }, { AJ_TAM_MIN, 0 },
   { AJ_PLR_CLASSIF, 1 }, { AJ_FONTE_ESCOPO, 1 }, { AJ_FONTE_OUTROS, 1 }, { AJ_FONTE_REGEX, 0 },
   { AJ_CW_RETIDO_TAMBEM, 1 }, { AJ_PS_CONTINUAR, 0 }, { AJ_DTS_AC3, 0 }, { AJ_DV_MKV, 1 }, { AJ_HIST_CONTA, 0 },
-  { AJ_SOCIAL, 1 }, { AJ_FONTE_ORDEM_USO, 2 }, { AJ_FONTE_TOCAR_CONFERINDO, 0 }, { AJ_CW_PROXIMO, 0 },
+  { AJ_FONTE_ORDEM_USO, 2 }, { AJ_FONTE_TOCAR_CONFERINDO, 0 }, { AJ_CW_PROXIMO, 0 },
   { AJ_BUSCA_ORIGEM, 1 }, { AJ_P2P_LIMITE, 0 }, { AJ_P2P_DESTINO, 0 }, { AJ_FONTE_ORDEM_ADDON, 1 },
   { AJ_TELA_ABERTURA, 0 }, { AJ_BUFFER, 0 }, { AJ_ABAS_ESTILO, 1 }, { AJ_RETOMADA_MORNA, 0 }, { AJ_MANTER_PRAZO, 0 },
   { AJ_ESTAT_TAMANHO, 0 }, { AJ_ESTAT_LADO, 0 }, { AJ_ABERTURA_ADDON, 1 }, { AJ_ABERTURA_FUNDO, 1 },
-  { AJ_AMIGOS_ESTILO, 0 }, { AJ_FONTE_IDIOMA_AUDIO, 0 }, { AJ_AUD_LINGUA2, 0 }, { AJ_LEG2_FONTE, 0 },
+  { AJ_FONTE_IDIOMA_AUDIO, 0 }, { AJ_AUD_LINGUA2, 0 }, { AJ_LEG2_FONTE, 0 },
   { AJ_LEG2_OPACIDADE, 0 }, { AJ_LEG2_POSICAO, 0 }, { AJ_LEG2_NEGRITO, 0 }, { AJ_LEG2_COR_BORDA, 0 },
   { AJ_ABERTURA_ESTILO, 0 }, { AJ_TITULO_FIL, 0 }, { AJ_FOCO_ACENTO, 0 }, { AJ_ARTE_TOM, 0 }, { AJ_NT_EP, 0 },
   { AJ_DV7, 1 }, { AJ_PLR_FORMATO, 4 }, { AJ_PAUSA_COMENTARIOS, 1 }, { AJ_PAUSA_NOTAS, 0 },
   { AJ_PAUSA_ELENCO, 1 }, { AJ_PLR_FORMATO_POS, 1 }, { AJ_PLR_CODEC, 0 }, { AJ_SUAVIZAR_DEGRADES, 0 },
   { AJ_MENU_SO_ICONES, 0 }, { AJ_GAL_LANDSCAPE, 1 }, { AJ_GAL_NOTAS_HOME, 1 }, { AJ_GAL_SELO_VISTO, 1 },
-  { AJ_GAL_ABAS_ESTILO, 1 }, { AJ_GAL_OCULTAR_FILMES_VISTOS, 1 }, { AJ_GAL_AMIGOS_ESTILO, 0 },
+  { AJ_GAL_ABAS_ESTILO, 1 }, { AJ_GAL_OCULTAR_FILMES_VISTOS, 1 },
   { AJ_GAL_COLECAO_EXIBICAO, 0 }, { AJ_GAL_BORDA_FOCO, 0 }, { AJ_GAL_SOMBRA_FOCO, 0 }, { AJ_GAL_HOME_LAYOUT, 1 },
 };
 // Saem da tela sem valor fixo: botoes, numeros e o que mora fora do ajustes.txt (o estado continua onde estava).
@@ -2451,6 +2448,7 @@ static const int SO_FORA[] = {
   AJ_FONTE_REGEX_PADRAO, AJ_FONTE_REGEX_MODELO, AJ_FALHA_PROVEDORES, AJ_FALHA_PROVEDOR_ORDEM, AJ_FALHA_ADDONS,
   AJ_FALHA_ADDON_LIMITE, AJ_PROVEDORES_ESCOPO, AJ_LEG2_ATRASO, AJ_LEG2_RESTAURAR, AJ_NT_ORDEM, AJ_HDR_INTERFACE,
   AJ_LIMPAR_CACHE, AJ_PERFIL_INFANTIL, AJ_NOVIDADES20, AJ_APOIAR, AJ_ATUALIZAR, AJ_DISCORD,
+  AJ_PERFIL_EDITAR, AJ_REACAO_CREDITOS, AJ_ENQUETES, AJ_SOCIAL, AJ_AMIGOS_ESTILO, AJ_GAL_AMIGOS_ESTILO,   // social, retired
 };
 static int ehFixa(int op) {
   for (unsigned i = 0; i < sizeof FIXAS / sizeof *FIXAS; i++) if (FIXAS[i].op == op) return 1;
@@ -2904,7 +2902,6 @@ int ajustes_pausa_overlay(void)       { return lig(AJ_PAUSA_OVERLAY); }
 int ajustes_pausa_comentarios(void)   { return lig(AJ_PAUSA_COMENTARIOS); }
 int ajustes_pausa_notas(void)         { return lig(AJ_PAUSA_NOTAS); }
 int ajustes_pausa_elenco(void)        { return lig(AJ_PAUSA_ELENCO); }
-int ajustes_reacao_creditos(void)     { return 0; }  // dono (2026-10-26): sem pergunta "o que achou" nos creditos
 int ajustes_plr_codec(void)           { return lig(AJ_PLR_CODEC); }
 int ajustes_plr_formato_pos(void)     { int v = valor[AJ_PLR_FORMATO_POS]; return v >= 0 && v < PLR_POS_N ? v : PLR_POS_CANTO; }
 int ajustes_plr_formato(void)         { int v = valor[AJ_PLR_FORMATO]; return v >= 0 && v < PLR_FMT_N ? v : PLR_FMT_MARCAS; }
@@ -2917,7 +2914,6 @@ int ajustes_medidor_desempenho(void)  { return valor[AJ_MEDIDOR]; }
 int ajustes_fonte_manual(void)        { return lig(AJ_FONTE_MANUAL); }
 int ajustes_fonte_primeira(void)      { return ajustes_fonte_prioridade() == 3 || valor[AJ_FONTE_AUTO] == 1; }
 int ajustes_fonte_prioridade(void) { int v = valor[AJ_FONTE_PRIORIDADE]; return v < 0 || v > 3 ? 0 : v; }
-int ajustes_enquetes(void)         { return lig(AJ_ENQUETES); }
 int ajustes_busca_cinemeta(void)   { return lig(AJ_BUSCA_CINEMETA); }
 int ajustes_esmaecer(void)         { int v = valor[AJ_ESMAECER]; return v < 0 || v > 5 ? 3 : v; }
 int ajustes_descanso_estilo(void)  { int v = valor[AJ_DESCANSO_ESTILO]; return v < 0 || v > 2 ? 0 : v; }
@@ -2931,7 +2927,6 @@ int ajustes_tunneling(void) {
 }
 int ajustes_hdr_ui(void)            { return valor[AJ_HDR_UI] != 1; }   // 1 = Desligado
 int ajustes_brilho_player(void)    { int v = valor[AJ_BRILHO_PLAYER]; return v < 0 || v > 3 ? 1 : v; }
-void ajustes_espelhar_enquetes(int ligado) { int n = ligado ? 0 : 1; if (valor[AJ_ENQUETES] != n) { valor[AJ_ENQUETES] = n; AJ_COM_ORIGEM(AJLOG_CENTRAL, gravar()); } }
 int ajustes_fonte_hdr(void)        { int v = valor[AJ_FONTE_HDR]; return v < 0 || v > 2 ? 0 : v; }
 int ajustes_fonte_ordem_addon(void)   { return valor[AJ_FONTE_ORDEM_ADDON] == 1; }
 int ajustes_fonte_texto_addon(void)   { return valor[AJ_FONTE_TEXTO] == 1; }
@@ -3791,8 +3786,6 @@ int ajustes_dts_ac3(void)             { return valor[AJ_DTS_AC3] == 1; }
 int ajustes_dv_mkv(void)              { return lig(AJ_DV_MKV); }
 int ajustes_dv7(void) { return lig(AJ_DV7); }
 int ajustes_hist_conta(void)          { return lig(AJ_HIST_CONTA); }
-int ajustes_social(void)              { return lig(AJ_SOCIAL); }
-int ajustes_amigos_estilo(void)       { return valor[AJ_AMIGOS_ESTILO]; }
 // Espaco da Home em fracao do valor medido. Fora da faixa do NUM (arquivo torto)
 // volta para dentro dela; 0 (arquivo sem a chave) nao chega aqui: o padrao e 100.
 float ajustes_espaco_fator(int pct) {
@@ -7162,13 +7155,6 @@ static const char *textoLeitura(int op) {
     if (a < 0) return i18n("nenhum pacote escolhido");
     return selospacote_da_tv(a) ? i18n("OK remove") : i18n("só na conta, no Nuvio web");
   }
-  if (op == AJ_PERFIL_EDITAR) {
-    // static: o texto devolvido e lido DEPOIS do return (era endereco de
-    // variavel local, -Wreturn-stack-address).
-    static RecPerfil pf;
-    recomenda_perfil(&pf);
-    return pf.apelido[0] ? pf.apelido : i18n("Não configurado");
-  }
   if (op == AJ_FALHA_PROVEDOR_ORDEM || op == AJ_FALHA_ADDON_ORDEM) return faResumo(op == AJ_FALHA_PROVEDOR_ORDEM);
   if (op == AJ_FILTROS_FONTES) return ffResumo();
   if (op == AJ_FONTE_ORDEM) return frOrdemResumo();
@@ -7459,7 +7445,6 @@ static int maisContar(int sec, char *resumo, size_t n) {
   for (i = maisItem[sec] + 1; i < secFim(sec); i++) {
     int op = TELA[i].op;
     if (TELA[i].tipo != IT_OPC) continue;
-    if ((op == AJ_PERFIL_PESQ || op == AJ_PERFIL_EDITAR) && !recomenda_ativo()) continue;
     if (resumo && u + 4 < n && k < 6) {
       const char *r = i18n(rotuloOpcao(op));
       u += (size_t)snprintf(resumo + u, n - u, "%s%s", k ? ", " : "", r);
@@ -7485,7 +7470,6 @@ static int visivel(int i) {
   if (TELA[i].tipo == IT_OPC) {
     int op = TELA[i].op;
     if (!ajOpcaoDisponivel(op) || !ajIptvLinhaVisivel(op)) return 0;
-    if ((op == AJ_PERFIL_PESQ || op == AJ_PERFIL_EDITAR) && !recomenda_ativo()) return 0;
     if (op == AJ_BUSCA_CINEMETA && valor[op] == 0 && !cinemetaInstalado()) return 0;
     if (uxAvancada(op) && !lig(AJ_AVANCADAS) && !maisAberto[secDoItem[i]]) return 0;
   }
@@ -9493,10 +9477,6 @@ static int definirValorDireto(int op, int novo) {
     if (!ok) uxNotificar("Não foi possível agora. Tente novamente.");
     return ok;
   }
-  if (op == AJ_PERFIL_PESQ) {
-    pessoas_definir_pesquisavel(novo == 0);
-    return 1;
-  }
   int posicaoAntes = valor[AJ_LEG2_POSICAO];
   if (op == AJ_LEG2_POS) valor[AJ_LEG2_POSICAO] = 0;
   if (op == AJ_VIDRO_FOSCO && novo == 2) gpun_fosco_reiniciar();
@@ -9527,7 +9507,7 @@ static int definirValorDireto(int op, int novo) {
     scrollY = velY = 0.0f;
     uxTopo = -1; uxCabLayout = 0;
   }
-  if (op == AJ_CW_FONTE || op == AJ_SALVOS_DEST || op == AJ_SOCIAL) desc_repetir();
+  if (op == AJ_CW_FONTE || op == AJ_SALVOS_DEST) desc_repetir();
   // A fonte decide so esta fileira: refaz-la, alem do ciclo completo (#244).
   if (op == AJ_CW_FONTE || op == AJ_CW_PROXIMO) desc_refazer_continuar();
   if (op == AJ_CW_ORDEM || op == AJ_CW_NAO_EXIBIDOS || op == AJ_CW_CONCLUIDO || op == AJ_CW_MINIMO || op == AJ_CW_RETIDO_TAMBEM)
@@ -9541,7 +9521,6 @@ static int definirValorDireto(int op, int novo) {
   }
   // Back to Automatic = measure again at the next launch.
   if (op == AJ_RESOLUCAO && novo == RES_AUTO) dados_apagar(RES_ARQ_AUTO);
-  if (op == AJ_ENQUETES) enquete_definir_optout(novo != 0);
   if (op == AJ_ADDONS_PRINCIPAL) sync_iniciar();
   if (op == AJ_SELOS_PACOTE) { selospacote_escolher(novo - 1); spEspelhar(); }
   if (op == AJ_PLAYER_EXTERNO || op == AJ_PLAYER_ANIME) {
@@ -9821,7 +9800,6 @@ static void eventoTela(const SDL_Event *e) {
     if (focoOp >= AJ_JF_SERVIDOR && focoOp <= AJ_JF_SAIR) { jfAtivar(focoOp); return; }
     if (focoOp >= AJ_EM_SERVIDOR && focoOp <= AJ_EM_SAIR) { emAtivar(focoOp); return; }
     if (focoOp >= AJ_PX_ENTRAR && focoOp <= AJ_PX_SAIR) { pxAtivar(focoOp); return; }
-    if (focoOp == AJ_PERFIL_EDITAR) { pessoas_abrir_perfil(); return; }
     if (focoOp == AJ_P2P_TESTAR) { p2pTesteIniciar(); return; }
     if (focoOp >= AJ_POSTER_INST && focoOp <= AJ_POSTER_TESTAR) { pstAtivar(focoOp); return; }
     if (debIdx(focoOp) >= 0) {
@@ -9887,7 +9865,6 @@ void ajustes_atualizar(float dt, Uint32 agora) {
   guiaAtualizar(dt);
   if (uxAviso[0] && SDL_TICKS_PASSED(agora, uxAvisoAte)) uxAviso[0] = 0;
   montarTela();
-  valor[AJ_PERFIL_PESQ] = recomenda_pesquisavel() ? 0 : 1;   // V_LIGA: 0 = Ligado
   valor[AJ_FONTE_REGEX_MODELO] = fonteregra_modelo_atual();   // espelho do padrao (#202)
   valor[AJ_PERFIL_INFANTIL] = perfil_infantil_ativo() ? 0 : 1;
   pfVigiar();
@@ -9897,13 +9874,11 @@ void ajustes_atualizar(float dt, Uint32 agora) {
   skTesteRecolher();
   spRecolher();
   urlEspelhar();
-  if (teclado_aberto() && !pessoas_aberto()) teclado_atualizar(dt, agora);
+  if (teclado_aberto()) teclado_atualizar(dt, agora);
   // O resultado e CONSUMIDO NA LEITURA (ver teclado.h): ler duas vezes daria
   // TECLADO_NADA na segunda, e por isso a gravacao acontece aqui, uma vez.
-  // COM A MODAL DE PESSOAS ABERTA O TECLADO E DELA: ler aqui consumiria o
-  // resultado antes de ela ver (e o apelido digitado se perderia em silencio).
-  if (!pessoas_aberto()) hcTecladoLer();
-  { int r = pessoas_aberto() ? TECLADO_NADA : teclado_resultado();
+  hcTecladoLer();
+  { int r = teclado_resultado();
     if (r == TECLADO_PRONTO && stCampo) {
       size_t cap;char *rascunho=ajIptvRascunho(stCampo,&cap);
       if(rascunho) {
@@ -10466,8 +10441,6 @@ static const struct { float x, w; const char *cabec; } AJ_FIL_COL[AJ_FIL_CAMPOS]
 static const char *motivoFormaFixa(const char *chave) {
   if (!strcmp(chave, "continue_watching"))
     return "A forma desta fileira vem de Estilo do \"Continuar assistindo\".";
-  if (!strcmp(chave, "social_activity"))
-    return "O feed dos amigos usa o card com o nome de quem assistiu.";
   return "A forma desta fileira não é escolhida aqui.";
 }
 

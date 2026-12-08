@@ -85,15 +85,10 @@
 #include "agendaui.h"
 #include "agenda.h"
 #include "agendaviso.h"
-#include "perfil.h"
 #include "salvos.h"
 #include "contapend.h"
 #include "vistonao.h"
 #include "contalib.h"
-#include "recomenda.h"
-#include "atividade.h"
-#include "recenviar.h"
-#include "pessoas.h"
 #include "salvospainel.h"
 #include "salvosintro.h"
 #include "dicascontrole.h"
@@ -107,12 +102,7 @@
 #include "ilhacart.h"
 #include "cwretido.h"
 #include "ilhasinais.h"
-#include "enquete.h"
-#include "recintro.h"
 #include "pipintro.h"
-#include "social.h"
-#include "amigoperfil.h"
-#include "amigosfil.h"
 #include "ajustes.h"
 #include "ajustes_ux.h"
 #include "anim.h"
@@ -520,65 +510,12 @@ static void definirFonteVOD(const char *url) {
 // addon e fica com o teto longo de sempre.
 #define CANAL_SEM_DECODER_MS 15000
 
-static PerfilDados perfilPendente;
-static int perfilSucesso;
-static unsigned long long perfilSimklCredencial;
-static _Atomic int perfilCarga; // 0=ocioso, 1=rede, 2=snapshot pronto
-static _Atomic unsigned perfilGeracao = 1;
-static pthread_mutex_t perfilTrava = PTHREAD_MUTEX_INITIALIZER;
-typedef struct { unsigned geracao; int perfil; char conta[96]; } PerfilPedido;
-static void *carregarPerfil(void *u) {
-  PerfilPedido *pedido=u;
-  PerfilDados novo={0};
-  int sucesso=0;
-  unsigned long long skCredencial=0;
-  // A pagina pertence a pessoa, nao ao Trakt. Preferimos o Trakt quando os
-  // dois estao ligados para preservar o snapshot antigo; num perfil so com
-  // Simkl, identidade e historico mensal vem do proprio Simkl.
-  if (trakt_ativo()) sucesso=trakt_perfil(&novo);
-  if (!sucesso && simkl_ativo()) {
-    skCredencial=simklauth_credencial_copiar(NULL,0);
-    sucesso=simkl_perfil(&novo);
-  }
-  pthread_mutex_lock(&perfilTrava);
-  // A troca de conta/perfil invalida a resposta. O worker termina, mas nunca
-  // publica uma identidade antiga nem deixa um snapshot obsoleto na fila.
-  if(pedido->geracao==atomic_load_explicit(&perfilGeracao,memory_order_acquire) &&
-     atomic_load_explicit(&perfilCarga,memory_order_relaxed)==1 && sessao_logada() &&
-     perfis_ativo()==pedido->perfil && !strcmp(sessao_usuario(),pedido->conta)){
-    perfilSucesso=sucesso;
-    perfilSimklCredencial=skCredencial;
-    perfilPendente=novo;
-    atomic_store_explicit(&perfilCarga,2,memory_order_release);
-  }
-  pthread_mutex_unlock(&perfilTrava);
-  free(pedido);
-  return NULL;
-}
 static void invalidarPerfil(void) {
   retomamorna_cancelar(); cacheboost_backend_quadro(0);
   player_descartar_retido();
   cacheboost_backend_descartar();   // #492: o trecho guardado do ultimo titulo era do perfil anterior
   ilhacart_esquecer_vivo();
   home_retomar_esquecer();
-  atomic_fetch_add_explicit(&perfilGeracao,1,memory_order_acq_rel);
-  atomic_store_explicit(&perfilCarga,0,memory_order_release);
-  pthread_mutex_lock(&perfilTrava);memset(&perfilPendente,0,sizeof perfilPendente);perfilSucesso=0;pthread_mutex_unlock(&perfilTrava);
-  perfil_definir_dados(NULL);
-}
-static void pedirPerfil(void) {
-  pthread_t t;
-  int esperado = 0;
-  PerfilPedido *pedido;
-  perfil_definir_carregando(1);
-  if (!atomic_compare_exchange_strong(&perfilCarga, &esperado, 1)) return;
-  pedido=calloc(1,sizeof *pedido);
-  if(!pedido){atomic_store(&perfilCarga,0);perfil_definir_erro("Nao foi possivel iniciar a consulta. Tente novamente.");return;}
-  pedido->geracao=atomic_load_explicit(&perfilGeracao,memory_order_acquire);
-  pedido->perfil=perfis_ativo();
-  snprintf(pedido->conta,sizeof pedido->conta,"%s",sessao_usuario());
-  if (pthread_create(&t, NULL, carregarPerfil, pedido) == 0) pthread_detach(t);
-  else { free(pedido); atomic_store(&perfilCarga,0); perfil_definir_erro("Nao foi possivel iniciar a consulta. Tente novamente."); }
 }
 
 // A verificacao faz uma requisicao por fonte candidata e bloqueia; num fio
@@ -941,20 +878,11 @@ static void idDoAlvo(const CatItem *ci, char *dst, size_t n) {
 static int diagDaHome;
 static int ltdDoGuia;
 
-// O perfil do amigo aberto pelo DUELO do Perfil e Stats: Voltar nele volta ao
-// Perfil, nao a home. Qualquer outra troca de tela esquece.
-static int socialDoPerfil;
 
 static void trocarTela(Tela nova) {
   if (nova == tela) return;
-  if (nova != TELA_SOCIAL) socialDoPerfil = 0;
   if (tela == TELA_AJUSTES) ajustes_encerrar();
   if (tela == TELA_LIVETV_DIAG) livetvdiag_encerrar();
-  // ESQUERDA na borda do Perfil so pede a barra e deixa a pagina aberta (#371).
-  // Se o roteador vai para OUTRA tela (barra proibida no PiP, ou um destino da
-  // barra), o Perfil fecha aqui: senao perfil_atualizar/socialvis_atualizar
-  // seguiam rodando todo quadro. Voltar ao Perfil passa por perfil_abrir.
-  if (tela == TELA_PERFIL) perfil_fechar();
   // #318: a tela piscava e congelava logo depois de uma troca de tela
   // (Android). A linha fica para o proximo relato, com teto: as 120 primeiras
   // trocas e depois no maximo uma a cada 10 s.
@@ -972,7 +900,6 @@ static void trocarTela(Tela nova) {
     case TELA_BUSCA:      busca_iniciar();      break;
     case TELA_BIBLIOTECA: biblioteca_iniciar(); break;
     case TELA_AGENDA:     agendaui_iniciar();   break;
-    case TELA_PERFIL:     perfil_abrir(); pedirPerfil(); break;
     case TELA_AJUSTES:    ajustes_iniciar();    break;
     case TELA_DIAGNOSTICO: diagnostico_iniciar(); break;
     case TELA_LIVETV_DIAG: livetvdiag_iniciar(); break;
@@ -3501,8 +3428,6 @@ static void perfilAbrirSessao(int antes) {
   trocarSalvosDePerfil();
   lst_abrir_sessao();
   agenda_iniciar();
-  atividade_iniciar();
-  recomenda_abrir_sessao();
   biblioteca_abrir_sessao();
   guia_abrir_sessao();
   avisos_abrir_sessao();
@@ -3510,7 +3435,6 @@ static void perfilAbrirSessao(int antes) {
   menu_definir_destino(MENU_INICIO);
   saiuPorEsquerda = 0;
   ilhasinais_perfil_trocado();
-  enquete_perfil_trocado();
   perfilSessaoAplicada = sessao;
 }
 
@@ -3542,8 +3466,6 @@ int app_iniciar(const char *dirArte) {
     printf("[app] sem arte no pacote: a home so aparece depois do primeiro sync\n");
   arranque_etapa("app_iniciar/menu_iniciar");
   menu_iniciar();
-  arranque_etapa("app_iniciar/perfil_iniciar");
-  perfil_iniciar();
   // ANTES do primeiro sync e da primeira descoberta: salvos_aplicar_catalogo
   // marca `naLista` no catalogo do cache, entao o painel e a Biblioteca ja
   // abrem certos no primeiro quadro. Ler depois faria a lista local piscar.
@@ -3589,18 +3511,8 @@ int app_iniciar(const char *dirArte) {
   arranque_etapa("app_iniciar/arteesc_iniciar");
   arteesc_iniciar();
   // MESMA RAZAO, OUTRA LISTA: o cache de recomendacoes guarda titulo e poster,
-  // entao a aba Social do painel AZUL desenha no primeiro quadro, antes de
-  // existir catalogo e antes de a rede responder. Isto nao abre conexao — quem
-  // faz isso e recomenda_verificar, la embaixo, com a home ja de pe.
-  arranque_etapa("app_iniciar/recomenda_iniciar");
-  recomenda_iniciar();
   arranque_etapa("app_iniciar/ilhasinais_iniciar");
   ilhasinais_iniciar();  // a saude da rede passa a ouvir os pedidos (ilha, 02/10)
-  arranque_etapa("app_iniciar/atividade_iniciar");
-  atividade_iniciar();   // a fila de POST /v1/atividade que nao saiu (atividade.h)
-  // O envio da atividade segue o nivel de privacidade (alcance) do Social: a
-  // funcao e chamada agora e a cada mudanca; "nao perguntado" chega como 0.
-  recomenda_ao_mudar_alcance(atividade_definir_permitido);
   // Sem conta, o app abre no login. Com sessao gravada ele nem passa por ela —
   // pedir o codigo de novo a cada arranque seria o mesmo que nao ter gravado.
 #ifdef NV_LINUX_DESKTOP
@@ -3817,7 +3729,7 @@ int app_na_home(void) {
 static int azulPodeAbrirSalvos(const SDL_Event *e) {
   if (player_aberto() || player_mini_ativo() || menu_aberto() || ctx_aberto() ||
       faixas_aberta() || episodios_aberto() || stream_folha_aberta() ||
-      guia_overlay_aberta() || pessoas_aberto() || recomenda_aberta() || recenviar_aberto())
+      guia_overlay_aberta())
     return 0;
   // So no teclado de verdade (Mac/desktop). No Android a AZUL, o CH+ e o
   // MENU/BOOKMARK CHEGAM como "s" (NuvioActivity/main.c) e o SDL pode deixar o
@@ -3826,7 +3738,7 @@ static int azulPodeAbrirSalvos(const SDL_Event *e) {
       SDL_IsTextInputActive()) return 0;
   switch (tela) {
     case TELA_HOME: case TELA_EXPLORAR: case TELA_BUSCA: case TELA_BIBLIOTECA:
-    case TELA_PERFIL: case TELA_SOCIAL: case TELA_ADDONS: case TELA_PLUGINS:
+    case TELA_ADDONS: case TELA_PLUGINS:
     case TELA_AGENDA: return 1;
     default: return 0;
   }
@@ -3844,18 +3756,6 @@ static void alternarSalvos(int comModal) {
   else if (comModal && (ilha_cartao_na_tela() || ilha_atividade_expansivel()) && ilha_modal_abrir()) {}
   else if (ajustes_relogio_ligado() && ilha_rect(&ix, &iy, &iw, &ih)) spainel_abrir_de(ix, iy, iw, ih);
   else spainel_abrir();
-}
-
-// OK NA ILHA DE AMIGOS DA PAGINA DO TITULO (detail.c): o mesmo painel da tecla
-// azul (nascendo da ilha do relogio quando ela esta na tela), ja na aba
-// Atividade e no primeiro evento de amigo daquele titulo.
-static void abrirSocialNoTitulo(const char *imdb) {
-  float ix, iy, iw, ih;
-  if (!spainel_aberto()) {
-    if (ajustes_relogio_ligado() && ilha_rect(&ix, &iy, &iw, &ih)) spainel_abrir_de(ix, iy, iw, ih);
-    else spainel_abrir();
-  }
-  spainel_abrir_titulo(imdb);
 }
 
 // O circular "Explorar" da pagina do titulo: a pagina fecha e a toca do coelho
@@ -4003,8 +3903,6 @@ static int relogioPedidoPagina(void) {
     case TELA_BUSCA: return busca_pediu_relogio();
     case TELA_BIBLIOTECA: return biblioteca_pediu_relogio();
     case TELA_AGENDA: return agendaui_pediu_relogio();
-    case TELA_PERFIL: return perfil_pediu_relogio();
-    case TELA_SOCIAL: return amigoperfil_pediu_relogio();
     case TELA_ADDONS: return addonsui_pediu_relogio();
     case TELA_PLUGINS: return pluginsui_pediu_relogio();
     case TELA_AJUSTES: return ajustes_pediu_relogio();
@@ -4187,9 +4085,6 @@ void app_evento(const SDL_Event *e) {
   // The PiP question: it decides what happens to a video that is on air.
   if (pipintro_aberto()) { pipintro_evento(e); return; }
   if (telemetria_aberto()) { telemetria_evento(e); return; }
-  // O explicador do Social e da mesma familia, e come esquerda/direita:
-  // deixar a tecla vazar para a home moveria o foco dela debaixo do cartao.
-  if (recintro_aberto()) { recintro_evento(e); return; }
   if (agendaviso_aberto()) {
     agendaviso_evento(e);
     AgItem aviso;
@@ -4211,14 +4106,6 @@ void app_evento(const SDL_Event *e) {
     }
     return;
   }
-  if (recomenda_tecla(e)) return;
-  // A MODAL DE RECOMENDAR fica acima do detalhe, do menu do cartaz e do
-  // painel da tecla AZUL — as tres portas que a abrem. Abaixo do cartao de
-  // aviso, que e uma pergunta sobre outra recomendacao.
-  if (recenviar_aberto()) { recenviar_evento(e); return; }
-  // ENCONTRAR PESSOAS (busca, perfil, pedidos): mesma altura da modal de
-  // recomendar — abre da aba Social e de Ajustes, e devolve o foco a quem abriu.
-  if (pessoas_aberto()) { pessoas_evento(e); return; }
 
   // A folha de fontes fica acima de tudo: ela e uma pergunta, e enquanto ela
   // esta em pe nada mais deve responder ao D-pad.
@@ -4294,19 +4181,13 @@ void app_evento(const SDL_Event *e) {
   if (detail_aberto()) {
     detail_evento(e);
     // CIMA no alto da pagina (controle sem tecla colorida): o mesmo painel.
-    { int pedido = detail_pediu_relogio();
-      int social = detail_pediu_social();
-      if (!relogioFocoPedir(pedido) && social && detail_aberto() && azulPodeAbrirSalvos(e))
-        alternarSalvos(0);
-    }
+    relogioFocoPedir(detail_pediu_relogio());
     // No MESMO evento, como a home: diferido um quadro, as teclas seguintes
     // do controle ainda cairiam na pagina.
     if (detail_aberto() && detail_pediu_menu() && sidebar_permitida()) {
       menu_abrir_sobre(1);
       saiuPorEsquerda = saiuPorCima = 0;
     }
-    { char im[24];
-      if (detail_aberto() && detail_pediu_amigos(im, sizeof im)) abrirSocialNoTitulo(im); }
     if (detail_aberto() && detail_pediu_explorar()) abrirExplorarNoTitulo();
     return;
   }
@@ -4339,8 +4220,6 @@ void app_evento(const SDL_Event *e) {
     case TELA_BUSCA:      busca_evento(e);      break;
     case TELA_BIBLIOTECA: biblioteca_evento(e); break;
     case TELA_AGENDA:     agendaui_evento(e);   break;
-    case TELA_PERFIL:     perfil_evento(e);     break;
-    case TELA_SOCIAL:     amigoperfil_evento(e); break;
     case TELA_ADDONS:     addonsui_evento(e);   break;
     case TELA_PLUGINS:    pluginsui_evento(e);  break;
     case TELA_AJUSTES:    ajustes_evento(e);    break;
@@ -4490,10 +4369,9 @@ static const char *homeTrailerBloqueio(void) {
   if (menu_aberto() || ctx_aberto()) return "menu";
   if (vertudo_aberta()) return "see-all";
   if (avisos_aberto() || avisos_cartao_aberto()) return "notices";
-  if (sintro_aberto() || pipintro_aberto() || recintro_aberto() || telemetria_aberto()) return "intro";
+  if (sintro_aberto() || pipintro_aberto() || telemetria_aberto()) return "intro";
   if (dicascontrole_ocupado()) return "whats-new";
   if (agendaviso_aberto()) return "update-notice";
-  if (recomenda_aberta() || recenviar_aberto() || pessoas_aberto()) return "recommend";
   if (faixas_aberta() || episodios_aberto() || stream_folha_aberta()) return "sheet";
   if (guia_overlay_aberta()) return "guide";
   if (registro_aberto()) return "log";
@@ -4780,24 +4658,16 @@ void app_atualizar(float dt, Uint32 agora) {
     if (!diagnostico_intro_aberto()) {
     if (!registro_aberto() && !pipintro_aberto())
       telemetria_primeira_vez();
-    // Friend recommendations: polled only once the home is up, so it does not
-    // compete with the catalog. No-op without a compiled NUVIO_REC_URL.
-#ifndef NV_LEVE
-    recomenda_verificar();
-#endif
-    if (!registro_aberto() && !sintro_aberto() && !telemetria_aberto() && !pipintro_aberto())
-      recomenda_mostrar_se_houver();
     // LEMBRETE VENCIDO: o unico aviso que esta TV consegue dar. Ultimo da fila
     // pela mesma razao de todos os outros — dois cartoes juntos seria um por
     // cima do outro —, e sem consulta de rede nenhuma: o que ele mostra ja
     // esta em disco desde que o dono apertou "Lembrar-me".
-    if (!registro_aberto() && !sintro_aberto() && !telemetria_aberto() && !pipintro_aberto() &&
-        !recomenda_aberta() && !recintro_aberto())
+    if (!registro_aberto() && !sintro_aberto() && !telemetria_aberto() && !pipintro_aberto())
       agendaviso_mostrar_se_houver();
     // O CARTAO DO CRASH, depois do lembrete e pelas mesmas regras: um cartao
     // por vez, com a home de pe.
     if (!registro_aberto() && !sintro_aberto() && !telemetria_aberto() && !pipintro_aberto() &&
-        !recomenda_aberta() && !recintro_aberto() && !agendaviso_aberto())
+        !agendaviso_aberto())
       avisos_mostrar_se_houver();
     }
   }
@@ -4847,30 +4717,11 @@ void app_atualizar(float dt, Uint32 agora) {
   } else if (!stream_folha_aberta()) prefFolhaN = -1;
   trocaDeTituloSeSolicitada();
   marcarAssistidoSeSolicitado();
-  if (atomic_load_explicit(&perfilCarga, memory_order_acquire) == 2) {
-    PerfilDados snapshot; int sucesso;
-    pthread_mutex_lock(&perfilTrava); snapshot=perfilPendente; sucesso=perfilSucesso;
-    if (perfilSimklCredencial && perfilSimklCredencial != simklauth_credencial_copiar(NULL,0)) sucesso=0;
-    pthread_mutex_unlock(&perfilTrava);
-    if (sucesso) perfil_definir_dados(&snapshot);
-    else if (!trakt_ativo() && !simkl_ativo())
-      perfil_definir_estado(PERFIL_ESTADO_DESCONECTADO,
-                            "Nenhum histórico conectado. Vincule Trakt ou Simkl para ver seu perfil.");
-    else perfil_definir_estado(PERFIL_ESTADO_INDISPONIVEL,
-                               "Perfil indisponível. O último resumo continua seguro, se houver.");
-    atomic_store_explicit(&perfilCarga, 0, memory_order_release);
-  }
-  if (tela == TELA_PERFIL && perfil_pediu_atualizar()) pedirPerfil();
   // Titulo escolhido no painel de Salvos. Ele entrega o IMDb e nao um indice:
   // a lista dele inclui titulos que NAO estao no catalogo (vieram do arquivo
   // local, ver salvospainel.c), e um indice para esses nao existe. Sem item no
   // catalogo, pede o titulo a descoberta — o mesmo caminho que perfil.c e
   // social.c ja usam para um id que so eles conhecem.
-  // Acoes pedidas pela central de avisos: abrir Salvos (recomendacao).
-  // O titulo (agenda) segue pelo contrato de baixo.
-  { int c = avisos_pediu();
-    if (c == AVISOS_ABRIR_SALVOS && !spainel_aberto()) spainel_abrir();
-    else if (c == AVISOS_ABRIR_AMIGOS) spainel_ir_aba(2); }   // 2 = aba Amigos
   // A ILHA: cartoes (ilhacart.c) e o que o modal pediu.
   { const CatItem *ab = detail_aberto() ? cat_item(detail_indice()) : NULL;
     IlhaCartao ic;
@@ -4883,13 +4734,6 @@ void app_atualizar(float dt, Uint32 agora) {
       ajustes_abrir_no_trakt();
       trocarTela(TELA_AJUSTES); menu_definir_destino(MENU_AJUSTES);
     }
-    // Pedidos de amizade (varios) e amigos vendo agora: a aba do painel.
-    if (ilhasinais_pediu_amigos()) spainel_ir_aba(2);   // 2 = aba Amigos
-    { char im[32];
-      if (ilhacart_pediu_atividade(im, sizeof im)) {
-        if (im[0]) spainel_abrir_titulo(im);
-        else spainel_ir_aba(1);                       // 1 = aba Atividade
-      } }
     { static char focoChave[80]; IlhaCartao foco; Stream s; char alvo[64];
       if (ajustes_retomada_morna() && !player_retido() && !player_aberto() &&
           ilha_retomar_focado(&foco) && ilhacart_vivo_vale(&foco)) {
@@ -4952,10 +4796,7 @@ void app_atualizar(float dt, Uint32 agora) {
   }
   if (!detail_aberto() && !player_aberto()) {
     const char *alvo = spainel_pediu_abrir();
-    if (!alvo) alvo = recomenda_pediu_abrir();   // mesmo contrato, outra origem
     if (!alvo) alvo = avisos_pediu_abrir();
-    { static char afImdb[24];
-      if (!alvo && amigosfil_pediu_titulo(afImdb, sizeof afImdb)) alvo = afImdb; }
     if (!alvo && tela == TELA_AGENDA) alvo = agendaui_pediu_abrir();
     // "ASSISTIR T<n>E<n>" DO MODAL DA AGENDA: abre o titulo e pede a
     // reproducao do episodio no mesmo passe — o caminho do cartao de Continuar
@@ -4987,26 +4828,10 @@ void app_atualizar(float dt, Uint32 agora) {
       if (k >= 0) abrirPorIndice(k); else desc_pedir_titulo(alvo);
     }
   }
-
-  // O PERFIL DO AMIGO (amigoperfil.c): OK num rosto da fileira de amigos ou
-  // na linha do amigo no painel. Substitui a ficha do Trakt de social.c.
-  { char pid[96];
-    if ((tela == TELA_HOME && amigosfil_pediu_perfil(pid, sizeof pid)) ||
-        spainel_pediu_perfil(pid, sizeof pid)) {
-      if (spainel_aberto()) spainel_fechar();
-      amigoperfil_abrir(pid); trocarTela(TELA_SOCIAL);
-    }
-    if (tela == TELA_PERFIL && perfil_pediu_amigo(pid, sizeof pid)) {
-      amigoperfil_abrir(pid); trocarTela(TELA_SOCIAL);
-      socialDoPerfil = 1;
-    } }
   // "ABRIR A AGENDA COMPLETA" da aba Agenda do painel Social.
   if (spainel_pediu_agenda()) {
     if (spainel_aberto()) spainel_fechar();
     trocarTela(TELA_AGENDA); menu_definir_destino(MENU_AGENDA);
-  }
-  if (tela==TELA_HOME && home_pediu_social()) {
-    trocarTela(TELA_AJUSTES);menu_definir_destino(MENU_AJUSTES);
   }
   // "Ver tudo" de uma fileira de canais (ou OK num cartao de canal) abre o
   // GUIA — o canal nao tem grade de cartazes para mostrar; tem programacao.
@@ -5045,7 +4870,6 @@ void app_atualizar(float dt, Uint32 agora) {
       case AJ_TELA_BIBLIOTECA: trocarTela(TELA_BIBLIOTECA); menu_definir_destino(MENU_BIBLIOTECA); break;
       case AJ_TELA_AGENDA:     trocarTela(TELA_AGENDA);     menu_definir_destino(MENU_AGENDA);     break;
       case AJ_TELA_EXPLORAR:   trocarTela(TELA_EXPLORAR);   menu_definir_destino(MENU_EXPLORAR);   break;
-      case AJ_TELA_PERFIL:     trocarTela(TELA_PERFIL);     menu_definir_destino(MENU_PERFIL);     break;
       default: break;
     }
   }
@@ -5112,8 +4936,6 @@ void app_atualizar(float dt, Uint32 agora) {
               || (tela == TELA_BUSCA      && busca_quer_sair())
               || (tela == TELA_BIBLIOTECA && biblioteca_quer_sair())
               || (tela == TELA_AGENDA     && agendaui_quer_sair())
-              || (tela == TELA_PERFIL      && perfil_quer_sair())
-              || (tela == TELA_SOCIAL      && amigoperfil_quer_sair())
               || (tela == TELA_AJUSTES    && ajustes_quer_sair())
               || (tela == TELA_DIAGNOSTICO && diagnostico_quer_sair());
     if (fechar) {
@@ -5122,10 +4944,6 @@ void app_atualizar(float dt, Uint32 agora) {
       // só para alcançar a navegação principal.
       if ((saiuPorEsquerda || saiuPorCima) && sidebar_permitida()) {
         menu_abrir();
-      } else if (tela == TELA_SOCIAL && socialDoPerfil) {
-        trocarTela(TELA_PERFIL);
-        menu_definir_destino(MENU_PERFIL);
-        perfil_voltar_ao_duelo();
       } else {
         trocarTela(TELA_HOME);
         menu_definir_destino(MENU_INICIO);
@@ -5176,12 +4994,6 @@ void app_atualizar(float dt, Uint32 agora) {
       case MENU_BUSCAR:     trocarTela(TELA_BUSCA);      break;
       case MENU_BIBLIOTECA: trocarTela(TELA_BIBLIOTECA); break;
       case MENU_AGENDA:     trocarTela(TELA_AGENDA);     break;
-      // DIRETO PARA A TELA, e nao mais para o painel lateral. O item do menu
-      // se chama "Perfil e Stats" e abria um resumo de tres botoes por cima da
-      // home — para ver as estatisticas de verdade era preciso descer ate "Ver
-      // perfil completo" e apertar OK, dois passos para chegar onde o rotulo ja
-      // prometia. trocarTela(TELA_PERFIL) ja chama perfil_abrir + pedirPerfil.
-      case MENU_PERFIL:     trocarTela(TELA_PERFIL);     break;
       case MENU_AJUSTES:    trocarTela(TELA_AJUSTES);    break;
       default:              home_definir_vista(0); trocarTela(TELA_HOME); break;
     }
@@ -5248,18 +5060,6 @@ void app_atualizar(float dt, Uint32 agora) {
       if (busca_item_focado(&it) && it.indice == idx) abrirTitulo(&it, 1, 1); else abrirPorIndice(idx);
     } else if (tela == TELA_BIBLIOTECA && biblioteca_pediu_abrir(&idx)) {
       abrirPorIndice(idx);
-    } else if (tela == TELA_PERFIL) {
-      PerfilDestaque p;
-      if (perfil_item_selecionado(&p) && p.id[0]) {
-        idx = cat_indice_por_imdb(p.id);
-        if (idx >= 0) abrirPorIndice(idx); else desc_pedir_titulo(p.id);
-      }
-    } else if (tela == TELA_SOCIAL) {
-      char si[24];
-      if (amigoperfil_pediu_titulo(si, sizeof si) && si[0]) {
-        idx=cat_indice_por_imdb(si);
-        if(idx>=0)abrirPorIndice(idx); else desc_pedir_titulo(si);
-      }
     }
   }
 
@@ -5432,7 +5232,6 @@ void app_atualizar(float dt, Uint32 agora) {
       // fechamento do app sem depender de conta nenhuma; ver salvos.h. Sem
       // isto, quem nao tem Trakt vinculado apertava "+" e nao guardava nada.
       if (c) salvos_definir(c, entrar);
-      if (c) atividade_salvo(c, entrar);   // ev=salvo para o Social (atividade.h)
       // O TRAKT SO SE A PESSOA PEDIU. A escolha vem do explicador de primeira
       // vez e continua em Ajustes › Interface e conta ("Onde o + salva"). O
       // padrao e ligado, entao para quem ja usava o app nada muda.
@@ -6340,7 +6139,6 @@ void app_atualizar(float dt, Uint32 agora) {
     case TELA_BUSCA:      busca_atualizar(dt, agora);      break;
     case TELA_BIBLIOTECA: biblioteca_atualizar(dt, agora); break;
     case TELA_AGENDA:     agendaui_atualizar(dt, agora);   break;
-    case TELA_PERFIL:     break;
     case TELA_AJUSTES:    ajustes_atualizar(dt, agora);    break;
     case TELA_DIAGNOSTICO: diagnostico_atualizar(dt, agora); break;
     case TELA_LIVETV_DIAG: livetvdiag_atualizar(dt, agora); break;
@@ -6354,16 +6152,11 @@ void app_atualizar(float dt, Uint32 agora) {
     home_trailer_topo_motivo(porque);
     home_trailer_passo(porque == NULL, dt, agora); }
   trailer_atualizar(agora);
-  perfil_atualizar(dt, agora);
   spainel_atualizar(dt, agora);
-  recomenda_atualizar(dt, agora);
-  recenviar_atualizar(dt, agora);
-  pessoas_atualizar(dt, agora);
   sintro_atualizar(dt, agora);
   dicascontrole_home_livre(app_home_recebe_teclas(), dt);
   dicascontrole_atualizar(dt, agora);
   telemetria_atualizar(dt, agora);
-  recintro_atualizar(dt, agora);
   agendaviso_atualizar(dt, agora);
   avisos_atualizar(dt, agora);
   // Lembretes de programa: so com alguem dentro do app (nao no login nem na
@@ -6381,7 +6174,6 @@ void app_atualizar(float dt, Uint32 agora) {
     }
   }
   pipintro_atualizar(dt, agora);
-  if(tela==TELA_SOCIAL) amigoperfil_atualizar(dt, agora);
   if(tela==TELA_ADDONS) addonsui_atualizar(dt, agora);
   if(tela==TELA_PLUGINS) pluginsui_atualizar(dt, agora);
 }
@@ -6416,8 +6208,6 @@ static void desenharAtrasDoPainel(void *ctx) {
       case TELA_BUSCA:      busca_desenhar(agora);      break;
       case TELA_BIBLIOTECA: biblioteca_desenhar(agora); break;
       case TELA_AGENDA:     agendaui_desenhar(agora);   break;
-      case TELA_PERFIL:     perfil_desenhar(agora);     break;
-      case TELA_SOCIAL:     amigoperfil_desenhar(agora);     break;
       case TELA_ADDONS:     addonsui_desenhar(agora);   break;
       case TELA_PLUGINS:    pluginsui_desenhar(agora);  break;
       case TELA_AJUSTES:    ajustes_desenhar(agora);    break;
@@ -6474,7 +6264,7 @@ static void desenharAtrasDoPainel(void *ctx) {
                         : ajustes_menu_topo() ? (tela == TELA_BUSCA ? 1.0f : -1.0f)   // #461: a barra no topo fechada mora na home e, em cima do campo, na Pesquisar
                         : (tela == TELA_EXPLORAR || tela == TELA_BUSCA ||
                            tela == TELA_BIBLIOTECA || tela == TELA_AGENDA ||
-                           tela == TELA_PERFIL || tela == TELA_AJUSTES) ? 1.0f : -1.0f);
+                           tela == TELA_AJUSTES) ? 1.0f : -1.0f);
     CAMADA_SE(menu_aberto());
     menu_desenhar(agora);
   }
@@ -6592,10 +6382,9 @@ static void desenharTelas(Uint32 agora) {
 // ilha nao passam por aqui — eles aparecem em qualquer tela fora do player.
 static int spotVeuPronto;   // o veu do Spotlight ja esta na copia congelada
 static int relogioCamadaAberta(void) {
-  return sintro_aberto() || telemetria_aberto() || recintro_aberto() ||
+  return sintro_aberto() || telemetria_aberto() ||
       agendaviso_aberto() || avisos_cartao_aberto() ||
-      glem_cartao_aberto() || recenviar_aberto() || pessoas_aberto() ||
-      recomenda_aberta() || pipintro_aberto() || diagnostico_intro_aberto();
+      glem_cartao_aberto() || pipintro_aberto() || diagnostico_intro_aberto();
 }
 // FPS scenes need the Home to own the D-pad, not merely be underneath a modal.
 int app_home_recebe_teclas(void) {
@@ -6623,7 +6412,7 @@ static int relogioCabe(void) {
   if (detail_aberto() && detail_relogio_oculto()) return 0;
   if (tela == TELA_HOME) { if (!homePronta) return 0; }
   else if (tela != TELA_EXPLORAR && tela != TELA_BUSCA &&
-           tela != TELA_BIBLIOTECA && tela != TELA_PERFIL && tela != TELA_SOCIAL &&
+           tela != TELA_BIBLIOTECA &&
            tela != TELA_ADDONS && tela != TELA_PLUGINS && tela != TELA_AGENDA) return 0;
   // O MENU ABERTO NAO ESCONDE MAIS O RELOGIO (Glass UI, mockup "ilha" tela 1):
   // a ilha do menu nasce logo abaixo da do relogio, na mesma margem
@@ -6709,8 +6498,6 @@ void app_desenhar(Uint32 agora) {
   if (!registro_aberto()) sintro_desenhar(agora);
   CAMADA_SE(telemetria_aberto());
   if (!registro_aberto()) telemetria_desenhar(agora);
-  CAMADA_SE(recintro_aberto());
-  if (!registro_aberto()) recintro_desenhar(agora);
   CAMADA_SE(agendaviso_aberto());
   if (!registro_aberto()) agendaviso_desenhar(agora);
   // A central so aparece com a pessoa DENTRO do app: no login e na escolha de
@@ -6782,12 +6569,6 @@ void app_desenhar(Uint32 agora) {
   if (!registro_aberto() && sessao_logada() && tela != TELA_LOGIN &&
       tela != TELA_ESCOLHA_PERFIL)
     glem_desenhar(agora);
-  CAMADA_SE(recenviar_aberto());
-  if (!registro_aberto()) recenviar_desenhar(agora);
-  CAMADA_SE(pessoas_aberto());
-  if (!registro_aberto()) pessoas_desenhar(agora);
-  CAMADA_SE(recomenda_aberta());
-  if (!registro_aberto()) recomenda_desenhar(agora);
   CAMADA_SE(pipintro_aberto());
   if (!registro_aberto()) pipintro_desenhar(agora);
   if (!registro_aberto()) {
@@ -6863,7 +6644,6 @@ void app_encerrar(void) {
   livetvdiag_encerrar();
   biblioteca_encerrar();
   explorar_encerrar();
-  perfil_encerrar();
   busca_encerrar();
   home_encerrar();
 }

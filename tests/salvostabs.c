@@ -72,7 +72,7 @@ int main(int argc, char **argv) {
     char path[1024]; FILE *settings;
     float scale = scales[s] / 100.0f;
     int width = (int)ceilf(776 * scale), height = (int)ceilf(140 * scale);
-    SDL_Surface *sheet = SDL_CreateRGBSurfaceWithFormat(0, width, height * 6, 32, SDL_PIXELFORMAT_RGBA32);
+    SDL_Surface *sheet = SDL_CreateRGBSurfaceWithFormat(0, width, height * 4, 32, SDL_PIXELFORMAT_RGBA32);
     assert(sheet);
     snprintf(path, sizeof path, "%s/ajustes.txt", dir); settings = fopen(path, "w"); assert(settings);
     fprintf(settings, "performanceAutoVersaoLocal 1\nidioma %d\nidiomaAutoLocal 0\nselected_theme 1\nfonteInterface 3\nvidroLocal %d\nfocoAcentoLocal %d\nescalaTextoLocal %d\n",
@@ -80,17 +80,18 @@ int main(int argc, char **argv) {
     fclose(settings); ajustes_dir(dir); ajustes_dir(dir);
     gfx_escala_ui_definir(1); gfx_escala_txt_definir(scale);
     check(ajustes_foco_acento() == (g && c), "existing glass gate", scales[s], g, c, l, -1);
-    for (t = 0; t < 6; t++) {
+    for (t = 0; t < 4; t++) {
+      static const int ids[] = { SP_ABA_SALVOS, SP_ABA_AVISOS, SP_ABA_AGENDA, SP_ABA_SALVOS };
       float previous = gfx_escala_entrar();
       float rowY = SP_ABAS_Y, kickY = SP_KICK_Y;
       TxtLinha mini = txt_linha(TXT_MINI, i18n("Ligue ou desligue as abas e mude a ordem."), 243, 242, 239, 255);
       int x0 = (int)roundf(SP_X * scale), y0 = (int)roundf(SP_Y * scale), y;
       gfx_escala_sair(previous);
-      aba = t == 5 ? SP_ABA_SOCIAL : t; editando = t == 5; foco = 0;
-      editLapis = 0; pilIni = 0; nAg = 0; nSocial = nAtv = 0;
+      aba = ids[t]; editando = t == 3; foco = 0;
+      editLapis = 0; pilIni = 0; nAg = 0; 
       check(kickY + mini.h + 12 <= rowY + .01f, "kicker bottom + 12 <= tabs top", scales[s], g, c, l, t);
       for (k = 0; k < 2; k++) { frame(); SDL_Delay(2); }
-      if (t != 5) {
+      if (t != 3) {
         /* Sample inside the moving selection, clear of its icon/count and rim. */
         previous = gfx_escala_entrar();
         int px = (int)roundf((pilX + pilW / 2) * scale);
@@ -106,7 +107,7 @@ int main(int argc, char **argv) {
     snprintf(path, sizeof path, "%s/%d-glass%d-accent%d-%s.png", argv[1], scales[s], g, c, names[l]);
     assert(IMG_SavePNG(sheet, path) == 0); SDL_FreeSurface(sheet);
   }
-  printf("%s: 216 header cases (Saved, Activity, Friends, Notifications, Calendar, Edit); 36 PNG sheets\n", failures ? "FAIL" : "PASS");
+  printf("%s: 144 header cases (Saved, Notifications, Calendar, Edit); 36 PNG sheets\n", failures ? "FAIL" : "PASS");
   free(pixels); SDL_GL_DeleteContext(context); SDL_DestroyWindow(window); SDL_Quit();
   return failures ? 1 : 0;
 }

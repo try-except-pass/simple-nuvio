@@ -13,7 +13,7 @@
 #ifndef NV_TRAKT_H
 #define NV_TRAKT_H
 #include "catalogo.h"
-#include "perfil.h"
+#include "perfildados.h"
 #include <stddef.h>
 #include <stdint.h>
 
@@ -126,7 +126,6 @@ int trakt_progresso_ocultar(const char *imdb, int ocultar);
 // (/users/me/friends/activities), mantendo no CatItem o titulo/arte normais e
 // os dados sociais nos campos de apresentacao: `pais` = nome do amigo,
 // `provNome` = acao e `direcao` = contexto do episodio. BLOQUEIA.
-int  trakt_social(CatItem *saida, int max);
 
 // Snapshot mensal usado pela tela Perfil e Stats. Faz as chamadas no fio de
 // trabalho do app e nunca deve ser executado no laco de desenho.

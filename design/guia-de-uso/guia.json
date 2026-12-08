@@ -632,21 +632,6 @@
    "novo": 0
   },
   {
-   "id": "f-reacao",
-   "cap": "fontes",
-   "t": "O que achou?",
-   "ic": "thumbs-up",
-   "novo": 0,
-   "txt": "Nos créditos de um filme ou no fim da temporada, um cartão pergunta o que você achou. Some em 8 s. Com o Trakt ligado, vira nota lá.",
-   "onde": "Ajustes › Reprodução › Durante e depois",
-   "acao": [
-    "Abrir em Ajustes"
-   ],
-   "fonte": "Sem cartão (commit f6c085f3, depois da 1.7.2)",
-   "prova": "reacao.c:313; ajustes.c:879; ajustes.c:3695",
-   "visual": "Cartão de reação sobre os créditos"
-  },
-  {
    "id": "f-assistido",
    "cap": "fontes",
    "t": "Quando conta como assistido",
@@ -1001,77 +986,6 @@
    "fonte": "novidades142.c:255-256",
    "prova": "explorar.c:769, explorar.c:830",
    "visual": "Céu do Explorar",
-   "novo": 0
-  },
-  {
-   "id": "s-stats",
-   "cap": "salvos",
-   "t": "Perfil e Stats",
-   "ic": "chart-column",
-   "txt": "Quanto você assistiu, o seu ritmo, os mais vistos e os amigos, em cartões.",
-   "onde": "Menu › Perfil e Stats",
-   "acao": [
-    "Abrir Perfil e Stats"
-   ],
-   "fonte": "Sem cartão",
-   "prova": "menu.c:111; commit 5a60f592",
-   "visual": "Perfil e Stats (glass-ilha tela 11)",
-   "novo": 0
-  },
-  {
-   "id": "o-amigos",
-   "cap": "social",
-   "t": "Amigos no Nuvio",
-   "ic": "users",
-   "novo": 1,
-   "txt": "Trakt, Simkl e Letterboxd viram uma pessoa só, sem amigo repetido. No painel Social, as abas ficam ao lado do título: Amigos, Atividade e Agenda.",
-   "onde": "AZUL › Amigos",
-   "acao": [],
-   "fonte": "novidades160.c:831-832",
-   "prova": "recomenda.c:180; amigoperfil.c; commit 5e89926a (depois da 1.7.2)",
-   "visual": "Aba Amigos do painel"
-  },
-  {
-   "id": "o-social",
-   "cap": "social",
-   "t": "Desligar o Social",
-   "ic": "users",
-   "novo": 1,
-   "txt": "Recursos sociais desliga amigos e recomendações neste perfil, e o histórico pode ficar fora da conta Nuvio.",
-   "onde": "Ajustes › Conta e serviços › Trakt e Simkl",
-   "acao": [
-    "Abrir em Ajustes"
-   ],
-   "fonte": "docs/releases/2.0.x/NOTAS.md",
-   "prova": "docs/releases/2.0.2/NOTAS.md (Social features switch)",
-   "visual": "previa gerada da opcao-alvo em Ajustes"
-  },
-  {
-   "id": "o-privacidade",
-   "cap": "social",
-   "t": "Quem pode te encontrar",
-   "ic": "shield",
-   "txt": "Na primeira vez que você abre o Social o app pergunta, e Não é a primeira opção. O perfil público só existe se você ligar.",
-   "onde": "Ajustes › Conta e serviços › Perfil pesquisável",
-   "acao": [
-    "Abrir em Ajustes"
-   ],
-   "fonte": "novidades11.c:905-918",
-   "prova": "salvospainel.c:3301, salvospainel.c:3317; ajustes.c:847, ajustes.c:3841",
-   "visual": "A pergunta com Sim / Não",
-   "novo": 0
-  },
-  {
-   "id": "o-recomendar",
-   "cap": "social",
-   "t": "Recomendar a um amigo",
-   "ic": "send",
-   "txt": "Segure OK num título e escolha Recomendar a um amigo. A recomendação chega na aba Amigos, em Salvos.",
-   "onde": "Menu do cartaz (segurar OK)",
-   "acao": [],
-   "fonte": "novidades1312.c:236-237",
-   "prova": "ctxmenu.c:377",
-   "visual": "Menu do cartaz com a opção em foco",
    "novo": 0
   },
   {

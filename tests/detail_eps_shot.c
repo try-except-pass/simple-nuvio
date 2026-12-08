@@ -73,9 +73,6 @@
 // pagina pediu desfocada e repassa ao modulo real (gfx.c), que gera a copia de
 // verdade no GL — a captura mostra o resultado, o espiao prova a regra.
 #define gfx_desfocado fx_desfocado
-#define recomenda_ativo fx_recomenda_ativo
-#define recomenda_n fx_recomenda_n
-#define recomenda_item fx_recomenda_item
 
 #include "text.h"
 #include "plrui.h"
@@ -126,9 +123,6 @@ static Uint32 fx_ticks(void) { return getenv("NV_EP_PERF") || getenv("NV_EP_FINA
 #undef txt_bloco
 #undef gfx_icone
 #undef plrui_kicker
-#undef recomenda_ativo
-#undef recomenda_n
-#undef recomenda_item
 static void fx_icone(GfxRect r, const char *nome, float cr, float cg, float cb, float ca) {
   if (ca > .3f && !strcmp(nome,"pl_play-f")) fxPlayY=r.y;
   gfx_icone(r,nome,cr,cg,cb,ca);
@@ -190,18 +184,6 @@ static int fxDesfPediu(const char *chave) {
 // era da montagem, nao do desenho, mas so apareceu porque a foto foi olhada.
 #define IMDB_SERIE "tt0903747"
 #define IMDB_FILME "tt0133093"
-
-static int fxRecomendacaoLigada;
-int fx_recomenda_ativo(void) { return fxRecomendacaoLigada; }
-int fx_recomenda_n(void) { return fxRecomendacaoLigada; }
-int fx_recomenda_item(int i, RecItem *item) {
-  if (!fxRecomendacaoLigada || i != 0) return 0;
-  memset(item, 0, sizeof *item);
-  snprintf(item->imdb, sizeof item->imdb, "%s", IMDB_FILME);
-  snprintf(item->deNome, sizeof item->deNome, "Marina");
-  snprintf(item->de, sizeof item->de, "nuvio:fixture");
-  return 1;
-}
 
 #define T1_N 10
 #define T2_N 12
@@ -704,7 +686,6 @@ int main(int argc, char **argv) {
     snprintf(cam, sizeof cam, "%s/ajustes.txt", dados_dir());
     f = fopen(cam, "w");
     assert(f);
-    if (getenv("NV_AVALIAR_SHOTS")) fprintf(f, "vidroLocal 1\n");
     // NUVIO_SHOT_IDIOMA=N troca o idioma das capturas que nao sao as das notas
     // da release (0 pt ... 7 es; ver idiomacod.h): serve a conferir traducao.
     fprintf(f, "idioma %d\n", getenv("NUVIO_SHOT_IDIOMA") ? atoi(getenv("NUVIO_SHOT_IDIOMA")) : 0);
@@ -728,31 +709,6 @@ int main(int argc, char **argv) {
     foco.coluna = foco.colunaLembrada[SEC_EPISODIOS];
     quadros(120);
     snprintf(nome, sizeof nome, "%s-pt-BR.png", saida); gravar(nome);
-    return 0;
-  }
-  if (getenv("NV_AVALIAR_SHOTS")) {
-    ajustes_definir_vidro(0);
-    semear(1, T1_N, 3);
-    reacao_nota_definir(IMDB_SERIE ":1:2", 9);
-    abrir(0, 0); nosEpisodios(1); quadros(120);
-    snprintf(nome, sizeof nome, "%s/episode-rating.png", saida); gravar(nome);
-    nivel = 0; quadros(120);
-    assert(reacao_detalhe_abrir(cat_item(0)));
-    quadros(120);
-    assert(reacao_aberta() && reacao_passo() == 0);
-    snprintf(nome, sizeof nome, "%s/reacao-detalhe.png", saida); gravar(nome);
-    SDL_Event ratingKey = {0};
-    ratingKey.type = SDL_KEYDOWN; ratingKey.key.keysym.sym = SDLK_RETURN;
-    assert(reacao_evento(&ratingKey, 1));
-    assert(reacao_passo() == 2 && reacao_nota(IMDB_SERIE) == 8);
-    ratingKey.key.keysym.sym = SDLK_ESCAPE;
-    assert(reacao_evento(&ratingKey, 1));
-    quadros(120);
-    assert(!reacao_aberta() && reacao_nota(IMDB_SERIE) == 8);
-    snprintf(nome, sizeof nome, "%s/reacao-detalhe-nota.png", saida); gravar(nome);
-    foco.fileira = SEC_NOTAS; foco.coluna = 0; nivel = 1; quadros(120);
-    SDL_Delay(200); quadros(3); // Finish the text gate's wall-clock fade.
-    snprintf(nome, sizeof nome, "%s/title-rating.png", saida); gravar(nome);
     return 0;
   }
   if (getenv("NV_EP_FINAL_SHOTS")) { episodeShots(saida); return 0; }
@@ -949,7 +905,6 @@ int main(int argc, char **argv) {
     snprintf(itens[1].direcao,sizeof itens[1].direcao,"Diretor de Ensaio");
     itens[1].progresso=45; itens[1].restanteMin=92;
     cat_definir_tudo(itens,2,&filEnsaio,1);
-    fxRecomendacaoLigada=1;
     detail_abrir(&replacement);
     carro=1; carCheia=1; nivel=0; botao=0; maisAcoes=0;
     cartao=carTxt=0; cartaoVel=carTxtVel=0;

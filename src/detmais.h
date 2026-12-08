@@ -3,7 +3,7 @@
 // outro lugar, mas de facil acesso").
 //
 // A linha de acoes do detalhe chegava a DEZ pecas num filme (Reproduzir, +,
-// olho, fontes, recomendar, trocar arte, trailer, explorar...). Agora ela
+// olho, fontes, trocar arte, trailer, explorar...). Agora ela
 // guarda so o que se usa a cada visita — reproduzir/retomar, salvar, assistido,
 // fontes (e o lembrete da serie) — e o resto mora num circular "..." no fim
 // dela. O OK nele ABRE ESTA ILHA ancorada no proprio botao: o circular cresce
@@ -23,7 +23,7 @@
 #include "gfx.h"
 
 // Ordem FIXA das linhas (a do uso: o trailer e o que mais se procura).
-enum { DMAIS_TRAILER = 0, DMAIS_EXPLORAR, DMAIS_ARTE, DMAIS_RECOMENDAR, DMAIS_SINOPSE, DMAIS_N };
+enum { DMAIS_TRAILER = 0, DMAIS_EXPLORAR, DMAIS_ARTE, DMAIS_SINOPSE, DMAIS_N };
 
 // Abre com as acoes que existem neste titulo (`disp[i]` != 0), foco na
 // primeira. Sem nenhuma disponivel, nao abre.

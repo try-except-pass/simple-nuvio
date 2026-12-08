@@ -39,8 +39,6 @@
 #include "avisos.h"
 #include "agenda.h"
 #include "agendaui.h"
-#include "socialvis.h"
-#include "amigoperfil.h"
 #include "dvtela.h"
 #include "posplay.h"
 #include "pipintro.h"
@@ -529,37 +527,6 @@ static void testePlayer(void) {
     for (int i = 0; i < 3 && faixas_aberta(); i++) { entregar(&e); quadros(30); } }
 }
 
-// --- Social: o perfil de um amigo, com o que ele viu (feed local) ---------
-static int lerAmigo(void) { int c, f = amigoperfil_teste_foco(&c); return f * 100 + c; }
-static void testeAmigo(void) {
-  static const Tela T = { amigoperfil_evento, amigoperfil_atualizar, amigoperfil_desenhar };
-  static SvEvento v[4];
-  int n, d;
-  printf("\n== Social (perfil do amigo)\n");
-  memset(v, 0, sizeof v);
-  for (int i = 0; i < 4; i++) {
-    SvEvento *e = &v[i];
-    snprintf(e->pessoaId, sizeof e->pessoaId, "nuvio:lia");
-    snprintf(e->pessoaNome, sizeof e->pessoaNome, "Lia");
-    e->fonte = SV_FONTE_NUVIO; e->acao = i < 2 ? SV_INICIO : SV_REACAO;
-    e->reacao = i < 2 ? SV_REAC_NADA : SV_REAC_GOSTOU;
-    snprintf(e->imdb, sizeof e->imdb, "tt900%02d", i);
-    snprintf(e->tipo, sizeof e->tipo, "movie");
-    snprintf(e->titulo, sizeof e->titulo, "%s", NOMES[i]);
-    snprintf(e->poster, sizeof e->poster, "deploy/app/art/%02d.jpg", i);
-    e->pct = 100; e->quando = (long long)time(NULL) - 600 * (i + 1);
-  }
-  socialvis_definir_feed(v, 4);
-  tela = &T;
-  amigoperfil_abrir("nuvio:lia");
-  mover(5, 5); quadros(60);
-  d = distintos(lerAmigo, &n);
-  printf("     (amigo: %d alvos, %d focos)\n", n, d);
-  CONFERE(n >= 2, "social: os cartazes do perfil sao alvos");
-  CONFERE(d >= 2, "social: passar por cima foca cartazes diferentes");
-  captura("social-hover-cartaz.png");
-}
-
 // --- terceira leva: telas de toque unico e cartoes ------------------------
 // A TELA DO DOLBY VISION: o unico botao e "Assistir agora em HDR10". So um
 // clique NELE pode dispara-lo; no resto da tela o clique nao faz nada.
@@ -765,7 +732,6 @@ int main(int argc, char **argv) {
   setenv("NUVIO_AVISOS_DEMO", "1", 1);
   avisos_iniciar();
   testeAvisos();
-  testeAmigo();
   testePlayer();
   testeDvtela();
   testePosplay();

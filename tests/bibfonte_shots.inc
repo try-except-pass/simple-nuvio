@@ -74,7 +74,7 @@ static void screenshots(const char *base) {
     ajustes_definir_salvos_destino(AJ_SALVOS_LOCAL);
     salvos_definir(&local, 1);
     ajustes_definir_salvos_destino(AJ_SALVOS_TRAKT);
-    spainel_abrir(); spainel_ir_aba(0);
+    spainel_abrir();
     shotSave(win, base, "local-only-trakt", 3);
     SDL_GL_DeleteContext(gl); SDL_DestroyWindow(win); SDL_Quit();
     return;
