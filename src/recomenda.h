@@ -132,7 +132,7 @@ void recomenda_esquecer_conta(void); // logout: apaga caches privados de TODOS o
 // seguintes NAO FAZEM NADA.
 //
 // Ela e idempotente porque quem a chama e o bloco `homePronta` de app.c, que
-// roda UMA VEZ POR QUADRO — a mesma posicao de atualizacao_verificar(), e pela
+// roda UMA VEZ POR QUADRO — a mesma posicao no laco da home, e pela
 // mesma razao. Sem essa garantia a sondagem de 60 s viraria uma a cada 200 ms,
 // que e o passo do laco do fio. Para pedir um ciclo fora de hora, use
 // recomenda_pedir_agora.

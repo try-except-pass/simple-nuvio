@@ -10,10 +10,9 @@
 // enquanto nao esta consertado, e um jeito de mandar o registro quando o app
 // cai.
 //
-// CINCO ORIGENS, um mesmo item:
+// QUATRO ORIGENS, um mesmo item:
 //   rec      recomendacao de amigo (recomenda.c)         -> abre Salvos
 //   agenda   episodio de serie com lembrete estreou      -> abre o titulo
-//   update   versao nova no GitHub (atualizacao.c)       -> abre o cartao
 //   canal    aviso do dono, de avisos.json no proprio    -> so le
 //            repositorio (raw.githubusercontent.com)
 //   crash    o app fechou sem despedida na ultima vez    -> "Enviar registro"
@@ -79,7 +78,7 @@ int  avisos_teste_foco(void);
 const char *avisos_pediu_abrir(void);
 // AVISOS_ABRIR_AMIGOS: a linha dos pedidos de amizade (o painel vai para a
 // aba Amigos, onde cada pedido tem Aceitar e Recusar).
-enum { AVISOS_NADA = 0, AVISOS_ABRIR_SALVOS, AVISOS_ABRIR_ATUALIZACAO, AVISOS_ABRIR_AMIGOS };
+enum { AVISOS_NADA = 0, AVISOS_ABRIR_SALVOS, AVISOS_ABRIR_AMIGOS };
 int  avisos_pediu(void);
 
 // ENVIO MANUAL DO REGISTRO DESTA SESSAO, pela linha "Enviar registro" dos

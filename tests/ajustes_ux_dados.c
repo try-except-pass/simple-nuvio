@@ -416,7 +416,6 @@ static void reorganizacao202(void) {
     { AJ_IDIOMA, "Idiomas e legendas" }, { AJ_LEG_LINGUA, "Idiomas e legendas" },
     { AJ_PULAR_ABERTURA, "Reprodução" }, { AJ_MENU_TOPO, "Barra lateral" },
     { AJ_TRAKT, "Conta e sobre" }, { AJ_PERFIL_ATIVO, "Conta e sobre" }, { AJ_SYNC, "Conta e sobre" },
-    { AJ_ATUALIZAR, "Conta e sobre" },
   };
   static const struct { int op; const char *sec, *grp; } MUDARAM[] = {
     { AJ_PLUGINS, "Addons e fontes", "Addons" }, { AJ_ADDONS_PRINCIPAL, "Addons e fontes", "Addons" },

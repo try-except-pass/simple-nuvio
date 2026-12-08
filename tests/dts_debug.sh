@@ -27,13 +27,9 @@ for FLAGS in '' '-DNV_WEBOS' '-DNV_DTS_FFMPEG'; do
   "$TMP/platform"
 done
 printf 'DTS unavailable without webOS or FFmpeg, including legacy launch variables\n'
-${CC:-cc} -std=gnu11 -ffunction-sections -fdata-sections -Isrc \
-  -DNV_DTS_DEBUG '-DNV_APP_ID="space.nuvio.native.legacy.dtsdebug"' \
-  tests/dts_debug_updater.c -Wl,--gc-sections -lm -o "$TMP/updater"
-"$TMP/updater"
 # A debug binary cannot accidentally inherit the default production identity.
 if ${CC:-cc} -Isrc -DNV_DTS_DEBUG -x c -c -o "$TMP/invalid.o" - <<'C' 2>"$TMP/expected-error"
 #include "app_id.h"
 C
 then echo 'Debug app without explicit identity unexpectedly compiled' >&2; exit 1; fi
-printf 'DTS debug production updater disabled and explicit identity enforced\n'
+printf 'DTS debug explicit identity enforced\n'

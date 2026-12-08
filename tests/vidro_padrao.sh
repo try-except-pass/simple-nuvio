@@ -23,7 +23,6 @@ done
 need='
 src/plrui.c|gfx_vidro_material
 src/telemetria.c|gfx_vidro_material
-src/atualizacao.c|gfx_vidro_material
 src/teclado.c|gfx_vidro_material
 src/celbotao.c|gfx_vidro_material
 src/ajustes_ux_desenho.inc|gfx_vidro_material

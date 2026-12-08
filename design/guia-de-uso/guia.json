@@ -166,21 +166,6 @@
    "novo": 0
   },
   {
-   "id": "c-atualizar",
-   "cap": "comecar",
-   "t": "Atualizar pelo app",
-   "ic": "download",
-   "txt": "O app avisa quando sai versão nova. Na LG com o Homebrew Channel, Atualizar agora instala sozinho. Sem ele, e na Samsung, o aviso mostra onde baixar.",
-   "onde": "Ajustes › Sobre e ajuda › Atualizar o aplicativo",
-   "acao": [
-    "Abrir em Ajustes"
-   ],
-   "fonte": "novidades11.c:921-936",
-   "prova": "atualizacao.c:3; ajustes.c:750 (AJ_ATUALIZAR); ajustes_ux_tela.inc:113",
-   "visual": "Cartão de versão nova de novidades11.c:571-603",
-   "novo": 0
-  },
-  {
    "id": "h-layout",
    "cap": "home",
    "t": "Três layouts da Home",

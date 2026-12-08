@@ -710,18 +710,6 @@ static void ajcT_versao(void) {
   ajc_barra(180, 200, 220, 0.4f);
   ajc_barra(180, 220, 160, 0.25f);
 }
-static void ajcT_atualizar(void) {
-  float f = ajc_fase(4.0f);
-  float pr = f < 0.8f ? f / 0.8f : 1.0f;
-  ajc_ladrilho("aj_cloud", 110, 120, 80, 0, 1);
-  ajc_icone("aj_arrow-down", 110, 126 + 6 * ajc_onda(1.0f), 24, 0.9f);
-  ajc_anel(320, 150, 70, pr, 1);
-  ajc_icone(f >= 0.8f ? "aj_check" : "aj_download", 320, 150, 40, 1);
-  ajc_vidro(430, 112, 170, 76, 38, 1);
-  ajcT_txtc(AJ_VERSAO, 24, 1, 515 - ajcLargura(AJ_VERSAO, 24, 1) * 0.5f, 136, 243, 242, 239, 0.55f + (f >= 0.8f ? 0.4f : 0));
-  ajc_icone("aj_search", 110, 250, 30, 0.5f);
-  ajc_progresso(170, 250, 400, pr, 1);
-}
 static void ajcT_verRegistro(void) {
   int i;
   float off = ajc_reduzido() ? 0 : fmodf(ajc_t() * 22.0f, 18.0f);
@@ -823,7 +811,6 @@ static int ajcNovaTitulo(int sec, int op) {
     case AJ_ESPACO: case AJ_TEX_MB: ajcT_memImg(op); return 1;
     case AJ_GUIA: ajcT_guia(); return 1;
     case AJ_VERSAO_I: ajcT_versao(); return 1;
-    case AJ_ATUALIZAR: ajcT_atualizar(); return 1;
     case AJ_VER_REGISTRO: ajcT_verRegistro(); return 1;
     case AJ_ENVIAR_LOG: case AJ_ENVIO_AUTO: ajcT_enviarLog(op); return 1;
     default: return 0;

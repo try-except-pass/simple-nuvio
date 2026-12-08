@@ -74,7 +74,6 @@
 #include "app.h"
 #include "registro.h"
 #include "desempenho.h"
-#include "atualizacao.h"
 #include "avisos.h"
 #include "seguro.h"
 #include "video.h"
@@ -1458,12 +1457,6 @@ int main(int argc, char **argv) {
           fflush(stdout);
           avisos_sinal(ev, (float)rssMB());
         }
-        // VOLTOU DO SEGUNDO PLANO: a reconsulta de versao vencida espera uns
-        // segundos em vez de sair junto com tudo o que acorda (atualizacao.h).
-        if (e.window.event == SDL_WINDOWEVENT_SHOWN ||
-            e.window.event == SDL_WINDOWEVENT_FOCUS_GAINED ||
-            e.window.event == SDL_WINDOWEVENT_RESTORED)
-          atualizacao_retomou();
         continue;
       }
       if (e.type == SDL_APP_WILLENTERBACKGROUND || e.type == SDL_APP_DIDENTERBACKGROUND ||
@@ -1481,7 +1474,7 @@ int main(int argc, char **argv) {
         fflush(stdout);
       }
       player_ciclo_evento(e.type);
-      if (e.type == SDL_APP_DIDENTERFOREGROUND) { atualizacao_retomou(); quadroc_suspendeu(&quadroRel); }
+      if (e.type == SDL_APP_DIDENTERFOREGROUND) quadroc_suspendeu(&quadroRel);
       // PONTEIRO (Magic Remote, issue #99): mouse, rodinha e os avisos 484/485
       // de cursor do webOS ficam la; o que ele traduz em tecla chega a
       // app_evento como se viesse do D-pad.

@@ -67,7 +67,6 @@
 #include "simkl.h"
 #include "trakt.h"
 #include "qr.h"
-#include "atualizacao.h"
 #include "avisos.h"
 #include "uisizing.h"
 #include "registro.h"
@@ -1496,9 +1495,7 @@ static const Opcao OPCOES[AJ_N] = {
   ACAO("Simkl"),
   ACAO("Sair da conta"),
   LER("Versão"),
-  // A porta de saida para quem dispensou o cartao. Ele aparece UMA VEZ por
-  // versao (a marca em atualizacao-vista.txt), e sem esta linha "Depois"
-  // significava "nunca mais nesta versao".
+  // Retired slot (self-update removed); kept so the enum order does not move.
   ACAO("Atualizar o aplicativo"),
   // Manda o log DESTA sessao ao servico de recomendacoes (dono, 20/09/2026):
   // ate aqui so o cartao do crash mandava, e so o da sessao anterior.
@@ -2454,7 +2451,7 @@ static const int SO_FORA[] = {
   AJ_EM_ENTRAR, AJ_EM_SAIR, AJ_PX_ENTRAR, AJ_PX_SERVIDOR, AJ_PX_SAIR, AJ_DESCANSO_FONTE, AJ_FONTE_PLUGINS_PERM,
   AJ_FONTE_REGEX_PADRAO, AJ_FONTE_REGEX_MODELO, AJ_FALHA_PROVEDORES, AJ_FALHA_PROVEDOR_ORDEM, AJ_FALHA_ADDONS,
   AJ_FALHA_ADDON_LIMITE, AJ_PROVEDORES_ESCOPO, AJ_LEG2_ATRASO, AJ_LEG2_RESTAURAR, AJ_NT_ORDEM, AJ_HDR_INTERFACE,
-  AJ_LIMPAR_CACHE, AJ_PERFIL_INFANTIL, AJ_NOVIDADES20, AJ_APOIAR,
+  AJ_LIMPAR_CACHE, AJ_PERFIL_INFANTIL, AJ_NOVIDADES20, AJ_APOIAR, AJ_ATUALIZAR,
 };
 static int ehFixa(int op) {
   for (unsigned i = 0; i < sizeof FIXAS / sizeof *FIXAS; i++) if (FIXAS[i].op == op) return 1;
@@ -6872,9 +6869,7 @@ int ajustes_pediu_relogio(void) { int v = pediuRelogio; pediuRelogio = 0; return
 // Valor das linhas so de leitura. O espaco em disco NAO e um numero inventado:
 // vem do cache de texturas, que e exatamente o que "imagens" consome no
 // aparelho — um numero fixo aqui seria mentira e nunca mudaria.
-// O ROTULO DA LINHA. Quase todos sao fixos (OPCOES[]); AJ_ATUALIZAR muda com
-// o que se sabe: com versao nova e "Atualizar o aplicativo" (abre o cartao),
-// sem ela e "Procurar atualização" (consulta agora).
+// O ROTULO DA LINHA. Quase todos sao fixos (OPCOES[]).
 // 2.0.3 (M2, estudo ajustes-ux): ROTULO EM LINGUAGEM COMUM. Onde o nome da
 // linha era jargao ou marca ("Coincidencia por regex", "Background do hero"), a
 // linha passa a dizer o que faz. O nome antigo continua em OPCOES[] e aparece
@@ -6918,7 +6913,6 @@ static const char *rotuloOpcao(int op) {
   if(op==AJ_IPTV_ACOES)return iptvAlvo.nome;
   if(op==AJ_IPTV_CANCELAR && !iptvForm.nova)return "Voltar";
   if (op == AJ_FALHA_ADDON_LIMITE && faAddonEditar[0]) return faAddonTitulo;
-  if (op == AJ_ATUALIZAR && !atualizacao_nova()[0]) return "Procurar atualização";
   if (rotuloNovo(op)) return rotuloNovo(op);
   return OPCOES[op].rotulo;
 }
@@ -7208,28 +7202,7 @@ static const char *textoLeitura(int op) {
   }
   if (op == AJ_VER_REGISTRO)
     return i18n("ou botão vermelho");
-  if (op == AJ_ATUALIZAR && !atualizacao_nova()[0]) {
-    // "Procurar atualização": a resposta da ultima consulta (a automatica
-    // tambem conta — ela e tao verdadeira quanto a pedida).
-    // CURTA aqui (a frase inteira nao cabe ao lado do rotulo); a frase
-    // completa vai na ajuda, em efeitoOpcao.
-    switch (atualizacao_busca()) {
-      case ATUALIZACAO_BUSCA_PROCURANDO: return i18n("Procurando…");
-      case ATUALIZACAO_BUSCA_EM_DIA:
-        snprintf(buf, sizeof buf, i18n("Em dia (%s)"), AJ_VERSAO);
-        return buf;
-      case ATUALIZACAO_BUSCA_ERRO: return i18n("Sem resposta");
-      default: return i18n("OK procura");
-    }
-  }
-  if (op == AJ_VERSAO_I) {
-    // Com release mais nova no GitHub, a linha diz as duas.
-    if (atualizacao_nova()[0]) {
-      snprintf(buf, sizeof buf, i18n("%s · nova: %s"), AJ_VERSAO, atualizacao_nova());
-      return buf;
-    }
-    return AJ_VERSAO;
-  }
+  if (op == AJ_VERSAO_I) return AJ_VERSAO;
   if (op == AJ_PERFIL_ATIVO) {
     static char bufp[80];
     int i;
@@ -7441,8 +7414,6 @@ static int inativa(int op) {
     case AJ_HERO_TRAILER_ESPERA: return !lig(AJ_HERO_TRAILER);
     // AJ_FOCO_TRAILER nao depende mais de nada (tres modos, 08/10/2026): a
     // regra do cartaz em pe sem Expandir mora no modo No card (home.c).
-    // AJ_ATUALIZAR NAO APAGA MAIS (01/10/2026): sem versao nova conhecida
-    // ela vira "Procurar atualização" e consulta o GitHub na hora.
     case AJ_PROF_BORDA: case AJ_PROF_BRILHO: case AJ_PROF_COBERTURA:
     case AJ_PROF_POSTERS: case AJ_PROF_CW: case AJ_PROF_EPS:
     case AJ_PROF_ELENCO: case AJ_PROF_TRAILERS:
@@ -8038,10 +8009,6 @@ static const char *ajudaOpcaoBase(int op) {
     case AJ_ESPACO: return "Uso atual de memória pelo cache de imagens, não espaço ocupado no armazenamento da TV.";
     case AJ_TEX_MB: return "Quanta memória o cache de imagens pode usar. Automático escolhe pela RAM da TV. Um valor acima do que esta TV suporta é reduzido ao máximo dela — o painel ao lado mostra o teto em vigor.";
     case AJ_VERSAO_I: return "Versão do aplicativo. Esta informação não pode ser alterada.";
-    case AJ_ATUALIZAR:
-      return atualizacao_nova()[0]
-        ? "Abre o cartão da versão nova, com o que mudou e o botão de instalar."
-        : "Procura agora uma versão nova do Nuvio. Se houver, abre o cartão com o que mudou e o botão de instalar. O app também confere sozinho a cada 6 horas.";
     case AJ_VER_REGISTRO: return "Abre o registro do app por cima desta tela, ao vivo: o mesmo painel do botão vermelho do controle, para quem não tem esse botão.";
     case AJ_MEDIDOR: return "Mostra quadros por segundo, o pior quadro e a memória dentro da ilha do relógio, atualizados a cada 3 s. Mínimo fica na linha da hora, Menor ganha uma segunda linha e Grande abre o painel completo. Quando a ilha mostra um aviso, o medidor se recolhe e volta depois.";
     case AJ_AVISO_LEGAL: return "Aviso legal";
@@ -8137,19 +8104,6 @@ static const char *ajudaOpcao(int op) {
 // de rede, escopo (esta TV x a conta), e dependencia entre opcoes.
 static const char *efeitoOpcao(int op) {
   if (inativa(op)) return NULL;
-  // A RESPOSTA DE "Procurar atualização", por extenso (a linha so tem espaco
-  // para a versao curta).
-  if (op == AJ_ATUALIZAR && !atualizacao_nova()[0]) {
-    static char bufAt[192];   // traduzida (ru, uk, el) passa de 64 bytes
-    switch (atualizacao_busca()) {
-      case ATUALIZACAO_BUSCA_PROCURANDO: return i18n("Procurando…");
-      case ATUALIZACAO_BUSCA_EM_DIA:
-        snprintf(bufAt, sizeof bufAt, i18n("Você está na versão mais recente (%s)"), AJ_VERSAO);
-        return bufAt;
-      case ATUALIZACAO_BUSCA_ERRO: return i18n("Não deu para consultar agora");
-      default: return NULL;
-    }
-  }
   switch (op) {
     case AJ_FIL_LIMITE:
       return "Vale só nesta TV. Cada fileira a mais é um pedido a mais pela rede quando a Home monta.";
@@ -9736,11 +9690,6 @@ static void eventoTela(const SDL_Event *e) {
       emEdicao = 0;
       return;
     }
-    if (focoOp == AJ_ATUALIZAR) {
-      if (atualizacao_nova()[0]) atualizacao_abrir();
-      else if (atualizacao_busca() != ATUALIZACAO_BUSCA_PROCURANDO) atualizacao_procurar_agora();
-      return;
-    }
     // O painel de envio (registro.h) dispara o envio e mostra o codigo ou o
     // motivo da falha; antes so o texto da linha mudava.
     if (focoOp == AJ_LIMPAR_CACHE) {
@@ -9969,9 +9918,6 @@ void ajustes_atualizar(float dt, Uint32 agora) {
   skTesteRecolher();
   spRecolher();
   urlEspelhar();
-  // "Procurar atualização" achou versao nova: abre o cartao por cima dos
-  // Ajustes, como o OK em "Atualizar o aplicativo" ja fazia.
-  if (atualizacao_busca_achou() && !atualizacao_aberta()) atualizacao_abrir();
   if (teclado_aberto() && !pessoas_aberto()) teclado_atualizar(dt, agora);
   // O resultado e CONSUMIDO NA LEITURA (ver teclado.h): ler duas vezes daria
   // TECLADO_NADA na segunda, e por isso a gravacao acontece aqui, uma vez.
@@ -10709,7 +10655,7 @@ static AjPreview familiaPreviaOpcao(int op) {
       return AJPV_CONTA;
     case AJ_SALVOS_DEST: case AJ_TRAKT: case AJ_SIMKL: case AJ_DISCORD: case AJ_HIST_CONTA: case AJ_SOCIAL:
       return AJPV_RASTREIO;
-    case AJ_VERSAO_I: case AJ_ATUALIZAR: case AJ_ENVIAR_LOG: case AJ_GUIA: case AJ_DICASCONTROLE:
+    case AJ_VERSAO_I: case AJ_ENVIAR_LOG: case AJ_GUIA: case AJ_DICASCONTROLE:
     case AJ_ENVIO_AUTO: case AJ_VER_REGISTRO: case AJ_LOG_REDE: case AJ_WEB_AJUSTES:
       return AJPV_ABOUT;
     case AJ_TMDB_LIGADO: case AJ_TMDB_IDIOMA: case AJ_TMDB_ARTE:
@@ -10947,7 +10893,6 @@ int ajustes_teste_op_por_chave(const char *chave) {
   for (i = 0; i < AJ_N; i++) if (CHAVE[i] && !strcmp(CHAVE[i], chave)) return i;
   return -1;
 }
-int ajustes_teste_op_atualizar(void) { return AJ_ATUALIZAR; }
 // O primeiro dos onze interruptores de "Notas no titulo" (consecutivos no enum).
 int ajustes_teste_primeira_nota_titulo(void) { return AJ_NT_IMDB; }
 int ajustes_teste_ordem_notas(void) { return AJ_NT_ORDEM; }

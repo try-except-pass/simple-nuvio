@@ -147,7 +147,7 @@ static const Item TELA[] = {
     ROT("Sobre"),
       OPC(AJ_GUIA), OPC(AJ_DICASCONTROLE),
       OPC(AJ_WEB_AJUSTES), OPC(AJ_AVISO_LEGAL),
-    ROTS("App", ""), OPC(AJ_VERSAO_I), OPC(AJ_ATUALIZAR),
+    ROTS("App", ""), OPC(AJ_VERSAO_I),
     ROTS("Registro", "para quem faz o app"),
       OPC(AJ_VER_REGISTRO), OPC(AJ_ENVIAR_LOG), OPC(AJ_LOG_REDE),
 };

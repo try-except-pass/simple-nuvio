@@ -268,7 +268,7 @@ static int ajCenaSecao(int op) {
 case AJ_AMPLIAR_UI: case AJ_AMPLIACAO_ALGO: case AJ_AMPLIACAO_NITIDEZ: case AJ_HDR_INTERFACE: case AJ_RESOLUCAO: case AJ_QUALIDADE_IMG: case AJ_GPU_EFEITOS: case AJ_NAV_RAPIDA: return AJC_DES_TELA;
     case AJ_MEDIDOR: case AJ_DIAGNOSTICO: case AJ_VELOCIDADE: return AJC_DES_DIAG;
     case AJ_GUIA: return AJC_SOB_GUIA;
-    case AJ_VERSAO_I: case AJ_ATUALIZAR: return AJC_SOB_APP;
+    case AJ_VERSAO_I: return AJC_SOB_APP;
     default: return -1;
   }
 }
@@ -1303,22 +1303,14 @@ static void ajcSobGuia(int A) {
   CACC(322, 280, 120, 30, 1);
   ajcFoco(AJ_GUIA, 28, 16, 584, 328, 26);
 }
-// O app: o simbolo, a versao, a atualizacao baixando e o que ha de novo.
+// O app: o simbolo e a versao.
 static void ajcSobApp(int A) {
-  int i;
   ajCenaArte(ajArte(AJA_FUNDO, A), (GfxRect){ ajc.x, ajc.y, 640 * ajc.s, ajc.h }, 22, 0.66f);
   CVID(36, 36, 220, 288, 24);
   logoapp_miniatura(logoapp_atual(), CR(76, 60, 140, 140), 1, 1.0f);
   { TxtLinha l = txt_linha(ajEstiloPxS(16 * ajc.s, 1), NV_VERSAO, AJ_TX); txt_desenhar(l, CX(146) - l.w * 0.5f, CY(224)); }
   ajcFoco(AJ_VERSAO_I, 60, 216, 172, 32, 10);
   ajcTxt(textoValor(AJ_VERSAO_I), 11, 0, 60, 262, 180, 0.55f);
-  CVID(272, 36, 332, 288, 24);
-  CICON("aj_download", 292, 56, 24, 0.9f);
-  ajcTxt(rotuloOpcao(AJ_ATUALIZAR), 13, 1, 326, 59, 260, 1);
-  ajcTxt(textoValor(AJ_ATUALIZAR), 11, 0, 326, 80, 260, 0.6f);
-  gfx_cor(CR(292, 108, 292, 8), 0.5f, 1, 1, 1, 0.12f); CACC(292, 108, 186, 8, 1);
-  ajcFoco(AJ_ATUALIZAR, 286, 48, 304, 76, 12);
-  for (i = 0; i < 4; i++) { CICON("aj_sparkles", 292, 146 + i * 42, 18, 0.7f); CBAR(320, 152 + i * 42, 220 - i * 30, 0.5f); }
 }
 
 static float ajSecaoDesenhar(int cena, int op, float x, float y, float w) {

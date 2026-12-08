@@ -110,7 +110,6 @@
 #include "ilhasinais.h"
 #include "enquete.h"
 #include "recintro.h"
-#include "atualizacao.h"
 #include "pipintro.h"
 #include "social.h"
 #include "amigoperfil.h"
@@ -4192,7 +4191,6 @@ void app_evento(const SDL_Event *e) {
   // O explicador do Social e da mesma familia, e come esquerda/direita:
   // deixar a tecla vazar para a home moveria o foco dela debaixo do cartao.
   if (recintro_aberto()) { recintro_evento(e); return; }
-  if (atualizacao_aberta()) { atualizacao_evento(e); return; }
   if (agendaviso_aberto()) {
     agendaviso_evento(e);
     AgItem aviso;
@@ -4495,7 +4493,7 @@ static const char *homeTrailerBloqueio(void) {
   if (avisos_aberto() || avisos_cartao_aberto()) return "notices";
   if (sintro_aberto() || pipintro_aberto() || recintro_aberto() || telemetria_aberto()) return "intro";
   if (dicascontrole_ocupado()) return "whats-new";
-  if (atualizacao_aberta() || agendaviso_aberto()) return "update-notice";
+  if (agendaviso_aberto()) return "update-notice";
   if (recomenda_aberta() || recenviar_aberto() || pessoas_aberto()) return "recommend";
   if (faixas_aberta() || episodios_aberto() || stream_folha_aberta()) return "sheet";
   if (guia_overlay_aberta()) return "guide";
@@ -4784,42 +4782,23 @@ void app_atualizar(float dt, Uint32 agora) {
     if (!diagnostico_intro_aberto()) {
     if (!registro_aberto() && !pipintro_aberto())
       telemetria_primeira_vez();
-    // AVISO DE VERSAO NOVA: a consulta ao GitHub so parte quando a home esta
-    // de pe (nao disputa a rede com o catalogo), e o cartao so abre quando
-    // nenhum outro cartao de primeira vez esta aberto. Chamada a cada quadro:
-    // a agenda (atualizacao_agenda_vence) decide se ja e hora de reconsultar
-    // (~6 h), e nunca com o mini player tocando.
-    if (!player_mini_ativo()) atualizacao_verificar();
-    if (!registro_aberto() && !sintro_aberto() && !pipintro_aberto())
-      atualizacao_mostrar_se_houver();
-    // RECOMENDACAO DE UM AMIGO: a sondagem parte daqui pelo mesmo motivo que a
-    // do GitHub — com a home de pe ela nao disputa a rede com o catalogo. Sem
-    // NUVIO_REC_URL compilada as duas chamadas sao no-op e nenhuma conexao
-    // abre. O cartao obedece as MESMAS guardas dos outros, mais a do proprio
-    // aviso de versao: dois cartoes ao mesmo tempo seria um por cima do outro.
+    // Friend recommendations: polled only once the home is up, so it does not
+    // compete with the catalog. No-op without a compiled NUVIO_REC_URL.
 #ifndef NV_LEVE
     recomenda_verificar();
 #endif
-    if (!registro_aberto() && !sintro_aberto() && !telemetria_aberto() && !pipintro_aberto() && !atualizacao_aberta())
+    if (!registro_aberto() && !sintro_aberto() && !telemetria_aberto() && !pipintro_aberto())
       recomenda_mostrar_se_houver();
-    // EXPLICADOR DAS TELAS SOCIAIS: mesmas guardas de todos os outros, mais
-    // a do cartao de recomendacao recebida — dois cartoes ao mesmo tempo
-    // seria um por cima do outro. Ele proprio nao abre num pacote sem
-    // NUVIO_REC_URL (recomenda_ativo), e por isso nao ha guarda aqui: um
-    // anuncio de recurso que nao esta no pacote e pior que silencio.
-    if (!registro_aberto() && !sintro_aberto() && !telemetria_aberto() && !pipintro_aberto() && !atualizacao_aberta() &&
-        !recomenda_aberta())
-      recintro_primeira_vez();
     // LEMBRETE VENCIDO: o unico aviso que esta TV consegue dar. Ultimo da fila
     // pela mesma razao de todos os outros — dois cartoes juntos seria um por
     // cima do outro —, e sem consulta de rede nenhuma: o que ele mostra ja
     // esta em disco desde que o dono apertou "Lembrar-me".
-    if (!registro_aberto() && !sintro_aberto() && !telemetria_aberto() && !pipintro_aberto() && !atualizacao_aberta() &&
+    if (!registro_aberto() && !sintro_aberto() && !telemetria_aberto() && !pipintro_aberto() &&
         !recomenda_aberta() && !recintro_aberto())
       agendaviso_mostrar_se_houver();
     // O CARTAO DO CRASH, depois do lembrete e pelas mesmas regras: um cartao
     // por vez, com a home de pe.
-    if (!registro_aberto() && !sintro_aberto() && !telemetria_aberto() && !pipintro_aberto() && !atualizacao_aberta() &&
+    if (!registro_aberto() && !sintro_aberto() && !telemetria_aberto() && !pipintro_aberto() &&
         !recomenda_aberta() && !recintro_aberto() && !agendaviso_aberto())
       avisos_mostrar_se_houver();
     }
@@ -4889,12 +4868,11 @@ void app_atualizar(float dt, Uint32 agora) {
   // local, ver salvospainel.c), e um indice para esses nao existe. Sem item no
   // catalogo, pede o titulo a descoberta — o mesmo caminho que perfil.c e
   // social.c ja usam para um id que so eles conhecem.
-  // Acoes pedidas pela central de avisos: abrir Salvos (recomendacao) ou o
-  // cartao de atualizacao. O titulo (agenda) segue pelo contrato de baixo.
+  // Acoes pedidas pela central de avisos: abrir Salvos (recomendacao).
+  // O titulo (agenda) segue pelo contrato de baixo.
   { int c = avisos_pediu();
     if (c == AVISOS_ABRIR_SALVOS && !spainel_aberto()) spainel_abrir();
-    else if (c == AVISOS_ABRIR_AMIGOS) spainel_ir_aba(2);   // 2 = aba Amigos
-    else if (c == AVISOS_ABRIR_ATUALIZACAO) atualizacao_abrir(); }
+    else if (c == AVISOS_ABRIR_AMIGOS) spainel_ir_aba(2); }   // 2 = aba Amigos
   // A ILHA: cartoes (ilhacart.c) e o que o modal pediu.
   { const CatItem *ab = detail_aberto() ? cat_item(detail_indice()) : NULL;
     IlhaCartao ic;
@@ -6388,7 +6366,6 @@ void app_atualizar(float dt, Uint32 agora) {
   dicascontrole_atualizar(dt, agora);
   telemetria_atualizar(dt, agora);
   recintro_atualizar(dt, agora);
-  atualizacao_atualizar(dt, agora);
   agendaviso_atualizar(dt, agora);
   avisos_atualizar(dt, agora);
   // Lembretes de programa: so com alguem dentro do app (nao no login nem na
@@ -6618,7 +6595,7 @@ static void desenharTelas(Uint32 agora) {
 static int spotVeuPronto;   // o veu do Spotlight ja esta na copia congelada
 static int relogioCamadaAberta(void) {
   return sintro_aberto() || telemetria_aberto() || recintro_aberto() ||
-      atualizacao_aberta() || agendaviso_aberto() || avisos_cartao_aberto() ||
+      agendaviso_aberto() || avisos_cartao_aberto() ||
       glem_cartao_aberto() || recenviar_aberto() || pessoas_aberto() ||
       recomenda_aberta() || pipintro_aberto() || diagnostico_intro_aberto();
 }
@@ -6736,8 +6713,6 @@ void app_desenhar(Uint32 agora) {
   if (!registro_aberto()) telemetria_desenhar(agora);
   CAMADA_SE(recintro_aberto());
   if (!registro_aberto()) recintro_desenhar(agora);
-  CAMADA_SE(atualizacao_aberta());
-  if (!registro_aberto()) atualizacao_desenhar(agora);
   CAMADA_SE(agendaviso_aberto());
   if (!registro_aberto()) agendaviso_desenhar(agora);
   // A central so aparece com a pessoa DENTRO do app: no login e na escolha de
@@ -6801,9 +6776,7 @@ void app_desenhar(Uint32 agora) {
     { float ix = 0, iy = 0, iw = 0, ih = 0;
       int ok = ajustes_relogio_ligado() && ilha_rect(&ix, &iy, &iw, &ih);
       spainel_recolher_para(ok, ix, iy, iw, ih); }
-    // O CARTAO DA ATUALIZACAO e a pilula crescida (atualizacao.c): enquanto
-    // ele esta na tela, ela fica por baixo, medindo, sem se desenhar.
-    ilha_coberta(spainel_da_ilha() || atualizacao_cobre_ilha());
+    ilha_coberta(spainel_da_ilha());
     ilha_desenhar(agora);
   }
   // O cartao do lembrete fica acima do player e da tela: e um aviso com hora.

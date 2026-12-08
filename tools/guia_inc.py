@@ -2,7 +2,7 @@
 """Gera src/ajustes_ux_guia_dados.inc a partir de design/guia-de-uso/guia.json.
 
 O GUIA DE USO (Ajustes › Sobre e ajuda › Guia de uso) e conteudo, nao codigo:
-os 104 recursos em 12 capitulos, com o texto, o "Onde fica" e o atalho de cada
+os 103 recursos em 12 capitulos, com o texto, o "Onde fica" e o atalho de cada
 um, vem do JSON aprovado com o mockup (cada entrada tem a prova no codigo em
 "prova"). Este script so traduz o JSON para tabelas C. Mudou o JSON, rode de
 novo e mande os dois juntos:
@@ -30,7 +30,7 @@ SAIDA = RAIZ / "src" / "ajustes_ux_guia_dados.inc"
 ICONE = {"filter": "funnel", "subtitles": "captions"}
 
 ALVO = {
-    "c-atualizar": "AJ_ATUALIZAR", "h-layout": "AJ_HOME_LAYOUT", "h-fileiras": "AJ_FIL_ORDEM",
+    "h-layout": "AJ_HOME_LAYOUT", "h-fileiras": "AJ_FIL_ORDEM",
     "h-limite": "AJ_FIL_LIMITE", "h-destaque": "AJ_HERO_CATALOGOS", "h-continuar": "AJ_CW_LIGADO",
     "h-card": "AJ_EXPANDIR", "h-barra": "AJ_RAIL", "h-amigos": "AJ_FIL_ORDEM", "h-perfis": "AJ_PS_FUNDO",
     "t-trailer": "AJ_DET_TRAILER_AUTO", "t-trailer-destaque": "AJ_HERO_TRAILER",
@@ -73,7 +73,7 @@ def main():
     caps = g["caps"]
     ids = [k["id"] for k in caps]
     ent = g["entradas"]
-    assert len(ent) == 104 and len(caps) == 12, (len(ent), len(caps))
+    assert len(ent) == 103 and len(caps) == 12, (len(ent), len(caps))
     for k in list(ALVO) + list(VISUAL):
         assert any(e["id"] == k for e in ent), k
     out = ["// GERADO por tools/guia_inc.py a partir de design/guia-de-uso/guia.json.",

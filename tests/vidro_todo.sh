@@ -33,7 +33,7 @@ done <<< "$need"
 # surfaces below only draw their own corner light with glass off.
 grep -qE '^  if \(tipo == GFX_VIDRO_PAINEL\) gfx_vidro_luz\(r, raio, a\);' "$raiz/src/gfx.c" &&
   grep -qE '^  gfx_vidro_luz\(r, raio, a\);' "$raiz/src/gfx.c" || { echo "FAIL gfx.c: shared edge light"; fail=1; }
-for f in plrui atualizacao ctxmenu agendaui salvospainel celbotao avisos agendaviso dvtelaui guia; do
+for f in plrui ctxmenu agendaui salvospainel celbotao avisos agendaviso dvtelaui guia; do
   grep -n "gfx_luz_canto(" "$raiz/src/$f.c" | grep -vE "if \(!(vid|ajustes_vidro\(\))\) gfx_luz_canto" |
     grep -E "$(case $f in guia) echo 'pv, raio, pv.w|p, 28.0f';; *) echo .;; esac)" && { echo "FAIL $f: own edge light on glass"; fail=1; }
 done

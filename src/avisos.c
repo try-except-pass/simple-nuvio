@@ -17,7 +17,6 @@
 #include "idioma.h"
 #include "ajustes.h"
 #include "recomenda.h"
-#include "atualizacao.h"
 #include "salvosintro.h"
 #include "registro.h"
 #include "regcodigo.h"
@@ -75,7 +74,7 @@
 // olhando um card do outro lado da tela leva um tempo para notar o canto.
 #define AV_TOAST_MS   20000.0f
 
-enum { AV_REC, AV_AGENDA, AV_UPDATE, AV_CANAL, AV_CRASH, AV_PEDIDO };
+enum { AV_REC, AV_AGENDA, AV_CANAL, AV_CRASH, AV_PEDIDO };
 typedef struct {
   char id[72];
   int  tipo;
@@ -765,8 +764,6 @@ void avisos_iniciar(void) {
                    "Gustavo recomendou \"The Gentlemen\": \"vale cada minuto\". Abra Salvos para ver.", NULL);
       novos += demoAviso("demo:agenda", AV_AGENDA, i18n("Episódio novo"),
                    "Outlander — T7E9 · Unfinished Business", "tt3006802");
-      novos += demoAviso("demo:update", AV_UPDATE, i18n("Atualização disponível"),
-                   "Versão 1.3.2 disponível. Você está na 1.3.1.", "1.3.2");
       novos += demoAviso("demo:canal", AV_CANAL, "Guia de TV demorando",
                    "Na 1.3.1 o guia espera a rede a cada abertura. A 1.3.2 corrige. — Henrique", NULL);
       novos += demoAviso("demo:crash", AV_CRASH, i18n("O app fechou sozinho"),
@@ -934,14 +931,6 @@ static void colherLocais(void) {
       (void)por(id, AV_PEDIDO, i18n("Pedidos de amizade"), txt, NULL);
       for (i = 0; i < n; i++) if (!strcmp(itens[i].id, id)) itens[i].anunciar = 0;
     } }
-  // Atualizacao
-  { const char *v = atualizacao_nova();
-    if (v && v[0]) {
-      char id[72], txt[200];
-      snprintf(id, sizeof id, "update:%s", v);
-      snprintf(txt, sizeof txt, i18n("Versão %s disponível. Você está na %s."), v, NV_VERSAO);
-      novos += por(id, AV_UPDATE, i18n("Atualização disponível"), txt, v);
-    } }
   // Agenda: lembretes vencidos (agendaviso.c continua abrindo o cartao dele;
   // aqui fica o rastro na lista para quem fechou o cartao sem ler).
   { const AgItem *dev[8];
@@ -1088,7 +1077,6 @@ static const char *icone(int tipo) {
   switch (tipo) {
     case AV_REC:    return "recomendar";
     case AV_AGENDA: return "lembrete";
-    case AV_UPDATE: return "avancar";
     case AV_CRASH:  return "fluxo";
     case AV_PEDIDO: return "aj_users";
     default:        return "menu_settings";
@@ -1171,15 +1159,6 @@ static void anunciarItem(const Aviso *it) {
         e.tecla = 1;
       }
       break; }
-    case AV_UPDATE:
-      // GLASS UI v2 (mockup ajustes-v2 "v2-upd-aviso", 03/10): o aviso de duas
-      // linhas, e a tecla nao abre mais um modal da ilha — o proprio CARTAO DA
-      // ATUALIZACAO nasce da pilula (atualizacao.c), pela acao do aviso.
-      snprintf(txt, sizeof txt, "%s", it->texto);
-      e.titulo = it->titulo;
-      e.tipo = ILHA_ACENTO; e.icone = "aj_download"; e.ms = 10000u;
-      e.acao = 1; e.dica = i18n("Ver o que mudou");
-      break;
     case AV_CRASH:
       // O DONO TIROU O CARTAO DO ARRANQUE em 23/09 ("tira a mensagem de enviar
       // o log quando entra no app, ja temos os logs") e aprovou este aviso em
@@ -1292,8 +1271,6 @@ void avisos_ilha_acao(const char *chave, int botao) {
     // As tres respondem a recomendacao: o selo apaga (o mesmo que abrir Salvos).
     recomenda_marcar_vistas();
     if (botao == 3) { avisos_dispensar(id); return; }
-  } else if (!strncmp(id, "update:", 7)) {
-    if (botao == 1) pediuCodigo = AVISOS_ABRIR_ATUALIZACAO;
   } else if (!strncmp(id, "crash:", 6)) {
     if (botao == 1) enviarAgora();
     else if (botao == 3) { avisos_dispensar(id); return; }
@@ -1333,7 +1310,7 @@ static int ehCanalExpansivel(int i) { return i >= 0 && i < n && itens[i].tipo ==
 // primeiro, a da aba Avisos do painel Social.
 static float larguraTextoAviso = 610.0f;
 static int temAcaoAviso(const Aviso *av) {
-  return av->tipo == AV_REC || av->tipo == AV_AGENDA || av->tipo == AV_UPDATE || av->tipo == AV_CRASH ||
+  return av->tipo == AV_REC || av->tipo == AV_AGENDA || av->tipo == AV_CRASH ||
          av->tipo == AV_PEDIDO;
 }
 // A LINHA EM FOCO SEMPRE TEM A LINHA DE ACAO (06/10): e onde mora "Segure OK
@@ -1438,7 +1415,6 @@ void avisos_lista_desenhar_ptr(float x, float y0, float w, float a, int focoLinh
       case AV_REC:    acao = i18n("OK abre Salvos"); break;
       case AV_PEDIDO: acao = i18n("OK abre Amigos para aceitar"); break;
       case AV_AGENDA: acao = i18n("OK abre o título"); break;
-      case AV_UPDATE: acao = i18n("OK abre a atualização"); break;
       case AV_CRASH:  acao = envioEstado == 1 ? i18n("Enviando…") : envioEstado == 2 ? i18n("Registro enviado. Obrigado.")
                            : envioEstado == 3 ? i18n("Não foi possível enviar. OK tenta de novo.") : i18n("OK envia o registro"); break;
       default: break;
@@ -1493,7 +1469,6 @@ int avisos_lista_ok(int linha) {
     case AV_REC:    pediuCodigo = AVISOS_ABRIR_SALVOS; return 1;
     // 2 = o painel fica aberto (so troca de aba); a central fecha como sempre.
     case AV_PEDIDO: pediuCodigo = AVISOS_ABRIR_AMIGOS; return 2;
-    case AV_UPDATE: pediuCodigo = AVISOS_ABRIR_ATUALIZACAO; return 1;
     case AV_AGENDA: snprintf(pediuAbrir, sizeof pediuAbrir, "%s", a.alvo); return 1;
     case AV_CRASH:
       if (envioEstado == 0 || envioEstado == 3) {

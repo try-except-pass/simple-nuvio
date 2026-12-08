@@ -33,7 +33,7 @@ typedef struct { float x,y,w,h; } GfxRect;
  X(ajustes_relogio_navegavel) X(busca_relogio_navegavel) X(agendaui_menu_aberto) \
  X(vertudo_aberta) X(ajustes_relogio_cabe) X(detail_relogio_oculto) \
  X(sintro_aberto) \
- X(telemetria_aberto) X(recintro_aberto) X(atualizacao_aberta) X(agendaviso_aberto) \
+ X(telemetria_aberto) X(recintro_aberto) X(agendaviso_aberto) \
  X(avisos_cartao_aberto) X(glem_cartao_aberto) X(recenviar_aberto) X(pessoas_aberto) \
  X(recomenda_aberta) X(pipintro_aberto) X(diagnostico_intro_aberto) \
  X(menu_relogio_cabe)
