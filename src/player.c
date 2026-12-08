@@ -66,8 +66,6 @@ static void avisarCascaAberto(int v) { (void)v; tex_pressao_reproducao(v); }
 #include "watchstate_envio.h"
 #include "perfisessao.h"
 #include "sync.h"
-#include "parental.h"
-#include "plrguia.h"
 #include "episodios.h"
 #include "streams.h"
 #include "addons.h"
@@ -165,27 +163,6 @@ static void avisarCascaAberto(int v) { (void)v; tex_pressao_reproducao(v); }
 // De quanto o bloco desliza para baixo quando escondido. Pequeno de proposito:
 // o que faz o movimento ser lido nao e a distancia, e a mola somada ao fade.
 #define PLR_DESLIZE       46.0f
-// Quanto tempo a guia parental fica na tela, contando do primeiro quadro com
-// imagem, e quanto dura o esmaecimento final. Depois disso ela nao volta nesta
-// reproducao.
-//
-// ERAM SETE SEGUNDOS, e a conta que os justificava media LEITURA, nao quadros.
-// Sete segundos sao o bastante para ler quatro linhas curtas a 60 fps. No
-// Samsung do relator do #31 o app estava a 1,3-2,6 fps nos trechos ruins (ver
-// #33): a entrada escalonada sozinha leva ~1 s, e os sete segundos inteiros
-// cabem em cerca de DEZ quadros desenhados. Para quem esta na frente da TV isso
-// e exatamente o relato — "aparece por uma fracao de segundo e some".
-//
-// Doze segundos nao consertam o fps, e nao e para isso que estao aqui: eles
-// fazem o aviso sobreviver a um aparelho lento, que e a unica coisa que este
-// numero pode fazer sozinho.
-// 12 s -> 6 s (dono, 05/10: metade do tempo em tela; a pilula da hora segura
-// 1600 -> 800 ms em plrilha.c, a animacao em si nao mudou).
-#define PG_SEG_TOTAL      6.0f
-// Depois disto o aviso nao entra mais: e um aviso do comeco do filme, e a
-// resposta pode chegar tarde. Ver a nota no desenho.
-#define PG_LIMITE_SEG     45.0f
-
 // Transporte compacto. Os saltos continuam acessiveis pelas setas na barra.
 // IDs estaveis: a ordem visual e de navegacao vem de transporteAcoes.
 // Na serie, Anterior/Proximo ficam ao lado do Play; o restante conserva a ordem.
@@ -309,7 +286,6 @@ static void corFocoPlayer(float *r, float *g, float *b) { ajustes_acento(r, g, b
 
 // Instante em que a IMAGEM comecou (nao a abertura da tela: entre uma coisa e
 // outra ha a busca de fonte, que pode levar segundos). Zero enquanto nao houve.
-// A guia parental se apoia nisto para aparecer UMA vez, no comeco, e sumir.
 static Uint32 inicioImagem = 0;
 static int memQuadroPendente; // Um primeiro quadro por load, nao por volta da ilha.
 // MEDIDA DO RETOMAR (05/10): desde player_abrir ate o pronto e ate o primeiro
@@ -319,8 +295,6 @@ static int memQuadroPendente; // Um primeiro quadro por load, nao por volta da i
 static Uint32 abertoEm;
 static int    medirAbertura, tocouMedido;
 static Uint32 loadEm;          // quando a URL foi entregue ao pipeline (0 = ainda nao)
-// Quando os selos do guia parental entraram na tela. Ver a nota no desenho.
-static Uint32 pgDesde;
 // AS DUAS VARIAVEIS DE MIDIA. Todo o resto do arquivo le so daqui — quando o
 // video real entrar, sao elas que passam a ser preenchidas pelo decodificador.
 static int   comVideo = 0;
@@ -1600,7 +1574,6 @@ void player_abrir(int indiceCatalogo, const char *url) {
   posVis = 0.0f; posVisV = 0.0f; posVisSolto = 0;
   encolhe = 1.0f; encolheAlvo = 0.0f; encolheT = 0.0f; encolheEm = 0;
   posplay_fechar();   // titulo novo, painel do anterior nao vale mais
-  pgDesde = 0;
   { const CatItem *ci = cat_item(idx);
     // A COPIA e feita AQUI, no unico instante em que o indice e sabidamente o
     // do titulo pedido. Ver item().
@@ -1611,8 +1584,7 @@ void player_abrir(int indiceCatalogo, const char *url) {
     epPedidoT = epPedidoE = fonteSemEpisodio = 0;
     audioTitulo();
     artehero_logo_sessao_iniciar(temFixo ? &itemFixo : NULL);
-    avisarCascaAberto(aberto || comVideo);
-    if (ci && ci->imdb[0] && ajustes_classif_player()) parental_pedir(ci->imdb); }
+    avisarCascaAberto(aberto || comVideo); }
   tocando = 1; pausaPessoa = 0; retomandoSalto = 0; visivel = 1; anim = 0.0f; entrada = 0.0f; soBarra = 0; cheio = 1.0f; fileira = 1.0f;
   pedFontes = erroFonte = pedFaixas = pedProxT = pedProxE = trocaEpisodio = 0; inicioImagem = 0;
   durFonteAvisada = durFontePulou = pedProximaFonte = 0;
@@ -2254,11 +2226,7 @@ static void fecharSessao(int manter, int trocaFonte) {
   pedProxT = pedProxE = trocaEpisodio = pedRecarregar = 0;
   scrubbing = scrubToque = 0; scrubInicio = 0.0;
   avisarCascaAberto(0);
-  // Os DOIS relogios, e nao so o do primeiro quadro. `pgDesde` sobrevivendo ao
-  // fechamento faria a proxima reproducao achar que a janela do aviso ja tinha
-  // corrido — o aviso simplesmente nao entraria, sem nada no log dizendo por
-  // que. Ver a nota no desenho da guia parental.
-  inicioImagem = 0; pgDesde = 0;
+  inicioImagem = 0;
 }
 
 void player_encerrar(void) {
@@ -3308,10 +3276,7 @@ void player_atualizar(float dt, Uint32 agora) {
   if (!aberto) return;
 
   entrada = anim_mola(entrada, saindo ? 0.0f : 1.0f, dt, NV_MOLA_TELA);
-  // Marca o primeiro quadro COM IMAGEM. E daqui que a guia parental conta o
-  // tempo dela — contar da abertura da tela faria a guia gastar o prazo
-  // enquanto o app ainda procurava fonte, e ela sumiria antes de o filme
-  // aparecer.
+  // First frame WITH PICTURE.
   // webOS: pronto ja sobe no loadCompleted. A posicao em reproducao e o
   // sinal de quadro usado pelo log do backend, nao apenas a preparacao.
   if (memQuadroPendente && comVideo && video_pronto() && video_tocando() && video_pos() > 0.0) {
@@ -5010,9 +4975,6 @@ void player_desenhar(Uint32 agora) {
     static Uint32 dtsDesde;
     int e = player_carregando() ? VIDEO_DTS_NENHUM : video_dts_estado();
     if (e != dtsVisto) { dtsVisto = e; dtsDesde = agora; }
-    // A guia parental (tambem na ilha, de prioridade baixa) vem primeiro: o
-    // aviso do DTS espera ela fechar, em vez de derruba-la.
-    if (pgDesde && (float)(agora - pgDesde) / 1000.0f < PG_SEG_TOTAL) dtsDesde = agora;
     if (e != VIDEO_DTS_NENHUM && e != VIDEO_DTS_PREPARANDO && agora - dtsDesde >= 1500u) {
       Uint32 dur = e == VIDEO_DTS_FALHOU || e == VIDEO_DTS_SEM_SOM ? 10000u : 5000u;
       if (agora - dtsDesde < 1500u + dur) {
@@ -5148,93 +5110,6 @@ void player_desenhar(Uint32 agora) {
   // se abriu. Ancorar acima da barra desperdicaria a faixa que o recuo existe
   // para criar.
   posplay_desenhar(agora, NV_VTELA_H - PLR_PAD_Y);   // camada ampliada: tela virtual
-
-  // GUIA PARENTAL, canto superior esquerdo (.player-parental-guide).
-  //
-  // MOVIDO PARA ANTES DO RETORNO DE "TOCANDO LIMPO" (issue #31, "it needs me
-  // to toggle the player menu to see it"). Este bloco inteiro morava depois
-  // do `if (a <= 0.005f) return;` abaixo — o MESMO retorno que ja tinha
-  // prendido o painel de pos-reproducao (ver o comentario dele, logo acima).
-  // `a` e o alpha da OSD (anim * entrada) e cai a zero assim que os controles
-  // terminam de sumir, poucos segundos depois de abrir o titulo; a guia usa
-  // seu PROPRIO relogio (pgDesde/entrada/saida, nada de `anim`) mas dependia
-  // do mesmo `return` antecipado so por estar depois dele no arquivo. Sem
-  // mexer no menu a OSD nunca fica de pe por tempo nenhum e a funcao nunca
-  // chegava a esta linha; abrir e fechar o menu uma vez bastava para o `a`
-  // ficar alto o suficiente numa passada e o painel finalmente desenhar. Os
-  // diagnosticos `[pg] abriu`/`[pg] derrubado` (abaixo) continuavam mudos
-  // porque pgDesde so e escrito aqui dentro — a funcao nunca alcancava esta
-  // linha para escrever nada.
-  //
-  // Aqui havia um selo de classificacao com o GENERO do titulo ao lado, que
-  // nao existe no app web — genero nao e advertencia de conteudo, e "Drama"
-  // dentro de um selo laranja se le como aviso. O web mostra ate cinco linhas
-  // "Categoria · Gravidade" vindas do guia parental do IMDb, com uma barra
-  // vertical de 6px na cor de destaque encostada a esquerda.
-  //
-  //   .player-parental-guide  left 64, top 48
-  //   .player-parental-line   6 de largura, raio 3, altura = a da lista
-  //   .player-parental-list   padding-left 20, gap 4
-  //   .player-parental-item   36 de altura
-  //   rotulo 22/600 branco 85% · separador 22/400 branco 40% ·
-  //   gravidade 22/400 branco 50%
-  //
-  // TEMPO PROPRIO, e nao o alpha do OSD. Esta guia e um AVISO DE ABERTURA: diz
-  // o que o filme contem antes de a cena comecar a valer. Presa ao OSD ela
-  // reaparecia toda vez que o dono mexia no controle, no meio do filme, quando
-  // a informacao ja nao serve para nada — "ele deveria so aparecer animado no
-  // inicio do filme e depois nao deveria aparecer mais".
-  //
-  // Conta de inicioImagem (o primeiro quadro com imagem, nao a abertura da
-  // tela): entra escalonada linha a linha, fica PG_SEG_VISIVEL e sai. Depois
-  // disso nao volta nesta reproducao.
-  {
-    // Ajustes > Reproducao > Classificacao no player: desligada, nada da guia sobe.
-    int np = ajustes_classif_player() ? parental_n() : 0;
-    // A JANELA COMECA QUANDO A RESPOSTA CHEGA, e nao no primeiro quadro.
-    //
-    // Era `tg < PG_SEG_TOTAL`, com tg contado do primeiro quadro: sete
-    // segundos. A consulta a api.tiffara.com tem timeout de OITO. Numa rede
-    // comum ela chega depois de a janela ter fechado, e os selos nunca
-    // aparecem — sem erro, sem nada na tela. E a metade lenta do relato do
-    // rawldon (#31): "sometimes the badges appear correctly, but most of the
-    // time they are missing". A outra metade era o pedido descartado quando
-    // outro estava em voo (ver parental.c).
-    //
-    // O teto de PG_LIMITE_SEG segura a intencao original: isto e um aviso do
-    // COMECO do filme. Se a resposta demorar mais do que isso, quem esta
-    // assistindo ja passou do ponto em que um aviso faz sentido, e ele nao
-    // entra mais.
-    float tg = inicioImagem ? (float)(agora - inicioImagem) / 1000.0f : -1.0f;
-    // POR QUE ELE ABRIU, E POR QUE FECHOU. Issue #31 na segunda rodada: "I can
-    // sometimes see the advisory line for only a fraction of a second, and then
-    // it disappears". Com so o "[parental] -> N linhas" nao da para separar as
-    // tres causas — a guia nunca chegou, chegou e a janela ja tinha fechado, ou
-    // chegou, abriu e algo a derrubou antes dos sete segundos. Uma linha por
-    // abertura e uma por fechamento, nunca por quadro.
-    if (np > 0 && tg >= 0.0f && !pgDesde && tg < PG_LIMITE_SEG) {
-      pgDesde = agora;
-      printf("[pg] abriu: %d selos, %.1fs depois da imagem\n", np, tg);
-      fflush(stdout);
-    }
-    if (np < 1 && pgDesde) {
-      // Caiu a zero COM O PAINEL NO AR. So parental_pedir zera nLinhas, e ele
-      // so zera quando o imdb pedido muda — ou seja, alguem trocou de titulo
-      // por baixo desta reproducao.
-      printf("[pg] derrubado: a guia zerou com o painel no ar (%.1fs de %.1f)\n",
-             (float)(agora - pgDesde) / 1000.0f, PG_SEG_TOTAL);
-      fflush(stdout);
-    }
-    if (np < 1) pgDesde = 0;
-    if (np > 0 && pgDesde &&
-        (float)(agora - pgDesde) / 1000.0f < PG_SEG_TOTAL) {
-      tg = (float)(agora - pgDesde) / 1000.0f;
-      // NASCE DA ILHA DO RELOGIO (plrguia.c): a pilula cresce ate o corpo com
-      // as linhas e volta a hora quando a janela fecha. Cede aos outros pedidos.
-      { const CatItem *ci = item();
-        plrguia_pedir(tg, anim, ci ? ci->classificacao : ""); }
-    }
-  }
 
   // O "termina as" da pilula vale tambem sem o OSD (a ilha crescida das
   // faixas, os avisos): o tempo que falta e dado a ilha a cada quadro.

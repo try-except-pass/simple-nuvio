@@ -601,19 +601,6 @@ static void rProporcao(int op) {   // o mesmo video 4:3 nos 9 modos de ocupar a 
 }
 
 // --- durante e depois --------------------------------------------------------------------
-static void rClassif(int op) {   // a ilha desce no comeco do filme com a classificacao
-  float k = ajcLig(op), f = ajc_fase(5.0f), d = f < 0.1f ? 0 : f < 0.25f ? anim_suave((f - 0.1f) / 0.15f) : f < 0.7f ? 1 : f < 0.85f ? 1 - anim_suave((f - 0.7f) / 0.15f) : 0;
-  if (ajc_reduzido()) d = 1;
-  d *= k;
-  ajc_video(0, 0, 640, 360, 0, 1);
-  ajc_veu(0, 230, 640, 130, 0, 0.7f);
-  ajc_progresso(40, 318, 560, 0.2f + 0.1f * f, 1);
-  ajc_vidro(150, 22 - 70 * (1 - d), 340, 64, 32, d);
-  ajc_ret(168, 32 - 70 * (1 - d), 44, 44, 10, 0.94f, 0.48f, 0.18f, d);
-  ajcTexto("14", 22, 1, 177, 41 - 70 * (1 - d), d);
-  { int j; for (j = 0; j < 3; j++) { ajc_barra(232, 34 + j * 14 - 70 * (1 - d), 160 - j * 30, d * 0.7f); ajc_bolinha(430 + j * 18, 54 - 70 * (1 - d), 10 + j * 0, 1, 1, 1, d * (0.3f + 0.25f * j)); } }
-  ajcChaveCanto(k);
-}
 static void rSaida(void) {   // sair no meio: o video vai para a ilha da Home ou para a pagina do titulo
   float k = ajc_onda(4.0f);
   int v = rInt(AJ_SAIDA_PLAYER, 1);
@@ -791,7 +778,6 @@ static int ajcNovaReproducao(int sec, int op) {
     case AJ_DTS_AC3: rDts(); return 1;
     case AJ_DV_MKV: rDvMkv(op); return 1;
     case AJ_PROPORCAO_PADRAO: rProporcao(op); return 1;
-    case AJ_PLR_CLASSIF: rClassif(op); return 1;
     case AJ_SAIDA_PLAYER: rSaida(); return 1;
     case AJ_CW_CONCLUIDO: rPercentual(); return 1;
     case AJ_MANTER_VIDEO: rManter(op); return 1;

@@ -2383,7 +2383,7 @@ static const struct { int op, v; } FIXAS[] = {
   { AJ_LEG2_TAMANHO, 0 }, { AJ_LEG2_COR, 0 }, { AJ_LEG2_FUNDO, 0 }, { AJ_LEG2_BORDA, 0 }, { AJ_FONTE_PRIORIDADE, 3 },
   { AJ_FONTE_HDR, 2 }, { AJ_LOGO_APP, 0 }, { AJ_ABERTURA, 0 }, { AJ_ESMAECER, 3 },
   { AJ_MANTER_VIDEO, 1 }, { AJ_DESCANSO_ESTILO, 0 }, { AJ_RELOGIO_12H, 0 }, { AJ_TAM_MAX, 0 }, { AJ_TAM_MIN, 0 },
-  { AJ_PLR_CLASSIF, 1 }, { AJ_FONTE_ESCOPO, 1 }, { AJ_FONTE_OUTROS, 1 }, { AJ_FONTE_REGEX, 0 },
+  { AJ_FONTE_ESCOPO, 1 }, { AJ_FONTE_OUTROS, 1 }, { AJ_FONTE_REGEX, 0 },
   { AJ_CW_RETIDO_TAMBEM, 1 }, { AJ_PS_CONTINUAR, 0 }, { AJ_DTS_AC3, 0 }, { AJ_DV_MKV, 1 }, { AJ_HIST_CONTA, 0 },
   { AJ_FONTE_ORDEM_USO, 2 }, { AJ_FONTE_TOCAR_CONFERINDO, 0 }, { AJ_CW_PROXIMO, 0 },
   { AJ_BUSCA_ORIGEM, 1 }, { AJ_P2P_LIMITE, 0 }, { AJ_P2P_DESTINO, 0 }, { AJ_FONTE_ORDEM_ADDON, 1 },
@@ -2421,6 +2421,7 @@ static const int SO_FORA[] = {
   AJ_LIVETV_PROXY, AJ_MENU_GUIA,
   AJ_PLAYER_EXTERNO, AJ_PLAYER_ANIME,   // external player, retired
   AJ_PLUGINS,   // JavaScript plugins, retired
+  AJ_PLR_CLASSIF,   // parental guide, retired
 };
 static int ehFixa(int op) {
   for (unsigned i = 0; i < sizeof FIXAS / sizeof *FIXAS; i++) if (FIXAS[i].op == op) return 1;
@@ -2953,7 +2954,6 @@ void ajustes_teste_vidro_env(void) {
 }
 int ajustes_relogio_ligado(void) { return lig(AJ_RELOGIO); }
 int ajustes_relogio_pos(void) { return valor[AJ_RELOGIO_POS]; }
-int ajustes_classif_player(void) { return lig(AJ_PLR_CLASSIF); }
 int ajustes_relogio_12h(void) { return valor[AJ_RELOGIO_12H] == 1; }
 // GB da faixa de tamanho da escolha automatica; 0 = "Sem limite".
 int ajustes_tamanho_max_gb(void) { int v = valor[AJ_TAM_MAX]; return v < 0 || v >= (int)(sizeof TAMANHO_GB / sizeof *TAMANHO_GB) ? 0 : TAMANHO_GB[v]; }
@@ -7000,7 +7000,6 @@ static const char *ajudaOpcaoBase(int op) {
     case AJ_ABERTURA_ESTILO: return "Como a tela de abertura se organiza. Centro (padrão): o logo no meio e o anel de progresso embaixo dele. Canto: o logo no canto inferior esquerdo, com o anel pequeno embaixo dele. Vale só nesta TV.";
     case AJ_MENU_CARTAZ: return "Ligado (padrão): o menu de contexto traz o cartaz ampliado com logo, notas e sinopse, e a Home continua atrás. Desligado: só a lista de ações ao lado do cartaz, sem ampliar. Vale só nesta TV.";
     case AJ_ABERTURA_FUNDO: return "O fundo da tela Cinema da abertura. Desligado: preto. Arte (padrão): o backdrop do título, nítido, com véu escuro. Arte borrada: o mesmo backdrop, desfocado e escurecido, como sempre. Vale só nesta TV.";
-    case AJ_PLR_CLASSIF: return "Ligado (padrão): no começo do filme, a ilha mostra a classificação indicativa e os avisos do guia parental (violência, nudez, palavrões). Desligado: o player não mostra nada disso.";
     case AJ_RELOGIO_12H: return "Como a hora aparece no relógio, na tela de descanso, no fim do filme e no guia de TV: 18:30 ou 6:30 PM.";
     case AJ_RELOGIO_POS: return "Em que canto de cima fica a pílula do relógio e dos avisos. Automática fica à direita, em qualquer layout. Esquerda no layout Dinâmica fica ao lado da pílula do menu.";
     case AJ_AVANCADAS: return "Mostra, em todas as categorias, as opções técnicas marcadas como Avançado. Vale só para esta TV.";
@@ -7180,7 +7179,6 @@ static const char *beneficioProprio(int op) {
     case AJ_ATMOS: return "Fontes com som Dolby Atmos passam na frente.";
     case AJ_FONTE_PRIORIDADE: return "O critério da escolha automática: equilíbrio, qualidade ou começar rápido.";
     case AJ_FONTE_PRAZO: return "Quanto tempo o Nuvio espera os add-ons antes de escolher.";
-    case AJ_PLR_CLASSIF: return "No começo do filme, a ilha mostra a classificação e os avisos.";
     case AJ_TELA_ABERTURA: return "O que aparece enquanto o vídeo abre: a arte do título ou os detalhes da fonte.";
     case AJ_ESTAT_TAMANHO: return "Completo, Compacto ou Mínimo: o tamanho das estatísticas ao vivo no player.";
     case AJ_ESTAT_LADO: return "Direita ou Esquerda: o lado do player onde as estatísticas ao vivo ficam.";

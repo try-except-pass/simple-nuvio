@@ -125,7 +125,6 @@ int ajustes_pausa_overlay(void);
 int ajustes_pausa_notas(void);
 // Elenco (fotos, nomes, papeis) no painel de pausa. Desligado de fabrica.
 int ajustes_pausa_elenco(void);
-int ajustes_classif_player(void);   // 1 = mostra a classificacao/guia parental no player (padrao)
 // "O que achou?" nos creditos (reacao.h). Ligado de fabrica.
 // Formato do player (4K, HDR, Atmos, idioma do audio). Estilo: PLR_FMT_*; padrao
 // Pilula; a posicao e outro ajuste (PLR_POS_*).

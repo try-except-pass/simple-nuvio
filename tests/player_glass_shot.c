@@ -9,7 +9,7 @@
 // do mockup (as artes img/bd, img/lg, img/ep dele entram como o "video"); sem
 // ela, as artes do pacote. A hora fica em 20:19, como no mockup.
 //
-// O que e de rede (Seekr, intro, guia parental) entra por gancho de captura
+// O que e de rede (Seekr, intro) entra por gancho de captura
 // (NV_SHOT_HOOKS): nada aqui consulta servico nem gasta cota.
 #include "catalogo.h"
 #include "nvtmp.h"
@@ -30,7 +30,6 @@
 #include "extras.h"
 #include "badges.h"
 #include "seekr.h"
-#include "parental.h"
 #include "vistoep.h"
 #include "progresso.h"
 #include "posplay.h"
@@ -755,44 +754,6 @@ int main(int argc, char **argv) {
     }
     ajustes_shot_valor("seekrChave", 0);
   }
-  if (quer(argc, argv, "guia-parental")) {
-    static const char *rot[4] = { "Viol\xc3\xaancia", "Linguagem Impr\xc3\xb3pria", "Conte\xc3\xba" "do Assustador", "Drogas/\xc3\x81lcool" };
-    static const char *gr[4] = { "Moderado", "Leve", "Severo", "Leve" };
-    CatItem f = filme;
-    snprintf(f.classificacao, sizeof f.classificacao, "12");
-    abrir(&f); simular(3840, 1606, "", 1, 1);
-    { VideoSimulacao v; memset(&v, 0, sizeof v);
-      v.largura = 3840; v.altura = 1606; v.pronto = 1; v.duracao = 9420; v.pos = 30;
-      video_simular(&v); }
-    player_shot_video(1);
-    parental_shot(rot, gr, 4);
-    quadros(20);
-    player_shot_esconder();
-    quadros(80);
-    salvar("guia-parental");
-    player_shot_video(0); parental_shot(NULL, NULL, 0);
-  }
-  // A guia dentro da ilha: meio da mola (growing), assentada com o OSD, e ja
-  // fechada de volta na hora (depois da janela de 12 s).
-  if (quer(argc, argv, "guia-ilha")) {
-    static const char *rot[4] = { "Viol\xc3\xaancia", "Linguagem Impr\xc3\xb3pria", "Conte\xc3\xba" "do Assustador", "Drogas/\xc3\x81lcool" };
-    static const char *gr[4] = { "Moderado", "Leve", "Severo", "Leve" };
-    CatItem f = filme;
-    snprintf(f.classificacao, sizeof f.classificacao, "12");
-    abrir(&f); simular(3840, 1606, "", 1, 1);
-    { VideoSimulacao v; memset(&v, 0, sizeof v);
-      v.largura = 3840; v.altura = 1606; v.pronto = 1; v.duracao = 9420; v.pos = 30;
-      video_simular(&v); }
-    player_shot_video(1);
-    parental_shot(rot, gr, 4);
-    quadros(10);
-    salvar("guia-ilha-crescendo");
-    quadros(60);
-    salvar("guia-ilha");
-    quadros(760);
-    salvar("guia-ilha-fechada");
-    player_shot_video(0); parental_shot(NULL, NULL, 0);
-  }
   if (quer(argc, argv, "pular-abertura")) {
     IntroTrecho tr[1] = { { 60.0, 140.0, INTRO_ABERTURA } };
     abrir(&serie); simular(3840, 2160, "HDR10", 0, 1);
@@ -973,36 +934,6 @@ int main(int argc, char **argv) {
       quadros(10);
       if (com) salvar("abrindo-encolhendo-3");
       quadros(90);
-    }
-  }
-  // O aviso de conteudo (guia parental) vira a pilula da HORA e so entao sai.
-  // guia-morph: meio do voo corpo -> pilula, a hora assentada e a ilha ja fora.
-  // guia-relogio-off: relogio desligado em Ajustes, encolhe e some no lugar.
-  if (quer(argc, argv, "guia-morph") || quer(argc, argv, "guia-relogio-off")) {
-    static const char *rot[4] = { "Viol\xc3\xaancia", "Linguagem Impr\xc3\xb3pria", "Conte\xc3\xba" "do Assustador", "Drogas/\xc3\x81lcool" };
-    static const char *gr[4] = { "Moderado", "Leve", "Severo", "Leve" };
-    int off;
-    for (off = 0; off < 2; off++) {
-      CatItem f = filme;
-      if (!quer(argc, argv, off ? "guia-relogio-off" : "guia-morph")) continue;
-      ajustes_shot_valor("relogioTelaLocal", off ? 1 : 0);   // 0 = Ligado
-      snprintf(f.classificacao, sizeof f.classificacao, "12");
-      abrir(&f); simular(3840, 1606, "", 1, 1);
-      { VideoSimulacao v; memset(&v, 0, sizeof v);
-        v.largura = 3840; v.altura = 1606; v.pronto = 1; v.duracao = 9420; v.pos = 30;
-        video_simular(&v); }
-      player_shot_video(1);
-      parental_shot(rot, gr, 4);
-      quadros(80);
-      salvar(off ? "guia-off-aberta" : "guia-morph-aberta");
-      quadros(668);   // 748 quadros: a janela de 12 s fecha em ~753
-      { int k; for (k = 0; k < 5; k++) { quadros(5);
-          { char n[48]; snprintf(n, sizeof n, "%s-%d", off ? "guia-off-saindo" : "guia-morph-voo", k); salvar(n); } } }
-      if (!off) { quadros(45); salvar("guia-morph-hora"); }
-      quadros(150);
-      salvar(off ? "guia-off-fora" : "guia-morph-fora");
-      player_shot_video(0); parental_shot(NULL, NULL, 0);
-      ajustes_shot_valor("relogioTelaLocal", 0);
     }
   }
   // ABRINDO COM A FOLHA DE FONTES ABERTA (TV do dono, 04/10, "Continuar
