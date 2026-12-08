@@ -30,6 +30,7 @@ static int mesmoTitulo(const char *a, const char *b);
 static ProgRegistro *lerProgresso(int *k);
 static int aplicarProgressoEm(CatItem *v, int m, const ProgRegistro *regs, int k);
 static int removidoVence(const CatItem *c, const void *u);
+static int inicioReserva(const CatItem *v, int m, const CatFileira *f, int nf);
 
 // --- QUEM PODE TROCAR O VETOR ------------------------------------------------
 // Dois publicadores podem se encontrar: o fio da descoberta (cat_definir_tudo)
@@ -1057,7 +1058,7 @@ int cat_gravar_cache_se_sessao(const char *dirArte, const char *donoEsperado,
   // A copia custa um memcpy do catalogo (o mesmo de cada troca de bloco) e
   // tira a codificacao de dentro da trava. tests/catcachecorrida.sh.
   catTravar();
-  qtd = n; qf = nFils;
+  qtd = inicioReserva(itens, n, fils, nFils); qf = nFils;   // new mix each launch: no pool on disk
   copia = malloc(sizeof(CatItem) * (size_t)(qtd > 0 ? qtd : 1));
   copiaFils = malloc(sizeof(CatFileira) * (size_t)(qf > 0 ? qf : 1));
   if (!copia || !copiaFils) {
@@ -1240,6 +1241,15 @@ int cat_ler_cache(const char *dirArte) {
 
 int cat_do_cache(void) { return veioDoCache; }
 
+// Where the featured pool starts (m = none). A marked item inside a row is a copy, not pool.
+static int inicioReserva(const CatItem *v, int m, const CatFileira *f, int nf) {
+  int i, fim = 0;
+  for (i = 0; i < nf; i++)
+    if (f[i].ini + f[i].n + f[i].nCauda > fim) fim = f[i].ini + f[i].n + f[i].nCauda;
+  for (i = fim; i < m && !v[i].heroPool; i++) ;
+  return i < m ? i : m;
+}
+
 // ASSINATURA DE UM CATALOGO: o que a home DESENHA dele — fileiras (chave,
 // titulo, janela) e a identidade de cada item (imdb, tipo). FNV-1a sobre isso.
 // Arte, sinopse e contagens nao entram: mudam sem que a home mude de forma.
@@ -1275,7 +1285,8 @@ unsigned long cat_assinatura_de(const CatItem *lista, int qtd,
 unsigned long cat_assinatura(void) {
   unsigned long h;
   catTravar();
-  h = cat_assinatura_de(itens, n, fils, nFils);
+  // The pool is not part of what discovery rebuilds: comparing it would republish every cycle.
+  h = cat_assinatura_de(itens, inicioReserva(itens, n, fils, nFils), fils, nFils);
   pthread_mutex_unlock(&pubTrava);
   return h;
 }
@@ -2294,6 +2305,53 @@ int cat_acrescentar(const CatItem *item) {
   return novoN - 1;
 }
 
+#define CAT_RESERVA_FOLGA 200   // slots left for on-demand titles and account lists
+static unsigned reservaRev;
+unsigned cat_revisao_reserva(void) { return __atomic_load_n(&reservaRev, __ATOMIC_ACQUIRE); }
+
+int cat_definir_reserva(CatItem *lista, int qtd) {
+  CatItem *novo;
+  ProgRegistro *regs;
+  int i, k, q, m = 0, ini, moveu = 0, entrou = 0;
+  if (!lista || qtd < 1) return 0;
+  pedirIdiomas(lista, qtd);
+  regs = lerProgresso(&k);
+  aplicarProgressoEm(lista, qtd, regs, k);
+  free(regs);
+  catTravar();
+  if (n < 1 || !(novo = malloc(sizeof *novo * (size_t)(n + qtd)))) {
+    pthread_mutex_unlock(&pubTrava);
+    return 0;
+  }
+  ini = inicioReserva(itens, n, fils, nFils);
+  for (i = 0; i < n; i++) {
+    if (i >= ini && itens[i].heroPool) continue;
+    if (i != m) moveu = 1;
+    novo[m++] = itens[i];
+  }
+  for (q = 0; q < qtd && m < CAT_MAX - CAT_RESERVA_FOLGA; q++) {
+    for (i = 0; i < m; i++)
+      if (!strcmp(novo[i].imdb, lista[q].imdb) && !strcmp(novo[i].tipo, lista[q].tipo)) break;
+    if (i < m) continue;
+    novo[m++] = lista[q];
+    entrou++;
+    if (lista[q].poster[0])   arte_reserva_registrar(lista[q].poster,   lista[q].imdb, 1);
+    if (lista[q].backdrop[0]) arte_reserva_registrar(lista[q].backdrop, lista[q].imdb, 0);
+  }
+  __atomic_store_n(&n, 0, __ATOMIC_RELEASE);
+  aposentar(itens);
+  __atomic_store_n(&itens, novo, __ATOMIC_RELEASE);
+  nAlocado = m;
+  pthread_mutex_lock(&epTrava);
+  if (moveu) zerarFaixas(nAlocado); else garantirFaixas(nAlocado);
+  pthread_mutex_unlock(&epTrava);
+  __atomic_store_n(&n, m, __ATOMIC_RELEASE);
+  __atomic_add_fetch(&reservaRev, 1u, __ATOMIC_RELEASE);
+  mudou();
+  pthread_mutex_unlock(&pubTrava);
+  return entrou;
+}
+
 void cat_definir(const CatItem *lista, int qtd) {
   cat_definir_tudo(lista, qtd, NULL, 0);
 }
@@ -2422,6 +2480,18 @@ void cat_definir_tudo(const CatItem *lista, int qtd,
     tFora = cat_relogio_ms() - tIni;
     catTravar();
     tTrava = cat_relogio_ms();
+    // The featured pool survives a rebuild of the rows.
+    if (qtd > 0) {
+      int i, k = 0, ini = inicioReserva(itens, n, fils, nFils);
+      CatItem *maior;
+      for (i = ini; i < n; i++) if (itens[i].heroPool) k++;
+      if (k > CAT_MAX - novoN) k = CAT_MAX - novoN;
+      if (k > 0 && (maior = realloc(novo, sizeof *novo * (size_t)(novoN + k)))) {
+        novo = maior;
+        for (i = ini; i < n && k > 0; i++)
+          if (itens[i].heroPool) { novo[novoN++] = itens[i]; k--; }
+      }
+    }
     __atomic_store_n(&n, 0, __ATOMIC_RELEASE);
     nFils = 0;
     aposentar(itens);

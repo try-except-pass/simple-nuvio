@@ -149,6 +149,7 @@ typedef struct {
   // Mudar o tamanho invalida o cache em disco sozinho (ver sizeof(CatItem)).
   char origem[96];
   int ranking; // Posicao original no catalogo, antes dos filtros.
+  unsigned heroPool; // 0, or cat_chave_hash of the row a featured deep pick came from
 } CatItem;
 
 // Um episodio de serie. Vem de art/episodios.txt, gerado a partir do campo
@@ -474,6 +475,18 @@ int cat_copiar_fileira(const char *chave, CatItem *itens, int max,
 // a revisao sobe para a home remontar. Chamada pelo fio dedicado da
 // descoberta — montarContinuar faz rede e nao pode rodar no desenho.
 void cat_trocar_continuar(const CatItem *lista, int qtd);
+
+// Featured pool: deep picks (CatItem.heroPool != 0) kept after every row. A later
+// cat_definir_tudo carries them over; an empty one (profile switch) drops them.
+// Replaces the previous pool, skips titles already published, returns how many entered.
+int cat_definir_reserva(CatItem *lista, int qtd);
+unsigned cat_revisao_reserva(void);   // bumps on every cat_definir_reserva
+// FNV-1a of a row key, never 0: what CatItem.heroPool holds.
+static inline unsigned cat_chave_hash(const char *s) {
+  unsigned h = 2166136261u;
+  while (*s) h = (h ^ (unsigned char)*s++) * 16777619u;
+  return h ? h : 1u;
+}
 
 // Troca itens E fileiras de uma vez. Tem de ser uma chamada so: com duas, o fio
 // do desenho pega um quadro com as fileiras novas apontando para os itens

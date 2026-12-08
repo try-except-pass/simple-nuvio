@@ -408,7 +408,7 @@ static int heroLigado(void) { return ajustes_hero_ligado() && !homeVista; }
 #define NV_LEGACY_ROW_HEAD_H (ajustes_fil_titulos() ? 64.0f : 22.0f)   // sem titulo, so a folga ate os cartazes
 // O destaque percorre ate HOME_HERO_LISTA titulos de uma vez (dono, 2026-10-26: sem a janela de 10 que
 // repetia); o automatico (sem fonte escolhida) tambem e sorteado.
-#define HOME_HERO_LISTA 200
+#define HOME_HERO_LISTA 300
 #define HERO_FONTE_MAX_LOCAL 2048
 #define HERO_AUTO_MAX 10
 #define HOME_HERO_SIN_LINHAS 12   // teto pratico: sinopse inteira (shortcut: texto acima de 12 linhas e cortado)
@@ -954,7 +954,7 @@ static int heroSetN;
 // Assinatura do que a lista depende. Refazer a lista a cada quadro custaria o
 // strcmp da preferencia e uma varredura das fileiras; refazer so quando algo
 // mudou custa tres comparacoes de inteiro.
-static unsigned heroSetRev, heroSetFilRev, heroSetItensRev;
+static unsigned heroSetRev, heroSetFilRev, heroSetItensRev, heroSetPoolRev;
 static int heroSetOcultaVistos;
 static int heroSetCat, heroSetNFil;
 // A lista e ESTAVEL (dono, 2026-10-26): ao refazer (catalogo que chega, fileira nova) os titulos
@@ -1002,7 +1002,14 @@ static int heroItemNaVista(int idx) {
     if (fil_na_vista(cf->chave, homeVista)) return 1;
     emAlguma = 1;
   }
-  return !emAlguma;
+  if (emAlguma) return 0;
+  // A deep pick belongs to the tab of the row it was drawn from.
+  { const CatItem *c = cat_item(idx);
+    for (r = 0; c && c->heroPool && r < n; r++) {
+      const CatFileira *cf = cat_fileira(r);
+      if (cf && cat_chave_hash(cf->chave) == c->heroPool) return fil_na_vista(cf->chave, homeVista);
+    } }
+  return 1;
 }
 // Qualquer fonte explicita (sorteio ou fileiras escolhidas) anda em janelas de
 // HOME_HERO_LISTA titulos sem repeticao ate esgotar, e entao recomeca: sem teto.
@@ -1055,6 +1062,13 @@ static int heroCandidatos(const char *fonte, int filtro, int *baralho, int cap) 
         }
         achou = 1;
       }
+      // Deep picks drawn from this catalogue.
+      { unsigned h = cat_chave_hash(t);
+        int total2 = cat_n();
+        for (i = 0; i < total2 && m < cap; i++) {
+          const CatItem *c = cat_item(i);
+          if (c && c->heroPool == h && !filmeVistoOculto(c) && !heroVisto(heroHashTitulo(c))) baralho[m++] = i;
+        } }
     }
   }
   return m;
@@ -1087,7 +1101,7 @@ static void heroMontarSet(void) {
     // a ordem dela; "*" e varias fileiras embaralham.
     static int baralho[4096];   // shortcut: mais de 4096 candidatos so usa os 4096 primeiros
     int embaralha = fonte[0] == '*' || strchr(fonte, '\t');
-    unsigned x = heroSemente ? heroSemente : (heroSemente = (unsigned)SDL_GetTicks() | 1u);
+    unsigned x = heroSemente ? heroSemente : (heroSemente = ((unsigned)time(NULL) * 2654435761u ^ (unsigned)SDL_GetTicks()) | 1u);
     int tentou = 0, filtro = 1;   // filtro: so itens das fileiras desta aba (so no "*"; cai se nao sobrar nenhum)
     // Refazer a MESMA janela (fileiras que chegam, perfil) nao consome o catalogo: parte do
     // historico fechado na ultima renovacao, com a mesma semente.
@@ -1102,6 +1116,8 @@ static void heroMontarSet(void) {
       int n = HOME_HERO_LISTA;
       static unsigned hs[4096];   // o hash de cada candidato, uma vez so (era recalculado por item da lista anterior)
       for (i = 0; i < m; i++) hs[i] = heroHashTitulo(cat_item(baralho[i]));
+      for (i = 0; i < m && !embaralha; i++)   // deep picks are a random draw, one source or many
+        if (cat_item(baralho[i])->heroPool) embaralha = 1;
       // 1. o que ja estava na lista, na mesma ordem
       for (int q = 0; q < antN && heroSetN < n; q++) {
         for (i = 0; i < m; i++) {
@@ -1170,9 +1186,18 @@ static void heroSetGarantir(void) {
   int ocultar = ajustes_ocultar_filmes_vistos();
   unsigned ir = ocultar ? cat_revisao_itens() : 0;
   int cn = cat_n(), nf = nFileiras;
+  unsigned pr = cat_revisao_reserva();
   if (heroSetRev && fr == heroSetFilRev && cn == heroSetCat && nf == heroSetNFil &&
-      ocultar == heroSetOcultaVistos && ir == heroSetItensRev)
+      ocultar == heroSetOcultaVistos && ir == heroSetItensRev && pr == heroSetPoolRev)
     return;
+  // Deep picks arrived: keep the list up to the next title and draw the rest again.
+  if (pr != heroSetPoolRev) {
+    int p = 0;
+    while (p < heroSetN && heroSet[p] != heroAtual) p++;
+    heroSetNAnt = p + 2 < heroSetN ? p + 2 : heroSetN;
+    if (p == heroSetN) heroSetNAnt = 0;
+    heroSetPoolRev = pr;
+  }
   heroSetOcultaVistos = ocultar; heroSetItensRev = ir;
   heroSetFilRev = fr; heroSetCat = cn; heroSetNFil = nf; heroSetRev = 1;
   { unsigned hA = heroHashNoSet(heroAtual), hB = heroHashNoSet(heroAnterior), hP = heroHashNoSet(heroPendente),

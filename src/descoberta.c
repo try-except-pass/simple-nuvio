@@ -39,6 +39,7 @@
 #include <stdlib.h>
 #include <pthread.h>
 #include <time.h>
+#include <limits.h>
 
 // Optional imports belong to consumers: public declarations keep producers strong.
 extern int contapend_reenviar(void) NV_PERFIL_OPCIONAL;
@@ -4096,6 +4097,186 @@ static void esperarConta(unsigned minhaGeracao) {
   // Condenada no meio: a volta que a substitui ainda precisa esperar a conta.
   if (deTroca && minhaGeracao != montagemGeracao) esperaContaPendente = 1;
 }
+// --- DEEP PICKS FOR THE FEATURED AREA ----------------------------------------
+// The rows only hold each catalogue's first page. After Home is published, one
+// detached thread asks the featured source catalogues for pages at random skip=
+// offsets and keeps a random few from each (cat_definir_reserva). The protocol
+// gives no total, so depth is learnt on the way: empty/short page = the end.
+#define HERO_POOL_MAX   300    // ~4.7 MB inside the catalogue block
+#define HERO_POOL_REQ   40     // requests per launch, one at a time
+#define HERO_POOL_DEPTH 2000   // first guess; doubles while pages stay full
+#define HERO_PAGE_MAX   512
+typedef struct { char base[NV_ADDON_URL_MAX], tipo[8], id[96]; unsigned fonte; int paginavel; } HeroSrc;
+typedef struct { NvPerfilSessao sessao; unsigned ger, seed; int ns; HeroSrc src[HERO_POOL_REQ]; } HeroPedido;
+static unsigned heroGer, heroAssin;      // newest request; signature of what it samples
+static NvPerfilSessao heroDeclsSessao;   // session whose declsMontagem/filsMontadas are complete
+static int heroPausaMs = 100;            // between requests (tests set 0)
+
+static unsigned heroRand(unsigned *x) {
+  unsigned a;
+  *x = *x * 1103515245u + 12345u; a = *x & 0xffff0000u;
+  *x = *x * 1103515245u + 12345u; return a | (*x >> 16);
+}
+static int heroCancelado(const HeroPedido *p) {
+  return p->ger != __atomic_load_n(&heroGer, __ATOMIC_ACQUIRE) || !descSessaoAtual();
+}
+
+// Fills `pool` (HERO_POOL_MAX slots) and returns how many; *pedidos = requests made.
+static int heroColher(const HeroPedido *p, CatItem *pool, int *pedidos) {
+  unsigned x = p->seed;
+  int s, n = 0, req = 0;
+  for (s = 0; s < p->ns && req < HERO_POOL_REQ && n < HERO_POOL_MAX; s++) {
+    const HeroSrc *f = &p->src[s];
+    int left = p->ns - s, r;
+    int orc = f->paginavel ? (HERO_POOL_REQ - req) / left : 1;   // unused turns go to the next ones
+    int cota = (HERO_POOL_MAX - n + left - 1) / left, meu = 0;
+    int hi = HERO_POOL_DEPTH, fim = INT_MAX, pagina = 0, vazias = 0, secas = 0, falhou = 0;
+    char orig[96];
+    if (orc < 1) orc = 1;
+    if (addons_base_desligada(f->base)) continue;
+    origemDaBase(f->base, orig, sizeof orig);
+    for (r = 0; r < orc && req < HERO_POOL_REQ && meu < cota && n < HERO_POOL_MAX; r++) {
+      char url[NV_ADDON_PEDIDO_MAX], extra[32] = "", *corpo;
+      const char *metas[HERO_PAGE_MAX], *m;
+      int i, k, raw = 0, skip = 0, quer, pegou = 0, passo = pagina ? pagina : 100;
+      if (heroCancelado(p)) { *pedidos = req; return n; }
+      // Two empty answers in a row, or the last turn with nothing yet: first page.
+      if (f->paginavel && vazias < 2 && !(r && r == orc - 1 && !meu))
+        skip = (int)(heroRand(&x) % (unsigned)hi) / passo * passo;
+      if (skip) snprintf(extra, sizeof extra, "skip=%d", skip);
+      if (!descPedidoCoube(f->base, catalogoUrl(url, sizeof url, f->base, f->tipo, f->id, extra),
+                           sizeof url)) break;
+      if (req && heroPausaMs) {
+        struct timespec t = { 0, heroPausaMs * 1000000L };
+        nanosleep(&t, NULL);
+      }
+      corpo = rede_baixar(url, 8);
+      req++;
+      if (!corpo) {   // some addons answer an error past the end: one shallower retry
+        if (!skip || falhou++) break;
+        hi = fim = skip;
+        continue;
+      }
+      for (m = js_array(corpo, NULL, "metas"); m && raw < HERO_PAGE_MAX; m = js_prox(js_fim(m)))
+        metas[raw++] = m;
+      if (!raw) {
+        free(corpo);
+        if (!skip) break;
+        hi = fim = skip;
+        vazias++;
+        continue;
+      }
+      vazias = 0;
+      if (raw < pagina) fim = skip + raw; else pagina = raw;
+      if (skip < INT_MAX / 4 && hi < 2 * (skip + raw)) hi = 2 * (skip + raw);
+      if (hi > fim) hi = fim;
+      quer = (cota - meu + orc - r - 1) / (orc - r);
+      for (i = 0; i < raw && pegou < quer && n < HERO_POOL_MAX; i++) {
+        int j = i + (int)(heroRand(&x) % (unsigned)(raw - i));
+        CatItem *c = &pool[n];
+        m = metas[j]; metas[j] = metas[i];
+        if (!deMeta(m, js_fim(m), f->tipo, c) || !c->imdb[0] || descOcultaNaoLancado(c)) continue;
+        if (!strcmp(f->tipo, "movie") && ajustes_ocultar_filmes_vistos() && desc_filme_visto(c)) continue;
+        for (k = 0; k < n; k++)
+          if (!strcmp(pool[k].imdb, c->imdb) && !strcmp(pool[k].tipo, c->tipo)) break;
+        if (k < n) continue;
+        snprintf(c->origem, sizeof c->origem, "%s", orig);
+        c->heroPool = f->fonte;
+        n++; meu++; pegou++;
+      }
+      free(corpo);
+      if (!pegou && ++secas >= 2) break;   // addon ignores skip, or nothing left to show
+    }
+  }
+  *pedidos = req;
+  return n;
+}
+
+static void *fioHeroSortear(void *arg) {
+  HeroPedido *p = arg;
+  CatItem *pool;
+  int n = 0, req = 0, entrou = 0;
+  if (descSessaoVincular(p->sessao) && (pool = malloc(sizeof *pool * HERO_POOL_MAX))) {
+    n = heroColher(p, pool, &req);
+    if (n && !heroCancelado(p) && nv_perfil_sessao_travar(p->sessao)) {
+      entrou = cat_definir_reserva(pool, n);
+      nv_perfil_sessao_destravar();
+    }
+    free(pool);
+    printf("[desc] destaque: %d sorteados (%d novos) de %d catalogo(s) em %d pedido(s)\n",
+           n, entrou, p->ns, req);
+    fflush(stdout);
+  }
+  free(p);
+  return NULL;
+}
+
+// Starts a draw when the session or the set of source catalogues changed. Called
+// at the end of montar() and when Home rebuilds its list (selection changed).
+static void heroAmostrar(void) {
+  char sel[2048];
+  int idx[DECL_MAX], ns = 0, i, k, todas;
+  unsigned assin, seed;
+  HeroPedido *p = NULL;
+  pthread_t th;
+  snprintf(sel, sizeof sel, "%s", fil_hero_fonte());
+  todas = !sel[0] || !strcmp(sel, "*");
+  pthread_mutex_lock(&listaTrava);
+  // While montar() runs it owns declsMontagem; it calls this again when done.
+  if (buscando || !nDeclsMontagem || heroDeclsSessao != nv_perfil_sessao_ler()) goto fim;
+  assin = (unsigned)heroDeclsSessao * 2654435761u + 1u;
+  for (i = 0; i < nDeclsMontagem && ns < DECL_MAX; i++) {
+    const Decl *d = &declsMontagem[i];
+    int quer = 0;
+    if (!d->base[0] || d->exigeParam) continue;
+    if (todas) {
+      for (k = 0; k < nFileirasMontadas && !quer; k++) quer = !strcmp(filsMontadas[k].chave, d->chave);
+    } else {
+      const char *a = sel;
+      size_t L = strlen(d->chave);
+      while (a && !quer) {
+        quer = !strncmp(a, d->chave, L) && (a[L] == '\t' || !a[L]);
+        a = strchr(a, '\t');
+        if (a) a++;
+      }
+    }
+    for (k = 0; k < ns && quer; k++) quer = strcmp(declsMontagem[idx[k]].chave, d->chave) != 0;
+    if (!quer) continue;
+    idx[ns++] = i;
+    assin += cat_chave_hash(d->chave) ^ cat_chave_hash(d->base) * 31u;
+  }
+  if (!ns || assin == __atomic_load_n(&heroAssin, __ATOMIC_ACQUIRE) || !(p = malloc(sizeof *p))) goto fim;
+  seed = (unsigned)time(NULL) * 2654435761u ^ (unsigned)descAgoraMs();
+  p->seed = seed;
+  p->sessao = heroDeclsSessao;
+  p->ns = ns > HERO_POOL_REQ ? HERO_POOL_REQ : ns;
+  for (i = 0; i < p->ns; i++) {   // random order: with more catalogues than requests, others next launch
+    int j = i + (int)(heroRand(&seed) % (unsigned)(ns - i)), t = idx[j];
+    idx[j] = idx[i]; idx[i] = t;
+  }
+  // Catalogues without skip first: their single request leaves quota and turns to the deep ones.
+  for (k = 0, todas = 0; todas < 2; todas++)
+    for (i = 0; i < p->ns; i++) {
+      const Decl *d = &declsMontagem[idx[i]];
+      HeroSrc *f;
+      if (d->paginavel != todas) continue;
+      f = &p->src[k++];
+      snprintf(f->base, sizeof f->base, "%s", d->base);
+      snprintf(f->tipo, sizeof f->tipo, "%s", d->tipo);
+      snprintf(f->id, sizeof f->id, "%s", d->id);
+      f->fonte = cat_chave_hash(d->chave);
+      f->paginavel = d->paginavel;
+    }
+  __atomic_store_n(&heroAssin, assin, __ATOMIC_RELEASE);
+  p->ger = __atomic_add_fetch(&heroGer, 1u, __ATOMIC_ACQ_REL);   // an older draw stops at its next step
+fim:
+  pthread_mutex_unlock(&listaTrava);
+  if (!p) return;
+  if (pthread_create(&th, NULL, fioHeroSortear, p) == 0) { pthread_detach(th); return; }
+  __atomic_store_n(&heroAssin, 0u, __ATOMIC_RELEASE);
+  free(p);
+}
+
 static void *montar(void *u) {
   // O lote tambem cresce: era dimensionado por CAT_MAX e por isso herdava o
   // mesmo teto arbitrario.
@@ -4904,6 +5085,7 @@ static void *montar(void *u) {
     }
     DESC_PUBLICAR(cat_cache_substituido());
     localizarContinuarPublicado();
+    heroDeclsSessao = descSessao();
     if (!(mudou & HOMEESTADO_MUDOU_ESTRUTURA))
       salvarSnapshot(filsMontadas, nFileirasMontadas, estadoFim);
 
@@ -5012,6 +5194,7 @@ static void *montar(void *u) {
     else
       descIniciarAdiado();
   }
+  heroAmostrar();   // after Home is published; no-op if another round just started
   return NULL;
 
 condenada:
@@ -6316,6 +6499,7 @@ static void *fioSinopseHero(void *u) {
 void desc_sinopse_hero(const int *idx, int n) {
   pthread_t t;
   int i, falta = 0;
+  heroAmostrar();   // Home rebuilt its list: the selection may have changed
   if (!idx || n < 1) return;
   if (n > HSIN_LOTE) n = HSIN_LOTE;
   for (i = 0; i < n; i++) {
