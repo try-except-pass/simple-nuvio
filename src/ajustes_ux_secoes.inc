@@ -1053,7 +1053,6 @@ static void ajcFonAddons(int A) {
   }
   ajcFoco(AJ_ADDONS, 40, 82, 316, 236, 14);
   CVID(384, 24, 228, 312, 24);
-  ajcLinha(AJ_PLUGINS, "aj_puzzle", 394, 34, 208, 40, 1);
   // "Usar os addons do perfil principal" e longo: rotulo inteiro em cima, valor embaixo.
   { int f = ajc.op == AJ_ADDONS_PRINCIPAL;
     float al = lig(AJ_ADDONS_PRINCIPAL) ? 1.0f : 0.6f;

@@ -496,8 +496,6 @@ void perfis_carregar_ativo(void) {
   lerCache();
 }
 
-// plugins.h puxa streams.h (SDL); perfis.c compila sem SDL nos testes.
-void plugins_perfil_mudou(void);
 
 void perfis_definir_ativo(int indice) {
   char linha[32];
@@ -513,9 +511,6 @@ void perfis_definir_ativo(int indice) {
   legmem_definir_perfil(indice);
   audiomem_definir_perfil(indice);
   arteesc_definir_perfil(indice);
-  // O estado dos plugins e da conta+perfil: trocar avanca a geracao, corta os
-  // scrapers em voo e relê o liga/desliga e os repositorios do perfil novo.
-  plugins_perfil_mudou();
   // Personal servers are per profile: drop the previous profile's in-flight
   // requests and load this profile's connection (jellyfin.h).
   servidores_perfil_trocou();

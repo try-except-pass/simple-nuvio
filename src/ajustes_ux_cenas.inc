@@ -952,7 +952,7 @@ static void ajcCenaAddons(int op) {
   for (i = 0; i < 4; i++) {
     float y = 50 + i * 66;
     ajc_neutro(60, y, 360, 54, 14, 1);
-    ajc_ladrilho(op == AJ_PLUGINS ? "aj_plug" : "aj_puzzle", 92, y + 27, 34, 0, 1);
+    ajc_ladrilho("aj_puzzle", 92, y + 27, 34, 0, 1);
     ajc_barra(120, y + 18, 150, 0.75f); ajc_barra(120, y + 32, 90, 0.35f);
     ajc_chave(364, y + 16, i == 2 ? (sel == 2 ? 1 - ajc_passo_t(1.8f) : 0) : 1, 1);
     if (i == sel) ajc_foco(60, y, 360, 54, 14, 1);

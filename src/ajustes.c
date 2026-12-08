@@ -36,7 +36,6 @@
 #include "idiomaauto.h"
 #include "linguas.h"
 #include "addons.h"
-#include "plugins.h"
 #include "gfx.h"
 #include "escala.h"
 #include "text.h"
@@ -57,7 +56,6 @@
 #include "botoes.h"
 #include "ponteiro.h"
 #include "addonsui.h"
-#include "pluginsui.h"
 #include <math.h>
 #include <time.h>
 #include "js.h"
@@ -2434,6 +2432,7 @@ static const int SO_FORA[] = {
   AJ_LIVETV_SUGERIR, AJ_LIVETV_DIAG, AJ_LIVETV_RES, AJ_LIVETV_ESPERA, AJ_LIVETV_FORMATO, AJ_LIVETV_MODO,
   AJ_LIVETV_PROXY, AJ_MENU_GUIA,
   AJ_PLAYER_EXTERNO, AJ_PLAYER_ANIME,   // external player, retired
+  AJ_PLUGINS,   // JavaScript plugins, retired
 };
 static int ehFixa(int op) {
   for (unsigned i = 0; i < sizeof FIXAS / sizeof *FIXAS; i++) if (FIXAS[i].op == op) return 1;
@@ -2600,8 +2599,6 @@ void ajustes_log_vazar_tudo(void) { ajlog_vazar_tudo(); }
 // outras telas, e ganhar essa dependencia agora era o comeco de um no.
 static int pediuAddons;
 int ajustes_pediu_addons(void) { int v = pediuAddons; pediuAddons = 0; return v; }
-static int pediuPlugins;
-int ajustes_pediu_plugins(void) { int v = pediuPlugins; pediuPlugins = 0; return v; }
 static int pediuDicasControle;
 int ajustes_pediu_dicascontrole(void) { int v = pediuDicasControle; pediuDicasControle = 0; return v; }
 static int pediuDiagnostico;
@@ -2701,7 +2698,7 @@ static int uxAbrirOp = -1, uxPediuBusca, uxVeioBusca, uxRetornarOp = -1;
 // 2.0.3: ao voltar das listas de addons/plugins, Ajustes reabre na categoria
 // de onde elas sairam, com o foco na linha (e nao no indice).
 static int uxVoltarOp = -1;
-void ajustes_voltar_de_lista(int plugins) { uxVoltarOp = plugins ? AJ_PLUGINS : AJ_ADDONS; }
+void ajustes_voltar_de_lista(void) { uxVoltarOp = AJ_ADDONS; }
 static int uxDifs[AJ_N], uxNDifs, uxDifFoco;
 static int uxEditor, uxOp, uxPendente, uxOriginal, uxRodape;
 static int uxDigitado = -1;   // numeric editor: value typed with the remote/keyboard digits; -1 = none
@@ -6861,12 +6858,6 @@ static const char *textoLeitura(int op) {
       default:           return sessao_logada() ? i18n("aguardando") : i18n("sem conta");
     }
   }
-  if (op == AJ_PLUGINS) {
-    if (!plugins_disponivel()) return i18n("Indisponível nesta plataforma");
-    if (!plugins_ligado()) return i18n("Desligado");
-    snprintf(buf, sizeof buf, i18n("%d repositórios"), plugins_n_repos());
-    return buf;
-  }
   if (op == AJ_ADDONS) {
     int i, lig = 0, n = addons_n();
     for (i = 0; i < n; i++) if (addons_ativo(i)) lig++;
@@ -7544,7 +7535,6 @@ static const char *ajudaOpcaoBase(int op) {
     case AJ_PERFIL_ATIVO: return "Perfil em uso nesta TV. Trocar de perfil é feito na tela de perfis, ao abrir o app.";
     case AJ_SYNC: return "Estado da última troca de dados com a sua conta: addons, progresso, coleções e preferências.";
     case AJ_ADDONS: return "Abre a lista de addons da sua conta, para ligar e desligar cada um nesta TV.";
-    case AJ_PLUGINS: return "Scrapers em JavaScript dos repositórios de plugins do Nuvio, como mais uma fonte na lista, ao lado dos add-ons. Os repositórios vêm da sua conta. Desligado por padrão.";
     case AJ_TRAKT: return "Conecta a sua conta do Trakt para marcar o que assistiu e usar a sua lista.";
     case AJ_SIMKL: return "Conecta a sua conta do Simkl, uma alternativa ao Trakt para acompanhar séries.";
     case AJ_SAIR: return "Sai da conta nesta TV e apaga daqui a sessão, os addons e o progresso guardados.";
@@ -8643,7 +8633,7 @@ static int frAchar(const char *nome) {
 // A folha da ORDEM: primeiro os nomes da ordem, na ordem dela, depois os
 // instalados que ainda nao estao nela (add-ons, depois plugins).
 static void frMontarOrdem(void) {
-  int i, j, k;
+  int i, k;
   char nm[FR_NOME_MAX];
   frN = 0;
   for (k = 0; k < fonteregra_ordem_n() && k < FR_ORDEM_MAX; k++)
@@ -8655,23 +8645,11 @@ static void frMontarOrdem(void) {
       if (at >= 0) snprintf(frApoio[at], sizeof frApoio[at], "%s", ap);
       else if (frN < FR_ORDEM_MAX) frPor(nome, ap[0] ? ap : "Fora da ordem");
     }
-  for (i = 0; i < plugins_n_repos(); i++) {
-    int tot = plugins_repo_scrapers(i, NULL);
-    for (j = 0; j < tot; j++) {
-      PlugScraper sc;
-      if (plugins_scraper(i, j, &sc)) {
-        int at = frAchar(sc.nome);
-        const char *ap = sc.ativo ? "Plugin" : "Desligado";
-        if (at >= 0) snprintf(frApoio[at], sizeof frApoio[at], "%s", ap);
-        else if (frN < FR_ORDEM_MAX) frPor(sc.nome, ap);
-      }
-    }
-  }
   if (frFoco > frN) frFoco = frN;
   if (frFoco < 0) frFoco = 0;
 }
 static void frMontar(void) {
-  int plugin = frAberta == 2, i, j, k;
+  int plugin = frAberta == 2, i, k;
   char nm[FR_NOME_MAX];
   if (frAberta == 7) {
     frN = EX_NFONTES;
@@ -8688,14 +8666,6 @@ static void frMontar(void) {
     for (i = 0; i < addons_n(); i++)
       if (!addons_sondado(i) || addons_fornece(i, ADD_STREAM))
         frPor(addons_nome(i), addons_ativo(i) ? "" : "Desligado");
-  } else {
-    for (i = 0; i < plugins_n_repos(); i++) {
-      int tot = plugins_repo_scrapers(i, NULL);
-      for (j = 0; j < tot; j++) {
-        PlugScraper sc;
-        if (plugins_scraper(i, j, &sc)) frPor(sc.nome, sc.ativo ? "" : "Desligado");
-      }
-    }
   }
   for (k = 0; k < fonteregra_n(plugin); k++)
     if (fonteregra_nome(plugin, k, nm, sizeof nm)) frPor(nm, "Não instalado");
@@ -9149,7 +9119,6 @@ static void eventoTela(const SDL_Event *e) {
     if (focoOp == AJ_GUIA) { guiaAbrir(); return; }
     if (focoOp == AJ_DICASCONTROLE) { pediuDicasControle = 1; return; }
     if (focoOp == AJ_ADDONS) { pediuAddons = 1; return; }
-    if (focoOp == AJ_PLUGINS) { pediuPlugins = 1; return; }
     if (focoOp == AJ_FILTROS_FONTES) { ffAbrir(); return; }
     if (focoOp == AJ_FALHA_PROVEDOR_ORDEM || focoOp == AJ_FALHA_ADDON_ORDEM) { faAbrir(focoOp == AJ_FALHA_PROVEDOR_ORDEM); return; }
     if (focoOp == AJ_FONTE_ORDEM) { frAbrir(3); return; }
@@ -9986,7 +9955,6 @@ static AjPreview familiaPreviaOpcao(int op) {
 void teclado_teste_texto(const char *t);
 void teclado_teste_foco(int f, int c);
 static int ajQuadroAddons;   // captura: a tela de addons no lugar de Ajustes
-static int ajQuadroPlugins;  // captura: a de plugins (foco + 1)
 #endif
 static void ajDesenharTudo(Uint32 agora);
 // Own Settings scale: the virtual canvas and the active drawing factor agree.
@@ -10000,7 +9968,6 @@ static void ajDesenharTudo(Uint32 agora) {
   // as tres ilhas por cima. Ver ajustes_ux_desenho.inc.
 #ifdef AJUSTES_TESTE
   if (ajQuadroAddons) { ajustes_desenhar_addons(ajQuadroAddons - 1); return; }
-  if (ajQuadroPlugins) { AjPluginsVista v = { 0, ajQuadroPlugins - 1, 0, 0, "" }; ajustes_desenhar_plugins(&v); return; }
 #endif
   montarTela();
   if (guiaAberto) { ponteiro_camada(); guiaDesenhar(); return; }
@@ -10204,7 +10171,7 @@ int ajustes_teste_quadro(const char *id) {
   scrollY = velY = 0; paginaA = 1;
   filAberta = 0; riscoFolha = 0;
   focarSecao(0); focoIndice = 1;
-  ajArteFundoN = 12; ajMemFixa = 0; ajQuadroAddons = 0; ajQuadroPlugins = 0;
+  ajArteFundoN = 12; ajMemFixa = 0; ajQuadroAddons = 0;
   if (teclado_aberto()) { SDL_Event e = { 0 }; e.type = SDL_KEYDOWN; e.key.keysym.sym = SDLK_ESCAPE; teclado_evento(&e); }
   aj2PoseFixa = 0;
   if (!strncmp(id, "v2-", 3)) {   // Ajustes v2 (ajustes-v2.html): os quadros do mockup
@@ -10343,7 +10310,6 @@ int ajustes_teste_quadro(const char *id) {
       }
     ajQuadroAddons = strcmp(id, "addons-sync") ? 2 : addons_n() + 1;
   }
-  else if (!strcmp(id, "plugins")) { ajArteFundoN = 3; ajQuadroPlugins = 1; }
   else return 0;
   scrollY = velY = 0;
   return 1;

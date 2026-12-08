@@ -192,7 +192,6 @@ static void aoSinalTerminar(int sig) {
 }
 #endif
 #include "layout.h"
-#include "plugins.h"
 #include "plex.h"
 #include "esmaecer.h"
 #include "descanso.h"
@@ -1291,10 +1290,6 @@ int main(int argc, char **argv) {
   // gravavel primeiro: a lista da CONTA e guardada la e sobrevive a recarga.
   addons_carregar(dirArte);
   wsenvio_iniciar();   // retoma o diario mesmo sem nova reproducao
-  // Plugins Nuvio (F09, desligados por padrao): estado da conta+perfil e a
-  // ligacao como mais uma origem da busca de fontes.
-  plugins_iniciar();
-  plugins_ligar_aos_addons();
   plex_ligar_aos_addons();   // Plex: server file as one more source on matching titles
   // Ajustes tambem sao do USUARIO, nao do pacote.
   ajustes_dir(dirDados);

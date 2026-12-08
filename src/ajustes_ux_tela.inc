@@ -48,7 +48,7 @@ static const Item TELA[] = {
 
   SEC("Addons e fontes", "Addons, debrid e como o Nuvio escolhe a fonte", "aj_puzzle"),
     ROT("Addons"),
-      OPC(AJ_ADDONS), OPC(AJ_PLUGINS), OPC(AJ_ADDONS_PRINCIPAL), OPC(AJ_BUSCA_CINEMETA), OPC(AJ_BUSCA_NUVIO),
+      OPC(AJ_ADDONS), OPC(AJ_ADDONS_PRINCIPAL), OPC(AJ_BUSCA_CINEMETA), OPC(AJ_BUSCA_NUVIO),
     ROT("Escolha da fonte"),
       OPC(AJ_FILTROS_FONTES), OPC(AJ_FONTE_ORDEM), OPC(AJ_FONTE_ADDONS_PERM), OPC(AJ_FALHA_ADDON_ORDEM),
       OPC(AJ_FONTE_PRAZO), OPC(AJ_FONTE_REPOR),

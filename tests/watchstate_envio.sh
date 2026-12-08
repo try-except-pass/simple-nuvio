@@ -10,7 +10,7 @@ from pathlib import Path
 import sys
 source = Path('src/main.c').read_text()
 start = source.index('  addons_carregar(dirArte);')
-end = source.index('  plugins_iniciar();', start)
+end = source.index('// Ajustes tambem sao do USUARIO', start)
 Path(sys.argv[1]).write_text(
     '#include "addons.h"\n#include "watchstate_envio.h"\n'
     'void arranqueAddons(const char *dirArte) {\n' + source[start:end] + '}\n')

@@ -322,7 +322,7 @@ static int ajustesDeviceAplicar(const char *json) {
   ajustes_provedores_abrir_sessao();
   fil_recarregar(); fonteregra_carregar(); fontefalha_config_ler();
   jellyfin_carregar(); emby_carregar(); plex_carregar();
-  plugins_iniciar(); selospacote_recarregar();
+  selospacote_recarregar();
   // These readers cache even an empty profile. Invalidate before loading the
   // files just restored for the active profile.
   audiomem_definir_perfil(0); audiomem_definir_perfil(perfis_ativo());

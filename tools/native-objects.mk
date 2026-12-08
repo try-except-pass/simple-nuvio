@@ -2,10 +2,7 @@
 # CACHE_KEY inclui flags/configuracao e a identidade da imagem; -MD inclui headers externos.
 .DELETE_ON_ERROR:
 .DEFAULT_GOAL := all
-# Medido: qjs.c terminava sozinho ~50s apos os demais TUs no TPK emulado.
-# Apenas a fila de compilacao muda; os scripts preservam a ordem de link.
-ORDERED := $(filter src/qjs.c,$(SOURCES)) $(filter-out src/qjs.c,$(SOURCES))
-OBJECTS := $(addprefix $(OBJDIR)/,$(ORDERED:.c=.o))
+OBJECTS := $(addprefix $(OBJDIR)/,$(SOURCES:.c=.o))
 .PHONY: all
 all: $(OBJECTS)
 $(OBJDIR)/%.o: %.c tools/native-objects.mk

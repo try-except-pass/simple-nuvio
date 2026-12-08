@@ -313,24 +313,6 @@ static void ajcSvSair(void) {
 }
 
 // Plugins: cada plugin entrega fontes; elas descem para a lista e a primeira toca.
-static void ajcSvPlugins(void) {
-  int i, chega = ajc_passo(0.9f, 5);
-  for (i = 0; i < 3; i++) {
-    float y = 60 + i * 84;
-    ajc_neutro(40, y, 200, 64, 16, 1);
-    ajc_ladrilho("aj_plug", 76, y + 32, 38, i == chega % 3, 1);
-    ajc_barra(104, y + 24, 100, 0.75f); ajc_barra(104, y + 38, 60, 0.35f);
-  }
-  ajc_painel(300, 40, 300, 280, 18, 1);
-  for (i = 0; i < 4; i++) {
-    float y = 60 + i * 60, a = i < chega ? 1.0f : 0.15f;
-    ajc_neutro(316, y, 268, 46, 12, a);
-    ajc_barra(334, y + 14, 120, 0.75f * a); ajc_barra(334, y + 27, 70, 0.35f * a);
-    if (i < chega) ajcSelo(i == 0 ? "4K" : i == 1 ? "1080p" : "720p", 500, y + 12, 11, i == 0, a);
-    if (i == 0 && chega > 0) ajc_foco(316, y, 268, 46, 12, 1);
-  }
-  ajc_bolinha(270, 92 + (chega % 3) * 84 - 32 + 32 * ajc_passo_t(0.9f), 10, 1, 1, 1, 0.8f);
-}
 // Usar os addons do perfil principal: os outros perfis copiam a pilha do
 // principal (ligado) ou cada um tem a sua (desligado).
 static void ajcSvPrincipal(int op) {
@@ -386,7 +368,6 @@ static void ajcSvCinemeta(int op) {
 static int ajcNovaServicos(int sec, int op) {
   (void)sec;
   switch (op) {
-    case AJ_PLUGINS: ajcSvPlugins(); return 1;
     case AJ_ADDONS_PRINCIPAL: ajcSvPrincipal(op); return 1;
     case AJ_BUSCA_CINEMETA: ajcSvCinemeta(op); return 1;
     case AJ_DEBRID_RD: ajcSvDebrid("Real-Debrid", "aj_download", 10, 0x5, 0); return 1;

@@ -855,15 +855,6 @@ static int cabeNoTeto(const Stream *s) {
 static int ordemDoAddon(void) { return ajustes_fonte_prioridade() == 3; }
 static int acimaDoTetoAuto(const Stream *s) { return !ordemDoAddon() && !cabeNoTeto(s); }
 
-// PLUGIN / EMBED (R9, 04/10). Fonte de scraper QuickJS (MegaEmbed etc.): o
-// bingeGroup que o adaptador de plugins poe e "nuvio-plugin|<id>|<q>". A
-// resolucao que ela anuncia e o rotulo do embed, nunca medida, e o link e de
-// hospedagem de terceiros. Nos logs da C9 (build 178dc061) o rotulo
-// "MegaEmbed - 1080" liderava a lista de addon/debrid: pontos() nao conhecia a
-// ORIGEM da fonte e ainda dava +5000 ao MP4 (os embeds sao MP4).
-static int ehPlugin(const Stream *s) {
-  return !strncmp(s->bingeGroup, "nuvio-plugin|", 13);
-}
 
 // StreamFit no automatico (R9): so uma fonte MEDIDA como pesada demais para a
 // conexao desce. Exige o mesmo que a folha exige — bytes exatos, duracao real
@@ -1240,7 +1231,6 @@ static long multasDeAlvo(const Stream *s, const char *alvo) {
   // de addon que esta FORA do cache (-500000, que so abre um aviso de 8 s) ou
   // que estoura o teto; de qualquer fonte de addon em cache, de qualquer
   // altura, ele perde. Sem outra opcao ele toca como sempre.
-  if (ehPlugin(s)) m += 200000;
   // MEDIDA PESADA PARA A CONEXAO: abaixo de toda fonte normal (4K DV MP4
   // inteiro soma 137 mil), acima do plugin. So com medida confiavel.
   else if (ajustes_fonte_prioridade() != 1 && fitPesadaAutoAlvo(s, alvo)) m += 140000;
@@ -1400,7 +1390,7 @@ static int grupoDaFonte(const FonteRegraCfg *c, const Stream *s) {
   // " %s" vazio o texto terminava em espaco e "\.mkv$" nunca casava.
   snprintf(t, sizeof t, "%s %s %s %s %.1024s%s%s", s->provedor, s->rotulo, s->descricao,
            s->arquivo, s->url, s->infoHash[0] ? " " : "", s->infoHash);
-  return fonteregra_grupo(c, s->provedor, ehPlugin(s), t);
+  return fonteregra_grupo(c, s->provedor, 0, t);
 }
 // Chamar com a lista estavel (verTrava, ou o fio da tela que e quem a troca).
 static int grupoDe(int i) {
@@ -1937,7 +1927,7 @@ int stream_resolver_escolhida(int i, unsigned geracao, char *url, unsigned nu,
 static void faixaPontos(const Stream *s, char *dst, size_t tam) {
   static const char *const hdrNome[] = { "SDR", "HDR", "HDR10", "HDR10+", "DV" };
   snprintf(dst, tam, "%dp %s%s%s%s%s", s->altura, hdrNome[nivelHdr(s)], s->mp4 ? " mp4" : "",
-           s->foraCache ? " uncached" : " cache-unconfirmed", ehPlugin(s) ? " plugin" : " addon",
+           s->foraCache ? " uncached" : " cache-unconfirmed", " addon",
            !cabeNaAltura(s) ? " over-cap" : foraDaFaixaTamanho(s) == 1 ? " over-size"
            : foraDaFaixaTamanho(s) == 2 ? " under-size" : "");
 }
@@ -2061,7 +2051,7 @@ static int falhaCandidatas(unsigned geracao, int escolhida, int primeira, FonteF
     int i = ORD(q);
     const Stream *s = &lista[i];
     ordem[q] = i;
-    if (!ordemDoAddon() && i == preferida && fonteregra_no_escopo(&escopo, ehPlugin(s))) pref = q;
+    if (!ordemDoAddon() && i == preferida && fonteregra_no_escopo(&escopo, 0)) pref = q;
     pts[q] = pontos(s); acima[q] = (unsigned char)acimaDoTetoAuto(s);
     // A marca historica nao sabe qual debrid falhou. Aplicar a mesma marca a
     // outro servico esconderia justamente a alternativa que a pessoa pediu.
@@ -2432,7 +2422,7 @@ StreamPreparo *stream_preparo_criar_alvo(const Stream *fontes, int total, int pr
               s->urlP2P || (s->foraCache && !s->infoHash[0]) || ehInformativa(s) || excedeDecoder(s) ||
               (!s->infoHash[0] && fontesmortas_idade(s) >= 0);
     grupo[q] = grupoDaFonte(&escopo, s); rank[q] = fonteregra_ordem_rank(s->provedor);
-    if (i == preferidaNext && fonteregra_no_escopo(&escopo, ehPlugin(s))) pref = q;
+    if (i == preferidaNext && fonteregra_no_escopo(&escopo, 0)) pref = q;
   }
   if (lgMp4Primeiro()) mp4PrimeiroNasFontes(fontes, alvo ? alvo : "", ordem, pts, grupo, excl, total);
   int nc = fonteauto_fila_o(ajustes_fonte_primeira() ? FONTEAUTO_PRIMEIRA : FONTEAUTO_MELHOR,
@@ -2443,7 +2433,7 @@ StreamPreparo *stream_preparo_criar_alvo(const Stream *fontes, int total, int pr
     // O preparo e sempre do PROXIMO episodio: primeiro o bingeGroup da fonte
     // que esta tocando (fontepref.h, Next), depois a memoria do titulo.
     int lembrada = fontepref_escolher_lista_next(alvo, fontes, total, preparoGrupoSemPerda, &qualidade);
-    if (lembrada >= 0 && fonteregra_no_escopo(&escopo, ehPlugin(&fontes[lembrada]))) {
+    if (lembrada >= 0 && fonteregra_no_escopo(&escopo, 0)) {
       for (int q = 0; q < total; q++) if (ordem[q] == lembrada) { pref = q; break; }
       // A politica de providers tambem recebe a preferida da lista propria.
       fontefalha_sessao_liberar(p->politica);
@@ -2681,7 +2671,7 @@ int stream_primeira_boa_sessao(int tentativas, uint64_t sessao) {
       // A lembrada entra na frente da fila, mas nunca fora do escopo: plugin
       // escolhido a mao num dia nao toca sozinho com "so add-ons" (bloqueador
       // 2.0.3).
-      if (!ordemDoAddon() && i == pref && fonteregra_no_escopo(&cfgEscopo, ehPlugin(&lista[i]))) posPref = q;
+      if (!ordemDoAddon() && i == pref && fonteregra_no_escopo(&cfgEscopo, 0)) posPref = q;
       pts[q] = pontos(&lista[i]);
       acima[q] = (unsigned char)acimaDoTetoAuto(&lista[i]);
       int mot = motivoForaDoAuto(i, &c.filtro);

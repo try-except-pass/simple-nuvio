@@ -5,7 +5,7 @@
 // main.c faz no aparelho.
 //
 // Telas cobertas aqui (as que tem fixture sem rede): Biblioteca, Ajustes
-// (indice, lista, editor e a pergunta de restaurar), Addons, Plugins, o painel
+// (indice, lista, editor e a pergunta de restaurar), Addons, o painel
 // de Salvos (abas, chips, linhas das outras abas), o Guia (barra de cima),
 // Diagnostico, Live TV diag, o cartao 1.4.2 e as telas da segunda leva (ver
 // main). Explorar e "Ver tudo" dependem de mapa/TMDB e da descoberta em rede;
@@ -26,7 +26,6 @@
 #include "extras.h"
 #include "addons.h"
 #include "addonsui.h"
-#include "pluginsui.h"
 #include "salvospainel.h"
 #include "diagnostico.h"
 #include "faixas.h"
@@ -321,18 +320,6 @@ static void testeAddons(void) {
   confereDpad("addons", lerAddon, SDLK_DOWN);
 }
 
-static int lerPlugin(void) { return pluginsui_foco(); }
-static void testePlugins(void) {
-  static const Tela T = { pluginsui_evento, pluginsui_atualizar, pluginsui_desenhar };
-  int n, d;
-  printf("\n== Plugins\n");
-  pluginsui_abrir();
-  tela = &T;
-  mover(5, 5); quadros(30);
-  d = distintos(lerPlugin, &n);
-  CONFERE(n >= 1, "plugins: as linhas sao alvos");
-  CONFERE(d >= 2 || n == 1, "plugins: passar por cima foca linhas diferentes");
-}
 
 static int lerEdPend(void) { int p; ajustes_teste_editor(&p, NULL, NULL, NULL); return p; }
 static int lerEdRod(void) { int r; ajustes_teste_editor(NULL, &r, NULL, NULL); return r; }
@@ -667,7 +654,6 @@ int main(int argc, char **argv) {
   testeAjustes();
   testeAjustesEditor();
   testeAddons();
-  testePlugins();
   testePainel();
   testeDiagnostico();
   testeAgenda();

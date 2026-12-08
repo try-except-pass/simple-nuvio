@@ -27,7 +27,6 @@
 #include "registro.h"
 #include "entrada_texto.h"
 #include "addonsui.h"
-#include "pluginsui.h"
 #include "login.h"
 #include "sessao.h"
 #include "perfis.h"
@@ -3145,7 +3144,7 @@ static int azulPodeAbrirSalvos(const SDL_Event *e) {
       SDL_IsTextInputActive()) return 0;
   switch (tela) {
     case TELA_HOME: case TELA_EXPLORAR: case TELA_BUSCA: case TELA_BIBLIOTECA:
-    case TELA_ADDONS: case TELA_PLUGINS:
+    case TELA_ADDONS:
     case TELA_AGENDA: return 1;
     default: return 0;
   }
@@ -3311,7 +3310,6 @@ static int relogioPedidoPagina(void) {
     case TELA_BIBLIOTECA: return biblioteca_pediu_relogio();
     case TELA_AGENDA: return agendaui_pediu_relogio();
     case TELA_ADDONS: return addonsui_pediu_relogio();
-    case TELA_PLUGINS: return pluginsui_pediu_relogio();
     case TELA_AJUSTES: return ajustes_pediu_relogio();
     case TELA_HOME: return home_pediu_relogio();
     default: return 0;
@@ -3565,7 +3563,6 @@ void app_evento(const SDL_Event *e) {
     case TELA_BIBLIOTECA: biblioteca_evento(e); break;
     case TELA_AGENDA:     agendaui_evento(e);   break;
     case TELA_ADDONS:     addonsui_evento(e);   break;
-    case TELA_PLUGINS:    pluginsui_evento(e);  break;
     case TELA_AJUSTES:    ajustes_evento(e);    break;
     case TELA_DIAGNOSTICO: diagnostico_evento(e); break;
     default:              home_evento(e);       break;
@@ -4169,7 +4166,7 @@ void app_atualizar(float dt, Uint32 agora) {
   // no indice dos Ajustes).
   if (tela == TELA_ADDONS && addonsui_quer_sair()) {
     saiuPorEsquerda = saiuPorCima = 0;
-    ajustes_voltar_de_lista(0);
+    ajustes_voltar_de_lista();
     trocarTela(TELA_AJUSTES); menu_definir_destino(MENU_AJUSTES);
   }
   if (tela == TELA_AJUSTES) {
@@ -4191,16 +4188,6 @@ void app_atualizar(float dt, Uint32 agora) {
   if (tela == TELA_AJUSTES && ajustes_pediu_addons()) {
     addonsui_abrir();
     trocarTela(TELA_ADDONS);
-  }
-  // Plugins (F09): o mesmo caminho da lista de addons (abre de Ajustes, volta a ela).
-  if (tela == TELA_PLUGINS && pluginsui_quer_sair()) {
-    saiuPorEsquerda = saiuPorCima = 0;
-    ajustes_voltar_de_lista(1);
-    trocarTela(TELA_AJUSTES); menu_definir_destino(MENU_AJUSTES);
-  }
-  if (tela == TELA_AJUSTES && ajustes_pediu_plugins()) {
-    pluginsui_abrir();
-    trocarTela(TELA_PLUGINS);
   }
   if (tela == TELA_AJUSTES && ajustes_pediu_diagnostico()) {
     diagDaHome = 0;
@@ -5086,7 +5073,6 @@ void app_atualizar(float dt, Uint32 agora) {
   agendaviso_atualizar(dt, agora);
   avisos_atualizar(dt, agora);
   if(tela==TELA_ADDONS) addonsui_atualizar(dt, agora);
-  if(tela==TELA_PLUGINS) pluginsui_atualizar(dt, agora);
 }
 
 // O corpo do desenho de TELA. Saiu de app_desenhar para uma funcao propria por
@@ -5119,7 +5105,6 @@ static void desenharAtrasDoPainel(void *ctx) {
       case TELA_BIBLIOTECA: biblioteca_desenhar(agora); break;
       case TELA_AGENDA:     agendaui_desenhar(agora);   break;
       case TELA_ADDONS:     addonsui_desenhar(agora);   break;
-      case TELA_PLUGINS:    pluginsui_desenhar(agora);  break;
       case TELA_AJUSTES:    ajustes_desenhar(agora);    break;
       case TELA_DIAGNOSTICO: diagnostico_desenhar(agora); break;
       default:              home_desenhar(agora);       break;
@@ -5314,7 +5299,7 @@ static int relogioCabe(void) {
   if (tela == TELA_HOME) { if (!homePronta) return 0; }
   else if (tela != TELA_EXPLORAR && tela != TELA_BUSCA &&
            tela != TELA_BIBLIOTECA &&
-           tela != TELA_ADDONS && tela != TELA_PLUGINS && tela != TELA_AGENDA) return 0;
+           tela != TELA_ADDONS && tela != TELA_AGENDA) return 0;
   // O MENU ABERTO NAO ESCONDE MAIS O RELOGIO (Glass UI, mockup "ilha" tela 1):
   // a ilha do menu nasce logo abaixo da do relogio, na mesma margem
   // (ilha_posicionar), e as duas formam a coluna da esquerda.

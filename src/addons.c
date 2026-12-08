@@ -1,5 +1,4 @@
 #include "addons.h"
-#include "plugins.h"
 #include "idbase.h"
 #include "armids.h"
 #include "idioma.h"
@@ -3699,14 +3698,9 @@ int addons_busca_incompleta(void) {
 int addons_motivo_vazio(char *dst, unsigned n) {
   const Resumo *r = &resumo;
   if (!dst || !n || !r->valido) return 0;
-  PlugResumo plugins;
-  plugins_resumo(alvoId, alvoTipo, &plugins);
-  if (plugins.enfileirados && !r->comFontes)
-    snprintf(dst, n, i18n("Plugins não encontraram fontes (%d de %d scrapers verificados)"),
-             plugins.terminados, plugins.enfileirados);
-  // Other extra providers are absent from the Stremio summary. Let callers
-  // use their generic source wording while one is active.
-  else if (addons_origem_extra_ativa()) return 0;
+  // Extra providers are absent from the Stremio summary. Let callers use their
+  // generic source wording while one is active.
+  if (addons_origem_extra_ativa()) return 0;
   else if (!r->instalados || !r->comFonte)
     snprintf(dst, n, "%s", i18n("Nenhum add-on de fontes instalado"));
   else if (!r->ligadosComFonte)
