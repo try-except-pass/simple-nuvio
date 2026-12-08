@@ -407,7 +407,7 @@ static int heroLigado(void) { return ajustes_hero_ligado() && !homeVista; }
 #undef NV_LEGACY_ROW_HEAD_H
 #define NV_LEGACY_ROW_HEAD_H (ajustes_fil_titulos() ? 64.0f : 22.0f)   // sem titulo, so a folga ate os cartazes
 // O destaque percorre ate HOME_HERO_LISTA titulos de uma vez (dono, 2026-10-26: sem a janela de 10 que
-// repetia); o automatico (sem fonte escolhida) segue com os 10 primeiros.
+// repetia); o automatico (sem fonte escolhida) tambem e sorteado.
 #define HOME_HERO_LISTA 200
 #define HERO_FONTE_MAX_LOCAL 2048
 #define HERO_AUTO_MAX 10
@@ -1132,9 +1132,10 @@ static void heroMontarSet(void) {
       heroVistosN = heroVistosBase = 0;   // esgotou: recomeca
       if (!tentou) tentou = 1;
       else if (filtro) filtro = 0;
+      else if (strcmp(fonte, "*")) { fonte = "*"; embaralha = filtro = 1; }   // empty selection: still a random list
       else break;
     }
-    // Fileira escolhida que nao existe (addon saiu): cai no automatico, abaixo.
+    // Nothing at all (empty catalogue, everything watched): the plain walk below.
     if (heroSetN) {
       for (i = 0; i < heroSetN; i++) heroSetHash[i] = heroHashTitulo(cat_item(heroSet[i]));
       heroSetNAnt = heroSetN;
