@@ -74,8 +74,6 @@ static TituloTempo detalheTempo;
 #include "seriefrases.h"
 #include "fundo.h"
 #include "notasui.h"
-#include "musica.h"
-#include "musicaui.h"
 #include "qrtex.h"
 #include <stdio.h>
 #include <string.h>
@@ -145,11 +143,6 @@ static GfxRect heroAcaoRect(float *x, float *cy, float w, float h) {
 #define COL_CARD_H   300.0f
 #define COL_CARD_RAIO 24.0f
 #define COL_CARD_PAD  36.0f
-// MUSICAS: um painel de vidro so (capa, trilha, QR para o celular, Guardar).
-#define MUS_W         1140.0f
-#define MUS_H         340.0f
-#define MUS_CAPA      228.0f
-#define MUS_QR        190.0f
 // Cartazes em escada no lado direito do card: o da frente e o primeiro da
 // saga, os de tras menores e deslocados para a esquerda.
 #define COL_CAPA_H   (228.0f * gfx_poster_k())
@@ -558,9 +551,7 @@ typedef enum { SEC_TEMPORADAS, SEC_EPISODIOS, SEC_ABAS_INFO, SEC_ELENCO, SEC_REL
                SEC_ESTUDIOS, SEC_FRASES, SEC_DETALHES,
                // SEU PROGRESSO (grafico de temporadas, temporadas_grafico.h):
                // so na serie, entre os episodios e as Notas.
-               SEC_PROGTEMP,
-               // MUSICAS: trilha sonora original (musica.h), so com dado.
-               SEC_MUSICAS } TipoSecao;
+               SEC_PROGTEMP } TipoSecao;
 // A ORDEM DO FILME no Glass UI (mockup "Detalhe", 03/10): Trailers e extras,
 // Elenco, Notas, O que estao dizendo, Mais como este, Colecao, Frases, Ficha
 // tecnica e Producao. Ela NAO e a ordem do enum, porque o enum tambem e a
@@ -574,7 +565,7 @@ typedef enum { SEC_TEMPORADAS, SEC_EPISODIOS, SEC_ABAS_INFO, SEC_ELENCO, SEC_REL
 static const int ORDEM_FILME[] = {
   SEC_NOTAS, SEC_TEMPORADAS, SEC_EPISODIOS, SEC_ABAS_INFO, SEC_ELENCO, SEC_RELACIONADOS,
   SEC_AUD_ARCO, SEC_AUD_RADAR, SEC_AUD_DIGITAL, SEC_NOTAS_EP,
-  SEC_TRAILERS, SEC_COLECAO, SEC_MUSICAS, SEC_COMENTARIOS,
+  SEC_TRAILERS, SEC_COLECAO, SEC_COMENTARIOS,
   SEC_ESTUDIOS, SEC_FRASES, SEC_DETALHES, SEC_PROGTEMP };
 // NUMEROS DA TEMPORADA (Glass UI 1.8, mockup "Notas e graficos"): os tres
 // graficos da serie viraram UM bloco logo depois das Notas. Ele usa a fileira
@@ -582,7 +573,7 @@ static const int ORDEM_FILME[] = {
 static const int ORDEM_SERIE[] = {
   SEC_TEMPORADAS, SEC_EPISODIOS, SEC_PROGTEMP, SEC_NOTAS, SEC_AUD_ARCO, SEC_ABAS_INFO, SEC_ELENCO,
   SEC_RELACIONADOS, SEC_AUD_RADAR, SEC_AUD_DIGITAL, SEC_NOTAS_EP,
-  SEC_TRAILERS, SEC_COLECAO, SEC_MUSICAS, SEC_COMENTARIOS,
+  SEC_TRAILERS, SEC_COLECAO, SEC_COMENTARIOS,
   SEC_ESTUDIOS, SEC_FRASES, SEC_DETALHES };
 #define N_ORDEM ((int)(sizeof ORDEM_FILME / sizeof ORDEM_FILME[0]))
 static int ehSerie(void);
@@ -676,7 +667,6 @@ static const char *cabecalhoDe(int r) {
   if (r == SEC_NOTAS_EP) return "Notas por episódio";
   if (r == SEC_RELACIONADOS) return "Recomendações";
   if (r == SEC_ELENCO && nAbasInfo() <= 1) return "Elenco";
-  if (r == SEC_MUSICAS) return "Músicas";
   if (ehSerie()) {
     if (r == SEC_TRAILERS) return "Trailers";
     if (r == SEC_ESTUDIOS) return "Redes e estúdios";
@@ -908,7 +898,7 @@ static float vaoAntes(int r) {
     case SEC_NOTAS:        return 60.0f;
     case SEC_COMENTARIOS:  return 44.0f;
     case SEC_RELACIONADOS: return 83.0f;
-    case SEC_COLECAO: case SEC_FRASES: case SEC_MUSICAS: return 52.0f;
+    case SEC_COLECAO: case SEC_FRASES: return 52.0f;
     case SEC_DETALHES: case SEC_ESTUDIOS: return 73.0f;
     default:               return NV_DETF_SEC_GAP;
   }
@@ -989,15 +979,6 @@ static void recalcularLayout(void) {
     if (secaoN(SEC_TRAILERS) > 0) {
       conteudoSec[SEC_TRAILERS] = y + NV_DETF_CAB_H + NV_DETF_CAB_GAP;
       y = conteudoSec[SEC_TRAILERS] + alturaSecao(SEC_TRAILERS) + NV_DETF_SEC_GAP;
-      { float fim = y + NV_DETF_PAD_FIM - NV_DETF_SEC_GAP;
-        if (fim > docFim) docFim = fim; }
-    }
-    // MUSICAS NA SERIE: o album da temporada escolhida, com cabecalho, entre os
-    // trailers e os comentarios (a ordem do D-pad).
-    topoSec[SEC_MUSICAS] = conteudoSec[SEC_MUSICAS] = y;
-    if (secaoN(SEC_MUSICAS) > 0) {
-      conteudoSec[SEC_MUSICAS] = y + NV_DETF_CAB_H + NV_DETF_CAB_GAP;
-      y = conteudoSec[SEC_MUSICAS] + alturaSecao(SEC_MUSICAS) + NV_DETF_SEC_GAP;
       { float fim = y + NV_DETF_PAD_FIM - NV_DETF_SEC_GAP;
         if (fim > docFim) docFim = fim; }
     }
@@ -1147,22 +1128,6 @@ static int nAbasInfo(void) {
   for (int id = 0; id < ABA_NFIXAS; id++) if (abaDisponivel(id)) n++;
   return n;
 }
-
-// MUSICAS: filme = trilha do filme; serie = album da temporada escolhida
-// (Especiais nao tem). Sem IMDb id nao ha o que perguntar.
-static int musTemp(void) { return ehSerie() ? temporadaEm(temporada) : 0; }
-static MusEstado musEstadoAtual(MusAlbum *out) {
-  const CatItem *ci = cat_item(idx);
-  if (!ci || !ci->imdb[0] || (ehSerie() && musTemp() <= 0)) return MUS_NADA;
-  return mus_estado(ci->imdb, musTemp(), out);
-}
-static void musAbrir(void);
-static void musPedir(void) {
-  const CatItem *ci = cat_item(idx);
-  if (!ci || !ci->imdb[0] || (ehSerie() && musTemp() <= 0)) return;
-  mus_pedir(ci->imdb, ci->titulo, atoi(ci->meta), musTemp());
-}
-
 
 static int  secaoN(int r);
 static int  secaoColunas(int r);
@@ -1419,7 +1384,6 @@ static void auditoriaEpisodios(void) {
 }
 
 static void abrirInterno(const HomeItem *it) {
-  musicaui_fechar();
   pediuRelogio = 0;
   sinopse_fechar();
   pediuMenu = 0;
@@ -1569,7 +1533,6 @@ static void abrirInterno(const HomeItem *it) {
 }
 
 void detail_fechar(void) {
-  musicaui_fechar();
   pessoaBuscaCancelar();
   pediuRelogio = 0;
   sinopse_fechar();
@@ -1582,7 +1545,6 @@ void detail_fechar(void) {
 // SECO: o proximo detail_atualizar ja a encerra (o mesmo fim da mola de
 // saida, com o logo restaurado), sem a pagina recolher por cima da home.
 void detail_fechar_seco(void) {
-  musicaui_fechar();
   pessoaBuscaCancelar();
   pediuRelogio = 0;
   sinopse_fechar();
@@ -1782,10 +1744,10 @@ const char *detail_transicao(void) {
   if (!aberto || (fabsf(pg - pgAlvo) <= 0.02f && fabsf(velY) < 5.0f)) return "-";
   return pgAlvo < pg || velY < 0.0f ? "sobe" : "desce";
 }
-int detail_relogio_oculto(void) { return musicaui_aberta() || (aberto && carro && !carCheia && nivel == 0); }
+int detail_relogio_oculto(void) { return aberto && carro && !carCheia && nivel == 0; }
 int detail_pediu_relogio(void) { int p = pediuRelogio; pediuRelogio = 0; return p; }
 int detail_relogio_navegavel(void) {
-  return aberto && !musicaui_aberta() && !saindo && !sinopse_aberta() && !corpoSobArte() &&
+  return aberto && !saindo && !sinopse_aberta() && !corpoSobArte() &&
          !trailer_cheia() && !trocaarte_aberto() &&
          !detmais_aberto() && !episodios_menu_aberto() &&
          !trailerCinema.oculta;
@@ -2106,7 +2068,6 @@ static float alturaSecao(int r) {
     case SEC_NOTAS:     return notasui_fontes_altura(notasDados());
     case SEC_NOTAS_EP:  return 0.0f;
     case SEC_PROGTEMP:  return tgraf_altura_dados(tgraf_dados(idx));
-    case SEC_MUSICAS:   return MUS_H;
   }
   return 0.0f;
 }
@@ -2193,9 +2154,6 @@ static int secaoN(int r) {
     // colecao inclui o proprio filme, e uma parte so seria ele mesmo.
     case SEC_COLECAO:
       return (!ehSerie() && extras_n_colecao() > 1) ? 1 : 0;
-    // MUSICAS: uma coluna (o painel inteiro), so quando a trilha chegou.
-    case SEC_MUSICAS:
-      return musEstadoAtual(NULL) == MUS_PRONTO ? 1 : 0;
     // Produtoras (filme) e redes+produtoras (serie) vindos do TMDB. Cada logo
     // e uma coluna focavel que abre o browse da entidade — o mesmo caminho das
     // pastas sinteticas TMDB das colecoes.
@@ -2517,7 +2475,6 @@ static void executarMais(int dm) {
 }
 
 static void detail_evento_(const SDL_Event *e) {
-  if (musicaui_aberta()) { musicaui_evento(e); return; }
   pediuRelogio = 0;
   if (sinopse_aberta()) {
     sinopse_evento(e);
@@ -2782,8 +2739,6 @@ static void detail_evento_(const SDL_Event *e) {
                                                   extras_relacionado_ano(foco.coluna),
                                                   extras_relacionado_poster(foco.coluna));
       }
-    } else if (foco.fileira == SEC_MUSICAS) {
-      musAbrir();
     } else if (foco.fileira == SEC_COLECAO) {
       // O mini card abre a LISTA da saga; e la que se escolhe a parte.
       abrirListaColecao();
@@ -3105,7 +3060,6 @@ static float larguraItem(int r, int c) {
     case SEC_PROGTEMP:
     case SEC_FRASES:      return NV_TELA_W - ANC(NV_DETP_X) * 2;
     case SEC_COLECAO:     return COL_CARD_W;
-    case SEC_MUSICAS:     return MUS_W;
     default:              return NV_DETP_EL_W;
   }
 }
@@ -3251,7 +3205,6 @@ static int focoNoTopo(void) { return 0; }
 static float blocoAnt[3] = { -1.0f, -1.0f, -1.0f };   // Notas / Numeros / Progresso no quadro anterior
 
 static void detail_atualizar_(float dt, Uint32 agora) {
-  if (musicaui_aberta()) { musicaui_atualizar(agora); return; }
   if (aberto) revalidarIdx();
   pessoaBuscaAtualizar();
   // `agora` ficou sem uso quando o repouso da troca de temporada saiu (ver a
@@ -3439,7 +3392,6 @@ static void detail_atualizar_(float dt, Uint32 agora) {
       if (t >= 0) { ratTemp = t; ratSinc = 1; }
     }
   }
-  musPedir();   // idempotente e barato: so sai pedido na primeira vez
   // No filme a linha Colecao | Frases aparece com a pagina rolando ate ela:
   // a consulta sai quando o foco chega a "Mais como este" ou abaixo.
   if (nivel >= 1 && (foco.fileira == SEC_FRASES ||
@@ -5994,33 +5946,6 @@ static void cartazColecao(GfxRect r, const char *po, float a) {
 // o nome em 40/800, a meta a 60%, a pilula "Ver coleção" e dois cartazes de
 // 130x195 em leque a direita. Foco: a pilula vira o botao no acento (o OK
 // abre a lista da saga) e o bloco sobe um degrau, sem anel.
-// Music section opens the approved full-screen album page.
-static void musAbrir(void) {
-  static MusAlbum al;
-  const CatItem *ci = cat_item(idx);
-  if (!ci || musEstadoAtual(&al) != MUS_PRONTO) return;
-  musicaui_abrir(&al, ci->imdb, ci->titulo, atoi(ci->meta), musTemp());
-}
-
-static void desenhaMusicas(float x, float y, float f, float a) {
-  static MusAlbum al;
-  if (musEstadoAtual(&al) != MUS_PRONTO) return;
-  GfxRect r = {x,y,MUS_W,MUS_H};
-  cartaoVidro(r, 0, a);
-  cartazColecao((GfxRect){x+32,y+32,MUS_CAPA,MUS_CAPA},al.capa,a);
-  float tx = x+MUS_CAPA+68, tw = MUS_W-MUS_CAPA-104;
-  TxtLinha l = txt_linha_corta(TXT_G22M,i18n("Trilha sonora original"),205,210,220,255,tw);
-  txt_desenhar_alpha(l,tx,y+40,a);
-  txt_bloco_corta(TXT_TITULO3,al.titulo,243,242,239,tx,y+85,tw,52,a,2);
-  l = txt_linha_corta(TXT_G22M,al.artista,205,210,220,255,tw);
-  txt_desenhar_alpha(l,tx,y+205,a);
-  l = txt_linha(TXT_G22M,i18n("Abrir álbum"),243,242,239,255);
-  GfxRect pil = {tx,y+MUS_H-92,l.w+64,56};
-  float ar,ag,ab; ajustes_acento(&ar,&ag,&ab);
-  gfx_cor(pil,.5f,ar,ag,ab,(.15f+.85f*f)*a);
-  txt_desenhar_alpha(l,tx+32,pil.y+(pil.h-l.h)*.5f,a);
-}
-
 static void desenhaColecao(float x, float y, float f, float a) {
   GfxRect r = { x, y, COL_CARD_W, COL_CARD_H };
   float raio = COL_CARD_RAIO / COL_CARD_H;
@@ -6342,7 +6267,6 @@ static float alturaAlvo(int r) {
     case SEC_ESTUDIOS:   return EST_CARD_H;
     case SEC_RELACIONADOS: return REL_CARD_H + 72.0f;
     case SEC_COLECAO:    return COL_CARD_H;
-    case SEC_MUSICAS:    return MUS_H;
     case SEC_ELENCO:     return NV_DETP_EL_AVATAR + 90.0f;
     default:             return 0.0f;
   }
@@ -6479,7 +6403,6 @@ static void desenhaSecao(int r, float a, Uint32 agora) {
     case SEC_NOTAS_EP:
     case SEC_PROGTEMP:
     case SEC_TRAILERS:
-    case SEC_MUSICAS:
     case SEC_RELACIONADOS:
     case SEC_FRASES:
     case SEC_COMENTARIOS:
@@ -6589,9 +6512,6 @@ static void desenhaSecao(int r, float a, Uint32 agora) {
         break;
       case SEC_ESTUDIOS:
         desenhaEstudio(x, y, c, f, a);
-        break;
-      case SEC_MUSICAS:
-        if (c == 0) desenhaMusicas(x, y, f, a);
         break;
       case SEC_DETALHES: desenhaDetalhes(x, y, f, a); break;
       default: desenhaElenco(x, y, c, f, a); break;
@@ -7010,7 +6930,6 @@ static void maisDesenhar(void) {
 }
 
 static void detail_desenhar_(Uint32 agora) {
-  if (musicaui_aberta()) { musicaui_desenhar(agora); return; }
   if (!aberto) return;
   // COR VIVA: a pagina do titulo manda na cor, acima da home que pode estar
   // desenhada por baixo (a prioridade resolve o mesmo quadro). A chave e a
