@@ -1,4 +1,3 @@
-void servidores_esquecer_todos(void);   // servidores.c: wipe every profile's token
 #include "sync.h"
 #include <time.h>
 #include "sessao.h"
@@ -2195,7 +2194,6 @@ void sync_esquecer_usuario(void) {
   desc_esquecer();   // solta a cache de manifestos da conta que saiu
   debrid_esquecer();
   liveTvApagar();
-  servidores_esquecer_todos();   // personal-server tokens of every profile on this TV
   // Os ajustes por perfil guardados nesta TV (e as pendencias deles) sao da
   // conta que saiu: a proxima conta nao parte deles.
   ajustes_perfil_esquecer();

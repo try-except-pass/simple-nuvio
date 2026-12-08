@@ -60,48 +60,6 @@ int stream_extrair(const char *json, const char *prov, Stream **saida) {
   *saida = n ? calloc((size_t)n, sizeof(Stream)) : NULL;
   return n;
 }
-#include "jellyfin.h"
-int servidores_fontes_pedir(const char *alvo) { (void)alvo; return 0; }
-int servidores_fontes_colher(const char *alvo, Stream **l, int *n) {
-  (void)alvo; if (l) *l = NULL; if (n) *n = 0; return JF_FONTES_FALHOU; }
-uint64_t badges_detectar(const char *m) { (void)m; return 0; }
-void stream_folha_canal(int sim) { (void)sim; }
-void stream_filtro_tipo(const char *tipo) { (void)tipo; }
-void stream_definir_lista(const Stream *l, int n) { (void)l; (void)n; }
-void stream_preparar_dica_p2p(const Stream *l, int n) { (void)l; (void)n; }
-void stream_definir_lista_idade(const Stream *l, int n, Uint32 idade) {
-  (void)idade; stream_definir_lista(l, n); }
-void stream_lista_acrescentar(const Stream *l, int n, int o) { (void)l; (void)n; (void)o; }
-void stream_invalidar(const char *p) { (void)p; }
-int stream_n(void) { return 0; }
-int stream_lista_do_alvo(const char *id) { (void)id; return 0; }
-// addons.c recarimba o id normalizado ("tt:1:1") do pedido.
-void stream_definir_alvo(const char *id) { (void)id; }
-Uint32 SDL_GetTicks(void) { return 1000; }
-const char *sessao_usuario(void) { return ""; }
-int perfis_ativo(void) { return 1; }
-void debrid_definir_episodio(int t, int e) { (void)t; (void)e; }
-void debrid_nova_busca(void) {}
-const char *i18n(const char *s) { return s; }
-const char *idioma_mes_data(int mes, const char *nomePt) { (void)mes; return nomePt; }
-// So o host, como o de verdade: o caminho carrega a chave do addon.
-const char *rede_url_publica(const char *url, char *dst, unsigned tam) {
-  const char *p = url ? strstr(url, "://") : NULL;
-  p = p ? p + 3 : (url ? url : "");
-  snprintf(dst, tam, "%.*s", (int)strcspn(p, "/"), p); return dst; }
-void marco(const char *s) { (void)s; }
-int  fontecache_pegar(const char *id, const char *tipo, Stream **l, int *n) {
-  (void)id; (void)tipo; *l = NULL; *n = 0; return FC_NADA; }
-void fontecache_guardar_sessao(const char *id, const char *tipo, const Stream *l, int n, uint64_t sessao) {
-  (void)id; (void)tipo; (void)l; (void)n; (void)sessao; }
-void fontecache_ceder(void) {}
-void fontecache_avancar(void) {}
-unsigned fontecache_vod_geracao(void) { return 0; }
-void fontecache_vod_limpar(void) {}
-void fontecache_vod_apagar(const char *id, const char *tipo, const char *origem,
-                          const FontecacheEscopo *escopo) {
-  (void)id; (void)tipo; (void)origem; (void)escopo;
-}
 void fontecache_vod_guardar(const char *id, const char *tipo, const char *origem,
                            const FontecacheEscopo *escopo,
                            const Stream *l, int n, Uint32 quando) {

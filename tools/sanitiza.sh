@@ -25,8 +25,8 @@ mkdir -p "$LOGS/asan" "$LOGS/thread"
 # proposito: e o contrato do job TSan e nao deve depender de grep no proprio
 # runner (o runner e a unica fonte de "quem roda com TSan").
 TSAN_TESTS="audsync autosync cacheboost capmkv capmkv_url_longa cateps_corrida
-colhash_corrida desc_iniciar_corrida emby fontecache jellyfin legenda2
-legref legsync p2pmotor p2pmotor_real plex rede_pedido
+colhash_corrida desc_iniciar_corrida fontecache legenda2
+legref legsync p2pmotor p2pmotor_real rede_pedido
 sessao_corrida streamfit streamfit_diagnostico streamfit_passiva
 sync_resumo_corrida vistoep_corrida"
 

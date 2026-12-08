@@ -89,25 +89,6 @@ int stream_extrair(const char *json, const char *provedor, Stream **saida) {
   }
   return 2;
 }
-#include "jellyfin.h"
-int servidores_fontes_pedir(const char *alvo) { (void)alvo; return 0; }
-int servidores_fontes_colher(const char *alvo, Stream **l, int *n) {
-  (void)alvo; if (l) *l = NULL; if (n) *n = 0; return JF_FONTES_FALHOU; }
-uint64_t badges_detectar(const char *m) { (void)m; return 0; }
-void addonstats_registrar(const char *nome, unsigned ms, int respondeu) { (void)nome; (void)ms; (void)respondeu; }
-int addonstats_segunda_s(const char *nome, int padraoS) { (void)nome; return padraoS; }
-void addonstats_salvar(void) { }
-
-// --- a lista, com a regra de carimbo de streams.c ---------------------------
-void stream_definir_alvo(const char *id) { snprintf(pedidoAlvo, sizeof pedidoAlvo, "%s", id); }
-void stream_definir_lista_idade(const Stream *l, int n, Uint32 idade) {
-  (void)idade;
-  free(listaAtiva);
-  listaAtiva = n > 0 ? malloc(sizeof(Stream) * (size_t)n) : NULL;
-  if (listaAtiva) memcpy(listaAtiva, l, sizeof(Stream) * (size_t)n);
-  nLista = n;
-  snprintf(listaAlvo, sizeof listaAlvo, "%s", pedidoAlvo);   // streams.c:476
-}
 void stream_preparar_dica_p2p(const Stream *l, int n) { (void)l; (void)n; }
 void stream_definir_lista(const Stream *l, int n) { stream_definir_lista_idade(l, n, 0); }
 void stream_lista_acrescentar(const Stream *l, int n, int o) {

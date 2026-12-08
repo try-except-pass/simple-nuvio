@@ -321,7 +321,6 @@ static int ajustesDeviceAplicar(const char *json) {
   fanartCarregar(); seekrCarregar(); p2pCarregar(); pstCarregar();
   ajustes_provedores_abrir_sessao();
   fil_recarregar(); fonteregra_carregar(); fontefalha_config_ler();
-  jellyfin_carregar(); emby_carregar(); plex_carregar();
   selospacote_recarregar();
   // These readers cache even an empty profile. Invalidate before loading the
   // files just restored for the active profile.

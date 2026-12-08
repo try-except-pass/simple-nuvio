@@ -31,7 +31,6 @@
 #include "artefontes.h"
 #include "idbase.h"
 #include "cwfrente.h"
-#include "servidores.h"
 #include "descdebounce.h"
 #include "nlanc.h"
 #include <stdint.h>   /* uintptr_t: a geracao viaja no argumento do fio */
@@ -2795,9 +2794,7 @@ typedef struct {
 // primeiro bloco de ate 24 itens conserva o comportamento anterior; so a
 // cauda opcional e reduzida quando CAT_MAX nao deixa folga.
 static int homeVistosReserva(void) {
-  int reserva = 0;
-  if (ajustes_jellyfin_ligado() && servidores_conectado()) reserva += SRV_ITENS_MAX;
-  return reserva;
+  return 0;
 }
 static int homeVistosLimitar(int got, int usados, int restantes, int reserva) {
   if (got <= MAX_POR_FILEIRA) return got;
@@ -2841,10 +2838,7 @@ static int fileiraMontada(const CatFileira *v, int n, const char *chave) {
 }
 
 static int fileiraPodeSerPreservada(const CatFileira *f) {
-  // Personal-server rows come only from the live Jellyfin snapshot: after a
-  // sign-out, token expiry or profile switch they must vanish, not be
-  // re-attached from the previous Home.
-  return f && f->chave[0] && !servidores_chave_fileira(f->chave) && homeestado_contexto_valido() &&
+  return f && f->chave[0] && homeestado_contexto_valido() &&
          homeestado_tem_fileira(f->chave);
 }
 
@@ -4874,37 +4868,6 @@ static void *montar(void *u) {
   // a ordem salva ao conjunto inteiro impede que uma resposta parcial desloque
   // essas linhas para o fim da Home.
   ordenarPorSnapshot(filsLote, nFilsLote);
-  // PERSONAL SERVER ROWS (jellyfin.h). Copied from the module's snapshot, no
-  // network here; the module fetched them on its own worker. Fixed rows
-  // (empty base) so they never take an addon row's place in the limit, placed
-  // right after the leading fixed rows (Continue watching, social).
-  if (ajustes_jellyfin_ligado() && servidores_conectado()) {
-    int cabe = SRV_ITENS_MAX, jn = 0, jnf, k, pos = 0;
-    CatItem *jfItens = malloc(sizeof(CatItem) * (size_t)cabe);
-    CatFileira jfFils[SRV_FIL_MAX];
-    jnf = jfItens ? servidores_fileiras_copiar(jfItens, cabe, jfFils, SRV_FIL_MAX, &jn) : 0;
-    for (k = 0; k < nFilsLote; k++)
-      if (servidores_chave_fileira(filsLote[k].chave)) { jnf = 0; break; }
-    // Over the row cap: keep the first rows that fit instead of dropping all.
-    if (jnf > CAT_FIL_MAX - (nContinuar ? 0 : 1) - nFilsLote) {
-      jnf = CAT_FIL_MAX - (nContinuar ? 0 : 1) - nFilsLote;
-      jn = jnf > 0 ? jfFils[jnf - 1].ini + jfFils[jnf - 1].n : 0;
-    }
-    if (jnf > 0) {
-      GARANTE(jn);
-      if (jn <= cap - n) {
-        memcpy(lote + n, jfItens, sizeof(CatItem) * (size_t)jn);
-        for (k = 0; k < jnf; k++) jfFils[k].ini += n;
-        n += jn;
-        while (pos < nFilsLote && !filsLote[pos].base[0]) pos++;
-        memmove(filsLote + pos + jnf, filsLote + pos, sizeof(CatFileira) * (size_t)(nFilsLote - pos));
-        memcpy(filsLote + pos, jfFils, sizeof(CatFileira) * (size_t)jnf);
-        nFilsLote += jnf;
-        printf("[desc] %d personal-server row(s)\n", jnf);
-      }
-    }
-    free(jfItens);
-  }
 #undef GARANTE
 
   if (n || nFilsLote > 0) {
@@ -7999,22 +7962,6 @@ static void *buscarEps(void *u) {
       metaPublicarPrimario(orig, meta, alvoItem);
     free(meta);
     epConcluir(); return NULL;
-  }
-  // PERSONAL SERVER ITEM: the server is the only source of its page. No
-  // Cinemeta, TMDB or addon /meta gets an opaque server id.
-  if (jfid_e(orig->imdb)) {
-    CatEp *eps = malloc(sizeof(CatEp) * VIDEOS_MAX);
-    CatItem ed = base;
-    int ne = eps ? servidores_ficha(&ed, eps, VIDEOS_MAX) : -1;
-    alvoItem = epPublicacaoIniciar(alvoItem);
-    if (ne >= 0 && alvoItem >= 0) {
-      descCatAtualizar(cat_atualizar_item, alvoItem, &ed);
-      if (ne > 0) descCatEpisodios(alvoItem, eps, ne);
-    }
-    pthread_mutex_unlock(&epPedidoTrava);
-    free(eps);
-    epConcluir();
-    return NULL;
   }
   // FILME TAMBEM PASSA AQUI. O /meta/movie traz elenco, direcao, generos e
   // nota — antes so os titulos enriquecidos no catalogo tinham elenco, e a

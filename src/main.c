@@ -192,7 +192,6 @@ static void aoSinalTerminar(int sig) {
 }
 #endif
 #include "layout.h"
-#include "plex.h"
 #include "esmaecer.h"
 #include "descanso.h"
 
@@ -1290,7 +1289,6 @@ int main(int argc, char **argv) {
   // gravavel primeiro: a lista da CONTA e guardada la e sobrevive a recarga.
   addons_carregar(dirArte);
   wsenvio_iniciar();   // retoma o diario mesmo sem nova reproducao
-  plex_ligar_aos_addons();   // Plex: server file as one more source on matching titles
   // Ajustes tambem sao do USUARIO, nao do pacote.
   ajustes_dir(dirDados);
   ajustes_migrar_escopo();   // 2.1: cada perfil parte do que esta TV usa hoje (uma vez, com backup)

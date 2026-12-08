@@ -112,7 +112,6 @@ static void avisarCascaAberto(int v) { (void)v; tex_pressao_reproducao(v); }
 #include "audioinfo.h"
 #include "legendasui.h"   /* F04: second subtitle band */
 #include <time.h>
-#include "servidores.h"
 #include <stdio.h>
 #include <string.h>
 #include <strings.h>   // strcasecmp, para comparar o hdrType do pipeline
@@ -1912,7 +1911,7 @@ static int wsIdentidade(WsEvento *e) {
   const CatItem *c = item();
   size_t n;
   memset(e, 0, sizeof *e);
-  if (!c || !c->imdb[0] || jfid_e(c->imdb) || !idbase_e_imdb(c->imdb) ||
+  if (!c || !c->imdb[0] || !idbase_e_imdb(c->imdb) ||
       !isdigit((unsigned char)c->imdb[2])) return 0;
   n = strlen(c->imdb);
   if (n >= sizeof e->imdb || strcspn(c->imdb, ":") != n) return 0;
@@ -2079,7 +2078,6 @@ static void fecharSessao(int manter, int trocaFonte) {
   // PERSONAL-SERVER END OF SESSION (Jellyfin/Emby/Plex): stop check-in (and
   // transcode release) for the URL this session played; addon URLs never match.
   // Before video_parar so the last position is still the pipeline's.
-  if (!jaRetido && comVideo) servidores_reproducao_fim(video_url_atual(), posSeg, duracaoSeg);
   // Salvar ANTES de parar: video_parar descarrega o pipeline e a posicao some
   // junto. Titulo quase no fim conta como visto por inteiro — voltar a um card
   // marcando "2 min restantes" que na verdade acabou e pior que arredondar.
@@ -2227,9 +2225,7 @@ static void fecharSessao(int manter, int trocaFonte) {
     // A posicao gravada e sempre a REAL (ponto de retomada), com o como ela
     // foi alcancada: cat_visto e a proxima base leem `tocou`.
     if (ia >= 0) cat_salvar_progresso_ep(ia, pos, durG, epT, epE, chegou);
-    // Personal-server items stay private (jfid.h); the server got its own stop
-    // check-in above.
-    if (ci && ci->imdb[0] && !jfid_e(ci->imdb)) {
+    if (ci && ci->imdb[0]) {
       // O CHECK NA LISTA, LOCALMENTE E AGORA — a outra metade do #100.
       //
       // O relato e preciso: "mostra a barra de progresso mas nao fica com o
@@ -2363,7 +2359,7 @@ static void gravarProgressoParcial(int conta, const char *porque) {
   const CatItem *ci = item();
   double base;
   int chegou, ia;
-  if (!identidadeValida() || !ci || !ci->imdb[0] || jfid_e(ci->imdb) || !comVideo || !fontePrincipal() || !duracaoReal ||
+  if (!identidadeValida() || !ci || !ci->imdb[0] || !comVideo || !fontePrincipal() || !duracaoReal ||
       !video_pronto() || esperandoFonte || erroFonte || video_falhou() || scrubbing ||
       !isfinite(posSeg) || !isfinite(duracaoSeg) || duracaoSeg < 120.0f || posSeg < 1.0f ||
       assistidoSeg < PLR_PROVA_MIN_S ||
@@ -3533,14 +3529,6 @@ void player_atualizar(float dt, Uint32 agora) {
       fflush(stdout);
     }
     if (tocando && !scrubbing) retomandoSalto = 0;
-    { const CatItem *ci = item();
-      // Personal-server check-ins: start once playback really runs, progress
-      // every 10 s, pause/resume immediately. Asked for EVERY title because a
-      // regular "tt..." title can be playing from a Plex source; each module
-      // ignores URLs it did not hand out, so addon playback is untouched.
-      if (ci) servidores_reproducao_tick(video_url_atual(), posSeg, duracaoSeg,
-                                         video_pronto() && tocando && !scrubbing);
-    }
     // #202: confere que o pipeline anda na velocidade pedida antes de usa-la.
     // So com o video tocando de verdade: pausa, busca e buffering fecham a
     // janela de medida. "ok" da plataforma com o video a 1x (passthrough na
@@ -3602,7 +3590,7 @@ void player_atualizar(float dt, Uint32 agora) {
     static float tocouS, parcialSeek;
     static int scrubAnterior;
     const CatItem *cs = item();
-    if (cs && (jfid_e(cs->imdb) || !identidadeValida())) cs = NULL;
+    if (cs && !identidadeValida()) cs = NULL;
     if (ok && cs && cs->imdb[0]) {
       tocouS += dt;
       if (tocouS >= PLR_SCR_TOCOU_S) {

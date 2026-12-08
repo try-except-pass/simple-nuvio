@@ -76,19 +76,6 @@ void stream_definir_alvo(const char *id) { snprintf(pedidoAlvo, sizeof pedidoAlv
 void stream_folha_canal(int sim) { (void)sim; }
 void stream_filtro_tipo(const char *tipo) { (void)tipo; }
 // F11: Jellyfin targets are routed away from addons; not exercised here.
-#include "jellyfin.h"
-int servidores_fontes_pedir(const char *alvo) { (void)alvo; return 0; }
-int servidores_fontes_colher(const char *alvo, Stream **l, int *n) {
-  (void)alvo; if (l) *l = NULL; if (n) *n = 0; return JF_FONTES_FALHOU; }
-uint64_t badges_detectar(const char *m) { (void)m; return 0; }
-void stream_definir_lista_idade(const Stream *l, int n, Uint32 idade) {
-  free(listaAtiva);
-  listaAtiva = n > 0 ? malloc(sizeof(Stream) * (size_t)n) : NULL;
-  if (listaAtiva) memcpy(listaAtiva, l, sizeof(Stream) * (size_t)n);
-  nLista = n;
-  idadeLista = idade;
-  snprintf(listaAlvo, sizeof listaAlvo, "%s", pedidoAlvo);
-}
 void stream_preparar_dica_p2p(const Stream *l, int n) { (void)l; (void)n; }
 void stream_definir_lista(const Stream *l, int n) { stream_definir_lista_idade(l, n, 0); }
 // #221: a busca real publica por addon; a lista cresce sem ser trocada.

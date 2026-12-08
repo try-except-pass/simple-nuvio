@@ -657,7 +657,6 @@ static int iniciarPoliticaFonte(int preferida, int manual) {
 #include "catalogo.h"
 #include "layout.h"
 #include "segurar.h"
-#include "servidores.h"
 #include "partes.h"
 #include "logrede.h"
 #include "ajweb.h"
@@ -3868,9 +3867,6 @@ void app_atualizar(float dt, Uint32 agora) {
   }
 
   // PERSONAL SERVERS (servidores.h: Jellyfin, Emby, Plex): the modules fetches on its own workers; the
-  // Home is rebuilt when its row snapshot changes or the option flips. One
-  // integer compare per frame, no network here.
-  if (servidores_passo()) desc_repetir_silencioso();
 
   if (tela == TELA_ESCOLHA_PERFIL) {
     sync_passo((unsigned)agora);

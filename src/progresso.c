@@ -1,6 +1,5 @@
 #include "progresso.h"
 #include "idbase.h"
-#include "jfid.h"
 #include "dados.h"
 #include "perfis.h"
 #include <pthread.h>
@@ -289,7 +288,8 @@ int prog_gravar_local(const char *imdb, int temporada, int episodio,
   ProgRegistro r;
   int i, ok;
   if (!imdb || !*imdb || !temposValidos(posSeg, durSeg)) return 0;
-  if (jfid_e(imdb)) return 0;   // personal-server ids never sync to the account
+  // Ids of the retired personal servers left on disk must never sync to the account.
+  if (!strncmp(imdb, "jf:", 3) || !strncmp(imdb, "em:", 3) || !strncmp(imdb, "px:", 3)) return 0;
   memset(&r, 0, sizeof r);
   { int tI = 0, eI = 0;
     prog_content_id(r.contentId, sizeof r.contentId, imdb, &tI, &eI);

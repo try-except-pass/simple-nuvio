@@ -3,7 +3,6 @@
 #include "proximo.h"
 #include "fontecache.h"
 #include "proximopreparo.h"
-#include "jfid.h"
 #include "idioma.h"
 #include "catalogo.h"
 #include "extras.h"
@@ -276,7 +275,7 @@ static void prepararProximo(int ehSerie, double resta) {
   long long quando;
   int t = 0, e = 0, n = cat_n_episodios(idx), proximo;
   proximopreparo_passo(preEpisodio);
-  if (!ehSerie || !ci || jfid_e(ci->imdb)) {
+  if (!ehSerie || !ci) {
     proximopreparo_cancelar(); return;
   }
   addons_capturar_escopo(&escopo);
@@ -304,8 +303,7 @@ static void prepararProximo(int ehSerie, double resta) {
   quando = prox_episodio_data_ms(px);
   // Desconhecido nao prova que ja estreou: nao gasta rede especulativa.
   if (quando == PROX_SEM_DATA || quando > (long long)time(NULL) * 1000) return;
-  if (!cat_id_stream(idx, px->temporada, px->episodio, preAlvo, sizeof preAlvo) ||
-      jfid_e(preAlvo)) return;
+  if (!cat_id_stream(idx, px->temporada, px->episodio, preAlvo, sizeof preAlvo)) return;
   preEscopo = escopo;
   if (video) {
     // O novo toggle nao depende de preparar as fontes na pagina de titulo.

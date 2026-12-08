@@ -1,6 +1,5 @@
 #define NV_DUBLE_SESSAO
 #define NV_DUBLE_CONTAPEND
-#include "jfid.h"
 #include "catalogo.h"
 #include "idbase.h"
 #include "tendencia.h"
@@ -1810,7 +1809,6 @@ int cat_salvar_progresso_ep(int indice, double posSeg, double durSeg, int tempor
   // server's own check-ins (jellyfin.c) are their authority, and an opaque
   // server id would sync to every device of the account. The card still
   // shows the new position in this session.
-  if (jfid_e(itens[indice].imdb)) { cat_aplicar_progresso(indice, posSeg, durSeg, temporada, episodio); return 1; }
   if (!prog_gravar_local(itens[indice].imdb, temporada, episodio, posSeg, durSeg, tocou)) return 0;
   cat_aplicar_progresso(indice, posSeg, durSeg, temporada, episodio);
   return 1;
