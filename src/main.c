@@ -1183,7 +1183,7 @@ int main(int argc, char **argv) {
   printf("[arranque] rede_preparar\n"); fflush(stdout);
   NV_ETAPA("rede_preparar");
   // ANTES de tex_iniciar e de app_iniciar, que sao quem cria os fios de rede.
-  // Discord alone uses the bundled Mozilla roots on native TV builds.
+  // Bundled Mozilla roots: the TV CA store is factory-old.
   char discordCa[4096];
   snprintf(discordCa, sizeof discordCa, "%s/discord-ca.pem", dirArte);
 #if defined(NV_LINUX_DESKTOP)

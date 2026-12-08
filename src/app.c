@@ -48,7 +48,6 @@
 #include "perfisessao.h"
 #include "sync.h"
 #include "traktauth.h"
-#include "discord.h"
 #include "simklauth.h"
 #include "simkl.h"
 #include "listas.h"
@@ -4661,7 +4660,6 @@ void app_atualizar(float dt, Uint32 agora) {
   // onde o vinculo e feito, "Aguardando a autorizacao" nunca saia do lugar
   // mesmo com a pessoa ja tendo autorizado no celular.
   traktauth_passo((unsigned)agora);
-  discord_passo((unsigned)agora);
   // PERSONAL SERVERS (servidores.h: Jellyfin, Emby, Plex): the modules fetches on its own workers; the
   // Home is rebuilt when its row snapshot changes or the option flips. One
   // integer compare per frame, no network here.
@@ -6859,7 +6857,6 @@ void app_encerrar(void) {
   player_encerrar();
   simkl_scrobble_drenar(3000);   // stop sem resposta fica em disco para retry
   legsync_destruir();   // F05: join dos fios do AutoSync, depois do player
-  discord_encerrar();   // a atividade some na hora, sem esperar o Discord notar a queda
   video_encerrar();    // solta o nome LS2 antes do processo sumir (deploy mata sem aviso)
   ajustes_encerrar();
   diagnostico_encerrar();

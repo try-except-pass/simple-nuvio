@@ -63,7 +63,6 @@
 #include "traktauth.h"
 #include "trakt.h"
 #include "simklauth.h"
-#include "discord.h"
 #include "simkl.h"
 #include "trakt.h"
 #include "qr.h"
@@ -400,7 +399,7 @@ typedef enum {
   // mesmo motivo: valor[] e CHAVE[] sao posicionais.
   AJ_VIDRO_OPAC, AJ_VIDRO_FOSCO,
   AJ_ICONE_APP, // retired (supporter icons removed); the slot keeps option indices
-  AJ_DISCORD,
+  AJ_DISCORD, // retired (Discord removed); the slot keeps option indices
   AJ_TAMANHO_AJUSTES, // local, append-only; 80/90/100%, default 100%
   AJ_LOGO_TRAILER,    // local, append-only; hide the corner title logo while a trailer plays (OLED)
   // Idioma da legenda SECUNDARIA (F04, 1.8): a mesma lista e a mesma regra da
@@ -1641,7 +1640,7 @@ static const Opcao OPCOES[AJ_N] = {
   ESC("Opacidade do vidro",              V_VIDRO_OPAC, 5),    // local: vidroOpacLocal
   ESC("Vidro fosco",                     V_VIDRO_FOSCO, 3),   // local: vidroFoscoLocal
   ACAO("Ícone do app"),   // retired, never shown
-  ACAO("Discord"),
+  ACAO("Discord"),   // retired, never shown
   ESC("Tamanho dos ajustes", V_TAMANHO_AJUSTES, 3),
   ESC("Esconder logo durante o trailer", V_LIGA, 2),
   ESC("Idioma alternativo da legenda", V_LINGUA, 2),
@@ -2451,7 +2450,7 @@ static const int SO_FORA[] = {
   AJ_EM_ENTRAR, AJ_EM_SAIR, AJ_PX_ENTRAR, AJ_PX_SERVIDOR, AJ_PX_SAIR, AJ_DESCANSO_FONTE, AJ_FONTE_PLUGINS_PERM,
   AJ_FONTE_REGEX_PADRAO, AJ_FONTE_REGEX_MODELO, AJ_FALHA_PROVEDORES, AJ_FALHA_PROVEDOR_ORDEM, AJ_FALHA_ADDONS,
   AJ_FALHA_ADDON_LIMITE, AJ_PROVEDORES_ESCOPO, AJ_LEG2_ATRASO, AJ_LEG2_RESTAURAR, AJ_NT_ORDEM, AJ_HDR_INTERFACE,
-  AJ_LIMPAR_CACHE, AJ_PERFIL_INFANTIL, AJ_NOVIDADES20, AJ_APOIAR, AJ_ATUALIZAR,
+  AJ_LIMPAR_CACHE, AJ_PERFIL_INFANTIL, AJ_NOVIDADES20, AJ_APOIAR, AJ_ATUALIZAR, AJ_DISCORD,
 };
 static int ehFixa(int op) {
   for (unsigned i = 0; i < sizeof FIXAS / sizeof *FIXAS; i++) if (FIXAS[i].op == op) return 1;
@@ -3185,7 +3184,7 @@ static int ajOpcaoDisponivel(int op) {
                    op == AJ_FONTE_PLUGINS_PERM || op == AJ_FONTE_REGEX_PADRAO ||
                    op == AJ_FONTE_REGEX_MODELO || op == AJ_ENQUETES ||
                    op == AJ_PERFIL_PESQ || op == AJ_PERFIL_EDITAR || op == AJ_PERFIL_INFANTIL ||
-                   op == AJ_TRAKT || op == AJ_SIMKL || op == AJ_DISCORD || op == AJ_SAIR)) return 0;
+                   op == AJ_TRAKT || op == AJ_SIMKL || op == AJ_SAIR)) return 0;
   if (op == AJ_AMPLIAR_UI)
     return painel4k() && !telefoneui_ativo();
   if (op == AJ_ARTE_TOM) return valor[AJ_TEMA] == AJ_TEMA_DINAMICA;
@@ -7244,17 +7243,6 @@ static const char *textoLeitura(int op) {
       default:             return i18n("conectar");
     }
   }
-  if (op == AJ_DISCORD) {
-    if (!discord_disponivel()) return i18n("indisponível nesta versão");
-    switch (discord_estado()) {
-      case DIS_LIGADO:     return i18n("conectado — OK desconecta");
-      case DIS_PEDINDO:    return i18n("preparando…");
-      case DIS_AGUARDANDO: return i18n("aguardando");
-      case DIS_ERRO:       return i18n("falhou");
-      case DIS_INVALIDO:   return i18n("expirou — reconectar");
-      default:             return i18n("conectar");
-    }
-  }
   if (op == AJ_SIMKL) {
     if (simkl_aguardando()) return i18n("Não foi possível agora. Tente novamente.");
     if (simkl_ativo()) return i18n("Sair da conta");
@@ -8003,7 +7991,6 @@ static const char *ajudaOpcaoBase(int op) {
     case AJ_PLUGINS: return "Scrapers em JavaScript dos repositórios de plugins do Nuvio, como mais uma fonte na lista, ao lado dos add-ons. Os repositórios vêm da sua conta. Desligado por padrão.";
     case AJ_TRAKT: return "Conecta a sua conta do Trakt para marcar o que assistiu e usar a sua lista.";
     case AJ_SIMKL: return "Conecta a sua conta do Simkl, uma alternativa ao Trakt para acompanhar séries.";
-    case AJ_DISCORD: return "Mostra no seu perfil do Discord o que você está assistindo, com o cartaz e o tempo. Só sai alguma coisa enquanto um vídeo toca neste perfil.";
     case AJ_SAIR: return "Sai da conta nesta TV e apaga daqui a sessão, os addons e o progresso guardados.";
     case AJ_LIMPAR_CACHE: return "Remove arquivos temporários. Mantém perfis, contas, progresso e addons.";
     case AJ_ESPACO: return "Uso atual de memória pelo cache de imagens, não espaço ocupado no armazenamento da TV.";
@@ -8140,7 +8127,7 @@ static const char *efeitoOpcao(int op) {
       return (op == AJ_TRAKT ? traktauth_estado() == TRA_LIGADO : simklauth_estado() == SMK_LIGADO)
         ? "conectado — OK desconecta"
         : "OK abre o vínculo, com QR e código. As setas laterais não fazem nada nesta linha.";
-    case AJ_ADDONS: case AJ_DISCORD: case AJ_PLUGINS:
+    case AJ_ADDONS: case AJ_PLUGINS:
       return "OK abre. As setas laterais não fazem nada nesta linha.";
     // 2.0.3 (M2): o "O que muda" das linhas do mockup v3 e das que dependem
     // de outra (a pessoa liga e nao ve nada: #232, #177, #229).
@@ -9626,15 +9613,11 @@ static void eventoTela(const SDL_Event *e) {
     SmkEstado sa = simklauth_estado();
     int traAtivo = !traktauth_aguardando() && (ta == TRA_PEDINDO || ta == TRA_AGUARDANDO || ta == TRA_ERRO);
     int smkAtivo = (sa == SMK_PEDINDO || sa == SMK_AGUARDANDO || sa == SMK_ERRO);
-    DisEstado da = discord_estado();
-    int disAtivo = (da == DIS_PEDINDO || da == DIS_AGUARDANDO || da == DIS_ERRO);
-    if (traAtivo || smkAtivo || disAtivo) {
+    if (traAtivo || smkAtivo) {
       if (k == SDLK_ESCAPE || k == SDLK_AC_BACK || k == SDLK_BACKSPACE) {
         if (traAtivo) traktauth_cancelar();
-        else if (smkAtivo) simklauth_cancelar();
-        else discord_cancelar();
+        else simklauth_cancelar();
       } else if (k == SDLK_RETURN || k == SDLK_KP_ENTER) {
-        if (disAtivo && da == DIS_ERRO) discord_comecar();
         // OK so refaz o pedido quando deu erro; com o codigo na tela ele nao
         // faz nada de proposito, para nao trocar o codigo que a pessoa acabou
         // de digitar no celular.
@@ -9860,10 +9843,6 @@ static void eventoTela(const SDL_Event *e) {
     if (focoOp == AJ_SIMKL) {
       if (simklauth_token()[0]) { simklauth_desconectar(); simkl_esquecer(); desc_repetir(); }
       else simklauth_comecar();
-      return;
-    }
-    if (focoOp == AJ_DISCORD) {
-      if (discord_estado() == DIS_LIGADO) discord_esquecer(); else discord_comecar();
       return;
     }
     if (focoOp == AJ_SAIR) {
@@ -10653,7 +10632,7 @@ static AjPreview familiaPreviaOpcao(int op) {
     case AJ_PERFIL_ATIVO: case AJ_SYNC: case AJ_SAIR:
     case AJ_PERFIL_PESQ: case AJ_PERFIL_EDITAR: case AJ_PERFIL_INFANTIL: case AJ_ADDONS_PRINCIPAL: case AJ_PROVEDORES_ESCOPO: case AJ_ENQUETES:
       return AJPV_CONTA;
-    case AJ_SALVOS_DEST: case AJ_TRAKT: case AJ_SIMKL: case AJ_DISCORD: case AJ_HIST_CONTA: case AJ_SOCIAL:
+    case AJ_SALVOS_DEST: case AJ_TRAKT: case AJ_SIMKL: case AJ_HIST_CONTA: case AJ_SOCIAL:
       return AJPV_RASTREIO;
     case AJ_VERSAO_I: case AJ_ENVIAR_LOG: case AJ_GUIA: case AJ_DICASCONTROLE:
     case AJ_ENVIO_AUTO: case AJ_VER_REGISTRO: case AJ_LOG_REDE: case AJ_WEB_AJUSTES:
@@ -10758,11 +10737,7 @@ static void ajDesenharTudo(Uint32 agora) {
                      traktauth_erro(), ta == TRA_AGUARDANDO);
     else if (sa == SMK_PEDINDO || sa == SMK_AGUARDANDO || sa == SMK_ERRO)
       desenhaVinculo("Simkl", simklauth_codigo(), simklauth_url(),
-                     simklauth_erro(), sa == SMK_AGUARDANDO);
-    else { DisEstado da = discord_estado();
-      if (da == DIS_PEDINDO || da == DIS_AGUARDANDO || da == DIS_ERRO)
-        desenhaVinculo("Discord", discord_codigo(), discord_url(),
-                       discord_erro(), da == DIS_AGUARDANDO); } }
+                     simklauth_erro(), sa == SMK_AGUARDANDO); }
 
   // A modal de digitacao e a ultima: ela e sempre a pergunta mais recente da
   // tela, e tem de ficar por cima ate do cartao de vinculo.
@@ -10781,10 +10756,8 @@ int ajustes_relogio_cabe(void) {
 }
 
 int ajustes_relogio_navegavel(void) {
-  DisEstado da = discord_estado();
   return ajustes_relogio_cabe() && !filAberta && !frAberta && !uxEditor &&
-         !guiaAberto && !riscoFolha &&
-         da != DIS_PEDINDO && da != DIS_AGUARDANDO && da != DIS_ERRO;
+         !guiaAberto && !riscoFolha;
 }
 
 #ifdef AJUSTES_TESTE

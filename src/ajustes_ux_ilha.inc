@@ -827,13 +827,11 @@ static void desenhaVinculo(const char *servico, const char *codigo,
 static int ajVinculoAtivo(void) {
   TraEstado ta = traktauth_estado();
   SmkEstado sa = simklauth_estado();
-  DisEstado da = discord_estado();
 #ifdef AJUSTES_TESTE
   if (ajVinculoTeste) return 1;
 #endif
   return ta == TRA_PEDINDO || ta == TRA_AGUARDANDO || ta == TRA_ERRO ||
-         sa == SMK_PEDINDO || sa == SMK_AGUARDANDO || sa == SMK_ERRO ||
-         da == DIS_PEDINDO || da == DIS_AGUARDANDO || da == DIS_ERRO;
+         sa == SMK_PEDINDO || sa == SMK_AGUARDANDO || sa == SMK_ERRO;
 }
 
 // --- O EDITOR (v2: terceiro degrau) ------------------------------------------------

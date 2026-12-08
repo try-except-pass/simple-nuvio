@@ -132,7 +132,7 @@ static void ajusteDeviceFile(int k, char *name, size_t cap) {
   static const char *const profile[] = {
     "fileirasui-p%d.txt", "ltv-fontes-p%d.txt", "ltv-urls-p%d.txt",
     "stalker-p%d.txt", "xtream-p%d.txt", "jellyfin-p%d.txt", "emby-p%d.txt",
-    "plex-p%d.txt", "discord-p%d.txt", "selos-p%d.txt",
+    "plex-p%d.txt", "selos-p%d.txt",
     "selos-p%d-0.json", "selos-p%d-1.json", "selos-p%d-2.json"
   };
   // Shared rules/filters are restored only from c_settings_v1, including when
@@ -326,7 +326,7 @@ static int ajustesDeviceAplicar(const char *json) {
   audiomem_definir_perfil(0); audiomem_definir_perfil(perfis_ativo());
   legmem_definir_perfil(0); legmem_definir_perfil(perfis_ativo());
   fontepref_definir_perfil(0); fontepref_definir_perfil(perfis_ativo());
-  lst_iniciar(); sorg_recarregar(); discord_recarregar();
+  lst_iniciar(); sorg_recarregar();
   char *curated = dados_ler("curadoria.txt");
   if (curated) { curadoria_definir_url(curated); free(curated); }
   gfx_escala_ui_definir(ajustes_tamanho_ui()); gfx_escala_txt_definir(ajustes_escala_texto());

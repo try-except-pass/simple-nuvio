@@ -1067,12 +1067,12 @@ static void ajcCenaConta(int op) {
     ajc_bolinha(420 - 100 * f, 90 + 80 * f, 9, 1, 1, 1, 1 - f * 0.4f);
     return;
   }
-  if (op == AJ_ENQUETES || op == AJ_DISCORD) {
+  if (op == AJ_ENQUETES) {
     float k = ajc_onda(3.0f);
     AjcHome o = ajcHomePadrao();
     ajcHome(&o);
     ajc_vidro(380, 20 + 20 * (1 - k), 236, 70, 16, k);
-    ajc_ladrilho(op == AJ_DISCORD ? "aj_message-square" : "aj_bell", 414, 55 + 20 * (1 - k), 38, 1, k);
+    ajc_ladrilho("aj_bell", 414, 55 + 20 * (1 - k), 38, 1, k);
     ajc_barra(444, 46 + 20 * (1 - k), 140, 0.8f * k); ajc_barra(444, 62 + 20 * (1 - k), 100, 0.4f * k);
     ajcChaveCanto(ajcLig(op));
     return;

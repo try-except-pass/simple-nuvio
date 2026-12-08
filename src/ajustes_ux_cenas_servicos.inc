@@ -614,29 +614,6 @@ static void ajcSvSocial(void) {
   ajc_icone("aj_users", 320, 304, 24, 0.4f + 0.5f * k);
   ajcChaveCanto(k);
 }
-static void ajcSvDiscord(void) {
-  float k = ajcLig(AJ_DISCORD), f = ajc_fase(5.0f);
-  ajc_painel(70, 40, 500, 280, 20, 1);
-  gfx_anel(ajc_r(70, 40, 500, 280), 20.0f / 280.0f, 1.5f, 1, 1, 1, 0.14f);
-  ajc_neutro(70, 40, 120, 280, 20, 0.9f);
-  ajcTexto("Discord", 15, 1, 88, 56, 1);
-  ajcSvAvatar(110, 140, 44, 5, 1);
-  ajc_barra(140, 134, 40, 0.5f);
-  ajc_barra(210, 70, 100, 0.5f);
-  ajcSvAvatar(240, 140, 52, 5, 1);
-  ajc_barra(284, 126, 110, 0.85f);
-  ajc_icone("aj_circle-dot", 478, 140, 16, k > 0.5f ? 0.9f : 0.25f);
-  if (k > 0.5f) {
-    ajc_neutro(210, 190, 330, 110, 16, 1);
-    ajc_cartaz(224, 204, 66, 82, 2, 1);
-    ajc_barra(306, 214, 150, 0.8f); ajc_barra(306, 230, 100, 0.4f);
-    ajc_icone("aj_play", 316, 262, 14, 0.8f);
-    ajc_progresso(334, 259, 180, 0.2f + 0.7f * f, 1);
-  } else {
-    ajc_icone("aj_eye-off", 375, 245, 46, 0.3f);
-  }
-  ajcChaveCanto(k);
-}
 static void ajcSvEnquete(void) {
   float k = ajcLig(AJ_ENQUETES), f = ajc_fase(4.0f), s = k > 0.5f ? ajcSvTr(f, 0.1f, 0.3f) : 0.0f;
   ajc_painel(220, 26, 200, 40, 20, 1);
@@ -779,7 +756,6 @@ static int ajcNovaServicos(int sec, int op) {
     case AJ_CW_FONTE: ajcSvContinuar(); return 1;
     case AJ_HIST_CONTA: ajcSvHist(); return 1;
     case AJ_SOCIAL: ajcSvSocial(); return 1;
-    case AJ_DISCORD: ajcSvDiscord(); return 1;
     case AJ_ENQUETES: ajcSvEnquete(); return 1;
     default: return 0;
   }

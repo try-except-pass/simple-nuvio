@@ -190,7 +190,7 @@ static _Thread_local int redeCurlLocal;
 // request URLs/credentials, so never publish them in the UI or log (#418).
 static _Thread_local char redeErroTxt[200];
 static _Thread_local char redeErroBuf[256];   // CURLOPT_ERRORBUFFER (>= 256 bytes)
-// CA bundle (Mozilla, art/discord-ca.pem) configured once at startup. Android's
+// CA bundle (Mozilla, art/discord-ca.pem; used by every verified TLS request) configured once at startup. Android's
 // libcurl+mbedTLS is built with no CA path at all.
 static char discordCa[600];
 // Destino do endereco final do proximo pedido (so rede_baixar_trecho_st liga).
@@ -369,11 +369,6 @@ static int retrySegundos(const char *s, size_t n) {
   if (ate == (time_t)-1 || ate <= agora) return 0;
   return difftime(ate, agora) > INT_MAX ? INT_MAX : (int)difftime(ate, agora);
 }
-// Conexao crua (CONNECT_ONLY): so rede_tls_* usam. Existem desde a 7.18.2, entao
-// a libcurl 7.53.1 das TVs tem; o que ela NAO tem e websocket (7.86+), e por
-// isso o quadro do websocket e feito a mao em discordws.c.
-static int   (*curl_send)(void *, const void *, size_t, size_t *);
-static int   (*curl_recv)(void *, void *, size_t, size_t *);
 static int    pronto;
 
 // UM HANDLE POR FIO, REUSADO, e nao um novo por pedido.
@@ -922,8 +917,6 @@ static int abrirReal(void) {
   *(void **)(&slist_free)   = dlsym(h, "curl_slist_free_all");
   *(void **)(&curl_getinfo) = dlsym(h, "curl_easy_getinfo");
   *(void **)(&curl_getdate_fn) = dlsym(h, "curl_getdate");
-  *(void **)(&curl_send)    = dlsym(h, "curl_easy_send");
-  *(void **)(&curl_recv)    = dlsym(h, "curl_easy_recv");
   // O REUSO NUNCA LIGOU ATE AQUI (23/09/2026). pegarHandle e soltarHandle
   // existem desde 5eb8bd2, mas este dlsym nao: `curl_reset` ficava NULL, e o
   // ramo "libcurl sem reset: como antes" criava e destruia um handle por
@@ -1506,14 +1499,14 @@ int rede_baixar_fluxo(const char *url, int segundos, const char *const *cab,
   return 1;
 }
 
-// Set once at startup before OAuth/WebSocket workers begin.
+// Set once at startup, before the network threads begin.
 void rede_discord_ca(const char *caminho) {
   snprintf(discordCa, sizeof discordCa, "%s", caminho ? caminho : "");
 }
 #define OPT_CAINFO 10065
 
 static char *postarNativo(const char *url, int segundos, const char *const *cab,
-                          const char *corpo, int *status, int seguro, int *retryAfter,
+                          const char *corpo, int *status, int *retryAfter,
                           const char *verbo) {
   Balde b = {0};
   CacaCab respostaCab = { NULL, 0, retryAfter };
@@ -1525,19 +1518,12 @@ static char *postarNativo(const char *url, int segundos, const char *const *cab,
   anotarErro(0);
   if (!url || !*url) { anotarErro(3); return NULL; }
   if (!abrir()) { anotarErro(2); return NULL; }
-  c = seguro ? curl_init() : pegarHandle(url);
+  c = pegarHandle(url);
   if (!c) { anotarErro(27); return NULL; }
   curl_setopt(c, OPT_URL, url);
   curl_setopt(c, OPT_WRITEFUNCTION, receber);
   curl_setopt(c, OPT_WRITEDATA, &b);
   opcoesComuns(c, (unsigned long)(segundos > 0 ? segundos : 20) * 1000UL);
-  if (seguro) {
-    // OAuth credentials require authenticated TLS and never follow redirects.
-    curl_setopt(c, OPT_SSL_VERIFYPEER, (long)1);
-    curl_setopt(c, OPT_SSL_VERIFYHOST, (long)2);
-    if (discordCa[0]) curl_setopt(c, OPT_CAINFO, discordCa);
-    curl_setopt(c, OPT_FOLLOWLOCATION, (long)0);
-  }
   if (retryAfter) {
     curl_setopt(c, OPT_HEADERFUNCTION, receberCab);
     curl_setopt(c, OPT_HEADERDATA, &respostaCab);
@@ -1567,7 +1553,7 @@ static char *postarNativo(const char *url, int segundos, const char *const *cab,
     if (status) *status = (int)codigo;
     if (codigo == 401 && aviso401) aviso401(url); }
   if (lista) { curl_setopt(c, OPT_HTTPHEADER, (void *)0); if (slist_free) slist_free(lista); }
-  if (seguro) curl_cleanup(c); else soltarHandleR(c, r, url);
+  soltarHandleR(c, r, url);
   // Falha de TRANSPORTE (r != 0) continua sendo NULL — ai nao houve resposta
   // nenhuma. O corpo de um 4xx, ao contrario, e devolvido: e nele que o
   // PostgREST explica o que faltou.
@@ -1584,7 +1570,7 @@ char *rede_postar_st(const char *url, int segundos, const char *const *cab,
 // se ela nao respondeu). `verbo` NULL = POST.
 static char *enviarNativo(const char *verbo, const char *url, int segundos, const char *const *cab,
                           const char *corpo, int *status, int *retryAfter) {
-  return postarNativo(url, segundos, cab, corpo, status, 0, retryAfter, verbo);
+  return postarNativo(url, segundos, cab, corpo, status, retryAfter, verbo);
 }
 
 char *rede_postar_st_retry(const char *url, int segundos, const char *const *cab,
@@ -1596,13 +1582,6 @@ char *rede_postar_st_retry(const char *url, int segundos, const char *const *cab
 char *rede_colocar_st(const char *url, int segundos, const char *const *cab,
                       const char *corpo, int *status) {
   return enviarNativo("PUT", url, segundos, cab, corpo, status, NULL);
-}
-
-char *rede_postar_seguro_st(const char *url, int segundos, const char *const *cab,
-                            const char *corpo, int *status) {
-  if (status) *status = 0;
-  if (!url || strncmp(url, "https://", 8)) return NULL;
-  return postarNativo(url, segundos, cab, corpo, status, 1, NULL, NULL);
 }
 
 // ------------------------------------------------------------ VAZAO (curl)
@@ -1744,126 +1723,6 @@ int rede_medir_vazao(const char *url, const char *const *cab, int segundos,
     res->cancelado = ct.cancelou;
   }
   return nSeg;
-}
-
-
-// ------------------------------------------------------------ TLS CRU (curl)
-//
-// Ver rede_tls_abrir em rede.h. CONNECT_ONLY faz a libcurl resolver, conectar
-// e negociar o TLS e PARAR: nenhum byte de HTTP sai. Dai em diante o fio fala
-// pelo curl_easy_send/recv, que cifram e decifram. O handle e proprio e nunca
-// vai para o cache de pegarHandle: uma conexao de websocket nao e reaproveitavel.
-#define OPT_CONNECT_ONLY      141
-#define OPT_HTTP_VERSION       84
-// CURLINFO_LASTSOCKET = CURLINFO_LONG + 29. ACTIVESOCKET (7.45+) seria o certo,
-// mas LASTSOCKET existe em toda versao que estas TVs trazem e devolve o mesmo
-// descritor quando ha uma conexao so — que e o caso de um handle CONNECT_ONLY.
-#define INFO_LASTSOCKET  2097181
-#define CURLE_AGAIN_ 81
-
-#include <sys/select.h>
-
-struct RedeTls { void *c; int fd; };
-
-static int tlsEsperar(int fd, int escrever, int ms) {
-  fd_set f;
-  struct timeval tv;
-  if (fd < 0 || fd >= FD_SETSIZE) return -1;
-  FD_ZERO(&f);
-  FD_SET(fd, &f);
-  tv.tv_sec = ms / 1000;
-  tv.tv_usec = (ms % 1000) * 1000;
-  return select(fd + 1, escrever ? NULL : &f, escrever ? &f : NULL, NULL, &tv);
-}
-
-RedeTls *rede_tls_abrir(const char *url, int segundos) {
-  RedeTls *t;
-  void *c;
-  long fd = -1;
-  int r;
-  if (!url || !*url || !abrir() || !curl_send || !curl_recv) return NULL;
-  c = curl_init();
-  if (!c) return NULL;
-  curl_setopt(c, OPT_URL, url);
-  curl_setopt(c, OPT_CONNECT_ONLY, (long)1);
-  // HTTP/1.1 no ALPN. Sem isto uma libcurl com nghttp2 (a do Mac, a do Android)
-  // negocia h2 com o servidor, e o aperto de mao do websocket — texto HTTP/1.1
-  // — chega num canal HTTP/2: o servidor fecha sem resposta. MEDIDO no Mac
-  // contra gateway.discord.gg. A 7.53.1 das TVs nao tem h2, mas a opcao e
-  // inofensiva la.
-  curl_setopt(c, OPT_HTTP_VERSION, (long)2 /* CURL_HTTP_VERSION_1_1 */);
-  curl_setopt(c, OPT_CONNECTTIMEOUT_MS, (long)(segundos > 0 ? segundos : 15) * 1000L);
-  curl_setopt(c, OPT_NOSIGNAL, (long)1);
-  curl_setopt(c, OPT_TCP_KEEPALIVE, (long)1);
-  curl_setopt(c, OPT_TCP_KEEPIDLE, (long)15);
-  curl_setopt(c, OPT_TCP_KEEPINTVL, (long)5);
-  // Presence sends OAuth credentials: fail closed if the CA store is stale.
-  curl_setopt(c, OPT_SSL_VERIFYPEER, (long)1);
-  curl_setopt(c, OPT_SSL_VERIFYHOST, (long)2);
-  if (discordCa[0]) curl_setopt(c, OPT_CAINFO, discordCa);
-  r = performTmdb(c, url);
-  if (r == 0 && curl_getinfo) curl_getinfo(c, INFO_LASTSOCKET, &fd);
-  if (r != 0 || fd < 0) {
-    printf("[rede] tls: falhou (curl %d)\n", r);
-    curl_cleanup(c);
-    return NULL;
-  }
-  t = (RedeTls *)calloc(1, sizeof *t);
-  if (!t) { curl_cleanup(c); return NULL; }
-  t->c = c;
-  t->fd = (int)fd;
-  return t;
-}
-
-int rede_tls_tentar_enviar(RedeTls *t, const void *buf, size_t n, size_t *foi) {
-  int r;
-  if (foi) *foi = 0;
-  if (!t || !foi) return -1;
-  r = curl_send(t->c, buf, n, foi);
-  if (r == CURLE_AGAIN_) { *foi = 0; return 0; }
-  return r == 0 ? 0 : -1;
-}
-
-int rede_tls_enviar(RedeTls *t, const void *buf, size_t n) {
-  const unsigned char *p = (const unsigned char *)buf;
-  int voltas = 0;
-  if (!t) return -1;
-  while (n > 0) {
-    size_t foi = 0;
-    int r = curl_send(t->c, p, n, &foi);
-    if (r == CURLE_AGAIN_) {
-      // Socket cheio: espera ate 10 s no total. Websocket de presenca manda
-      // quadros de centenas de bytes; isto so acontece com a rede travada.
-      if (++voltas > 100 || tlsEsperar(t->fd, 1, 100) < 0) return -1;
-      continue;
-    }
-    if (r != 0) return -1;
-    p += foi;
-    n -= foi;
-  }
-  return 0;
-}
-
-int rede_tls_receber(RedeTls *t, void *buf, size_t n, int esperaMs) {
-  size_t veio = 0;
-  int r;
-  if (!t) return -1;
-  // recv ANTES do select: o TLS pode ter bytes ja decifrados no buffer dele, e
-  // o socket nao acusaria nada.
-  r = curl_recv(t->c, buf, n, &veio);
-  if (r == CURLE_AGAIN_ && esperaMs > 0) {
-    if (tlsEsperar(t->fd, 0, esperaMs) <= 0) return 0;
-    r = curl_recv(t->c, buf, n, &veio);
-  }
-  if (r == CURLE_AGAIN_) return 0;
-  if (r != 0) return -1;
-  return veio > 0 ? (int)veio : -1;   // 0 bytes com r == 0 = o outro lado fechou
-}
-
-void rede_tls_fechar(RedeTls *t) {
-  if (!t) return;
-  curl_cleanup(t->c);
-  free(t);
 }
 
 
