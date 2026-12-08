@@ -108,7 +108,7 @@ const char *registro_arquivo(void) {
     const char *env = getenv("NUVIO_LOG");
     resolvido = 1;
     if (env && env[0]) snprintf(caminho, sizeof caminho, "%s", env);
-#if defined(NV_LINUX_DESKTOP)
+#if defined(NV_LINUX_DESKTOP) || defined(NV_WINDOWS)
     // No Mac o log vai para o TERMINAL e continua assim. Para exercitar o
     // painel na previa:  NUVIO_LOG=/tmp/nuvio.log bash tools/mac.sh
     else caminho[0] = 0;

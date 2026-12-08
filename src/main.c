@@ -9,6 +9,9 @@
 #include "dts/dts_pipeline.h"
 #endif
 #include <SDL2/SDL.h>
+#ifdef NV_WINDOWS
+#include "win/window.h"
+#endif
 #include "central.h"
 #include "sdlcompat.h"
 #include <SDL2/SDL_image.h>
@@ -17,7 +20,7 @@
 // o alvo Tizen (WASM) precisa pular exatamente os mesmos. Nomear a condicao
 // evita ter de lembrar de dois simbolos em cada ponto - sem isto o primeiro
 // build para o navegador ainda tentava abrir libwayland-client.so.0.
-#if defined(NV_LINUX_DESKTOP)
+#if defined(NV_LINUX_DESKTOP) || defined(NV_WINDOWS)
 #define NV_SEM_WEBOS 1
 #endif
 #include <stdio.h>
@@ -30,7 +33,9 @@
 // SIGTERM tratado pelo app: webOS e desktop (Mac/Linux). No .tpk o host .NET e
 // dono do sinal, no Android o sistema mata sem SIGTERM util e no Tizen/WASM nao
 // ha sinal. Os desktops entram para o handler ser exercitavel por teste no Mac.
+#ifndef NV_WINDOWS   // no SIGALRM; closing the window arrives as SDL_QUIT
 #define NV_SINAL_TERMINAR 1
+#endif
 #include <signal.h>
 #include <unistd.h>   // dup2 (o stderr no mesmo descritor do log)
 #include "gfx.h"
@@ -718,6 +723,9 @@ int main(int argc, char **argv) {
   signal(SIGTERM, aoSinalTerminar);
   signal(SIGALRM, aoAlarmeTerminar);
 #endif
+#ifdef NV_WINDOWS
+  nv_win_paths();   // data folder, log file and device id, before anything reads them
+#endif
   { const char *log = registro_arquivo();
     // O LOG DA SESSAO ANTERIOR SOBREVIVE UMA VOLTA: renomeado antes de o novo
     // truncar o arquivo. E ele que "Enviar registro" manda quando a sessao
@@ -735,6 +743,13 @@ int main(int argc, char **argv) {
       const char *anterior = "/tmp/" NV_APP_ID "-anterior.log";
 #else
       const char *anterior = "/tmp/nuvio-anterior.log";
+#endif
+#ifdef NV_WINDOWS
+      static char previousLog[600];
+      snprintf(previousLog, sizeof previousLog, "%s.old", log);
+      anterior = previousLog;
+      // A double-clicked GUI program has no stderr descriptor to redirect.
+      if (fileno(stderr) < 0) (void)!freopen("NUL", "w", stderr);
 #endif
       if (anterior && *anterior) rename(log, anterior);
       // A medicao tambem inclui logs fora de dados_dir(), como /tmp na LG.
@@ -762,6 +777,12 @@ int main(int argc, char **argv) {
     if (base) { snprintf(dirBuf, sizeof dirBuf, "%sart", base); SDL_free(base); dirArte = dirBuf; }
     else dirArte = "/tmp/art";
   }
+#ifdef NV_WINDOWS
+  // The code below splits paths on '/'.
+  if (dirArte != dirBuf) { snprintf(dirBuf, sizeof dirBuf, "%s", dirArte); dirArte = dirBuf; }
+  nv_win_slashes(dirBuf);
+  SDL_SetHint(SDL_HINT_OPENGL_ES_DRIVER, "1");   // ANGLE
+#endif
 
   // O compositor do webOS engole o BACK e abre a barra de apps — a menos que a
   // surface declare que o app quer a tecla. Quem faz essa declaracao e o
@@ -790,7 +811,7 @@ int main(int argc, char **argv) {
 
   SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
   SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
-#ifdef NV_LINUX_DESKTOP
+#if defined(NV_LINUX_DESKTOP) || defined(NV_WINDOWS)
   SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
 #endif
   // Canal alpha no framebuffer. Sem ele a superficie nao tem como ficar
@@ -804,7 +825,7 @@ int main(int argc, char **argv) {
   SDL_GL_SetAttribute(SDL_GL_RED_SIZE, 8);
   SDL_GL_SetAttribute(SDL_GL_GREEN_SIZE, 8);
   SDL_GL_SetAttribute(SDL_GL_BLUE_SIZE, 8);
-#if defined(NV_LINUX_DESKTOP)
+#if defined(NV_LINUX_DESKTOP) || defined(NV_WINDOWS)
   // Desktop preview is windowed; browser fullscreen requires a user gesture.
   // O navegador da TV ja entrega a pagina em tela cheia; pedir FULLSCREEN
   // aqui exigiria um gesto do usuario e falharia em silencio.
@@ -944,9 +965,13 @@ int main(int argc, char **argv) {
 #endif
   NV_ETAPA("SDL_CreateWindow");
   arranque_etapa("SDL_CreateWindow");
+#ifdef NV_WINDOWS
+  win = nv_win_open(windowTitle);
+#else
   win = SDL_CreateWindow(windowTitle, SDL_WINDOWPOS_CENTERED,
                                      SDL_WINDOWPOS_CENTERED,
                                      pedeW, pedeH, flags);
+#endif
 #if NV_ARRANQUE_REDE
   // #317: sem janela nao seguimos as cegas. Registra o erro do SDL e tenta
   // atributos GL cada vez mais simples (sem profundidade/stencil/MSAA, depois
@@ -976,7 +1001,7 @@ int main(int argc, char **argv) {
   // e MOUSEBUTTONDOWN/UP botao 1 no clique. Por isso aqui ele fica ligado, e a
   // seta desenhada e a do proprio sistema (ponteiro.c nao desenha outra).
   // No Mac o cursor do sistema continua escondido e o app desenha o seu.
-#ifdef NV_SEM_WEBOS
+#if defined(NV_SEM_WEBOS) && !defined(NV_WINDOWS)
   SDL_ShowCursor(SDL_DISABLE);
 #else
   SDL_ShowCursor(SDL_ENABLE);
@@ -1030,7 +1055,11 @@ int main(int argc, char **argv) {
 #endif
   NV_ETAPA("SDL_GL_CreateContext");
   arranque_etapa("SDL_GL_CreateContext");
+#ifdef NV_WINDOWS
+  SDL_GLContext ctx = SDL_GL_GetCurrentContext();
+#else
   SDL_GLContext ctx = SDL_GL_CreateContext(win);
+#endif
 #if NV_ARRANQUE_REDE
   if (!ctx) {
     printf("[arranque] SDL_GL_CreateContext falhou: %s\n", SDL_GetError()); fflush(stdout);
@@ -1047,7 +1076,7 @@ int main(int argc, char **argv) {
   }
   nv_log_egl();
 #endif
-#ifdef NV_LINUX_DESKTOP
+#if defined(NV_LINUX_DESKTOP) || defined(NV_WINDOWS)
   if (!ctx) {
     printf("[linux] sem contexto GLES2: %s\n", SDL_GetError());
     SDL_DestroyWindow(win); SDL_Quit(); return 2;
@@ -1072,6 +1101,9 @@ int main(int argc, char **argv) {
   int dw = 0, dh = 0, jw = 0, jh = 0;
   SDL_GL_GetDrawableSize(win, &dw, &dh);
   SDL_GetWindowSize(win, &jw, &jh);
+#ifdef NV_WINDOWS
+  nv_win_render_size(&dw, &dh);   // the UI is drawn offscreen at this size
+#endif
   ajustes_ui_saida(dw, dh);
   if (resolucaoDaTv() && ajustes_ampliar_app() && (ajustes_720p() || ajustes_1080p()))
     printf("[gpu-nivel] app output requested=%dx%d drawable=%dx%d%s\n",
@@ -1111,6 +1143,9 @@ int main(int argc, char **argv) {
   // Em tela retina o drawable e maior que a janela; sem ajustar o viewport, o
   // desenho ocupa um quarto da tela.
   SDL_GL_GetDrawableSize(win, &dw, &dh);
+#ifdef NV_WINDOWS
+  nv_win_render_size(&dw, &dh);
+#endif
   glViewport(0, 0, dw, dh);
   gfx_tamanho_alvo(dw, dh);
   capW = dw; capH = dh;
@@ -1125,7 +1160,7 @@ int main(int argc, char **argv) {
   // Bundled Mozilla roots: the TV CA store is factory-old.
   char discordCa[4096];
   snprintf(discordCa, sizeof discordCa, "%s/discord-ca.pem", dirArte);
-#if defined(NV_LINUX_DESKTOP)
+#if defined(NV_LINUX_DESKTOP) || defined(NV_WINDOWS)
   FILE *discordRoots = fopen(discordCa, "rb");
   if (discordRoots) fclose(discordRoots);
   else discordCa[0] = 0; // Desktop development can use system trust.
@@ -1323,6 +1358,9 @@ int main(int argc, char **argv) {
     // continua desenhada por baixo, mas nao deve reagir ao D-pad.
     while (SDL_PollEvent(&e)) {
       if (e.type == SDL_KEYDOWN && !e.key.repeat && !qjTeclaEm) qjTeclaEm = e.key.timestamp ? e.key.timestamp : SDL_GetTicks();
+#ifdef NV_WINDOWS
+      if (nv_win_event(&e)) continue;
+#endif
       ponteiro_diag(&e);
       // PROTECAO DE OLED (esmaecer.h): toda acao da pessoa acorda a tela, e a
       // tecla que acorda so acorda — nao age.
@@ -1356,6 +1394,10 @@ int main(int argc, char **argv) {
         if (e.window.event == SDL_WINDOWEVENT_FOCUS_LOST || e.window.event == SDL_WINDOWEVENT_HIDDEN)
           app_evento(&e);
         if (e.window.event == SDL_WINDOWEVENT_FOCUS_LOST || e.window.event == SDL_WINDOWEVENT_HIDDEN) {
+#ifdef NV_WINDOWS
+          // Alt+Tab is not the TV sending the app away: only hiding is.
+          if (e.window.event == SDL_WINDOWEVENT_HIDDEN)
+#endif
           player_ciclo_evento(SDL_APP_WILLENTERBACKGROUND);
           ponteiro_evento(&e, app_evento);
           quadroc_suspendeu(&quadroRel);   // suspendeu: o relogio para de valer
@@ -1661,6 +1703,9 @@ int main(int argc, char **argv) {
     // Mudou "Efeitos visuais" nos Ajustes: aplica no proximo quadro.
     if (ajustes_gpu_efeitos() != gpuPref) { gpuPref = ajustes_gpu_efeitos(); gpun_preferencia(gpuPref); }
     texto_sistema_mic_modo(ajustes_mic_busca());              // Ajustes > Tela inicial > Barra lateral
+#ifdef NV_WINDOWS
+    nv_win_frame_begin();
+#endif
     gpun_quadro_inicio();
     glClearColor(NV_COR_FUNDO_R, NV_COR_FUNDO_G, NV_COR_FUNDO_B, 1.0f);
     if (!nvPrimeiroQuadroFeito) arranque_etapa("primeiro glClear");
@@ -1693,6 +1738,9 @@ int main(int argc, char **argv) {
     gfx_ambiente_descarregar();   // quadro sem desenho por cima: a luz ainda sai
     gpun_ampliacao(ajustes_ampliacao_algo(), ajustes_ampliacao_nitidez());
     gpun_quadro_fim();
+#ifdef NV_WINDOWS
+    nv_win_present();
+#endif
     fDes = NV_DT(t0);
     fGfxMs = gfx_ms_rect; fTexMs = tex_ms_busca;
     fNRect = gfx_n_rect; fNProg = gfx_n_prog; fNBind = gfx_n_bind; fNBusca = tex_n_busca;

@@ -86,7 +86,7 @@ static int tocouFonte;
 static Uint32 reaplicarAte, reaplicarEm, tocandoDesde;
 static int quadroInteiroEnviado;
 int trailer_suportado(void) {
-#if defined(NV_LINUX_DESKTOP)
+#if defined(NV_LINUX_DESKTOP) || defined(NV_WINDOWS)
   return falso != 0;
 #else
   // O FRACASSO NAO TRAVA, MAS TEM TETO. O deploy mata o processo e relanca

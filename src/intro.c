@@ -351,6 +351,7 @@ static int (*buscar)(const char *,char **,int *)=buscarPadrao;
 void intro_definir_buscador(int (*f)(const char *,char **,int *)){buscar=f?f:buscarPadrao;}
 static int buscarInterno(const char *url,char **corpo,int *status){return buscar(url,corpo,status);}
 
+#undef R_OK   // unistd.h's access() flag, unused here
 enum{R_OK,R_VAZIO,R_FALHA};
 // Episode misses are session-only (credfonte.c), cleared on upgrade/restart.
 // Persistent network misses hash the full URL, so /v3 cannot block /v4.

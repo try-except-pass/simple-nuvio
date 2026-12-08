@@ -1493,7 +1493,7 @@ void extras_trailer_abrir(int i) {
   if (!yt[0]) return;
   char url[128];
   snprintf(url, sizeof url, "https://www.youtube.com/watch?v=%s", yt);
-#if   defined(NV_LINUX_DESKTOP)
+#if   defined(NV_LINUX_DESKTOP) || defined(NV_WINDOWS)
   SDL_OpenURL(url);
 #else
   // webOS: luna-send lanca o navegador com a URL. O app roda como root e

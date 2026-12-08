@@ -264,7 +264,7 @@ static inline void video_stats_vazio(VideoStats *s) {
   s->host[0] = 0;
 }
 void video_estatisticas(VideoStats *s);
-#if defined(NV_LINUX_DESKTOP)
+#if defined(NV_LINUX_DESKTOP) || defined(NV_WINDOWS)
 void video_simular_estatisticas(const VideoStats *s);   // capturas; NULL zera
 #endif
 
@@ -466,7 +466,7 @@ void video_encerrar(void);
 // que estiver aqui — faixas, tamanho, HDR, Atmos, buffer — para as telas do
 // player serem desenhadas com dados de um video "de verdade". Zerado (o padrao)
 // e o mesmo coto mudo de sempre. Nos alvos de TV a funcao nao existe.
-#if defined(NV_LINUX_DESKTOP)
+#if defined(NV_LINUX_DESKTOP) || defined(NV_WINDOWS)
 typedef struct {
   int nAudio, nLeg, audioAtual, legAtual;
   VideoFaixa audio[8], leg[8];

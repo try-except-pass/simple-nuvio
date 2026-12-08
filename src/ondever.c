@@ -412,7 +412,7 @@ static const char *idNaLoja(const char *servico) {
 
 
 
-#if !defined(NV_LINUX_DESKTOP)
+#if !defined(NV_LINUX_DESKTOP) && !defined(NV_WINDOWS)
 #define ONDE_WEBOS 1
 #include "video.h"
 // webOS: pelo barramento LS2 do player (video_luna), e nao por luna-send — o
@@ -486,7 +486,7 @@ int ondever_estado(const char *nome) {
   // Channel subscriptions belong to the host service, not the standalone
   // app. Keep availability information without an inaccurate launch/store action.
   if(strstr(key,"amazonchannel") || strstr(key,"appletvchannel")) return ONDE_INFO;
-#if defined(NV_LINUX_DESKTOP)
+#if defined(NV_LINUX_DESKTOP) || defined(NV_WINDOWS)
   (void)id; (void)nome;
   return ONDE_INFO;         // desktop preview has no TV application launcher
 #else
@@ -510,7 +510,7 @@ int ondever_abrir(const char *nome) {
          e == ONDE_ABRIR ? id : loja);
   fflush(stdout);
   if (e == ONDE_INFO) return ONDE_INFO;
-#if defined(NV_LINUX_DESKTOP)
+#if defined(NV_LINUX_DESKTOP) || defined(NV_WINDOWS)
   return ONDE_INFO;
 #elif defined(ONDE_WEBOS)
   if (e == ONDE_ABRIR) {

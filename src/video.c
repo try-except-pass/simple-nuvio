@@ -291,7 +291,7 @@ static int       fioMkvVivo;
 // abertura e fazer o load correto ser ignorado.
 static unsigned  sessao;
 
-#if defined(NV_LINUX_DESKTOP)
+#if defined(NV_LINUX_DESKTOP) || defined(NV_WINDOWS)
 // No Mac nao existe barramento nem plano de video. Os cotos deixam o resto do
 // app compilar e rodar igual, so sem imagem em movimento. As capturas podem
 // simular um video (video_simular, video.h); zerado e o coto mudo.
@@ -3976,7 +3976,7 @@ int video_legenda_nativa(char *d, int t) {
 
 // A ordem de audio (audioescolha.h) sobre as faixas atuais. Chamada ao chegar o sourceInfo e de novo
 // quando o idioma original do titulo chega depois (dono, 2026-10-26: o audio nem sempre era o original).
-#ifdef NV_LINUX_DESKTOP
+#if defined(NV_LINUX_DESKTOP) || defined(NV_WINDOWS)
 void video_reaplicar_audio(void) {}   // sem faixas reais no PC
 #else
 void video_reaplicar_audio(void) {

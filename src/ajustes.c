@@ -851,7 +851,7 @@ static const char *V_P2P_DESTINO[] = { "Interno", "Pendrive USB" };
 // many tests that compile ajustes.c alone need no extra source.
 // DTS -> AC3/AAC conversion: the webOS player (src/dts).
 static int dtsConversaoExiste(void) {
-#if   defined(NV_LINUX_DESKTOP)
+#if   defined(NV_LINUX_DESKTOP) || defined(NV_WINDOWS)
   return 0;
 #else
   return 1;

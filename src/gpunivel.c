@@ -2,6 +2,12 @@
 //
 // SEM _Thread_local (a .so do Tizen 4/5 recusa TLS, tests/tpk40_tls.sh): tudo
 // aqui roda no fio de desenho, e os estaticos sao so dele.
+#ifdef NV_WINDOWS
+#include "win/window.h"
+#define NV_SCREEN_FBO nv_win_fbo()   // the frame is letterboxed afterwards
+#else
+#define NV_SCREEN_FBO 0
+#endif
 #include "gpunivel.h"
 #include "ajustes.h"
 #include "gfx.h"
@@ -202,7 +208,9 @@ void gpun_iniciar(int w, int h) {
   glGetIntegerv(GL_DEPTH_BITS, &db);
   glGetIntegerv(GL_STENCIL_BITS, &sb);
   (void)ext; (void)db; (void)sb;
-#if   defined(NV_LINUX_DESKTOP)
+#if   defined(NV_WINDOWS)
+  snprintf(modelo, sizeof modelo, "windows-desktop");
+#elif defined(NV_LINUX_DESKTOP)
   snprintf(modelo, sizeof modelo, "linux-desktop");
 #endif
   ptv_definir_gpu_fraca(ptv_gpu_fraca(renderer));
@@ -226,7 +234,7 @@ void gpun_iniciar(int w, int h) {
   // Mesmo GPU fraca precisa da referencia no 0 antes de reduzir efeitos.
 #else
   { const char *e = getenv("NUVIO_GPU_NIVEL");
-#if defined(NV_LINUX_DESKTOP)
+#if defined(NV_LINUX_DESKTOP) || defined(NV_WINDOWS)
     if (e && *e) { nivel = atoi(e); origem = "NUVIO_GPU_NIVEL"; }
 #else
     (void)e;
@@ -392,7 +400,7 @@ void gpun_quadro_fim(void) {
     GfxRect tela = { 0, 0, NV_TELA_W, NV_TELA_H };
     float asp = gfx_tex_aspect_atual, op = gfx_opacidade_grupo;
     intLigado = 0;
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glBindFramebuffer(GL_FRAMEBUFFER, NV_SCREEN_FBO);
     glViewport(0, 0, telaW, telaH);
     gfx_tamanho_alvo(telaW, telaH);
     glDisable(GL_SCISSOR_TEST);
@@ -431,7 +439,7 @@ void gpun_quadro_fim(void) {
         gfx_rect(tela, intTex, GFX_COPIA, 0, 0.0f, 1.0f, 0.0f, 1, 1, 1, 1);
     }
     if (rcas) {
-      glBindFramebuffer(GL_FRAMEBUFFER, 0);
+      glBindFramebuffer(GL_FRAMEBUFFER, NV_SCREEN_FBO);
       gfx_rect(tela, rcasTex, GFX_RCAS, upNitidez / 4.0f,
                1.0f / telaW, 1.0f / telaH, 0.0f, 1, 1, 1, 1);
     }

@@ -605,7 +605,7 @@ static int iniciarPoliticaFonte(int preferida, int manual) {
 #include <stdio.h>
 
 static Tela tela = TELA_HOME;
-#ifdef NV_LINUX_DESKTOP
+#if defined(NV_LINUX_DESKTOP) || defined(NV_WINDOWS)
 static int uiPreview;
 #endif
 static int sair = 0;
@@ -2148,7 +2148,7 @@ int app_iniciar(const char *dirArte) {
   perfis_ao_abrir_sessao(perfilEncerrarSessao);
   cat_cache_perfis(1);
   snprintf(perfilDirArte, sizeof perfilDirArte, "%s", dirArte ? dirArte : "");
-#ifdef NV_LINUX_DESKTOP
+#if defined(NV_LINUX_DESKTOP) || defined(NV_WINDOWS)
   const char *preview = getenv("NUVIO_UI_PREVIEW");
   uiPreview = preview && !strcmp(preview, "1");
 #endif
@@ -2211,7 +2211,7 @@ int app_iniciar(const char *dirArte) {
   ilhasinais_iniciar();  // a saude da rede passa a ouvir os pedidos (ilha, 02/10)
   // Sem conta, o app abre no login. Com sessao gravada ele nem passa por ela —
   // pedir o codigo de novo a cada arranque seria o mesmo que nao ter gravado.
-#ifdef NV_LINUX_DESKTOP
+#if defined(NV_LINUX_DESKTOP) || defined(NV_WINDOWS)
   if (uiPreview) {
     tela = TELA_HOME;
     printf("[linux] UI preview: no account sync or video playback\n");
@@ -3070,7 +3070,7 @@ void app_atualizar(float dt, Uint32 agora) {
   // unica saida honesta. Continuar na home mostraria o catalogo de exemplo do
   // pacote como se fosse o da pessoa.
   if (!sessao_logada()
-#ifdef NV_LINUX_DESKTOP
+#if defined(NV_LINUX_DESKTOP) || defined(NV_WINDOWS)
       && !uiPreview
 #endif
      ) {

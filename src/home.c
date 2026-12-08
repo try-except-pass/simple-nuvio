@@ -2493,7 +2493,7 @@ static void home_evento_(const SDL_Event *e) {
 
   if (e->type != SDL_KEYDOWN) return;
   SDL_Keycode k = e->key.keysym.sym;
-#if defined(NV_LINUX_DESKTOP)
+#if defined(NV_LINUX_DESKTOP) || defined(NV_WINDOWS)
   // Rodando no Mac, o Back na home NAO fecha: fechar a janela no meio de um
   // teste custa recompilar e reabrir. No aparelho ele sai do app, como deve.
   if (k == SDLK_ESCAPE || k == SDLK_AC_BACK || k == SDLK_BACKSPACE) return;
@@ -5731,7 +5731,7 @@ static void home_trailer_passo_(int topo, float dt, Uint32 agora) {
     // UMA linha, uma vez: por que este aparelho nao tem plano de trailer.
     // A linha do Ajustes fica Ligada; sem isto o registro so diz unsupported.
     { static int suporteLogado;
-#if defined(NV_LINUX_DESKTOP)
+#if defined(NV_LINUX_DESKTOP) || defined(NV_WINDOWS)
       const char *porque = "desktop-stub";
 #else
       const char *porque =

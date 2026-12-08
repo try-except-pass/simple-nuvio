@@ -940,7 +940,7 @@ static int perfil5(const Stream *s) {
 }
 
 #ifndef NV_STREAMS_LG
-#if !defined(NV_LINUX_DESKTOP)
+#if !defined(NV_LINUX_DESKTOP) && !defined(NV_WINDOWS)
 #define NV_STREAMS_LG 1
 #else
 #define NV_STREAMS_LG 0
@@ -1093,7 +1093,7 @@ static void notaAvaliar(const Stream *s, double dur, const char *idioma, FonteNo
                        badges_bit("a-dd-dv") | badges_bit("a-dts") | badges_bit("a-dtshd")) ? FN_AUD_SURROUND : 0;
     e.codecDica = b & badges_bit("co-x265") ? FN_CODEC_HEVC : b & badges_bit("co-av1") ? FN_CODEC_AV1
                 : b & badges_bit("co-x264") ? FN_CODEC_AVC : 0; }
-#ifdef NV_LINUX_DESKTOP
+#if defined(NV_LINUX_DESKTOP) || defined(NV_WINDOWS)
   e.semHi10p = 0;   // o desktop decodifica em software
 #else
   e.semHi10p = 1;   // TV/Android: Hi10P nao tem decodificador de hardware
