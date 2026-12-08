@@ -63,10 +63,8 @@ int  avisos_teste_foco(void);
 #include <stddef.h>
 #define AVISOS_LINHA_H 164.0f
 int   avisos_lista_n(void);
-float avisos_lista_altura(void);
 float avisos_lista_altura_linha(int linha, int focoLinha);
 float avisos_lista_y(int linha, int focoLinha);
-void  avisos_lista_desenhar(float x, float y, float w, float a, int focoLinha);
 // A mesma lista registrando cada linha no ponteiro (#99): `focar(linha, 0)`
 // e de quem hospeda (indices de focoLinha; n = "Dispensar todos"), recortado
 // a faixa [clipY0, clipY1). focar NULL = nao registra (= avisos_lista_desenhar).

@@ -440,6 +440,3 @@ void fundo_desenhar_modo(int modo, GfxRect r, float raioPx, const char *c, float
   gfx_veu_css_base((GfxRect){ r.x, r.y, r.w * 0.5f, r.h }, 2, 1.0f, 1.0f, 0.367f * a, 0.40f * a);
   gfx_veu_css_base((GfxRect){ r.x + r.w * 0.5f, r.y, r.w * 0.5f, r.h }, 3, 1.0f, 1.0f, 0.167f * a, 0.40f * a);
 }
-void fundo_desenhar(GfxRect area, const char *arteUrl, float a) {
-  fundo_desenhar_modo(fundo_modo(), area, 0.0f, arteUrl, a);
-}

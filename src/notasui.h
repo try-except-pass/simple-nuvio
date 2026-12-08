@@ -31,7 +31,6 @@ void notasui_modo_icone(int ligado);
 // O mesmo com outro vao entre as notas (o painel de pausa respira mais).
 float notasui_desenhar_linha_vao(const NotasPlano *p, float x, float yc, float vao, float a);
 // Largura do plano com esse vao.
-float notasui_plano_largura(const NotasPlano *p, float vao);
 
 // --- secao "Notas" -------------------------------------------------------------
 typedef struct {
@@ -48,7 +47,6 @@ typedef struct {
 // A secao (Glass UI 1.8): cartao de nota a esquerda (media, critica x publico,
 // menor/maior) e uma grade de DUAS colunas com um bloco por fonte. Cada bloco
 // e so desenho: o foco para no cartao da media (o numero grande).
-int   notasui_fontes_tem(const NotasSecao *s);
 int   notasui_fontes_n(const NotasSecao *s);      // blocos de fonte (desenho)
 // Altura do CONTEUDO (sem o cabecalho que detail.c desenha). Barata: nao
 // rasteriza nada.
@@ -59,16 +57,10 @@ float notasui_fontes_altura(const NotasSecao *s);
 float notasui_fontes_desenhar(const NotasSecao *s, float x, float y, float a,
                               const float *foco);
 
-// Cartao "Notas por episodio" do bloco "Numeros da temporada" (serie):
-// temporadas x episodios dentro de `card`; (selT, selI) e o episodio em foco
-// no bloco (indice da temporada em `s`, indice do episodio), -1 = nenhum.
-void  notasui_mapa_card(const NotasSecao *s, GfxRect card, int selT, int selI, float a);
-
 // ESCALA DE COR comum as notas e aos graficos: laranja < 70, amarelo 70..82,
 // verde > 82 (0..100). A rampa e a mesma paleta, continua, para nota de
 // episodio em decimos (6,0 laranja .. 9,0+ menta).
 void  notasui_cor_faixa(int n100, float *r, float *g, float *b);
-void  notasui_cor_rampa(int decimos, float *r, float *g, float *b);
 // Material dos cartoes (vidro ou solido, conforme Ajustes), o mesmo dos blocos.
 void  notasui_painel(GfxRect r, float raio, float a);
 // Volta o portao do texto (nova pagina de titulo).

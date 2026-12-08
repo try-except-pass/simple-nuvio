@@ -298,9 +298,6 @@ int col_grupo_forma(const char *name) {
   return melhor;
 }
 
-int col_grupo(const char *name,int *indices,int max) {
-  int n=0;for(int i=0;i<count&&n<max;i++) if(!strcasecmp(name,PASTA(i).group)) indices[n++]=i;return n;
-}
 // RESOLVE A BASE ANTES DE COMPARAR, e isso e o conserto de verdade do #18.
 //
 // Era o unico leitor de `folders[]` que NAO passava por col_folder(), e por
@@ -348,40 +345,6 @@ int col_fontes_sem_base(void) {
   }
   pthread_mutex_unlock(&colTrava);
   return n;
-}
-
-// O OUTRO LADO DA COMPARACAO. Base REDIGIDA: a fonte do Xperience carrega um
-// JWT no caminho e este log vai para relato de defeito.
-void col_despejar_fontes(int max) {
-  char seg[120];
-  int i, s2, n = 0;
-  pthread_mutex_lock(&colTrava);
-  for (i = 0; i < count && n < max; i++) {
-    resolverBases(&PASTA(i));
-    for (s2 = 0; s2 < PASTA(i).nSources && n < max; s2++, n++) {
-      const ColSource *v = &PASTA(i).sources[s2];
-      // O addonId ENTRA no despejo, e ele e o campo que decide.
-      //
-      // Uma fonte sem base nao esta "meio pronta": ela quer um addon que o app
-      // nao soube apontar. Sem o id nao da para dizer se o addon nao esta
-      // instalado, se o manifesto dele falhou, ou se o id mudou dos dois lados
-      // — tres causas com o mesmo "fontes-sem-base>0". Um relator do #18 mandou
-      // colecoes=137 e fontes-sem-base=360: sem esta linha nao havia como saber
-      // QUAIS 360.
-      if (v->prov[0])
-        printf("[col]   fonte[%s/%s]: prov=%s tmdbTipo=%s tmdbId=%ld lista=%ld midia=%s\n",
-               PASTA(i).group, PASTA(i).title, v->prov, v->tmdbTipo,
-               v->tmdbId, v->traktLista, v->midia);
-      else
-        printf("[col]   fonte[%s/%s]: addon=%s base=%s tipo=%s id=%s\n",
-               PASTA(i).group, PASTA(i).title,
-               v->addonId[0] ? v->addonId : "(sem id)",
-               v->base[0] ? rede_url_publica(v->base, seg, sizeof seg)
-                          : "(NAO RESOLVIDA)",
-               v->type, v->catId);
-    }
-  }
-  pthread_mutex_unlock(&colTrava);
 }
 
 // POR QUE ESTA FILEIRA NAO FOI ENGOLIDA. O despejo de fontes nao respondia

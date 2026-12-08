@@ -3676,18 +3676,6 @@ const char *tex_arquivo(const char *url) {
   return NULL;
 }
 
-int tex_cores(const char *caminho, unsigned char out[16*16*4]) {
-  int tem = 0;
-  if (!mtx || !caminho) return 0;
-  SDL_LockMutex(mtx);
-  for (int i = 0; i < nMax; i++) if (!strcmp(itens[i].caminho, caminho) &&
-      (itens[i].estado == PRONTO || itens[i].estado == DECODIFICADO)) {
-    memcpy(out, itens[i].cores, sizeof itens[i].cores); tem = 1; break;
-  }
-  SDL_UnlockMutex(mtx);
-  return tem;
-}
-
 void tex_publicar_paleta(const char *caminho) {
   CorvivaPaleta pal;
   int i, tem = 0;
@@ -3758,18 +3746,6 @@ int tex_opaca(const char *caminho) {
   return r;
 }
 
-int tex_luminancia(const char *caminho) {
-  int r = -1;
-  unsigned long h;
-  int i;
-  if (!caminho || !*caminho) return -1;
-  h = hashCaminho(caminho);
-  BUSCA_MEDIDA(i, caminho, h);
-  if (i >= 0 && itens[i].tex) r = itens[i].lum;
-  SDL_UnlockMutex(mtx);
-  return r;
-}
-
 int tex_cor_fundo(const char *caminho, float *r, float *g, float *b) {
   int ok = 0;
   unsigned long h;
@@ -3787,19 +3763,6 @@ int tex_cor_fundo(const char *caminho, float *r, float *g, float *b) {
   }
   SDL_UnlockMutex(mtx);
   return ok;
-}
-
-int tex_logo_tom_unico(const char *caminho) {
-  int r = -1;
-  unsigned long h;
-  int i;
-  if (!caminho || !*caminho) return -1;
-  h = hashCaminho(caminho);
-  BUSCA_MEDIDA(i, caminho, h);
-  if (i >= 0 && itens[i].tex && itens[i].desvio1 > 0)
-    r = (itens[i].desvio1 - 1) <= NV_LOGO_TOM_UNICO_DESVIO;
-  SDL_UnlockMutex(mtx);
-  return r;
 }
 
 int tex_marca_escura(const char *caminho) {

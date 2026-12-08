@@ -65,7 +65,6 @@ static GfxMini guiaMiniVis, guiaMiniEx;
 static int guiaDesenhandoMini;   // dentro da miniatura do proprio guia: sem FBO aninhado
 static int pediuTela;
 int ajustes_pediu_tela(void) { int v = pediuTela; pediuTela = 0; return v; }
-int ajustes_guia_aberto(void) { return guiaAberto; }
 
 static int guiaTotal(void) { return GUIA_NENT; }
 static int guiaNovos(void) { int i, n = 0; for (i = 0; i < GUIA_NENT; i++) n += GUIA_ENT[i].novo; return n; }
@@ -630,11 +629,6 @@ static void guiaDesenharEnt(int e, float x, float y, float w, int foco, int sel,
   ajChevron(x + w - 22, y + 48, (foco ? 0.7f : 0.32f) * a);
 }
 static float guiaAltItem(int it) { return it < 0 ? 37 + 4 + 18 : GU_GE_H + GU_GE_GAP; }
-static float guiaListaAltura(const int *l, int n) {
-  float total = 0;
-  for (int i = 0; i < n; i++) total += l[i] < 0 ? (i ? 18 : 8) + 41 : GU_GE_H + GU_GE_GAP;
-  return total;
-}
 static void guiaDesenharLista(const GuiaVista *v, float a) {
   GfxRect fr = guiaListaR();
   int l[GUIA_NENT + GUIA_NCAPS], n = guiaLista(v->idx, l), i;
@@ -823,39 +817,6 @@ static void guiaAtualizar(float dt) {
   if (!guiaAberto) return;
   guiaRolar();
   guiaRol = ajustes_animacoes_reduzidas() ? guiaRolAlvo : anim_mola2(&guiaRolV, guiaRol, guiaRolAlvo, dt, 14.0f);
-}
-
-// --- O MESMO GUIA NO INSPETOR DE AJUSTES (a linha "Guia de uso") -------------------------
-static void guiaInspetorAjustes(GfxRect ir) {
-  float x = ir.x + 32, w = ir.w - 64, y = ir.y + 32;
-  int c;
-  char q[64], q2[64];
-  AjDica d[3] = { { "OK", "Abrir" }, { "↑ ↓", "Navegar" }, { "←", "Categorias" } };
-  guiaMiniCena(&guiaMiniVis, GV_GUIA, -1, (GfxRect){ x, y, w, w * 9.0f / 16.0f }, 0, 0, w / 1920.0f, 22, 0);
-  y += w * 9.0f / 16.0f;
-  x += 6.0f; w -= 12.0f;
-  y += 26.0f;
-  ajIcone("aj_book-open-text", x, y - 1, 20, 0.45f);
-  ajCaps(TXT_MINI, "Abre uma tela", 2.1f, x + 30, y, 0.45f);
-  y += 28.0f;
-  y += ajBloco(TXT_AJ_INSP, "Guia de uso", x, y, w, 38.4f, 1, 2);
-  y += 12.0f;
-  y += ajBloco(TXT_AJ_SUB, ajudaOpcao(AJ_GUIA), x, y, w, 28.5f, 0.62f, 7);
-  y += 18.0f;
-  snprintf(q, sizeof q, i18n("%d em %d capítulos"), GUIA_NENT, GUIA_NCAPS);
-  snprintf(q2, sizeof q2, i18n("%d recursos"), guiaNovos());
-  y += ajMeta(i18n("Recursos"), q, x, y, w, 1);
-  y += ajMeta(i18n("Novo na 2.0"), q2, x, y, w, 1);
-  y += 22.0f;
-  ajKicker("Capítulos", x, y + 1, 1);
-  y += 29.0f;
-  for (c = 0; c < GUIA_NCAPS; c++) {
-    float cx = x + (c % 2) * (w * 0.5f + 9), cy = y + (c / 2) * 42.0f;
-    TxtLinha t = ajTxtC(TXT_ILHA_GENERO, GUIA_CAPS[c].titulo, w * 0.5f - 40);
-    ajIcone(GUIA_CAPS[c].icone, cx, cy + 8.5f, 19, 0.45f);
-    txt_desenhar_alpha(t, cx + 29, cy + (36 - t.h) * 0.5f, 0.7f);
-  }
-  ajDicas(d, 3, ir.x + 32, ir.y + ir.h - 32.0f, ir.w - 64, 1);
 }
 
 // --- TECLAS ---------------------------------------------------------------------------

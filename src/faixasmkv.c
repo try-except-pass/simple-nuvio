@@ -262,12 +262,6 @@ int faixasmkv_aplicar(VideoFaixa *aud, int nAud, VideoFaixa *leg, int nLeg,
 // PGS: o player do .tpk nao lista, o app decodifica (imgsub). So esta.
 int faixasmkv_imagem_overlay(const char *c) { return c && !strcmp(c, "S_HDMV/PGS"); }
 
-int faixasmkv_tem_imagem(const MkvFaixa *fx, int n) {
-  int j;
-  for (j = 0; fx && j < n; j++) if (fx[j].tipo == MKV_LEG && faixasmkv_imagem_overlay(fx[j].codec)) return 1;
-  return 0;
-}
-
 static int acrescentarOverlay(VideoFaixa *leg, int nLeg, int max, const MkvFaixa *fx, int n, int texto) {
   int j, k, ord = 0;
   for (j = 0; fx && j < n && nLeg < max; j++) {

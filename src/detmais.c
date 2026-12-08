@@ -37,7 +37,6 @@ void detmais_abrir(const int disp[DMAIS_N]) {
 void detmais_fechar(void) { aberto = 0; okArmado = 0; }
 void detmais_zerar(void) { detmais_fechar(); vis = visV = 0.0f; }
 int detmais_aberto(void) { return aberto; }
-float detmais_visivel(void) { return vis; }
 int detmais_n(void) { return n; }
 int detmais_acao(int l) { return l >= 0 && l < n ? linhas[l] : -1; }
 int detmais_foco(void) { return foco; }

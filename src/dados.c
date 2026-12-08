@@ -155,9 +155,6 @@ int dados_sync_em_recuo(void) {
   return 0;
 }
 
-void dados_sincronizar(void) {
-}
-
 char *dados_caminho(char *dst, unsigned tam, const char *nome) {
   if (!dir[0] || !nome || !*nome) return NULL;
   const char *base = dir;
@@ -332,9 +329,6 @@ int dados_despedida_ler(void) {
 }
 
 void dados_despedida_fim(void) {
-}
-
-void dados_descarregar_e_sair(void) {
 }
 
 int dados_persistente(void) {

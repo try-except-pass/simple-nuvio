@@ -53,8 +53,6 @@ void central_segurar_desenhar(GfxRect r, float raio, float a, Uint32 agora);
 // `inverte` = botao cujo interruptor aparece trocado (o OK da animacao), -1
 // nenhum. A hora, a direita da faixa de cima, e de quem chama.
 #define CENTRAL_PREVIA_W 492.0f
-float central_previa_altura(void);
-void  central_previa_desenhar(float x, float y, float a, int foco, int inverte);
 
 // Largura util do nome num botao (tests/central_rotulos.sh).
 float central_rotulo_w(void);

@@ -311,15 +311,10 @@ int pessoa_falhou(void) {
 int  pessoa_pronta(void)     { return pronta; }
 const char *pessoa_nome(void){ return nome; }
 const char *pessoa_foto(void){ return foto; }
-const char *pessoa_bio(void) { return bio; }
-const char *pessoa_area(void){ return area; }
 
 int pessoa_n_creditos(void)  { return nCred; }
 const char *pessoa_credito_titulo(int i) {
   return (i >= 0 && i < nCred) ? cred[i].t : "";
-}
-const char *pessoa_credito_papel(int i) {
-  return (i >= 0 && i < nCred) ? cred[i].p : "";
 }
 const char *pessoa_credito_ano(int i) {
   return (i >= 0 && i < nCred) ? cred[i].y : "";

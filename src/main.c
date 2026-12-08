@@ -314,11 +314,6 @@ static int consomeOuBloqueia(const char *caminho, time_t *bloqueado) {
 // stat() e nao fopen+fseek: esta sondagem roda para TRES arquivos em TODO
 // quadro, e cada fopen paga alocacao de FILE e dois syscalls a mais so para
 // descobrir o tamanho. O stat responde a mesma pergunta com um syscall.
-static long tamanhoDe(const char *caminho) {
-  struct stat st;
-  if (stat(caminho, &st) != 0) return -1;
-  return (long)st.st_size;
-}
 
 // KEYUP adiado de uma tecla segurada.
 static Uint32 soltarEm = 0;

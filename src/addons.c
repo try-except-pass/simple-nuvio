@@ -1041,47 +1041,6 @@ static const char *pulaEspaco(const char *p) {
   return p;
 }
 
-// Copia o valor textual de "chave" dentro do objeto que comeca em `obj`,
-// respeitando escapes. Devolve 1 se achou.
-static int campoTexto(const char *obj, const char *fimObj, const char *chave,
-                      char *dst, size_t tam) {
-  char busca[48];
-  const char *p;
-  size_t k = 0;
-  snprintf(busca, sizeof busca, "\"%s\"", chave);
-  p = strstr(obj, busca);
-  if (!p || p >= fimObj) return 0;
-  p = pulaEspaco(p + strlen(busca));
-  if (*p != ':') return 0;
-  p = pulaEspaco(p + 1);
-  if (*p != '"') return 0;
-  p++;
-  while (*p && *p != '"' && k + 1 < tam) {
-    if (*p == '\\' && p[1]) {
-      p++;
-      // \u..... vira "?" de proposito: os nomes vem cheios de emoji e o texto
-      // e so para exibicao. Decodificar UTF-16 aqui seria trabalho sem retorno.
-      if (*p == 'u') { p += 5; dst[k++] = ' '; continue; }
-      if (*p == 'n' || *p == 't' || *p == 'r') { p++; dst[k++] = ' '; continue; }
-    }
-    dst[k++] = *p++;
-  }
-  dst[k] = 0;
-  return k > 0;
-}
-
-// Acha o fim do objeto JSON que comeca em `p` (que aponta para '{').
-static const char *fimObjeto(const char *p) {
-  int prof = 0, texto = 0;
-  for (; *p; p++) {
-    if (texto) { if (*p == '\\') p++; else if (*p == '"') texto = 0; continue; }
-    if (*p == '"') texto = 1;
-    else if (*p == '{') prof++;
-    else if (*p == '}' && --prof == 0) return p + 1;
-  }
-  return p;
-}
-
 // --- legendas ---------------------------------------------------------------
 
 static Legenda legs[LEG_MAX];
@@ -2990,12 +2949,6 @@ void addons_definir_origem_extra(OrigemExtra f, int (*ativa)(void)) {
 }
 static int origemExtraViva(int i) {
   return origensExtra[i] && origensExtraAtiva[i] && origensExtraAtiva[i]();
-}
-void addons_definir_origem_extra_preparo(OrigemExtra f, const OrigemPreparoOps *ops) {
-  for (int i = 0; i < nOrigensExtra; i++) if (origensExtra[i] == f) {
-    origensExtraPreparo[i] = ops ? *ops : (OrigemPreparoOps){0};
-    return;
-  }
 }
 int addons_origem_extra_ativa(void) {
   int i;

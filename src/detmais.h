@@ -32,7 +32,6 @@ void detmais_fechar(void);
 // Fecha sem animar (a pagina abriu outro titulo).
 void detmais_zerar(void);
 int  detmais_aberto(void);      // tem o teclado
-float detmais_visivel(void);    // 0..1, segue animando depois de fechar
 int  detmais_n(void);
 int  detmais_acao(int linha);   // DMAIS_* da linha, -1 fora
 int  detmais_foco(void);

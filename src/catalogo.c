@@ -456,15 +456,6 @@ int cat_visto(const CatItem *c) {
   return c->progresso >= 90 && prog_tocou(c->imdb) != 0;
 }
 
-// Compatibilidade para chamadores antigos que so conhecem o IMDb. A serie e
-// inferida do proprio catalogo quando possivel; o sufixo de episodio e o
-// fallback para itens que ainda nao entraram no vetor.
-const char *cat_tipo_por_imdb(const char *imdb) {
-  int i = cat_indice_por_imdb(imdb);
-  if (i >= 0 && cat_item(i)) return cat_item(i)->tipo;
-  return (imdb && strchr(imdb, ':')) ? "series" : "movie";
-}
-
 // Quantas faixas ja existem. Sem este numero nao da para zerar SO a cauda nova,
 // e era por nao existir que a funcao abaixo zerava tudo.
 static int nFaixas;
@@ -2001,10 +1992,6 @@ int cat_imdb_na_lista(const char *imdb) {
   return achou;
 }
 
-int cat_imdb_na_lista_fonte(const char *imdb) {
-  return cat_imdb_na_lista_na_fonte(imdb, ajustes_fonte_biblioteca());
-}
-
 int cat_imdb_na_lista_na_fonte(const char *imdb, int fonte) {
   int i, achou = 0;
   char id[64];
@@ -2622,61 +2609,3 @@ void cat_definir_episodios(int indiceItem, const CatEp *lista, int qtd) {
   pthread_mutex_unlock(&epTrava);
 }
 
-// Generos de um item, como uma lista de trechos separados por " · ". O primeiro
-// campo e sempre "Filme"/"Programa de TV" e nao conta como genero.
-static int compartilhaGenero(const CatItem *a, const CatItem *b) {
-  const char *p = a->genero;
-  int primeiro = 1;
-  while (p && *p) {
-    const char *sep = strstr(p, "\xc2\xb7");
-    char termo[64];
-    size_t n;
-    if (!sep) break;
-    p = sep + 2;
-    while (*p == ' ') p++;
-    sep = strstr(p, "\xc2\xb7");
-    n = sep ? (size_t)(sep - p) : strlen(p);
-    while (n && (p[n - 1] == ' ')) n--;
-    if (n && n < sizeof termo) {
-      memcpy(termo, p, n);
-      termo[n] = 0;
-      if (strstr(b->genero, termo)) return 1;
-    }
-    primeiro = 0;
-    if (!sep) break;
-  }
-  (void)primeiro;
-  return 0;
-}
-
-int cat_similares(int indice, int *saida, int max) {
-  int m = cat_n(), i, k = 0;
-  const CatItem *base;
-  if (m < 1 || !saida || max < 1) return 0;
-  indice = ((indice % m) + m) % m;
-  base = &itens[indice];
-  for (i = 0; i < m && k < max; i++) {
-    if (i == indice) continue;
-    if (base->tipo[0] && itens[i].tipo[0] && strcmp(base->tipo, itens[i].tipo)) continue;
-    if (!compartilhaGenero(base, &itens[i])) continue;
-    saida[k++] = i;
-  }
-  // Sem nenhum genero em comum a fileira ficaria vazia; ai vale mais mostrar os
-  // vizinhos do mesmo tipo que sumir com a secao.
-  for (i = 0; i < m && k < max; i++) {
-    int j, ja = 0;
-    if (i == indice) continue;
-    for (j = 0; j < k; j++) if (saida[j] == i) { ja = 1; break; }
-    if (ja) continue;
-    if (base->tipo[0] && itens[i].tipo[0] && strcmp(base->tipo, itens[i].tipo)) continue;
-    saida[k++] = i;
-  }
-  // Nota alta primeiro.
-  { int a, b, t;
-    for (a = 0; a < k; a++)
-      for (b = a + 1; b < k; b++)
-        if (itens[saida[b]].nota > itens[saida[a]].nota) {
-          t = saida[a]; saida[a] = saida[b]; saida[b] = t;
-        } }
-  return k;
-}

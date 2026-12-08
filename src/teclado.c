@@ -157,11 +157,6 @@ static float gradeW(void) {
 // modo que seja (o campo so e alvo onde ha teclado da TV, que ja e um modo).
 static int temBarra(void) { return imeOk() || vozOk() || celOk(); }
 
-// A altura da modal depende de quantas fileiras o alfabeto pediu, entao as tres
-// medidas que dela dependem viraram funcao. Continuam sendo a mesma conta.
-static float gradeH(void) {
-  return (float)nFileiras * TE_TECLA + (float)(nFileiras - 1) * TE_GAP;
-}
 // GLASS UI (mockup de Ajustes, quadro "teclado", 03/10): a modal virou uma
 // ilha de DUAS COLUNAS para caber a 3 m sem rolar — a esquerda o titulo, a
 // dica, o campo e os modos (teclado da TV, falar, celular); a direita a grade

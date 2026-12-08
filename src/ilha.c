@@ -290,17 +290,6 @@ static void marcarMostrado(const char *chave) {
   }
   snprintf(mostrados[nMostrados++], sizeof mostrados[0], "%s", chave);
 }
-int ilha_mostrou(const char *chave) {
-  int i, achou = 0;
-  if (!chave) return 0;
-  for (i = 0; i < nMostrados; ) {
-    if (!strcmp(mostrados[i], chave)) {
-      memmove(mostrados[i], mostrados[i + 1], sizeof mostrados[0] * (size_t)(nMostrados - i - 1));
-      nMostrados--; achou = 1;
-    } else i++;
-  }
-  return achou;
-}
 // O AVISO DA VEZ ENTRA NA TELA: o prazo comeca a contar e a chave vira "dita".
 // COBERTA (o painel de Salvos nascido da pilula, o cartao da atualizacao) o
 // prazo NAO comeca e, se ja corria, fica parado: antes ele vencia por baixo
@@ -361,13 +350,6 @@ void ilha_acao(const char *icone, const char *texto, int tipo, const char *poste
     svooDe = de ? *de : (GfxRect){ NV_TELA_W * 0.5f - 75.0f, 520.0f, 150.0f, 225.0f };
     svooQuer = 1;
   }
-}
-
-void ilha_atividade_ex(const char *texto, float progresso, const char *icone) {
-  ilha_atividade(texto, progresso);
-  if (!icone) return;
-  atvV2 = 1;
-  snprintf(atvIcone, sizeof atvIcone, "%s", icone);
 }
 
 void ilha_atividade(const char *texto, float progresso) {
@@ -642,8 +624,6 @@ void ilha_posicionar(int guia) {
 static int atividadeViva(Uint32 agora) {
   return atvVisto && atvTexto[0] && (Sint32)(agora - atvVisto) < 400;
 }
-
-int ilha_ocupada(void) { return temCur || atividadeViva(SDL_GetTicks()); }
 
 // MOLA SUBAMORTECIDA (zeta 0,68): passa um pouco do alvo e volta, que e o
 // "pulo" da Dynamic Island. As molas de anim.h sao criticas de proposito (sem
@@ -1648,11 +1628,6 @@ int ilha_minimizar(const char *fundoReserva) {
 }
 
 int ilha_minimizando(void) { return voo; }
-
-void ilha_minimizar_dissolver(int sim) {
-  if (voo) vooDissolve = sim ? 1 : 0;
-  if (voo && sim) printf("[ilha] minimizar: dissolve a partir do video parado\n");
-}
 
 static void vooFim(const char *por, Uint32 agora) {
   if (!voo) return;

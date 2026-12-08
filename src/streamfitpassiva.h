@@ -12,7 +12,6 @@
 // source (not a trailer, channel, warning clip or idle pipeline), or 0.
 // Changing it makes every window of another generation stale.
 void streamfitpassiva_permitir(uint64_t geracao);
-uint64_t streamfitpassiva_permitida(void);
 
 // Any thread (JNI). `origem` is "scheme://authority" of the final host, never
 // a path or query. Returns the intervals accepted (0 = rejected).

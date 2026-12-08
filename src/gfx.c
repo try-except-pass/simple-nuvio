@@ -72,7 +72,6 @@ void gfx_textura_definir(GLuint tex, const float janela[4], float aspecto,
   memcpy(txJan, janela, sizeof txJan);
   txAsp = aspecto; txForca = forca; txVeu = veu; txVeuBranco = veuBranco ? 1.0f : 0.0f;
 }
-int gfx_textura_ativa(void) { return txTex != 0; }
 float gfx_card_forcar_cover_atual = 0.0f;
 float gfx_card_veu_tela_atual = 0.0f;
 float gfx_card_heroi_veu_atual[4];
@@ -3436,40 +3435,6 @@ void gfx_anel_fora(GfxRect peca, float raio, float folga, float esp,
   if (peca.h <= 0.0f) return;
   gfx_anel(r, (raio * peca.h + g) / r.h, esp, cr, cg, cb, ca);
 }
-void gfx_cartao_foco_vidro(GfxRect r, float raio, float foco, float alfa,
-                           float cr, float cg, float cb) {
-  float f, luminancia, lavagem, baseR, baseG, baseB;
-  GfxRect halo;
-  if (r.w <= 0.0f || r.h <= 0.0f || alfa <= 0.001f) return;
-  f = foco < 0.0f ? 0.0f : (foco > 1.0f ? 1.0f : foco);
-  if (ajustes_vidro()) {   // vidro: superficie fina + contorno branco, sem mancha
-    gfx_vidro_painel(r, raio, 0.45f, alfa);
-    if (f > 0.01f) gfx_anel(r, raio, 3.0f, cr, cg, cb, 0.96f * f * alfa);
-    return;
-  }
-  luminancia = cr * 0.2126f + cg * 0.7152f + cb * 0.0722f;
-  lavagem = 0.29f * (1.0f - 0.48f * (luminancia > 0.65f ? (luminancia - 0.65f) / 0.35f : 0.0f));
-  baseR = 0.057f + cr * 0.028f;
-  baseG = 0.062f + cg * 0.028f;
-  baseB = 0.078f + cb * 0.032f;
-  if (f > 0.001f) {
-    float folga = 0.38f;
-    halo.x = r.x - r.h * folga;
-    halo.y = r.y - r.h * folga;
-    halo.w = r.w + r.h * folga * 2.0f;
-    halo.h = r.h * (1.0f + folga * 2.0f);
-    gfx_rect(halo, 0, GFX_SOMBRA, 1.0f, 0, 0, 0.5f,
-             cr, cg, cb, 0.44f * f * alfa);
-  }
-  // O fundo deixa transparecer o painel de tras; duas passadas leves criam a
-  // lavagem de cor e a reflexao larga de vidro sem contorno nem degraus.
-  gfx_cor(r, raio, baseR, baseG, baseB, alfa * (0.93f - 0.08f * f));
-  if (f > 0.001f) {
-    gfx_rect(r, 0, GFX_VEU_CARD, 0, 0, 0, raio,
-             cr, cg, cb, lavagem * f * alfa);
-    gfx_brilho_topo(r, raio, 0.38f, 0.88f, 0.92f, 1.0f, 0.13f * f * alfa);
-  }
-}
 // Cor do miolo do vidro: 0,16 e um degrau ACIMA do fundo escuro da pagina, e
 // nao um preto — sobre #0D0D0D um miolo preto some e so o aro sobra.
 #define VIDRO_MIOLO 0.16f
@@ -3973,11 +3938,6 @@ static int vidroPronto(void) {
   return 0;
 }
 static GLuint vidroFonteFixa;
-GLuint gfx_vidro_fonte_fixa(GLuint tex) {
-  GLuint anterior = vidroFonteFixa;
-  vidroFonteFixa = tex;
-  return anterior;
-}
 void gfx_vidro(GfxRect r, float raio, int tipo, float cinza, float dens, float a) {
   GfxRect t = r;
   float d = dens, tela[4];
@@ -4340,10 +4300,6 @@ void gfx_vidro_aro(GfxRect r, float raio, float esp, float cr, float cg, float c
   gfx_anel(r, raio, esp, cr, cg, cb, ca);
 }
 // Cartao/linha em repouso dentro de uma folha de vidro: um veu claro, sem aro.
-void gfx_vidro_superficie(GfxRect r, float raio, float a) {
-  if (r.w <= 0.0f || r.h <= 0.0f || a <= 0.001f) return;
-  gfx_cor(r, raio, 1, 1, 1, 0.05f * gfx_vidro_opacidade() * a);
-}
 // A COR DO FOCO NO VIDRO E O REALCE ESCOLHIDO. O vidro muda a SUPERFICIE (fina,
 // translucida, sem brilho nem sombra), nao a cor de quem esta selecionado: com
 // o tema padrao o realce e branco e o resultado e o da referencia (contorno /
@@ -4591,10 +4547,6 @@ void gfx_esqueleto(GfxRect r, float raio, float cr, float cg, float cb, float ca
            cr, cg, cb, ca);
 }
 
-void gfx_textura(GfxRect r, GLuint tex) {
-  gfx_rect(r, tex, GFX_CARD, 0, 0, 0, 0.0f, 0, 0, 0, 1);
-}
-
 int gfx_snap_iniciar(int w, int h) {
   snapW = w; snapH = h;
   glGenTextures(1, &snapTex);
@@ -4820,55 +4772,6 @@ int gfx_borrao_iniciar(int w, int h) {
     return 0;
   }
   return 1;
-}
-
-// Desenha a arte no alvo e passa duas vezes o gaussiano. So roda quando a arte
-// muda — o resultado fica guardado na textura.
-void gfx_borrao_gerar(int via, unsigned int tex, float texAspecto) {
-  int a0 = via ? 2 : 0, a1 = via ? 3 : 1;
-  if (!borFbo[a0] || !tex) return;
-  GfxRect cheio = { 0, 0, NV_TELA_W, NV_TELA_H };
-  gfx_ambiente_descarregar();   // pendente e da tela, nao deste alvo
-  { static int nLog;   // #318: o desfoque em FBO roda quando a tela nova traz arte nova
-    if (nLog < 40) { nLog++; printf("[transicao] desfoque de fundo (FBO %s) t=%u\n", via ? "home" : "detalhe", (unsigned)SDL_GetTicks()); } }
-  ESC_REAL_INI();
-  GFX_OUTRO_INI();
-  GLint fboAnt = fboLigado(), vpAnt[4];
-  glGetIntegerv(GL_VIEWPORT, vpAnt);
-  gfxBlend(0);
-  glViewport(0, 0, borW, borH);
-
-  glBindFramebuffer(GL_FRAMEBUFFER, borFbo[a0]);
-  // As tres passadas cobrem o alvo inteiro, opacas: o que havia nele nao
-  // interessa, e dizer isso a GPU de ladrilhos poupa a leitura dele.
-  gpun_descartar_cor(0);
-  gfx_tex_aspect_atual = texAspecto;
-  gfx_rect(cheio, tex, GFX_SNAP, 0, 0, 0, 0.0f, 0, 0, 0, 1.0f);
-  gfx_tex_aspect_atual = 0.0f;
-
-  // O passo e maior que um texel: com passo de um texel o desfoque mal cobre
-  // 4px do alvo, que esticado 4x ainda deixa a estrutura da imagem visivel.
-  float px = NV_BLUR_PASSO / (float)borW, py = NV_BLUR_PASSO / (float)borH;
-  glBindFramebuffer(GL_FRAMEBUFFER, borFbo[a1]);
-  gpun_descartar_cor(0);
-  gfx_rect(cheio, borTex[a0], GFX_BLUR, 0, px, 0.0f, 0.0f, 0, 0, 0, 1.0f);
-  glBindFramebuffer(GL_FRAMEBUFFER, borFbo[a0]);
-  gpun_descartar_cor(0);
-  gfx_rect(cheio, borTex[a1], GFX_BLUR, 0, 0.0f, py, 0.0f, 0, 0, 0, 1.0f);
-
-  gfxBlend(1);
-  // Volta ao alvo de ANTES (a janela, ou o alvo interno do nivel 2), e nao ao 0.
-  glBindFramebuffer(GL_FRAMEBUFFER, (GLuint)fboAnt);
-  glViewport(vpAnt[0], vpAnt[1], vpAnt[2], vpAnt[3]);
-  GFX_OUTRO_FIM();
-  ESC_REAL_FIM();
-}
-
-void gfx_borrao_desenhar(int via, GfxRect r, float alpha) {
-  int a0 = via ? 2 : 0;
-  if (!borTex[a0]) return;
-  gfx_tex_aspect_atual = 0.0f;
-  gfx_rect(r, borTex[a0], GFX_FUNDO, 0, 0, 0, 0.0f, 0, 0, 0, alpha);
 }
 
 void gfx_borrao_encerrar(void) {
@@ -5101,7 +5004,6 @@ int gfx_mini_alvo(GfxMini *m, int w, int h) {
   if (st != GL_FRAMEBUFFER_COMPLETE) { gfx_mini_liberar(m); return 0; }
   return 1;
 }
-int gfx_mini_ativo(void) { return miniAtiva; }
 void gfx_mini_comecar(GfxMini *m, float x0, float y0, float esc) {
   if (!m->fbo || miniAtiva || esc <= 0.0f) return;
   // O fundo pendente (luz, Frost adiado, fundo da Dinamica) e da TELA: sai

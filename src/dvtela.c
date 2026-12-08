@@ -149,7 +149,6 @@ void dvtela_sair(int saida, Uint32 agora) {
 int  dvtela_ativa(void) { return E.ativa; }
 int  dvtela_visivel(void) { return E.ativa || alfa > 0.004f; }
 float dvtela_alfa(void) { return alfa; }
-float dvtela_dica_alfa(void) { return dicaA; }
 const DvtelaEstado *dvtela_estado(void) { return &E; }
 // Um botao so: o foco e dele enquanto a tela esta de pe.
 int  dvtela_foco_botao(void) { return E.ativa; }

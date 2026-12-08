@@ -340,13 +340,6 @@ static const char *ajcElenco(int n, int k) {
   return b[j];
 }
 // Indice de um logo de canal/titulo da amostra.
-static const char *ajcLogoAmostra(int n) {
-  static char b[4][1200];
-  static int k;
-  k = (k + 1) % 4;
-  snprintf(b[k], sizeof b[k], "%s/logo/%02d.png", uxDirArte, n % 8);
-  return b[k];
-}
 
 // --- TELA INICIAL ---------------------------------------------------------------------
 // Estilo: o destaque de perto (arte cheia ou em faixa, catalogo, pontos da

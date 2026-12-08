@@ -10,8 +10,6 @@
 static IlhaDesfazer ultFn;
 static void *ultCtx;
 
-int ilhaacao_tem_desfazer(void) { return ultFn != NULL; }
-
 void ilhaacao_abrir_sessao(void) {
   free(ultCtx); ultCtx = NULL; ultFn = NULL;
 }

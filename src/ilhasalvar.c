@@ -43,8 +43,3 @@ void ilhasalvar_aviso(const CatItem *ci, int entrou) {
   ilhaacao_feita(&a);
 }
 
-void ilhasalvar_executar(const CatItem *ci, int entrar) {
-  if (!ci || !ci->imdb[0]) return;
-  gravarLista(ci, entrar);
-  ilhasalvar_aviso(ci, entrar);
-}

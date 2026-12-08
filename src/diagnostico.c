@@ -218,7 +218,6 @@ static Diagnostico d;
 static int focoModo;
 static int sairTela;
 static int introGlobal;
-static int introDecidido;
 
 static const char *gargaloPrincipal(void);
 
@@ -1430,19 +1429,7 @@ static void desenharApresentacao(int primeiraAbertura) {
                cartao.x + 64.0f, cartao.y + cartao.h - 48.0f);
 }
 
-void diagnostico_intro_primeira_vez(void) {
-  if (introDecidido) return;
-  introDecidido = 1;
-  introGlobal = !apresentacaoVista();
-}
-
 int diagnostico_intro_aberto(void) { return introGlobal; }
-
-void diagnostico_intro_dispensar(int marcarVista) {
-  introDecidido = 1;
-  introGlobal = 0;
-  if (marcarVista) marcarApresentacaoVista();
-}
 
 void diagnostico_intro_evento(const SDL_Event *e) {
   SDL_Keycode k;

@@ -710,20 +710,8 @@ float avisos_lista_y(int linha, int focoLinha) {
   for (i = 0; i < linha; i++) y += avisos_lista_altura_linha(i, focoLinha);
   return y;
 }
-float avisos_lista_altura(void) {
-  pthread_mutex_lock(&trava);
-  { float h = 0.0f;
-    int i;
-    for (i = 0; i < n; i++) h += alturaAviso(i);
-    if (n == 0) h = 60.0f;
-    else h += AVL_TODOS_H;
-    pthread_mutex_unlock(&trava); return h; }
-}
 int avisos_lista_n(void) { int k; pthread_mutex_lock(&trava); k = n; pthread_mutex_unlock(&trava); return k; }
 
-void avisos_lista_desenhar(float x, float y0, float w, float a, int focoLinha) {
-  avisos_lista_desenhar_ptr(x, y0, w, a, focoLinha, NULL, 0.0f, 0.0f);
-}
 // PONTEIRO (#99): com `focar`, cada linha (e "Dispensar todos", indice n)
 // vira alvo recortado a [clipY0, clipY1). O focar e de QUEM HOSPEDA a lista:
 // o foco e dele (a central ou a aba Avisos de Salvos).

@@ -395,12 +395,6 @@ static void filtroCompletar(Stream *s) {
 static void filtroEscopo(Stream *s) {
   s->filtro.naoVod = !filtrosVod();
 }
-void stream_filtro_atualizar(void) {
-  pthread_mutex_lock(&verTrava);
-  for (int i = 0; i < n; i++) filtroEscopo(&lista[i]);
-  atomic_fetch_add(&folhaRevisao, 1);
-  pthread_mutex_unlock(&verTrava);
-}
 int stream_filtro_permite(const Stream *s) {
   if (!s) return 0;
   if (!fontefalha_filtro_ativo()) return 1;
@@ -1127,13 +1121,6 @@ static void notaDe(const Stream *s, FonteNota *nt) {
   *nt = notaCache[i];
   pthread_mutex_unlock(&notaTrava);
 }
-int stream_kbps(const Stream *s) {
-  FonteNota nt;
-  if (!s) return 0;
-  notaDe(s, &nt);
-  return nt.kbps;
-}
-int stream_kbps_atual(void) { return stream_kbps(stream_item(stream_atual())); }
 // Evidencia + idioma de uma fonte, para comparar duas da mesma resolucao
 // (memoria do automatico, stream_grupo_sem_perda).
 // Evidence gap allowed before automatic memory yields to the current winner.
@@ -1372,7 +1359,6 @@ static int grupoDe(int i) {
   pthread_mutex_unlock(&grupoTrava);
   return g;
 }
-int stream_grupo_regra(int i) { return grupoDe(i); }
 // A ultima escolha nao achou candidata SO por causa das regras (#202): ha
 // fonte nao excluida, mas nenhuma e permitida. app.c abre a folha de fontes,
 // como o oficial faz quando o auto-play nao acha nada.
@@ -1406,10 +1392,6 @@ static int enderecoDeAviso(const char *u) {
          strstr(u, "slate.mp4") || strstr(u, "slate.m3u8") ? 1 : 0;
 }
 
-int stream_fonte_disponivel(const Stream *s) {
-  return s && (s->url[0] || s->infoHash[0]) && fonteOferecida(s) && !ehInformativa(s) && !s->foraCache &&
-    !enderecoDeAviso(s->url);
-}
 // PLAYLIST HLS SEM UM SEGMENTO SEQUER e fonte MORTA, e ela passava na
 // verificacao.
 //
@@ -2092,10 +2074,6 @@ void stream_preparo_liberar(StreamPreparo *p) {
   fontefalha_sessao_liberar(p->politica);
   free(p);
 }
-const Stream *stream_preparo_lista(const StreamPreparo *p, int *total) {
-  if (total) *total = p ? p->n : 0;
-  return p ? p->fontes : NULL;
-}
 Stream *stream_preparo_tomar_lista(StreamPreparo *p, int *total) {
   if (total) *total = p ? p->n : 0;
   if (!p) return NULL;
@@ -2210,9 +2188,6 @@ StreamPreparo *stream_preparo_criar_alvo(const Stream *fontes, int total, int pr
 erro:
   free(ordem); free(fila); free(rank); free(pts); free(acima); free(excl); free(grupo);
   stream_preparo_liberar(p); return NULL;
-}
-StreamPreparo *stream_preparo_criar(const Stream *fontes, int total, int preferidaNext) {
-  return stream_preparo_criar_alvo(fontes, total, preferidaNext, "");
 }
 int stream_preparo_resolver(StreamPreparo *p, int (*cancelado)(void *), void *ctx,
                             Stream *fonte, int *indice, FonteFalhaSessao **politica) {

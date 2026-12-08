@@ -148,22 +148,6 @@ int pausao_evento(const SDL_Event *e) {
   return PAUSAO_CONSUMIU;
 }
 
-// O SELO "Pausado" (pilula de 56 px com o icone). Publico desde 29/09/2026: o
-// OSD do canal ao vivo pausado usa este mesmo selo, e nao um parecido.
-float pausao_selo(float x, float y, int direita, float a) {
-  TxtLinha lp = txt_linha(TXT_PLR_CORPO, "Pausado", 246, 247, 250, 255);
-  float d = PAUSAO_SELO_H, pw = d + 18.0f + (float)lp.w + 26.0f;
-  GfxRect pil, ic;
-  if (direita) x -= pw;
-  pil = (GfxRect){ x, y, pw, d };
-  ic  = (GfxRect){ x + 8.0f, y + 8.0f, d - 16.0f, d - 16.0f };
-  if (ajustes_vidro()) gfx_vidro_painel(pil, 0.5f, 0.55f, a);
-  else                 gfx_cor(pil, 0.5f, 1, 1, 1, 0.16f * a);
-  gfx_icone(ic, "pause", 0.96f, 0.96f, 0.96f, 0.94f * a);
-  txt_desenhar_alpha(lp, x + d + 6.0f, y + (d - (float)lp.h) * 0.5f, a);
-  return pw;
-}
-
 
 // Os campos da meta do catalogo com o ponto de 4 px entre eles (21/400 a 66%).
 static float metaPontos(const char *meta, float x, float y, float maxW, float a) {

@@ -376,22 +376,6 @@ void prog_confirmar_empurrados(const ProgRegistro *enviados, int n) {
   DESTRANCAR();
 }
 
-// Compatibilidade para confirmacoes imediatas por chave. Um pedido de rede
-// em voo usa prog_confirmar_empurrados com a copia que de fato enviou.
-void prog_marcar_empurrados(const char *const *chaves, int n) {
-  int i, k, perfil = perfis_ativo(), mudou = 0;
-  if (!chaves || n < 1) return;
-  TRANCAR();
-  carregar();
-  for (k = 0; k < n; k++) {
-    if (!chaves[k]) continue;
-    i = achar(perfil, chaves[k]);
-    if (i >= 0 && regs[i].pendente) { regs[i].pendente = 0; mudou = 1; }
-  }
-  if (mudou) gravar();
-  DESTRANCAR();
-}
-
 void prog_remover(const char *chave) {
   int i;
   if (!chave || !*chave) return;

@@ -51,10 +51,6 @@ int  registro_evento(const SDL_Event *e);
 // teste de inteiro: nada de leitura de arquivo nem de formatacao por quadro.
 void registro_desenhar(void);
 
-// Abre o aviso de primeira execucao, se esta instalacao nunca o mostrou. Pode
-// ser chamada em todo quadro: a decisao acontece uma vez e fica em cache.
-void registro_aviso_primeira_vez(void);
-
 // 1 enquanto o painel esta aberto. app.c usa para CONGELAR a tela de tras: o
 // painel e vidro (Glass UI, 03/10), entao o ultimo quadro da tela e pintado UMA
 // vez numa textura ao abrir e os quadros seguintes so copiam essa textura.

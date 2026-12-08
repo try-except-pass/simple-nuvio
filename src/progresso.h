@@ -103,10 +103,6 @@ int  prog_pendentes(ProgRegistro *saida, int max);
 // vem da copia enviada, pois pode ter mudado durante a viagem.
 void prog_confirmar_empurrados(const ProgRegistro *enviados, int n);
 
-// Confirmacao imediata por chave, mantida para compatibilidade. Pedidos de
-// rede devem usar prog_confirmar_empurrados com sua copia anterior ao envio.
-void prog_marcar_empurrados(const char *const *chaves, int n);
-
 void prog_remover(const char *chave);
 
 // "TIRADO DE CONTINUAR ASSISTINDO EM <instante>". prog_remover so APAGA a linha

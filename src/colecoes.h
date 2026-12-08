@@ -136,7 +136,6 @@ unsigned col_hash_estrutura(void);
 void col_chave_pasta(const ColFolder *pasta, char *dst, unsigned n);
 int col_grupo_chave(const char *chave, int *indices, int max);
 int col_grupo_forma_chave(const char *chave);
-int col_grupo(const char *nome, int *indices, int max);
 // A ORDEM DAS PASTAS da fileira de um grupo, pela escolha da fileira
 // (fil_ordem, fileiras.h): recebe os indices como col_grupo_chave os devolve e
 // os ordena NO LUGAR. FIL_ORD_LISTA nao mexe em nada. O ANO e o do TITULO da
@@ -153,7 +152,6 @@ const ColFolder *col_por_catalogo(const char *base, const char *type, const char
 // significa que toda colecao ja pode engolir o catalogo dela.
 int col_fontes_sem_base(void);
 // Despeja ate `max` fontes com a base REDIGIDA, para comparar os dois lados.
-void col_despejar_fontes(int max);
 // Ate onde a fileira (base,type,id) chegou ao procurar colecao: 0 nenhuma base
 // igual, 1 so a base, 2 base+type, 3 os tres (e entao o grupo e que esta
 // oculto). Preenche `grupo` com o nome do grupo do melhor casamento.

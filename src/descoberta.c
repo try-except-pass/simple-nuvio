@@ -837,24 +837,6 @@ static void urlEscapar(const char *s, char *dst, size_t tam) {
   dst[o] = 0;
 }
 
-static int lerBusca(const char *tipo, const char *termo, CatItem *saida,
-                    int max) {
-  char *corpo;
-  const char *p;
-  int n = 0;
-  corpo = metaprov_busca_com(tipo, termo, METAPROV_NUVIO_S, 20, metaprov_get_rede,
-                             NULL, NULL);
-  if (!corpo) return 0;
-  p = js_array(corpo, NULL, "metas");
-  while (p && n < max) {
-    const char *f = js_fim(p);
-    if (deMeta(p, f, tipo, &saida[n])) n++;
-    p = js_prox(f);
-  }
-  free(corpo);
-  return n;
-}
-
 // --- ALVOS DE BUSCA ---------------------------------------------------------
 //
 // Um "alvo" e um catalogo que aceita busca. Sao os 2 do Cinemeta (que existem
@@ -2752,8 +2734,6 @@ static int lerManifesto(int iAddon, const char *base, Decl *saida, int max,
 static int catRodadaTamanho(int alvo) {
   return alvo > CAT_RODADA_MAX ? CAT_RODADA_MAX : alvo;
 }
-int desc_catalogos_por_rodada(int alvo) { return catRodadaTamanho(alvo); }
-int desc_catalogos_em_voo(void) { return CAT_FIOS; }
 
 typedef struct {
   const Decl *d;        // so para quem monta; o fio le as copias abaixo
@@ -8950,7 +8930,6 @@ unsigned desc_vertudo_revisao(void) { pthread_mutex_lock(&vtTrava);vtProjetar();
 int  desc_vertudo_carregando(void) { pthread_mutex_lock(&vtTrava);int n=vtFioVivo;pthread_mutex_unlock(&vtTrava);return n; }
 int  desc_vertudo_fim(void) { pthread_mutex_lock(&vtTrava);int n=vtFim;pthread_mutex_unlock(&vtTrava);return n; }
 int  desc_vertudo_erro(void) { pthread_mutex_lock(&vtTrava);int n=vtErro;pthread_mutex_unlock(&vtTrava);return n; }
-void desc_vertudo_fechar(void) { /* guarda o que leu; ver desc_vertudo_abrir */ }
 
 int desc_vertudo_item(int i, CatItem *dst) {
   int ok = 0;

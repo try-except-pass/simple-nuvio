@@ -53,11 +53,9 @@ unsigned sorg_revisao(void);
 int  sorg_ordem(void);
 int  sorg_grupo(void);
 int  sorg_estilo(void);
-int  sorg_social(void);
 void sorg_definir_ordem(int v);
 void sorg_definir_grupo(int v);
 void sorg_definir_estilo(int v);
-void sorg_definir_social(int v);
 
 // Categorias, na ordem em que foram criadas. O `id` e estavel (renomear nao o
 // muda) e nunca e 0: 0 quer dizer "sem categoria".

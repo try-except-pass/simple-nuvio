@@ -145,13 +145,10 @@ void stream_filtro_dados(const Stream *fonte, FonteFiltroDados *saida);
 // Capture the requested resource type before publishing its sources. Filters
 // apply only to movie/series; this scope survives resolution and failover.
 void stream_filtro_tipo(const char *tipo);
-void stream_filtro_atualizar(void);
 int stream_filtro_permite(const Stream *fonte);
 int stream_filtro_bloqueou(void);
 void stream_definir_atual(int indice);
 int stream_atual(void);
-int stream_kbps(const Stream *s);
-int stream_kbps_atual(void);   // declared kbps of stream_atual() (0 = unknown)
 void stream_folha_contexto(const char *texto);
 // O nome do conteudo da lista (titulo do filme ou da serie), para o titulo de
 // cada linha no modo "Do Nuvio" ("Silo  Temporada 2 Episodio 5"). Chamar antes
@@ -187,7 +184,6 @@ int  stream_auto_pode_decidir(int preferida, int prefPendente, int prazoPassou, 
 int  stream_addon_no_escopo(const char *nome);
 // REGRAS DE AUTO-PLAY (#202, fonteregra.h): o grupo da fonte i (-1 = fora,
 // 0..3 = ordem) e se a ultima escolha so falhou por causa delas.
-int  stream_grupo_regra(int i);
 int  stream_regra_bloqueou(void);
 // Candidatas que o automatico ainda pode tentar nesta lista (nao excluidas).
 int  stream_n_candidatas(void);
@@ -222,7 +218,6 @@ int  stream_lista_do_alvo(const char *id);
 void stream_invalidar(const char *porque);
 struct AddonsConsulta;
 // Availability means an offered video source, excluding known warning URLs.
-int stream_fonte_disponivel(const Stream *fonte);
 int  stream_n(void);
 const Stream *stream_item(int i);
 // Fileira de selos do pacote ativo (ver selospacote.h) para fora da folha, como
@@ -270,7 +265,6 @@ void stream_falha_identidade(const Stream *fonte, char *dst, unsigned tam);
 // estaveis. O snapshot possui sua lista/fila/credenciais/politica e nunca
 // instala a lista nem altera exclusoes da reproducao atual.
 typedef struct StreamPreparo StreamPreparo;
-StreamPreparo *stream_preparo_criar(const Stream *fontes, int n, int preferida);
 // Usa somente o runtime comprovado deste alvo para StreamFit; nunca herda
 // a duracao da reproducao em andamento. Sem alvo, a duracao e desconhecida.
 StreamPreparo *stream_preparo_criar_alvo(const Stream *fontes, int n, int preferida, const char *alvo);
@@ -288,7 +282,6 @@ int stream_preparo_renovar(StreamPreparo *preparo, int indice, int (*cancelado)(
 // O resolver seguinte continua pares/URLs/limites sem recomecar a escolha.
 int stream_preparo_continuar(StreamPreparo *preparo, FonteFalhaSessao **politica);
 FonteFalhaSessao *stream_preparo_tomar_politica(StreamPreparo *preparo);
-const Stream *stream_preparo_lista(const StreamPreparo *preparo, int *n);
 Stream *stream_preparo_tomar_lista(StreamPreparo *preparo, int *n);
 void stream_preparo_liberar(StreamPreparo *preparo);
 // A fonte `i` pode ser seguida pela memoria do AUTOMATICO (fontepref): nao

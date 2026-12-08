@@ -11,7 +11,6 @@
 
 #include "home.h"
 // A linha e o inspetor do "Guia de uso" moram com o guia (ajustes_ux_guia.inc).
-static void guiaInspetorAjustes(GfxRect ir);
 static int guiaTotal(void);
 static char uxDirArte[1024];
 void ajustes_recursos(const char *dirArte) {
@@ -314,7 +313,6 @@ static void ajFundoPagina(void) {
 #define AJI_LN_H         76.0f
 #define AJI_LN_GAP        4.0f
 static float ajX0(void) { return (48.0f + ajustes_rail_largura_fixa()) / ajustes_tamanho_ajustes(); }
-static float ajFolhaX(void) { return ajX0() + AJI_IDX_W + 24.0f; }
 // TAMANHO DA INTERFACE (escala.h): na tela virtual menor as tres ilhas nao
 // cabem com as larguras de 1080p. A folha fica com pelo menos AJI_FOLHA_MIN (o
 // segmentado de 460 e o rotulo ao lado) e a proporcao de 1080p (820:604); o
@@ -322,21 +320,6 @@ static float ajFolhaX(void) { return ajX0() + AJI_IDX_W + 24.0f; }
 // a folha ocupa o lugar dele. Em 100% e a conta fixa de sempre (1276).
 #define AJI_FOLHA_MIN  600.0f
 #define AJI_INSP_MIN   440.0f   // as dicas do rodape do inspetor nao cabem em menos
-static float ajInspX(void) {
-  float total, folha;
-  if (ajustes_tamanho_ajustes() == 1.0f) return AJI_INSP_X;
-  total = NV_VTELA_W - AJI_MARGEM - ajFolhaX() - 24.0f;
-  folha = total * (820.0f / 1424.0f);
-  if (folha < AJI_FOLHA_MIN) folha = AJI_FOLHA_MIN;
-  if (total - folha < AJI_INSP_MIN) return NV_VTELA_W;   // sem inspetor
-  return ajFolhaX() + folha + 24.0f;
-}
-static int ajTemInspetor(void) { return ajInspX() < NV_VTELA_W; }
-static float ajFolhaW(void) {
-  return ajTemInspetor() ? ajInspX() - 24.0f - ajFolhaX() : NV_VTELA_W - AJI_MARGEM - ajFolhaX();
-}
-static GfxRect ajFolhaR(void) { return (GfxRect){ ajFolhaX(), AJI_MARGEM, ajFolhaW(), NV_VTELA_H - 2 * AJI_MARGEM }; }
-static GfxRect ajInspR(void) { return (GfxRect){ ajInspX(), AJI_MARGEM, NV_VTELA_W - AJI_MARGEM - ajInspX(), NV_VTELA_H - 2 * AJI_MARGEM }; }
 
 // --- GEOMETRIA DA V2 (ajustes-v2.html, aprovado em 03/10) --------------------------
 // A pilha de tres degraus: o MENU grande sozinho (com o resumo da categoria a
@@ -481,18 +464,6 @@ static void ajToqueConfirmar(int a, int b) {
   if (uxEditor == 1 && !uxRestaurar && !uxAvisoRisco) { uxRodape = 0; uxAplicar(); }
 }
 static void ajToqueCancelar(int a, int b) { (void)a; (void)b; if (uxEditor) uxCancelar(); }
-static void ajToqueBotoes(float direita, float yc, float a) {
-  const char *rot[2] = { "Confirmar", "Cancelar" };
-  for (int i = 0; i < 2; i++) {
-    TxtLinha t = i == 0 ? ajTxtT(TXT_V2_SEG, rot[i]) : ajTxt(TXT_V2_SEG, rot[i]);
-    GfxRect r = { direita - t.w - 40.0f, yc - 24.0f, t.w + 40.0f, 48.0f };
-    if (i == 0) ajPilulaAcento(r, 24.0f, a);
-    else ajNeutro(r, 24.0f, 0.10f, AJ_CHIP_SOL, a);
-    txt_desenhar_alpha(t, r.x + 20.0f, yc - t.h * 0.5f, a);
-    ponteiro_alvo(r.x, r.y, r.w, r.h, NULL, i == 0 ? ajToqueConfirmar : ajToqueCancelar, 0, 0);
-    direita = r.x - 12.0f;
-  }
-}
 // AS LINHAS QUE ABREM (v2): a primeira linha fica com 70,4 (16 + 38,4 + 16),
 // 20 de vao (o gap do flex que quebra) e o que vem embaixo — a regua da cor
 // de destaque editando, os tres cartoes do Fundo em foco e, sem inspetor
@@ -821,83 +792,6 @@ static float ajLinhaH(int i) {
   return h;
 }
 
-// --- INDICE (ilha de categorias) -------------------------------------------------
-static void ajDesenharIndice(void) {
-  GfxRect ilha = { ajX0(), AJI_TOPO, AJI_IDX_W, NV_VTELA_H - AJI_TOPO - AJI_MARGEM };
-  float y = ilha.y + 14.0f;
-  int j, indRecorte = 0;
-  float indFim = 0.0f;
-  float ar, ag, ab;
-  ajustes_acento(&ar, &ag, &ab);
-  ajIlha(ilha, 32.0f, 1, 0);
-  // TELA VIRTUAL MENOR (escala.h): as categorias nao cabem acima do rodape do
-  // perfil. A lista vira uma janela recortada que acompanha a categoria
-  // escolhida; em 100% tudo cabe e nada disso acontece.
-  { float topoL = ilha.y + 8.0f, fimL = ilha.y + ilha.h - 14.0f - 6.0f - 21.0f - 20.0f - 12.0f;
-    float tot = (float)(nSecoes + 2) * 62.0f + 21.0f + 14.0f;
-    if (ajustes_tamanho_ajustes() != 1.0f && tot > fimL - topoL) {
-      float jan = fimL - topoL, sy = 14.0f + uxIndice * 62.0f + (uxIndice >= 2 ? 21.0f : 0.0f) + 29.0f;
-      float off = sy - jan * 0.5f;
-      if (off > tot - jan) off = tot - jan;
-      if (off < 0.0f) off = 0.0f;
-      y -= off;
-      indRecorte = 1; indFim = fimL;
-      gfx_recorte(ilha.x, topoL, ilha.w, jan);
-    } }
-  for (j = 0; j < nSecoes + 2; j++) {
-    int sel = j == uxIndice, foco = sel && focoIndice;
-    const char *titulo = j == 0 ? "Buscar ajuste" : j == 1 ? "Diferentes do padrão" : TELA[secIni[j - 2]].titulo;
-    const char *icone = j == 0 ? "aj_search" : j == 1 ? "aj_rotate-ccw-clock" : TELA[secIni[j - 2]].icone;
-    GfxRect r;
-    float al = (foco || sel) ? 1.0f : 0.66f;
-    if (j == 2) {
-      gfx_cor((GfxRect){ ilha.x + 32.0f, y + 8.0f, ilha.w - 64.0f, 1 }, 0, 1, 1, 1, 0.08f);
-      y += 21.0f;
-    }
-    r = (GfxRect){ ilha.x + 14.0f, y, ilha.w - 28.0f, 58.0f };
-    // Na janela recortada so entram categorias inteiras: meia linha cortada
-    // pelo recorte parece defeito, nao rolagem.
-    if (indRecorte && (r.y < ilha.y + 7.0f || r.y + 58.0f > indFim + 1.0f)) { y += 62.0f; continue; }
-    if (foco) ajNeutro(r, 29.0f, 0.14f, 0.169f, 0.176f, 0.204f, 1);
-    else if (sel) gfx_cor((GfxRect){ r.x + 7.0f, r.y + 26.5f, 5, 5 }, 0.5f, ar, ag, ab, 1);
-    ajIcone(icone, r.x + 20.0f, r.y + 16.0f, 26.0f, al);
-    { TxtLinha t = ajTxtC(TXT_AJ_ITEM, titulo, r.w - 82.0f);
-      txt_desenhar_alpha(t, r.x + 62.0f, r.y + (58.0f - t.h) * 0.5f, al); }
-    y += 62.0f;
-  }
-  if (indRecorte) gfx_sem_recorte();
-  // Rodape: quem esta usando (as preferencias "Conta/perfil" sao dele).
-  { const ContaPerfil *p = perfis_item_ativo();
-    const char *nome = p && p->nome[0] ? p->nome : NULL;
-    char ini[8], nb[80];
-    float cy = ilha.y + ilha.h - 14.0f - 6.0f - 21.0f;
-    float ax = ilha.x + 30.0f;
-    float cr = 0.486f, cg = 0.361f, cb = 1.0f;
-    TxtLinha l, n, s;
-    if (nome) {
-      unsigned char c0 = (unsigned char)nome[0];
-      int nb0 = c0 >= 0xF0 ? 4 : c0 >= 0xE0 ? 3 : c0 >= 0xC0 ? 2 : 1;
-      snprintf(ini, sizeof ini, "%.*s", nb0, nome);
-      if (ini[0] >= 'a' && ini[0] <= 'z') ini[0] = (char)(ini[0] - 32);
-      snprintf(nb, sizeof nb, "%s", nome);
-    } else {
-      snprintf(ini, sizeof ini, "%d", perfis_ativo());
-      snprintf(nb, sizeof nb, i18n("Perfil %d"), perfis_ativo());
-    }
-    if (p && p->corHex[0] == '#' && strlen(p->corHex) >= 7) {
-      unsigned v = (unsigned)strtoul(p->corHex + 1, NULL, 16);
-      cr = ((v >> 16) & 255) / 255.0f; cg = ((v >> 8) & 255) / 255.0f; cb = (v & 255) / 255.0f;
-    }
-    gfx_cor((GfxRect){ ax, cy - 20.0f, 40, 40 }, 0.5f, cr, cg, cb, 1);
-    l = txt_linha(TXT_ILHA_INICIAL, ini, 255, 255, 255, 255);
-    txt_desenhar(l, ax + (40 - l.w) * 0.5f, cy - l.h * 0.5f);
-    n = txt_linha_corta(TXT_AJ_SEG, nb, AJ_TX, ilha.w - 110.0f);
-    s = ajTxt(TXT_ILHA_APOIO, "Conta/perfil");
-    { float ty = cy - (n.h + 2 + s.h) * 0.5f;
-      txt_desenhar(n, ax + 54.0f, ty);
-      txt_desenhar_alpha(s, ax + 54.0f, ty + n.h + 2, 0.45f); } }
-}
-
 // --- PECAS DA LINHA ---------------------------------------------------------------
 static void ajChevron(float xDir, float yc, float al) {
   ajIcone("aj_chevron-right", xDir - 24.0f, yc - 12.0f, 24.0f, al);
@@ -1039,16 +933,6 @@ static void ajMovAtualizar(float dt) {
 // estado e o texto repetido em toda linha era o ruido da lista; ligado, o
 // trilho fica cheio no acento e o botao na tinta dele (claro ou escuro), para
 // ler de longe sem depender do texto.
-static float aj2ChipLiga(int op, float xDir, float yc, int ligado, float a) {
-  float ar,ag,ab, on = 1.0f-ajMov(op, uxValorAtual(op)), k = ajTinta() / 255.0f;
-  float kr = 1.0f + (k - 1.0f) * on;
-  (void)ligado;
-  ajustes_acento(&ar,&ag,&ab);
-  ajNeutro((GfxRect){xDir-64,yc-17,64,34},17,0.12f,AJ_CHIP_SOL,a);
-  gfx_cor((GfxRect){xDir-64,yc-17,64,34},0.5f,ar,ag,ab,0.92f*on*a);
-  gfx_cor((GfxRect){xDir-60+30*on,yc-13,26,26},0.5f,kr,kr,kr,(0.6f+0.4f*on)*a);
-  return 64.0f;
-}
 // 2.0.3 (decisao do dono): o interruptor e uma PILULA COM O ESTADO ESCRITO.
 // Ligado = pilula clara cheia, ponto escuro, texto escuro. Desligado = so o
 // contorno, ponto vazado, texto cinza. Nunca a bolinha sozinha.

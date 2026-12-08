@@ -128,22 +128,3 @@ void botao_pilula(GfxRect r, const char *rotulo, const char *icone,
   txt_desenhar_alpha(l, x0, r.y + (r.h - (float)l.h) * 0.5f, a);
 }
 
-void botao_disco(GfxRect r, const char *icone, float foco, float a) {
-  float fr, fg, fb, ti = botao_cor_foco(&fr, &fg, &fb);
-  float ic = foco >= 0.5f ? ti : 1.0f;
-  int vidro = ajustes_vidro();
-  // O glifo mede um terco do disco — proporcao medida no aparelho (detail.h,
-  // NV_DETW2_CIRC_GLIFO).
-  float g = r.w * 0.333f;
-  GfxRect ig = { r.x + (r.w - g) * 0.5f, r.y + (r.h - g) * 0.5f, g, g };
-  if (vidro) {
-    ic = foco >= 0.5f ? (float)gfx_vidro_tinta(foco) / 255.0f : 1.0f;
-    gfx_vidro_painel(r, 0.5f, 0.55f, a);
-    vidroFoco(r, foco, a);
-  } else {
-    botao_luz(r, foco, a);
-    gfx_cor(r, 0.5f, anim_mistura(BT_REP_R, fr, foco),
-            anim_mistura(BT_REP_G, fg, foco), anim_mistura(BT_REP_B, fb, foco), a);
-  }
-  gfx_icone(ig, icone, ic, ic, ic, a);
-}

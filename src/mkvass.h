@@ -142,16 +142,10 @@ int  mkvass_prebuscar(const char *url, MkvassEscolher escolher, double fracInici
 // sem ponteiros emprestados. Criar/fase/adotar/cancelar pertencem ao fio da UI.
 typedef struct MkvassPreparo MkvassPreparo;
 typedef int (*MkvassEscolherCom)(const char *const *idiomas, int n, const void *contexto);
-MkvassPreparo *mkvass_preparo_criar(const char *url, MkvassEscolherCom escolher,
-                                  const void *contexto, size_t tamanhoContexto,
-                                  double fracInicio);
-int mkvass_preparo_fase(MkvassPreparo *preparo);
 // Somente depois de fechar o video anterior. URL e fracao devem ser as que
 // foram capturadas. Sucesso consome o handle (NULL) e conserva o worker,
 // cabecalho, fontes e blocos colhidos; a escolha por ordinal adota como sempre.
 // Falha conserva o handle para cancelamento/fallback. Nunca espera HTTP.
-int mkvass_preparo_adotar(MkvassPreparo **preparo, const char *url, double fracInicio);
-void mkvass_preparo_cancelar(MkvassPreparo **preparo);
 
 // 0 = nenhuma pre-busca; 1 = correndo; 2 = acabou (pronta, desistiu ou nao
 // havia faixa ASS a colher). Apenas diagnostico; nao segura o video.

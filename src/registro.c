@@ -66,7 +66,6 @@ static int aberto;
 static int aviso;
 static int legal; // 1: aviso curto; 2: leitura em Ajustes
 static int legalVisto;
-static int avisoDecidido;
 // A soltura do MESMO toque que abriu/fechou algo aqui. ARMADILHA JA PAGA NESTE
 // REPO: o KEYUP de um toque que fechou uma camada vaza para a tela de tras
 // (issue #8). Toda vez que este modulo age num KEYDOWN ele guarda a tecla e
@@ -428,15 +427,6 @@ static void fecharAviso(void) {
   // Grava DEPOIS de ter sido visto: se o app morrer com o cartao na tela, a
   // pessoa ve o aviso de novo. Sem pasta gravavel e no-op e o aviso volta.
   dados_gravar("aviso-log.txt", "1\n");
-}
-
-void registro_aviso_primeira_vez(void) {
-  char *s;
-  if (avisoDecidido) return;
-  avisoDecidido = 1;
-  s = dados_ler("aviso-log.txt");
-  if (s) { free(s); return; }
-  aviso = 1;
 }
 
 void registro_legal_abrir(void) { legal = 2; }

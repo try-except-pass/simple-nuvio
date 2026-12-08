@@ -41,14 +41,10 @@ int visto_destinos(void);
 int visto_episodios(const char *imdb, const char *tipo, const VistoPar *pares,
                     int n, int visto, int destinos);
 // O mesmo, SINCRONO — para o teste e para quem ja esta num fio.
-int visto_episodios_ja(const char *imdb, const char *tipo, const VistoPar *pares,
-                       int n, int visto, int destinos);
 
 // Whole title (movie or series), persisted before dispatch to every destination.
 // `temporadas` (numeros) so importa para desmarcar serie no Simkl.
 int visto_titulo(const char *imdb, const char *tipo, const int *temporadas,
                  int nt, int visto, int destinos);
-int visto_titulo_ja(const char *imdb, const char *tipo, const int *temporadas,
-                    int nt, int visto, int destinos);
 
 #endif

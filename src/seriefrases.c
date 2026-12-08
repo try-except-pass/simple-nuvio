@@ -793,12 +793,6 @@ int seriefrases_carregando(void) {
 }
 
 int seriefrases_n(void) { return nFrases; }
-const char *seriefrases_quem(int i) {
-  return (i >= 0 && i < nFrases) ? frases[i].quem : "";
-}
-const char *seriefrases_texto(int i) {
-  return (i >= 0 && i < nFrases) ? frases[i].texto : "";
-}
 const char *seriefrases_pagina(void) { return paginaWq; }
 int seriefrases_em_portugues(void) { return emPortugues; }
 int seriefrases_n_fatos(void) { return nFatos; }

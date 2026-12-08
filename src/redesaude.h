@@ -57,7 +57,6 @@ typedef struct {
 // transporte. `host` = hash do host (0 = ignorar). Devolve 1 se o estado mudou.
 int  rede_saude_passo(RedeSaude *s, int ok, unsigned host, unsigned agoraMs);
 // Igual, para falha que e so timeout de DNS (ignorada no arranque).
-int  rede_saude_passo_dns(RedeSaude *s, unsigned host, unsigned agoraMs);
 
 // Para rede.c: o resultado de um pedido. `codigo` e o CURLcode (0 = ok) ou,
 // no wasm, 0 para resposta e 6 para "sem resposta". Codigos que nao sao de
@@ -86,6 +85,5 @@ int  rede_hosts_ler(RedeHost *dst, int max);
 // seguidas e em quantos hosts (ate 4), o ultimo host que respondeu e ha quanto
 // tempo. Devolve 0 se nenhum pedido respondeu ainda nesta sessao.
 #include <stddef.h>
-int  rede_saude_resumo(int *falhas, int *hosts, char *ultHost, size_t tam, unsigned *haMs);
 
 #endif

@@ -57,12 +57,9 @@ int  home_item_focado(HomeItem *out);      // 0 se o foco ainda nao foi desenhad
 // Retangulo (tela real) do cartao focado de qualquer fileira, pilha e pasta
 // inclusas. 0 sem cartao focado neste quadro (destaque, fileira vazia).
 int  home_ancora_foco(GfxRect *out);
-int  home_n_artes(void);                   // acervo de backdrops, usado pelo detalhe
 // Ha fileira montada? Serve para o app saber que o catalogo CHEGOU depois do
 // arranque, e nao so que existia na hora de abrir.
 int  home_tem_fileiras(void);
-const char *home_arte(int i);
-const char *home_backdrop(int i);   // arte do titulo i do catalogo
 void home_evento(const SDL_Event *e);
 void home_atualizar(float dt, Uint32 agora);
 // Palco: o veu da tela inteira com a luz no titulo em foco; por cima de tudo

@@ -10,68 +10,6 @@ static float ajcSvEase(float x) { x = x < 0 ? 0 : x > 1 ? 1 : x; return x * x * 
 // trecho [a,b] de uma fase 0..1 como 0..1
 static float ajcSvTr(float f, float a, float b) { return ajcSvEase((f - a) / (b - a)); }
 
-// A marca: ladrilho neutro com o icone e o nome proprio.
-static float ajcSvMarca(const char *nome, const char *icone, float x, float y, float a) {
-  float w = ajcLargura(nome, 14, 1) + 58;
-  ajc_neutro(x, y, w, 34, 17, a);
-  ajc_icone(icone, x + 19, y + 17, 18, a);
-  ajcTexto(nome, 14, 1, x + 36, y + 8, a);
-  return w;
-}
-// Texto sendo digitado: frac 0..1 do texto aparece, com o cursor no acento.
-static void ajcSvDigita(const char *s, float x, float y, float px, float frac, float a) {
-  char b[48];
-  int n = (int)strlen(s), k = (int)(frac * n + 0.5f);
-  float w;
-  if (n > 44) n = 44;
-  if (k > n) k = n;
-  memcpy(b, s, (size_t)k);
-  b[k] = 0;
-  ajcTextoVivo(b, px, 1, x, y, a);
-  w = k ? ajcLarguraViva(b, px, 1) : 0;
-  if (frac < 0.999f || ajc_reduzido() == 0) ajc_acento_ret(x + w + 2, y - 1, 2, px * 1.3f, 1, a * (ajc_fase(0.8f) < 0.6f ? 1.0f : 0.15f));
-}
-// Campo: caixa escura com contorno; foco = anel do acento.
-static void ajcSvCampo(float x, float y, float w, int foco, float a) {
-  ajc_painel(x, y, w, 34, 10, a);
-  if (foco) ajc_foco(x, y, w, 34, 10, a);
-  else gfx_anel(ajc_r(x, y, w, 34), 10.0f / 34.0f, 1.5f, 1, 1, 1, 0.20f * a * 1.0f);
-}
-static void ajcSvPontos(float x, float y, int n, float frac, float a) {
-  int i, k = (int)(frac * n + 0.5f);
-  for (i = 0; i < n; i++) ajc_bolinha(x + i * 15, y, 8, 1, 1, 1, (i < k ? 0.92f : 0.14f) * a);
-}
-// A TV que recebe o resultado: o que cada servico entrega (posters, canais, cards, estante),
-// ou o elo cortado quando nao ha conexao.
-static void ajcSvTelaTV(float conn, int m0, int estilo, float a) {
-  int i;
-  ajc_tv(372, 70, 236, 133, a);
-  ajc_ret(378, 76, 224, 121, 8, 0.06f, 0.06f, 0.08f, a);
-  {
-    float cg = 0.22f + 0.78f * conn;   // o que o servico entrega, esmaecido ate conectar
-    if (estilo == 1) {   // canais: fileiras de icone e barra
-      for (i = 0; i < 4; i++) {
-        ajc_neutro(388, 88 + i * 26, 204, 21, 6, cg * a);
-        ajc_icone("aj_tv-minimal-play", 402, 98.5f + i * 26, 12, 0.8f * cg * a);
-        ajc_barra(418, 95 + i * 26, 90 - i * 8, 0.5f * cg * a);
-      }
-    } else if (estilo == 3) {   // Emby: cards largos
-      for (i = 0; i < 4; i++) ajc_cartaz(388 + (i % 2) * 104, 88 + (i / 2) * 54, 98, 48, m0 + i, cg * a);
-    } else if (estilo == 4) {   // Plex: um cartaz grande e a estante
-      ajc_cartaz(388, 86, 80, 100, m0, cg * a);
-      for (i = 0; i < 3; i++) ajc_cartaz(480 + (i % 2) * 58, 86 + (i / 2) * 52, 52, 48 + (i / 2) * 0, m0 + 1 + i, cg * a);
-    } else {
-      for (i = 0; i < 3; i++) ajc_cartaz(388 + i * 68, 92, 60, 90, m0 + i, cg * a);
-    }
-  }
-  if (conn < 0.98f) ajc_icone("aj_unlink", 490, 136, 30, 0.7f * (1 - conn) * a);
-}
-// O elo entre a ficha e a TV, com a bolinha andando durante `t` (0..1).
-static void ajcSvElo(float t, float a) {
-  ajc_ret(344, 134, 24, 3, 1.5f, 1, 1, 1, 0.18f * a);
-  if (t > 0.01f && t < 0.99f) ajc_bolinha(344 + 24 * t, 135.5f, 9, 1, 1, 1, a);
-}
-
 // --- contas ------------------------------------------------------------------------
 static void ajcSvAvatar(float cx, float cy, float d, int i, float a) {
   float r, g, b;

@@ -315,11 +315,6 @@ static int totalModo = 0;
 static int contaModo[1];
 static Foco foco;
 
-void biblioteca_teste_foco(int *fileira, int *coluna, int *acao) {
-  *fileira = foco.fileira;
-  *coluna = foco.coluna;
-  *acao = acaoSel;
-}
 static float animModo[BIB_N_MODOS];
 static float animPick[3];
 static float animFoco[BIB_MAX_LINHAS][BIB_COLUNAS_MAX];

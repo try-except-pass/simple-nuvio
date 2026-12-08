@@ -261,7 +261,6 @@ static _Thread_local int redeParcialOk;
 // Emscripten tem a sua propria definicao, porque os dois lados do #ifdef
 // compilam separado.)
 static void (*aviso401)(const char *url);
-void rede_avisar_401(void (*f)(const char *url)) { aviso401 = f; }
 // Ouvinte da saude da rede — ver rede_avisar_saude no cabecalho.
 static void (*avisoSaude)(int codigo, const char *url, unsigned primeiraMs);
 void rede_avisar_saude(void (*f)(int codigo, const char *url, unsigned primeiraMs)) { avisoSaude = f; }
@@ -1048,11 +1047,6 @@ char *rede_baixar_st_retry(const char *url, int segundos, const char *const *cab
   return rede_baixar_interno3(url, segundos, NULL, cab, status, NULL, 0, retryAfter);
 }
 
-char *rede_baixar_etag(const char *url, int segundos, const char *const *cab,
-                       int *status, char *etag, unsigned tamEtag) {
-  return rede_baixar_interno2(url, segundos, NULL, cab, status, etag, tamEtag);
-}
-
 static char *rede_baixar_interno(const char *url, int segundos, long *tam,
                                  const char *const *cab) {
   return rede_baixar_interno2(url, segundos, tam, cab, NULL, NULL, 0);
@@ -1394,41 +1388,6 @@ char *rede_postar(const char *url, int segundos, const char *const *cab,
   return rede_postar_st(url, segundos, cab, corpo, NULL);
 }
 
-// APAGAR pelo CUSTOMREQUEST, e nao por OPT_POST: o Trakt so remove um item da
-// barra de retomada por DELETE /sync/playback/:id. Ver trakt_playback_remover.
-char *rede_apagar(const char *url, int segundos, const char *const *cab,
-                  int *status) {
-  Balde b = {0};
-  void *c, *lista = NULL;
-  int r;
-  if (status) *status = 0;
-  if (!url || !*url || !abrir()) return NULL;
-  c = pegarHandle(url);
-  if (!c) return NULL;
-  curl_setopt(c, OPT_URL, url);
-  curl_setopt(c, OPT_WRITEFUNCTION, receber);
-  curl_setopt(c, OPT_WRITEDATA, &b);
-  opcoesComuns(c, (unsigned long)(segundos > 0 ? segundos : 20) * 1000UL);
-  curl_setopt(c, OPT_CUSTOMREQUEST, "DELETE");
-  if (slist_append) {
-    int k;
-    for (k = 0; cab && cab[k]; k++) lista = slist_append(lista, cab[k]);
-    if (lista) curl_setopt(c, OPT_HTTPHEADER, lista);
-  }
-  r = performTmdb(c, url);
-  { long h = 0;
-    if (!r && curl_getinfo) curl_getinfo(c, INFO_RESPONSE_CODE, &h);
-    if (status) *status = (int)h;
-    if (h == 401 && aviso401) aviso401(url); }
-  if (lista) { curl_setopt(c, OPT_HTTPHEADER, (void *)0); if (slist_free) slist_free(lista); }
-  soltarHandleR(c, r, url);
-  if (r != 0) { free(b.p); return NULL; }
-  // 204 sem corpo e a resposta NORMAL de um DELETE aceito: devolver NULL ali
-  // faria o chamador ler sucesso como falha de transporte.
-  if (!b.p) return strdup("");
-  return baldeFinal(&b);
-}
-
 
 // GET EM FLUXO (guia de TV, M4/M9): o corpo vai em pedacos para `cb` e nada
 // fica na memoria — e o que deixa um XMLTV de centenas de MB ou uma M3U de 20
@@ -1449,54 +1408,6 @@ static size_t receberFluxo(void *dados, size_t tam, size_t qtd, void *u) {
   f->n += (long long)bytes;
   if (bytes && !f->cb((const char *)dados, bytes, f->u)) { f->cortou = 1; return 0; }
   return bytes;
-}
-int rede_baixar_fluxo(const char *url, int segundos, const char *const *cab,
-                      int (*cb)(const char *dados, size_t n, void *u), void *u,
-                      long long maxBytes, int *status, long long *bytes) {
-  Fluxo f;
-  Vigia vigia;
-  void *c, *lista = NULL;
-  unsigned long prazoMs;
-  long http = 0;
-  int r;
-  if (status) *status = 0;
-  if (bytes) *bytes = 0;
-  if (!url || !*url || !cb || !abrir()) return 0;
-  memset(&f, 0, sizeof f);
-  f.cb = cb; f.u = u; f.max = maxBytes;
-  c = pegarHandle(url);
-  if (!c) return 0;
-  curl_setopt(c, OPT_URL, url);
-  curl_setopt(c, OPT_WRITEFUNCTION, receberFluxo);
-  curl_setopt(c, OPT_WRITEDATA, &f);
-  curl_setopt(c, OPT_FOLLOWLOCATION, (long)1);
-  prazoMs = (unsigned long)(segundos > 0 ? segundos : 60) * 1000UL;
-  opcoesComuns(c, prazoMs);
-  ligarVigia(c, &vigia, prazoMs);
-  curl_setopt(c, OPT_ACCEPT_ENCODING, "");
-  if (cab && slist_append) {
-    int k;
-    for (k = 0; cab[k]; k++) lista = slist_append(lista, cab[k]);
-    if (lista) curl_setopt(c, OPT_HTTPHEADER, lista);
-  }
-  r = curl_perform(c);
-  if (r == 42 && vigia.parou) r = 28;
-  if (curl_getinfo) curl_getinfo(c, INFO_RESPONSE_CODE, &http);
-  if (status) *status = (int)http;
-  if (bytes) *bytes = f.n;
-  redeCurlLocal = r;
-  anotarErro(r);
-  if (lista) { curl_setopt(c, OPT_HTTPHEADER, (void *)0); if (slist_free) slist_free(lista); }
-  soltarHandleR(c, r, url);
-  if (r == 23 && f.cortou) r = 0;            // o cb cortou de proposito
-  if (r != 0 || http < 200 || http >= 300) {
-    char seg[120];
-    printf("[rede] fluxo: curl %d, HTTP %ld, %lld bytes em %s%s\n", r, http, f.n,
-           rede_url_publica(url, seg, sizeof seg), f.limitou ? " (teto)" : "");
-    fflush(stdout);
-    return 0;
-  }
-  return 1;
 }
 
 // Set once at startup, before the network threads begin.
@@ -1576,12 +1487,6 @@ static char *enviarNativo(const char *verbo, const char *url, int segundos, cons
 char *rede_postar_st_retry(const char *url, int segundos, const char *const *cab,
                            const char *corpo, int *status, int *retryAfter) {
   return enviarNativo(NULL, url, segundos, cab, corpo, status, retryAfter);
-}
-
-// PUT de JSON. Existe para o TorBox, que edita um item (airlocked) so por PUT.
-char *rede_colocar_st(const char *url, int segundos, const char *const *cab,
-                      const char *corpo, int *status) {
-  return enviarNativo("PUT", url, segundos, cab, corpo, status, NULL);
 }
 
 /* One response, bounded independently of the generic download TLS state. */
@@ -2299,11 +2204,6 @@ falhou:
 char *rede_baixar_trecho(const char *url, int segundos, long ini, long fim,
                          long *tam) {
   return rede_baixar_trecho_st(url, segundos, ini, fim, tam, NULL, NULL, NULL, 0);
-}
-
-char *rede_baixar_medido(const char *url, int segundos,
-                         const char *const *cabecalhos, RedeMedida *medida) {
-  return rede_baixar_medido_controle(url, segundos, cabecalhos, NULL, medida);
 }
 
 char *rede_baixar_medido_controle(const char *url, int segundos,

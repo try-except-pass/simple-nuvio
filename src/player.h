@@ -21,9 +21,7 @@ void player_morph_de(GfxRect logo, GfxRect play);
 void player_definir_episodio(int temporada, int episodio);
 void player_do_inicio(void);
 // 1 depois de player_do_inicio nesta abertura ("Do inicio"): sem ponto salvo.
-int  player_sem_retomada(void);
 // O aviso de duracao com a acao "Manter esta fonte (OK)" ainda esta no ar.
-int  player_aviso_duracao_ativo(void);
 // Posicao confiavel para preparar o Android: registro com duracao conhecida,
 // coerente com o percentual escolhido. Zero mantem a retomada normal depois
 // da duracao real; metadados/reservas nao servem para converter percentual.
@@ -121,7 +119,6 @@ int  player_controles_visiveis(void);
 int   player_foco_na_barra(void);
 // 1 quando o CIMA e do player (controles na tela, "Pular abertura", cartao de
 // abertura, painel de pausa): as estatisticas fixadas cedem a tecla.
-int   player_cima_dele(void);
 // #128: 1 na busca que comecou com os controles escondidos, quando so a barra
 // e o tempo estao na tela.
 int   player_so_barra(void);
@@ -133,12 +130,10 @@ void  player_limpar_legenda_nativa(char *s);
 int   player_texto_legenda_nativa(char *dst, int tam);
 float player_posicao_seg(void);
 int   player_pausado(void);
-int   player_pausa_pessoa(void);   // so a pausa pedida pela pessoa (#302)
 // Fator de cor do OSD do player (Ajustes > Brilho da interface no player + degrau
 // automatico com a barra parada). 1 = sem efeito. Ver esmaecer.h.
 float player_osd_brilho(void);
 float player_ui_hdr(void);   // HDR_UI_BRILHO com o video em HDR/DV, senao 1 (esmaecer.h)
-float player_duracao_seg(void);
 // StreamFit (F03): 1 + real backend duration of the player's own source.
 int   player_duracao_midia(double *seg);
 
@@ -175,7 +170,6 @@ int  player_suspender(void);
 int  player_retido(void);
 // 1 = retida so ate o voo da saida pousar (Android, sem "Manter o video
 // pronto ao sair"); player_validar_retido solta em PLR_RETIDO_VOO_MS.
-int  player_retido_so_voo(void);
 int  player_retomar_retido(const char *imdb, int temporada, int episodio);
 void player_validar_retido(Uint32 agora);
 void player_descartar_retido(void);

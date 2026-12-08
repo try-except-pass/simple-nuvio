@@ -235,17 +235,6 @@ long cachearte_nativo_podar(long entrada, long teto, uint64_t reserva, int forca
   return apagados;
 }
 
-void cachearte_iniciar(void) {}
-int cachearte_buscar(const char *url, int variante, unsigned char **bytes, long *n) {
-  (void)url; (void)variante; if (bytes) *bytes = NULL; if (n) *n = 0; return 0;
-}
-void cachearte_salvar(const char *url, int variante, const unsigned char *bytes, long n, int essencial) {
-  (void)url; (void)variante; (void)bytes; (void)n; (void)essencial;
-}
-void cachearte_invalidar(const char *url, int variante) { (void)url; (void)variante; }
-void cachearte_marcar(const char *url, int variante, int essencial, int emUso) {
-  cachearte_marcar_grupo(NV_CACHE_ARTE_GRUPO_GLOBAL, url, variante, essencial, emUso);
-}
 void cachearte_marcar_grupo(int grupo, const char *url, int variante,
                             int essencial, int emUso) {
   NativePin *p, **link; (void)variante; if (!url || !*url) return;
@@ -345,14 +334,9 @@ void cachearte_estatisticas(NvCacheArteStats *out) {
   out->misses = atomic_load(&s_misses); out->gravacoes = atomic_load(&s_writes);
   out->falhas = atomic_load(&s_errors);
 }
-void cachearte_limite_bytes(long bytes) { (void)bytes; }
 void cachearte_nativo_hit(void) { atomic_fetch_add(&s_hits, 1); }
 void cachearte_nativo_miss(void) { atomic_fetch_add(&s_misses, 1); }
 void cachearte_nativo_gravacao(int ok) { if (ok) atomic_fetch_add(&s_writes, 1); else atomic_fetch_add(&s_errors, 1); }
-void cachearte_nativo_inventario(long itens, long bytes, long essenciais_presentes) {
-  atomic_store(&s_items, itens); atomic_store(&s_bytes, bytes);
-  atomic_store(&s_essential_present, essenciais_presentes);
-}
 int cachearte_nativo_protegido(const char *path) {
   NativePin *p; const char *base; int protected = 0;
   if (!path) return 0; base = base_name(path);

@@ -306,7 +306,6 @@ typedef struct {
 // `veuBranco` 1 quando a tinta e escura. tex 0 desliga.
 void gfx_textura_definir(GLuint tex, const float janela[4], float aspecto,
                          float forca, float veu, int veuBranco);
-int  gfx_textura_ativa(void);
 // O matiz da Imersiva por cima de um miolo de vidro (16% da luz do destaque,
 // com a forca da luz ambiente). gfx_vidro_painel/folha ja o chamam.
 void gfx_vidro_matiz(GfxRect r, float raio, float a);
@@ -434,8 +433,6 @@ int  gfx_snap_iniciar(int w, int h);
 // desenhada por tras dele, e um alvo so faria as duas brigarem pela mesma
 // textura a cada quadro.
 int  gfx_borrao_iniciar(int w, int h);
-void gfx_borrao_gerar(int via, unsigned int tex, float texAspecto);
-void gfx_borrao_desenhar(int via, GfxRect r, float alpha);
 void gfx_borrao_encerrar(void);
 // Copia DESFOCADA e pequena (96x54) de uma textura de arte, para o ajuste
 // "Desfocar nao assistidos" (#133). Gerada na primeira chamada e guardada; as
@@ -475,7 +472,6 @@ typedef struct { GLuint fbo, tex; int w, h; } GfxMini;
 int  gfx_mini_alvo(GfxMini *m, int w, int h);   // cria ou recria; 0 = sem FBO
 void gfx_mini_comecar(GfxMini *m, float x0, float y0, float esc);
 void gfx_mini_terminar(void);
-int  gfx_mini_ativo(void);
 void gfx_mini_desenhar(const GfxMini *m, GfxRect r, float raioPx, float a);
 void gfx_mini_liberar(GfxMini *m);
 // Dentro da miniatura: a base de `r` some ate `alfa` (o .gv.fade do mockup).
@@ -769,8 +765,6 @@ void gfx_anel_fora(GfxRect peca, float raio, float folga, float esp,
 // Cartao focado com material tipo vidro: mancha de accent atras, base escura
 // translucida, lavagem em degrade por pixel e reflexo de topo muito leve.
 // A area extra fica limitada a um unico item focado, nunca a tela inteira.
-void gfx_cartao_foco_vidro(GfxRect r, float raio, float foco, float alfa,
-                           float cr, float cg, float cb);
 // --- INTERFACE DE VIDRO (Ajustes > Aparencia; ajustes_vidro()) ---------------
 // O miolo comum do visual "vidro" (referencia: outro fork do app, em video):
 // superficie translucida que deixa a arte de tras passar, borda de fio de
@@ -792,12 +786,10 @@ void gfx_cartao_foco_vidro(GfxRect r, float raio, float foco, float alfa,
 // das pilulas do video de referencia.
 // Scoped pre-blurred full-screen artwork, independent of the glass toggle.
 // Returns the previous source; restore it after drawing the owning screen.
-GLuint gfx_vidro_fonte_fixa(GLuint tex);
 void gfx_vidro_folha(GfxRect r, float raio, float a);
 // Borda de vidro (Liquid Glass): fio claro de 1 px e a luz que escorre do alto,
 // por cima do miolo. Nada em efeitos minimos (TVs fracas: so translucido liso).
 void gfx_vidro_borda(GfxRect r, float raio, float a);
-void gfx_vidro_superficie(GfxRect r, float raio, float a);
 // Fio de REPOUSO de um cartao/painel de vidro. Obedece a "Contorno do vidro";
 // o anel de FOCO (gfx_vidro_foco) nunca passa por aqui.
 void gfx_vidro_aro(GfxRect r, float raio, float esp, float cr, float cg, float cb, float ca);
@@ -845,7 +837,6 @@ void gfx_furo_raio(GfxRect r, float raio);
 void gfx_furo_alfa(GfxRect r, float a);
 // Furo com cantos + veu so-veu do GFX_JANELA (cor 0) numa passada: ver gfx.c.
 void gfx_furo_raio_veu(GfxRect r, float raio, float veu, float rolada, float exp, float ca);
-void gfx_textura(GfxRect r, GLuint tex);
 // Esmaece o quadro inteiro ja desenhado para `a` (0 = transparente, mostra o
 // plano de video de baixo). Usado no dissolve do voo da ilha.
 void gfx_dissolver_tela(float a);

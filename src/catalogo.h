@@ -336,7 +336,6 @@ void cat_definir_na_lista(int i, int naLista);
 // Por TITULO, em todas as copias do catalogo (ver catalogo.c).
 int  cat_definir_na_lista_imdb(const char *imdb, int naLista);
 int  cat_imdb_na_lista(const char *imdb);   // alguma copia do titulo esta salva
-int  cat_imdb_na_lista_fonte(const char *imdb); // salvo pela fonte da Biblioteca
 // Membership using the caller's captured effective source.
 int  cat_imdb_na_lista_na_fonte(const char *imdb, int fonte);
 
@@ -532,15 +531,6 @@ int  cat_completar_basico(int indice, const CatItem *item);
 // `imdb`. Campo vazio nao apaga; nada mais do item e tocado. 1 = mudou.
 int  cat_aplicar_localizado(int indice, const char *imdb, const char *titulo,
                             const char *sinopse, const char *logo, const char *fundo);
-
-// Titulos parecidos com o de `indice`: mesmo tipo (filme/serie) e pelo menos um
-// genero em comum, os de nota mais alta primeiro. Devolve quantos escreveu.
-//
-// Nao ha endpoint de "similares" no protocolo dos addons — o Cinemeta nao tem e
-// o Xperience so oferece "More Like X" para os titulos recentes do dono, nao
-// para um qualquer. Cruzar genero dentro do catalogo que ja esta carregado
-// responde na hora, sem rede, e acerta o suficiente para a fileira valer.
-int           cat_similares(int indice, int *saida, int max);
 
 // Quantas vezes o catalogo INTEIRO foi trocado. Muda => todo indice guardado
 // fora daqui deixou de valer, e as faixas de episodio foram zeradas.

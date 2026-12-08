@@ -171,9 +171,6 @@ char *rede_baixar_bin(const char *url, int segundos, long *n);
 // transferencia de proposito, o que conta como sucesso) e nada fica na memoria.
 // `maxBytes` 0 = sem teto. 1 = terminou (2xx); 0 = falha (*status = HTTP, 0 sem
 // resposta). BLOQUEIA. Usado pelo XMLTV e pela M3U do guia de TV.
-int rede_baixar_fluxo(const char *url, int segundos, const char *const *cab,
-                      int (*cb)(const char *dados, size_t n, void *u), void *u,
-                      long long maxBytes, int *status, long long *bytes);
 
 
 
@@ -297,8 +294,6 @@ char *rede_postar(const char *url, int segundos, const char *const *cabecalhos,
 // falha de TRANSPORTE; um 4xx volta com corpo e o status em `*status`, como em
 // rede_postar_st. Existe porque o Trakt remove um item da barra de retomada por
 // DELETE /sync/playback/:id e responde 404 ao mesmo caminho em POST.
-char *rede_apagar(const char *url, int segundos, const char *const *cabecalhos,
-                  int *status);
 char *rede_postar_st(const char *url, int segundos, const char *const *cabecalhos,
                      const char *corpo, int *status);
 // POST with the response Retry-After (same parsing as rede_baixar_st_retry).
@@ -306,8 +301,6 @@ char *rede_postar_st_retry(const char *url, int segundos, const char *const *cab
                            const char *corpo, int *status, int *retryAfter);
 // PUT de JSON, mesmo contrato de rede_postar_st (NULL so em falha de transporte;
 // 4xx volta com corpo). Existe para o TorBox, que edita um item so por PUT.
-char *rede_colocar_st(const char *url, int segundos, const char *const *cabecalhos,
-                      const char *corpo, int *status);
 // POST que repete (espera 1 s, 2 s, ...) so quando nao houve resposta (status 0).
 char *rede_postar_repetindo(const char *url, int segundos, const char *const *cabecalhos,
                             const char *corpo, int *status, int tentativas);
@@ -329,8 +322,6 @@ char *rede_baixar_st_retry(const char *url, int segundos, const char *const *cab
 // GET com medicao por requisicao. Nao partilha teto, estado ou acumuladores
 // com outros pedidos; a sonda de diagnostico pode chamar isto em serie ou em
 // fios diferentes sem misturar os numeros.
-char *rede_baixar_medido(const char *url, int segundos,
-                         const char *const *cabecalhos, RedeMedida *medida);
 char *rede_baixar_medido_controle(const char *url, int segundos,
                                   const char *const *cabecalhos,
                                   const RedeControle *controle,
@@ -339,28 +330,6 @@ char *rede_baixar_bin_medido_controle(const char *url, int segundos,
                                       const char *const *cabecalhos,
                                       const RedeControle *controle,
                                       long *tam, RedeMedida *medida);
-
-// O mesmo, e ainda COPIA O ETag DA RESPOSTA para `etag` (vazio quando o
-// servidor nao mandou nenhum).
-//
-// POR QUE E UMA FUNCAO A MAIS. Nenhum outro caminho deste app precisava ler um
-// cabecalho de RESPOSTA — status bastava. O servico de recomendacoes sonda uma
-// vez por minuto com o app aberto, e sem ETag cada sondagem traria a lista
-// inteira de volta para descobrir que nada mudou. Com ele o caso comum e um
-// 304 sem corpo: o `etag` devolvido aqui e o que volta no `If-None-Match` do
-// pedido seguinte, e o conteudo do valor e OPACO para o cliente — ele so
-// devolve o que recebeu.
-//
-// Num 304 o corpo e NULL e `*status` vale 304; distinguir isso de falha de
-// transporte (`*status` == 0) e por conta de quem chama.
-char *rede_baixar_etag(const char *url, int segundos,
-                       const char *const *cabecalhos, int *status,
-                       char *etag, unsigned tamEtag);
-
-// Registra quem OUVE os 401. Sem isto um token de sessao vencido era so uma
-// linha no log — o Trakt continuava "conectado" na tela enquanto toda
-// resposta voltava 401. O callback recebe a URL e decide se a recusa e dele.
-void rede_avisar_401(void (*f)(const char *url));
 
 // Registra quem OUVE o fim de cada pedido, para a saude da rede (redesaude.h:
 // "sem internet" / "internet de volta" na ilha, 02/10). O callback recebe o

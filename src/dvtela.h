@@ -82,7 +82,6 @@ int  dvtela_ativa(void);
 // pausa nem o cartao de abertura enquanto isto for 1.
 int  dvtela_visivel(void);
 float dvtela_alfa(void);
-float dvtela_dica_alfa(void);
 // A arte do titulo (o fundo desfocado da tela); "" ou NULL = so o escuro.
 void dvtela_definir_arte(const char *url);
 // O quadro: passo da maquina, mola da entrada/saida e o log. Devolve
@@ -116,21 +115,10 @@ int  dvtela_variante(void);   // a cara de agora (DVT_VAR_*)
 // Desenho (dvtelaui.c), por cima de tudo do player e da ilha.
 void dvtela_desenhar(Uint32 agora);
 
-// A previa das novidades (novidades_cartao.c): o mesmo cartao, em miniatura,
-// com o estado que o chamador monta (dvt_entrar / dvt_passo) e molas proprias.
-// Nao mexe na instancia do player. dt em segundos, agora em ms.
-void  dvtela_previa_zerar(void);
-void  dvtela_previa_avancar(const DvtelaEstado *e, float dt);
-void  dvtela_previa_desenhar(float x, float y, float s, const DvtelaEstado *e, Uint32 agora, float a);
-float dvtela_previa_largura(void);
-float dvtela_previa_altura(void);
-
 #ifdef NV_SHOT_HOOKS
 void dvtela_abertura_zonas(float marca[4], float linha[4]);  /* x y w h */   // capturas: onde o DV desenhou
 void dvtela_abertura_zona_linha(float y, float w);
 void dvtela_shot_relogio(Uint32 ms);   // capturas: o brilho do passo parado num instante
 #endif
 
-// Testes do ponteiro (#99): 1 com o anteparo e o botao registrados.
-int dvtela_teste_ponteiro(void);
 #endif

@@ -14,11 +14,6 @@ static void ajcT_txtc(const char *t, float px, int forte, float x, float y, int 
 static void ajcT_txtcVivo(const char *t, float px, int forte, float x, float y, int r, int g, int b, float a) {
   ajcTextoVivoRGB(t, px, forte, x, y, r, g, b, a);
 }
-static void ajcT_txtAcento(const char *t, float px, float x, float y, float a) {
-  float r, g, b;
-  ajc_acento(&r, &g, &b);
-  ajcT_txtc(t, px, 1, x, y, (int)(r * 255), (int)(g * 255), (int)(b * 255), a);
-}
 static void ajcT_fundoVideo(void) {
   ajc_video(0, 0, 640, 360, 0, 1);
   ajc_veu(0, 200, 640, 160, 0, 0.4f);

@@ -429,18 +429,6 @@ static MkvassPreparo *reterEstado(MkvassPreparo *s) {
   __atomic_add_fetch(&s->referencias, 1, __ATOMIC_RELAXED);
   return s;
 }
-static void destruirEstado(MkvassPreparo *s) {
-  free(s->cab);
-  legenda_documento_liberar(s->referencia);
-  free(s->contextoEscolha);
-  if (s == &estadoInicial) {
-    s->cab = NULL; s->cabN = 0; s->referencia = NULL; s->contextoEscolha = NULL;
-    return;
-  }
-  pthread_cond_destroy(&s->sinal);
-  pthread_mutex_destroy(&s->trava);
-  free(s);
-}
 static void soltarEstado(MkvassPreparo *s) {
   void (*destruir)(MkvassPreparo *);
   if (!s || __atomic_sub_fetch(&s->referencias, 1, __ATOMIC_ACQ_REL)) return;
@@ -4107,73 +4095,3 @@ void mkvass_estatisticas(long *pedidos, long *bytes, int *colhidos, int *total) 
   soltarEstado(s);
 }
 
-MkvassPreparo *mkvass_preparo_criar(const char *url, MkvassEscolherCom escolher,
-                                  const void *contexto, size_t tamanhoContexto,
-                                  double fracInicio) {
-  MkvassPreparo *s;
-  if (!url || !*url || strlen(url) >= sizeof estadoInicial.url || !escolher ||
-      tamanhoContexto > 4096 || (tamanhoContexto && !contexto) ||
-      !isfinite(fracInicio) || fracInicio < 0.0 || fracInicio >= 1.0) return NULL;
-  s = calloc(1, sizeof *s);
-  if (!s) return NULL;
-  if (pthread_mutex_init(&s->trava, NULL)) { free(s); return NULL; }
-  if (pthread_cond_init(&s->sinal, NULL)) { pthread_mutex_destroy(&s->trava); free(s); return NULL; }
-  s->referencias = 1; s->isolado = 1; s->destruir = destruirEstado;
-  // O estado inicial e estatico; habilita sua limpeza somente quando a
-  // API independente pode substituir seu dono. Publica uma unica vez.
-  void (*semDestrutor)(MkvassPreparo *) = NULL;
-  __atomic_compare_exchange_n(&estadoInicial.destruir, &semDestrutor, destruirEstado,
-                              0, __ATOMIC_RELEASE, __ATOMIC_RELAXED);
-  s->estado = MKVASS_OCIOSO; s->folga = -1.0;
-  s->escolherCom = escolher; s->fracPreparo = fracInicio;
-  if (tamanhoContexto) {
-    s->contextoEscolha = malloc(tamanhoContexto);
-    if (!s->contextoEscolha) { soltarEstado(s); return NULL; }
-    memcpy(s->contextoEscolha, contexto, tamanhoContexto);
-    s->tamanhoContexto = tamanhoContexto;
-  }
-  if (!iniciarFioDe(s, url, 0, 0, 0, NULL, fracInicio)) { soltarEstado(s); return NULL; }
-  return s;
-}
-
-int mkvass_preparo_fase(MkvassPreparo *s) {
-  int fase = 0;
-  if (!s) return 0;
-  pthread_mutex_lock(&s->trava);
-  if (!s->parar) fase = s->prebuscaFase;
-  pthread_mutex_unlock(&s->trava);
-  return fase;
-}
-
-int mkvass_preparo_adotar(MkvassPreparo **preparo, const char *url, double fracInicio) {
-  MkvassPreparo *s, *antigo;
-  int ok;
-  if (!preparo || !(s = *preparo) || !url || !isfinite(fracInicio)) return 0;
-  pthread_mutex_lock(&ativoTrava);
-  antigo = estadoAtivo;
-  pthread_mutex_lock(&antigo->trava);
-  ok = !antigo->videoAberto;
-  pthread_mutex_unlock(&antigo->trava);
-  pthread_mutex_lock(&s->trava);
-  ok = ok && s->isolado && !s->parar && !strcmp(s->url, url) &&
-       fabs(s->fracPreparo - fracInicio) < 0.000001;
-  if (ok) {
-    pararEstado(antigo);
-    s->isolado = 0;
-    estadoAtivo = s; // transfere a referencia do handle para a API ativa
-    *preparo = NULL;
-  }
-  pthread_mutex_unlock(&s->trava);
-  pthread_mutex_unlock(&ativoTrava);
-  if (!ok) return 0;
-  soltarEstado(antigo);
-  return 1;
-}
-
-void mkvass_preparo_cancelar(MkvassPreparo **preparo) {
-  MkvassPreparo *s;
-  if (!preparo || !(s = *preparo)) return;
-  *preparo = NULL;
-  pararEstado(s);
-  soltarEstado(s); // worker e jobs em voo guardam suas proprias referencias
-}

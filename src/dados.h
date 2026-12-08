@@ -44,15 +44,6 @@ char *dados_ler(const char *nome);
 
 int dados_apagar(const char *nome);
 
-// Descarrega para o armazenamento persistente o que foi gravado desde a ultima
-// descarga. No webOS e no Mac nao faz nada: la o fopen ja escreveu em disco. No
-// alvo Tizen o arquivo esta em IndexedDB e so vai para la aqui.
-//
-// Chamar do LACO PRINCIPAL, uma vez por quadro, nao de fio de trabalho. A
-// funcao decide sozinha SE e hora de descarregar: quase todo quadro ela custa
-// uma leitura de dois inteiros e volta. Ver a politica em dados.c.
-void dados_sincronizar(void);
-
 // Arranque apos duas aberturas sem primeiro quadro: modo conservador, sem
 // apagar IndexedDB. A busca de arte sob demanda continua disponivel.
 int dados_modo_recuperacao(void);
@@ -117,7 +108,6 @@ int  dados_despedida_ler(void);
 void dados_despedida_fim(void);
 // Descarrega o IDBFS e so fecha o app (tizen...exit) no callback do IndexedDB,
 // com teto de 3 s. Chamar no fim de main, no lugar do exit direto.
-void dados_descarregar_e_sair(void);
 
 #endif
 

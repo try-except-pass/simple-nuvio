@@ -21,14 +21,11 @@ int  pessoa_pronta(void);
 int pessoa_falhou(void);
 const char *pessoa_nome(void);
 const char *pessoa_foto(void);
-const char *pessoa_bio(void);
 // "Atuacao", "Direcao"... o known_for_department do TMDB, traduzido.
-const char *pessoa_area(void);
 
 // Filmografia, ja ordenada por popularidade (a mesma ordem do web).
 int  pessoa_n_creditos(void);
 const char *pessoa_credito_titulo(int i);
-const char *pessoa_credito_papel(int i);
 const char *pessoa_credito_ano(int i);
 const char *pessoa_credito_poster(int i);
 // IMDb id do titulo, quando o TMDB informa; vazio quando nao. Sem ele nao ha

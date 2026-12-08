@@ -574,8 +574,6 @@ static const int *ordemSecoes(void) { return ehSerie() ? ORDEM_SERIE : ORDEM_FIL
 // precisam separar serie de filme.
 static int ehSerie(void);
 static int nAbasInfo(void);
-static float estAltura(void);
-static float yItem(int r, int c);
 static int epApple(void);
 static float epExtraAltura(void);
 static float epAppleExtra(void);
@@ -586,7 +584,6 @@ static float numerosTopoSerie(void);
 static float alturaSecao(int r);
 static float epTempY(void);
 static float epRowY(void);
-static float serieGrupo(int r);
 static const NotasSecao *notasDados(void);
 static int temporadaEm(int c);
 static int colTemp(int pos);   // coluna da fileira de temporadas (0 = shuffle)
@@ -866,10 +863,6 @@ static int relacionadosCarregando(void) {
 // O PAR DA LINHA (filme, Glass UI): quem divide a linha com quem.
 static int parEsq(int r) { (void)r; return -1; }
 static int parDir(int r) { (void)r; return -1; }
-static int secaoPresente(int r) {
-  return secaoN(r) > 0 || (r == SEC_ELENCO && elencoCarregando()) ||
-         (r == SEC_RELACIONADOS && relacionadosCarregando());
-}
 // O VAO ANTES DE CADA SECAO, medido no quadro "Detalhe" do mockup (as
 // posicoes absolutas dos blocos .dt): 87 antes do elenco, 60 antes das notas,
 // 44 antes dos comentarios, 83 antes de "Mais como este", 52 antes da linha
@@ -882,17 +875,6 @@ static float alvoQueCabe(float h) {
   if (a > NV_DETP_ALVO_FILEIRA) a = NV_DETP_ALVO_FILEIRA;
   if (a < 0.10f) a = 0.10f;
   return a;
-}
-static float vaoAntes(int r) {
-  switch (r) {
-    case SEC_ELENCO:       return 87.0f;
-    case SEC_NOTAS:        return 60.0f;
-    case SEC_COMENTARIOS:  return 44.0f;
-    case SEC_RELACIONADOS: return 83.0f;
-    case SEC_COLECAO: case SEC_FRASES: return 52.0f;
-    case SEC_DETALHES: case SEC_ESTUDIOS: return 73.0f;
-    default:               return NV_DETF_SEC_GAP;
-  }
 }
 
 static void recalcularLayout(void) {
@@ -2014,10 +1996,6 @@ static float epTempY(void) { return ANC(NV_DETP_TEMP_Y); }
 static float epRowY(void) { return ANC(NV_DETP_EP_Y + 24.0f - (epModerna() ? 40.0f : 0.0f)); }
 static float epAbasY(void) { return ANC(NV_DETP_ABA_Y) + epExtraAltura(); }
 static float epElencoY(void) { return ANC(NV_DETP_EL_Y) + epExtraAltura(); }
-static float serieGrupo(int r) {
-  const float groups[] = { NV_DETP_G_TEMP, NV_DETP_G_EP, NV_DETP_G_ABAS, NV_DETP_G_ELENCO };
-  return ANC(groups[r]);
-}
 
 static GfxRect elencoCartao(float x, float y) {
   return (GfxRect){ x, y - 14.0f, NV_DETP_EL_W,
@@ -2904,47 +2882,7 @@ static void detail_evento_(const SDL_Event *e) {
 // arquivo (3:1 ate baixar) e e limitada. 0 = sem logo, a pilula leva o nome.
 #define EST_LOGO_H 30.0f
 #define EST_LOGO_WMAX 190.0f
-static int estLogoDim(int c, float *w, float *h) {
-  const char *logo = extras_estudio_logo(c);
-  float ap;
-  if (!logo[0]) return 0;
-  ap = tex_aspecto(logo);
-  if (ap <= 0.0f) ap = 3.0f;
-  *h = EST_LOGO_H; *w = *h * ap;
-  if (*w > EST_LOGO_WMAX) { *w = EST_LOGO_WMAX; *h = *w / ap; }
-  return 1;
-}
-static float estLargura(int c) {
-  float lw, lh;
-  int w;
-  if (estLogoDim(c, &lw, &lh)) return lw + EST_PAD * 2.0f;
-  w = txt_largura(TXT_G18M, extras_estudio_nome(c));
-  if (w > 420) w = 420;
-  return (float)w + EST_PAD * 2.0f;
-}
-static float estColuna(void) {
-  return ehSerie() ? NV_TELA_W - ANC(NV_DETP_X) * 2 : wSec[SEC_ESTUDIOS];
-}
-static void estPosicao(int c, float *x, float *y) {
-  float px = 0.0f, py = 0.0f, lim = estColuna();
-  for (int k = 0; k <= c; k++) {
-    float w = estLargura(k);
-    if (px > 0.0f && px + w > lim) { px = 0.0f; py += EST_CARD_H + EST_GAP; }
-    if (k == c) break;
-    px += w + EST_GAP;
-  }
-  *x = px; *y = py;
-}
-static float estAltura(void) {
-  int n = extras_n_estudios();
-  float x, y;
-  if (n <= 0) return 0.0f;
-  if (n > N_ITENS) n = N_ITENS;
-  estPosicao(n - 1, &x, &y);
-  return y + EST_CARD_H;
-}
 // Deslocamento vertical do item dentro da secao (so as pilulas quebram linha).
-static float yItem(int r, int c) { (void)r; (void)c; return 0; }
 
 // Largura do item e passo horizontal de cada fileira. Temporada e aba de
 // informacao tem largura VARIAVEL (saem do texto), e por isso o passo delas nao
@@ -3740,26 +3678,6 @@ void partirMeta(const char *meta, char *ano, size_t na, char *resto, size_t nr) 
   snprintf(resto, nr, "%s", r);
 }
 
-// Selo do IMDb: 60x30, raio 4, amarelo #f6c700 com "IMDb" preto dentro; a nota
-// vem 8px depois, em rgb(179,179,179) — a MESMA cor do resto da linha, e nao
-// branca. Medido nas duas capturas do aparelho (selo em x=628..687 na serie e
-// 714..773 no filme, sempre y=938..967).
-//
-// NAO e o 109x60 que este arquivo trazia do web: la o logo tem 60 de ALTURA e
-// aqui o selo inteiro tem 30. Com o valor do web o selo ficava do dobro do
-// tamanho da linha em que vive.
-//
-// A marca continua DESENHADA (retangulo + texto) e nao rasterizada do SVG: o
-// app nao empacota SVG e o arquivo nao entra sem reinstalar o ipk. E o unico
-// ponto do selo que nao e 1:1.
-//
-// A nota sai com VIRGULA decimal ("7,8"), como na referencia — o "%.1f" do C
-// escreve ponto e a linha inteira e em portugues.
-static float desenhaSeloImdb(float x, float yCentro, int nota, float a) {
-  if (nota <= 0) return 0.0f;
-  return badge_imdb(x, yCentro - BADGE_H * 0.5f, nota, 0, a);
-}
-
 // Ponto separador: disco de 6, e nao a barrinha de 1x14 do web. Sao dois usos
 // com a MESMA forma e cores diferentes, e a diferenca de cor e o que agrupa a
 // linha: entre generos ele e rgb(179,179,179) (a cor do proprio texto, porque
@@ -4398,14 +4316,6 @@ static void rotuloTemporada(int c, char *dst, size_t n) {
   else snprintf(dst, n, i18n("Temporada %d"), s);
 }
 // Episodios da temporada na posicao `c` (a contagem do segmentado).
-static int epsDaTemporada(int c) {
-  int alvo = temporadaEm(c), n = cat_n_episodios(idx), i, q = 0;
-  for (i = 0; i < n; i++) {
-    const CatEp *e = cat_episodio(idx, i);
-    if (e && e->temporada == alvo) q++;
-  }
-  return q;
-}
 // Item do SEGMENTADO (.sg do mockup): 19/600 com 20 de cada lado e a
 // contagem de episodios em 16 depois de 9 px.
 static float larguraTemporada(int c) {
@@ -4502,14 +4412,6 @@ static void contarTemporada(int *total, int *vistos, int *futuros, int *sabe) {
   }
 }
 
-// Largura do trilho inteiro do segmentado (itens + vaos + folga).
-static float larguraSegTemporadas(void) {
-  int c, n = nTemps();
-  float w = DET_SEG_PAD * 2.0f;
-  for (c = 0; c < n; c++) w += larguraTemporada(c) + (c ? NV_DETP_TEMP_GAP : 0.0f);
-  return w;
-}
-
 // O resumo da temporada escolhida fica acima das pilulas, como na 1.7.4.
 // A coluna fixa preserva a leitura mesmo quando as temporadas rolam.
 static void resumoTemporada(float x, float yPilulas, float a) {
@@ -4534,15 +4436,6 @@ static void resumoTemporada(float x, float yPilulas, float a) {
                                : " · %d ainda não exibidos"), futuros);
   { TxtLinha l = txt_linha(TXT_DET_META2, linha, 190, 192, 200, 255);
     txt_desenhar_alpha(l, x, yPilulas - NV_DETP_TEMP_RESUMO_DY - l.h, a); }
-}
-
-// O TRILHO do segmentado, desenhado uma vez por fileira antes dos itens:
-// branco 6% no vidro, #1D1E23 no solido (plrui_seg).
-static void trilhoTemporadas(float y, float a) {
-  GfxRect tr = { ANC(NV_DETP_X) - scrollSec[SEC_TEMPORADAS], y - DET_SEG_PAD,
-                 larguraSegTemporadas(), NV_DETP_TEMP_H + DET_SEG_PAD * 2.0f };
-  if (ajustes_vidro()) gfx_cor(tr, 0.5f, 1, 1, 1, 0.06f * a);
-  else gfx_cor(tr, 0.5f, 0.114f, 0.118f, 0.137f, a);
 }
 
 // Botao de episodio aleatorio: circulo do tamanho da fileira com o shuffle do
@@ -5309,26 +5202,6 @@ static void cartaoVidro(GfxRect r, float f, float a) {
   }
 }
 
-// Disco com a inicial (o .av do mockup), na cor que o nome sorteia.
-static void avatarInicial(GfxRect d, const char *nome, TxtEstilo e, float a) {
-  static const float COR[6][3] = { { 0.239f, 0.545f, 0.761f }, { 0.761f, 0.239f, 0.420f },
-    { 0.478f, 0.498f, 0.569f }, { 0.541f, 0.361f, 0.761f }, { 0.761f, 0.439f, 0.239f },
-    { 0.239f, 0.639f, 0.420f } };
-  unsigned h = 5381u; const unsigned char *p;
-  char ini[8] = "?";
-  for (p = (const unsigned char *)(nome ? nome : ""); *p; p++) h = h * 33u + *p;
-  if (nome && nome[0]) {
-    int n = 1;
-    if ((unsigned char)nome[0] >= 0xC0) while (n < 4 && ((unsigned char)nome[n] & 0xC0) == 0x80) n++;
-    memcpy(ini, nome, (size_t)n); ini[n] = 0;
-    if (n == 1 && ini[0] >= 'a' && ini[0] <= 'z') ini[0] = (char)(ini[0] - 32);
-  }
-  { const float *c = COR[h % 6u];
-    gfx_cor(d, 0.5f, c[0], c[1], c[2], a); }
-  { TxtLinha l = txt_linha(e, ini, 255, 255, 255, 255);
-    txt_desenhar_alpha(l, d.x + (d.w - (float)l.w) * 0.5f, d.y + (d.h - (float)l.h) * 0.5f, a); }
-}
-
 // Cartao de nota: a MARCA em cima e o valor embaixo, como o .movie-rating-card
 // do web (logo 56x28, valor 34/800). As marcas sao os proprios arquivos do app
 // web convertidos para PNG em art/marcas — desenhar um retangulo colorido com
@@ -6003,27 +5876,6 @@ static float alturaAlvo(int r) {
     case SEC_ELENCO:     return NV_DETP_EL_AVATAR + 90.0f;
     default:             return 0.0f;
   }
-}
-
-// CABECALHO DE SECAO do Glass UI (.dh do mockup): o nome em 34/700, um
-// complemento em 17 a 45% logo depois ("e equipe") e a contagem a direita em
-// 16 a 40%. `base` e a BASE da linha (o conteudo comeca NV_DETF_CAB_GAP abaixo).
-static void cabecalhoSecao(int r, const char *cab, float x, float base, float a) {
-  TxtLinha lc = txt_linha(TXT_LOG_T34, cab, 243, 242, 239, 255);
-  float yl = base - (float)lc.h;
-  const char *comp = r == SEC_ELENCO ? "e equipe" : r == SEC_FRASES ? "Wikiquote" : NULL;
-  txt_desenhar_alpha(lc, x, yl, a);
-  if (comp) {
-    TxtLinha ls = txt_linha(TXT_G18R, i18n(comp), 243, 242, 239, 115);
-    txt_desenhar_alpha(ls, x + (float)lc.w + 16.0f, yl + (float)lc.h - (float)ls.h - 4.0f, a);
-  }
-  { int n = r == SEC_TRAILERS ? secaoN(r) : 0;
-    if (n > 0) {
-      char b[12]; snprintf(b, sizeof b, "%d", n);
-      { TxtLinha ln = txt_linha(TXT_ILHA_NUM, b, 243, 242, 239, 102);
-        txt_desenhar_alpha(ln, NV_TELA_W - ANC(NV_DETP_X) - (float)ln.w,
-                           yl + (float)lc.h - (float)ln.h - 4.0f, a); }
-    } }
 }
 
 // D-pad vertical na pagina: na serie e o enum (focus_mover); no FILME e a

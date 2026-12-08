@@ -508,13 +508,6 @@ char *sessao_tabela(const char *tabela, const char *consulta, int *status) {
   return pedir(1, tabela, consulta, status);
 }
 
-char *sessao_funcao(const char *nome, const char *corpoJson, int *status) {
-  char caminho[300];
-  if (!nome || !*nome) return NULL;
-  snprintf(caminho, sizeof caminho, "/functions/v1/%s", nome);
-  return chamar(caminho, corpoJson, status);
-}
-
 // ---------------------------------------------------------------- login
 
 // Passo 1+2, no fio: sessao anonima e pedido do codigo.

@@ -853,7 +853,6 @@ void player_do_inicio(void) {
   retomarFonteSeg = -1.0;
   semRetomada = 1; retomarPct = 0; baseTocou = 0;
 }
-int player_sem_retomada(void) { return semRetomada; }
 void player_definir_episodio(int t, int e) {
   if (t >= 0 && e > 0) { epPedidoT = t; epPedidoE = e; }
   atualizarTipoItem();
@@ -986,26 +985,6 @@ static float duracaoDeMeta(const char *meta) {
     if (!*p) break;
   }
   return achou ? (h * 3600.0f + m * 60.0f) : 0.0f;
-}
-
-// Corta a sinopse na primeira frase, sem passar de `maxBytes`. O corte respeita
-// UTF-8: os titulos do catalogo sao em portugues e cortar no meio de um "ç" ou
-// "ã" produz um retangulo vazio na fonte, nao um acento faltando.
-static void frasePrimeira(char *dst, size_t n, const char *src, size_t maxBytes) {
-  if (!src || !*src) { dst[0] = 0; return; }
-  if (maxBytes > n - 4) maxBytes = n - 4;
-  size_t i = 0, corte = 0;
-  for (; src[i] && i < maxBytes; i++)
-    if (src[i] == '.') { corte = i; break; }
-  if (!corte) {
-    corte = i;
-    // volta ate o inicio de um caractere (bytes de continuacao sao 10xxxxxx)
-    while (corte > 0 && ((unsigned char)src[corte] & 0xC0) == 0x80) corte--;
-    while (corte > 0 && src[corte - 1] == ' ') corte--;
-  }
-  memcpy(dst, src, corte);
-  dst[corte] = 0;
-  if (src[i] && src[i] != '.') strncat(dst, "\xe2\x80\xa6", n - strlen(dst) - 1);
 }
 
 // --- MODOS DE PROPORCAO ------------------------------------------------------
@@ -1840,8 +1819,6 @@ int   player_pausado(void) { return !tocando; }
 // Pausa DA PESSOA (tecla/botao), nunca o `tocando` espelhado do backend: no
 // quadro, `tocando = video_tocando()` vira 0 quando o provedor fecha o fluxo
 // (PlaybackCompleted) e o vigia do canal (livestall.h) lia isso como pausa (#302).
-int   player_pausa_pessoa(void) { return pausaPessoa; }
-float player_duracao_seg(void) { return duracaoSeg; }
 // StreamFit (F03): the backend's REAL duration of this session's own source,
 // never duracaoSeg (which starts as PLR_DUR_PADRAO or a meta guess). Not a
 // channel, not while waiting for a source, not before the backend is ready;
@@ -1861,7 +1838,6 @@ int  player_controles_visiveis(void) { return visivel; }
 int   player_foco_na_barra(void) { return barraFoco; }
 // UP belongs to the player while controls are up (button row -> seek bar, bar ->
 // Skip Intro), the loading card expands, or the pause panel is shown.
-int   player_cima_dele(void) { return visivel || skipFoco || player_carregando() || pausao_visivel(); }
 float player_fileira(void) { return fileira; }
 int   player_so_barra(void) { return soBarra && visivel; }
 float player_posicao_seg(void) { return posSeg; }
@@ -2325,7 +2301,6 @@ int player_suspender(void) {
 }
 
 int player_retido(void) { return retido; }
-int player_retido_so_voo(void) { return retido && retidoVoo; }
 
 void player_descartar_retido(void) {
   if (!retido) return;
@@ -2618,9 +2593,6 @@ static double duracaoFonteEsperada(void) {
            ? (antes + depois) / 2 : 0;
 }
 
-int player_aviso_duracao_ativo(void) {
-  return durFonteAcaoAte && (int)(SDL_GetTicks() - durFonteAcaoAte) < 0;
-}
 int player_pediu_proxima_fonte(void) {
   int p = pedProximaFonte; pedProximaFonte = 0; return p;
 }

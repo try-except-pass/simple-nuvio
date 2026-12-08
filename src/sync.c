@@ -2210,4 +2210,3 @@ void sync_esquecer_usuario(void) {
   printf("[sync] dados do usuario apagados deste aparelho\n");
 }
 
-void        sync_encerrar(void)    { }

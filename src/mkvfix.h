@@ -108,28 +108,16 @@ static inline int mkvfix_cab_fora_da_tv(const char *cab) {
   return 0;
 }
 
-// ---- o servidor (fio do app) ----------------------------------------------
-// Sonda `url` (o link que o player tocou) num fio. `origem` (pode ser NULL ou
-// igual) e de onde pedir um link novo se o do CDN vencer. Troca a sessao
-// anterior (cancela as conexoes dela).
-void mkvfix_sondar(const char *url, const char *cabecalhos, const char *origem);
 // #648: o player da TV so manda User-Agent e Cookie; uma fonte cujo addon
 // exige outro cabecalho (Referer, Origin, Authorization) pede ao servidor a
 // mesma sonda, marcada como repasse puro de bytes (o curl envia os cabecalhos).
-void mkvfix_sondar_relay(const char *url, const char *cabecalhos, const char *origem);
 // 1 = a sessao atual e um repasse de cabecalhos (mkvfix_sondar_relay) ja
 // servivel: o arquivo deve tocar pelo servidor (mkvfix_url) desde a abertura.
-int  mkvfix_relay(void);
-int  mkvfix_estado(void);
 // Legendas de texto que a sessao atual esconde da TV (0 = nenhuma ou sondando).
 // > 0: o arquivo deve tocar pelo servidor (mkvfix_url) desde a abertura.
-int  mkvfix_ocultas(void);
 // O endereco local do arquivo consertado (sobe o servidor na primeira vez).
 // 0 se a sessao atual nao e MKVFIX_PRECISA nem esconde legendas, ou o servidor
 // nao subiu.
-int  mkvfix_url(char *out, size_t n);
-int  mkvfix_e_url(const char *url);
 // Fim do video: cancela a sessao e as conexoes (o servidor fica de pe).
-void mkvfix_parar(void);
 
 #endif

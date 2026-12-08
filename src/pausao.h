@@ -106,7 +106,6 @@ void pausao_desenhar(Uint32 agora, const PausaoCena *cena);
 // canal ao vivo). `direita` = 1 ancora pela borda direita em `x`. Devolve a
 // largura.
 #define PAUSAO_SELO_H 56.0f
-float pausao_selo(float x, float y, int direita, float a);
 
 // Fim da reproducao: zera o relogio e o painel. Sem isto o proximo filme
 // abriria com o cronometro do anterior ja meio andado.

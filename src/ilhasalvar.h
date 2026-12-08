@@ -11,9 +11,6 @@
 void ilhasalvar_aviso(const CatItem *ci, int entrou);
 
 
-// Writes like the detail "+" does (local list, catalogue mark) and animates.
-void ilhasalvar_executar(const CatItem *ci, int entrar);
-
 // Rotulo do destino em vigor, ja traduzido ("Lista do Nuvio" ...).
 const char *ilhasalvar_destino(void);
 

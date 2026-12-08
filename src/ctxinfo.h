@@ -57,7 +57,6 @@ void ctxinfo_geometria(const GfxRect *cartaz, float menuXPadrao, float centroX,
 // Verticalmente o cartao nasce no topo do cartaz e e preso entre as margens.
 #define CTXI_CARTAO_W 500.0f
 typedef struct { GfxRect cartao; float menuX; int lado; } CtxCartaoGeo;
-void ctxinfo_cartao_geo(const GfxRect *poster, float h, float menuW, CtxCartaoGeo *g);
 // A mesma, com a largura do cartao pedida (cartao grande: a do proprio cartaz).
 void ctxinfo_cartao_geo_w(const GfxRect *poster, float w, float h, float menuW, CtxCartaoGeo *g);
 

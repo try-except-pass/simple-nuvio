@@ -116,11 +116,7 @@ static GfxRect ajTelaR(void) { return (GfxRect){0, 0, NV_VTELA_W, NV_VTELA_H}; }
 // texto tem que ser branca". Antes era 20 cravado, do tempo em que o realce
 // era sempre branco; com o rosa o texto escuro ficava sujo. A medida mora em
 // ajustes_acento_tinta, que todos os modulos usam.
-#define AJ_TEXTO_ESCURO  (tintaFoco())
-#define AJ_TEXTO_ESCURO2 (tintaFoco() > 128 ? 232 : 50)   // valor, um degrau abaixo
 // Ajustes usa superficies opacas: contraste vem do acento, inclusive com Vidro.
-static int tintaFoco(void) { return ajustes_acento_tinta(NULL, NULL, NULL) > 0.5f ? 255 : 20; }
-static int focoEscuro(void) { return tintaFoco() < 128; }   // superficie do foco e clara?
 // PILULA SOLIDA NO ACENTO (coluna de categorias, abas e botoes da folha de
 // fileiras): ela e opaca COM e SEM vidro, entao o atalho do vidro acima nao
 // vale — com acento branco/Dinamica (que nasce branco) e vidro ligado, o texto
@@ -1285,8 +1281,6 @@ static const char *V_GUIA_ORDEM[] = { "Categoria", "Conta" };
 // Alfabetos da modal. Sao diferentes porque os campos sao diferentes: endereco
 // precisa de ponto, dois pontos e hifen; MAC so de hexadecimal e dois pontos, e
 // oferecer o resto so daria chance de digitar um MAC invalido.
-static const char *ST_ALFA_PORTAL =
-  "abcdefghijklmnopqrstuvwxyz0123456789.:-/_";
 // Endereço da curadoria (curadoria.h): uma URL do dono da TV — não uma que
 // o sistema gera, então tem maiúsculas (hosts são sensíveis a caixa no caminho)
 // e os sinais que faltavam ao alfabeto do portal.
@@ -1294,8 +1288,6 @@ static const char *CUR_ALFA_URL =
   "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.:-/?=&%~_";
 // Usuario e senha de Xtream sao o que o provedor gerou: letras dos dois casos,
 // digitos e uns poucos sinais. Sem espaco — nenhum painel Xtream o aceita.
-static const char *XT_ALFA_CONTA =
-  "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-@!#$%&*+=";
 
 static const char *V_MANTER_PRAZO[] = { "2 min", "5 min", "10 min", "30 min", "Sem limite" };
 static const char *V_AMIGOS_ESTILO[] = { "Feed de cartões", "Ao vivo em destaque", "Histórias com cartaz", "Faixa de presença", "Cartaz primeiro", "Rostos clássicos" };
@@ -2588,7 +2580,6 @@ static int focoOp = -1;
 // One-shot requests: the next ajustes_iniciar lands on that row.
 static int abrirNaFonte, abrirNoLayout, abrirNaEspera;
 void ajustes_abrir_na_fonte(void) { abrirNaFonte = 1; }
-void ajustes_abrir_no_layout(void) { abrirNoLayout = 1; }
 void ajustes_abrir_na_espera_fonte(void) { abrirNaEspera = 1; }
 static int abrirNoGuia;
 void ajustes_abrir_no_guia(void) { abrirNoGuia = 1; }
@@ -2726,9 +2717,6 @@ static int cinemetaInstalado(void) {
 int ajustes_animacoes_reduzidas_usuario(void) { return valor[AJ_ANIM] == 1; }
 int ajustes_animacoes_reduzidas(void) {
   return ajustes_animacoes_reduzidas_usuario() || (valor[AJ_ANIM] == 2 && gpun_efeito_ativo(3));
-}
-int ajustes_interface_mobile(void) {
-  return 0;
 }
 static void interfaceAplicar(void) {
 }
@@ -2998,7 +2986,6 @@ float ajustes_busca_cartaz_gap(void) { return pctEntre(AJ_BUSCA_CARTAZ_GAP_PCT, 
 float ajustes_busca_espaco(void) { return pctEntre(AJ_BUSCA_ESPACO_PCT, 40, 150); }
 int ajustes_fil_titulos(void) { return lig(AJ_FIL_TITULOS); }
 int ajustes_menu_galeria(void) { return lig(AJ_MENU_GALERIA); }
-int ajustes_sinopse_completa(void) { return valor[AJ_SINOPSE_COMPLETA] == 0; }
 // A busca nao entra na camada de escala da interface (so Explorar e o teclado a
 // usam), entao o "Tamanho da interface" entra aqui, multiplicando o ajuste proprio.
 float ajustes_busca_teclado(void) { return pctValido(AJ_BUSCA_TECLADO_PCT) / 100.0f * ajustes_tamanho_ui(); }
@@ -3054,7 +3041,6 @@ int ajustes_audio_offset_ms(void) { return audsync_offset_ms(valor[AJ_AUDIO_OFFS
 int ajustes_legenda_sync_auto(void) { return lig(AJ_LEG_SYNC_AUTO); }
 int ajustes_teclado_android(void) { int v = valor[AJ_TECLADO_ANDROID]; return v < 0 || v > 2 ? 0 : v; }   // 0 auto, 1 do app, 2 do Android
 int ajustes_mic_busca(void) { return valor[AJ_MIC_BUSCA]; }   // 0 auto, 1 ligado, 2 desligado
-int ajustes_trailer_zoom_tpk(void) { return lig(AJ_TRAILER_ZOOM_TPK); }   // 1 = Ligado
 int ajustes_legenda_sync_audio(void) { return 0; }   // escondida fora do Android
 int ajustes_legenda_forcada_auto(void) { return lig(AJ_LEG_FORCADA); }   // #287, padrao Ligado
 // #338: -1 = lembrar o ultimo tamanho; 0..2 = Completo, Compacto, Minimo.
@@ -3370,7 +3356,6 @@ int ajustes_hero_fonte(void) {
 // #90: "Automático" (indice 0, padrao de fabrica) = psfundo.c continua
 // escolhendo arte do catalogo como reserva; "Desligado" (indice 1) = a tela de
 // perfil volta a nao desenhar nada alem do que o proprio perfil traz.
-int ajustes_ps_fundo_automatico(void) { return lig(AJ_PS_FUNDO); }
 int ajustes_ps_fundo(void) { int v = valor[AJ_PS_FUNDO]; return v >= 0 && v <= 4 ? v : 0; }
 int ajustes_tex_mb(void) {
   int i = valor[AJ_TEX_MB];
@@ -3378,11 +3363,9 @@ int ajustes_tex_mb(void) {
   return (i >= 0 && i < 7) ? TEX_MB_DE[i] : 0;
 }
 int ajustes_posteres_deitados(void)   { return lig(AJ_LANDSCAPE); }
-int ajustes_gradiente_foco_classico(void) { return lig(AJ_GRAD_CLASSICO); }
 
 
 int ajustes_rotulos_poster(void)      { return lig(AJ_ROTULOS); }
-int ajustes_nome_addon(void)          { return lig(AJ_NOME_ADDON); }
 int ajustes_sufixo_tipo(void)         { return lig(AJ_SUFIXO_TIPO); }
 int ajustes_ocultar_nao_lancados(void){ return lig(AJ_OCULTAR_NLANC); }
 // O blob da ordem de catalogos (plataforma home_catalog_shared) traz esta mesma
@@ -3496,7 +3479,6 @@ void ajustes_definir_destaque(int fonte, int diferente) {
 }
 int ajustes_notas_home(void)          { return valor[AJ_NOTAS_HOME] == 0; }
 int ajustes_local_descobrir(void)     { return valor[AJ_DESCOBRIR]; }
-int ajustes_descobrir_na_busca(void)  { return valor[AJ_DESCOBRIR] == 0; }
 
 int ajustes_cw_ligado(void)           { return lig(AJ_CW_LIGADO); }
 int ajustes_cw_ok_toca(void)          { return valor[AJ_CW_OK] == 0; }
@@ -3539,13 +3521,11 @@ int ajustes_meta_so_cinemeta(void)    { return lig(AJ_DET_SO_CINEMETA); }
 
 int   ajustes_expandir_poster(void)   { return lig(AJ_EXPANDIR); }
 float ajustes_expandir_poster_atraso(void) { return (float)valor[AJ_EXPANDIR_ATRASO]; }
-int   ajustes_navegacao_horizontal_rapida(void) { return lig(AJ_NAV_RAPIDA); }
 int   ajustes_borda_foco(void) { return lig(AJ_BORDA_FOCO); }
 
 int   ajustes_profundidade(void)      { return lig(AJ_PROF); }
 float ajustes_profundidade_borda(void)     { return valor[AJ_PROF_BORDA] / 100.0f; }
 float ajustes_profundidade_brilho(void)    { return valor[AJ_PROF_BRILHO] / 100.0f; }
-float ajustes_profundidade_cobertura(void) { return valor[AJ_PROF_COBERTURA] / 100.0f; }
 
 int   ajustes_largura_poster_dp(void) { return valor[AJ_LARGURA_DP]; }
 int   ajustes_raio_poster_dp(void)    { return valor[AJ_RAIO_DP]; }
@@ -3671,7 +3651,6 @@ int ajustes_nota_episodio(int fonte) {
   if (m <= 0 || m > 4) return ajustes_nota_titulo(fonte);
   return (fonte == EX_IMDB && (m == 1 || m == 3)) || (fonte == EX_TMDB && (m == 2 || m == 3));
 }
-int ajustes_teste_op_nota_ep(void) { return AJ_NT_EP; }
 
 // Onde os ajustes ficam. Ate a versao anterior nada era gravado: mexer numa
 // opcao valia so enquanto o app estivesse aberto, e voltar depois mostrava tudo
@@ -6133,8 +6112,6 @@ static int inativa(int op) {
 // (esquerda/direita nao fazem nada nela). As duas respostas sao diferentes de
 // proposito, e e por isso que sao duas funcoes.
 static int soLeitura(int op) { return OPCOES[op].tipo == OP_LEITURA; }
-static int mutavel(int op)   { return OPCOES[op].tipo != OP_LEITURA &&
-                                      OPCOES[op].tipo != OP_ACAO && !inativa(op); }
 
 // "MAIS OPCOES" DA CATEGORIA (2.0.3): quantas avancadas ela tem neste build e,
 // se `resumo`, os primeiros rotulos ("DTS, Dolby Vision em MKV, ..."), ja
@@ -8466,19 +8443,6 @@ static const char *textoValor(int op) {
 // aj_* do Lucide de TELA[]. O mapa por opcao (iconeOpcao, 99 casos, merge da
 // 1.5) saiu junto: sem linha que o desenhe ele so segurava PNG no pacote.
 
-// Superficies calmas como no prototipo: o foco tem borda precisa, sem halo.
-// Opacas para manter o contraste dos textos mesmo com Vidro ligado na Home.
-static void desenhaSuperficie(GfxRect r, float raio, float f, float a) {
-  float ar, ag, ab;
-  ajustes_acento(&ar, &ag, &ab);
-  if (ar > 0.97f && ag > 0.97f && ab > 0.97f) { ar = 0.933f; ag = 0.949f; ab = 0.98f; }
-  gfx_cor(r, raio, 0.090f, 0.106f, 0.137f, a);
-  if (f > 0.01f) {
-    gfx_cor(r, raio, ar, ag, ab, f * a);
-    gfx_anel_fora(r, raio, 4, 2, 0.82f, 0.87f, 0.98f, f * a);
-  }
-}
-
 // LIGADO/DESLIGADO: a pilula das linhas de addon do guia (guia.c), e nao um
 // interruptor de celular — la ja esta escrito por que: a 3 m o trilho com a
 // bolinha nao se le, e a palavra se le. Ligado = pilula preenchida; Desligado
@@ -8486,25 +8450,6 @@ static void desenhaSuperficie(GfxRect r, float raio, float f, float a) {
 // para continuar contrastando sobre qualquer cor de destaque.
 #define AJ_PILULA_W 136.0f
 #define AJ_PILULA_H  40.0f
-static void desenhaInterruptor(float xDir, float y, float h, int ligado,
-                               int emFoco, float a) {
-  GfxRect pill = { xDir - AJ_PILULA_W, y + (h - AJ_PILULA_H) * 0.5f,
-                   AJ_PILULA_W, AJ_PILULA_H };
-  int tf = ajustes_tinta_foco();
-  TxtLinha t;
-  if (ligado) {
-    int ct;
-    if (emFoco) { float c = tf / 255.0f; gfx_cor(pill, 0.5f, c, c, c, a); ct = tf > 128 ? 20 : 240; }
-    else        { gfx_cor(pill, 0.5f, 0.86f, 0.865f, 0.88f, a); ct = 20; }
-    t = txt_linha(TXT_CAPTION, i18n("Ligado"), ct, ct, ct, 255);
-  } else {
-    float c = emFoco ? tf / 255.0f : 0.72f;
-    int ct = emFoco ? tf : 190;
-    gfx_rect(pill, 0, GFX_ANEL, 0, 0.05f, 0, 0.5f, c, c, c, 0.9f * a);
-    t = txt_linha(TXT_CAPTION, i18n("Desligado"), ct, ct, ct, 255);
-  }
-  txt_desenhar_alpha(t, pill.x + (pill.w - t.w) * 0.5f, pill.y + (pill.h - t.h) * 0.5f, a);
-}
 
 // MARCAS DE FORMATO NAS LINHAS (29/09/2026). O titulo de "Dolby Vision" e
 // "Dolby Atmos" ganha o logo ao lado; o valor "4K/1080p/720p" da qualidade
@@ -8522,172 +8467,7 @@ static int marcaDoValor(int op, const char *v) {
   if (!strcmp(v, "720p"))  return FMT_720;
   return -1;
 }
-static void desenhaValorLinha(TxtLinha val, int fv, float x, float yLinha, float vy,
-                              int cv, float a) {
-  if (fv < 0) { txt_desenhar_alpha(val, x, vy, a); return; }
-  { float k = cv / 255.0f;
-    marca_formato((FormatoMarca)fv, x, yLinha + (AJ_LINHA_H - AJ_MARCA_VALOR_H) * 0.5f,
-                  AJ_MARCA_VALOR_H, k, k, k, a); }
-}
 
-// TRES NATUREZAS DE LINHA, TRES CAUDAS (a regra do topo do arquivo, agora no
-// vocabulario do web): interruptor = pilula Ligado/Desligado; lista de valores,
-// numero e acao = valor + chevron "›" (o `renderActionRow` do web: "tem mais
-// atras deste OK"); leitura = so o valor, apagado, sem chevron.
-static void desenhaLinha(int item, float y, float f, float dx, float aPag) {
-  int op = TELA[item].op;
-  if (y + AJ_LINHA_H < AJ_TOPO - 40.0f || y > AJ_BASE + 40.0f) return;
-  // Some antes de cruzar o titulo da tela, como as secoes da pagina de detalhe:
-  // texto passando por baixo de texto se le como borrao.
-  float a = anim_clamp((y - (AJ_TOPO - 70.0f)) / 60.0f, 0.0f, 1.0f) * aPag;
-  if (a <= 0.005f) return;
-
-  int desligada = inativa(op);
-  int podeMudar = mutavel(op);
-  int acao = OPCOES[op].tipo == OP_ACAO;
-  float recuo = grupoDoItem[item] >= 0 ? AJ_RECUO : 0.0f;
-  GfxRect linha = { AJ_LISTA_X + dx + recuo, y, AJ_LISTA_W - recuo, AJ_LINHA_H };
-  desenhaSuperficie(linha, AJ_RAIO, f, a);
-  // Texto ja rasterizado nao muda de cor, e pedir uma rasterizacao por passo
-  // da mola encheria o cache de linhas: a cor troca no meio do caminho.
-  int emFoco = (f > 0.5f);
-
-  // Uma linha inativa fica visivelmente mais apagada QUE a de leitura: leitura e
-  // informacao, inativa e "isto existe mas depende de outra coisa".
-  float aTexto = a * (desligada ? 0.65f : 1.0f);
-  int cr = emFoco ? AJ_TEXTO_ESCURO : ((podeMudar || acao) ? 240 : 192);
-  float xDir = linha.x + linha.w - AJ_PAD;
-  float cauda;   // largura ocupada pela cauda, para o rotulo cortar antes dela
-
-  {
-    const char *v = textoValor(op);
-    int cv = emFoco ? AJ_TEXTO_ESCURO2 : (podeMudar ? 184 : 168);
-    // O "›" so onde o OK leva a algum lugar: escolha, numero e acao. Numa linha
-    // inativa ele sai, porque ali o OK nao faz nada.
-    int chevron = !desligada && (podeMudar || acao);
-    TxtLinha chv = txt_linha(TXT_HEADLINE, "\xe2\x80\xba", cv, cv, cv, 255);
-    float valorDir = chevron ? xDir - chv.w - 16.0f : xDir;
-    TxtLinha val = txt_linha_corta(TXT_CAPTION, v, cv, cv, cv, 255, 340.0f);
-    float vy = y + (AJ_LINHA_H - val.h) * 0.5f;
-    // "4K", "1080p" e "720p" da qualidade maxima saem como MARCA. A largura da
-    // marca substitui a do texto para o resto da conta (cauda, pilula de edicao).
-    int fv = marcaDoValor(op, v);
-    if (fv >= 0) val.w = (int)(marca_formato_largura((FormatoMarca)fv, AJ_MARCA_VALOR_H) + 0.5f);
-    cauda = xDir - (valorDir - val.w);
-
-    // MODO EDICAO: as setas trocam de lugar com o chevron. "◀ valor ▶" e o
-    // sinal de que agora esquerda e direita mudam o valor, e so existe
-    // depois do OK.
-    if (podeMudar && emEdicao && f > 0.02f) {
-      TxtLinha dir = txt_linha(TXT_CAPTION2, "\xe2\x96\xb6", cv, cv, cv, 255);
-      TxtLinha esq = txt_linha(TXT_CAPTION2, "\xe2\x97\x80", cv, cv, cv, 255);
-      float vd = xDir - dir.w - 16.0f;
-      GfxRect pill = { vd - val.w - esq.w - 30.0f, y + (AJ_LINHA_H - 40.0f) * 0.5f,
-                       val.w + esq.w + dir.w + 60.0f, 40.0f };
-      gfx_cor(pill, 0.5f, 0.0f, 0.0f, 0.0f, 0.14f * a);
-      txt_desenhar_alpha(dir, xDir - dir.w, y + (AJ_LINHA_H - dir.h) * 0.5f, aTexto * f);
-      txt_desenhar_alpha(esq, vd - val.w - 14.0f - esq.w,
-                         y + (AJ_LINHA_H - esq.h) * 0.5f, aTexto * f);
-      desenhaValorLinha(val, fv, vd - val.w, y, vy, cv, aTexto);
-    } else {
-      if (chevron)
-        txt_desenhar_alpha(chv, xDir - chv.w,
-                           vy + (val.h - chv.h) * 0.5f - 2.0f, aTexto);
-      desenhaValorLinha(val, fv, valorDir - val.w, y, vy, cv, aTexto);
-    }
-  }
-
-  TxtLinha rot = txt_linha_corta(TXT_BODY, rotuloOpcao(op), cr, cr, cr, 255,
-                                 linha.w - AJ_PAD * 2.0f - cauda - 28.0f);
-  txt_desenhar_alpha(rot, linha.x + AJ_PAD, y + (AJ_LINHA_H - rot.h) * 0.5f, aTexto);
-  if (uxDiferente(op) && rot.w + cauda + AJ_PAD * 2 + 48 < linha.w) {
-    gfx_cor((GfxRect){linha.x + AJ_PAD + rot.w + 12, y + AJ_LINHA_H * 0.5f - 3, 6, 6},
-            0.5f, 0.56f, 0.65f, 0.80f, aTexto);
-  }
-  // A MARCA AO LADO DO TITULO: "Dolby Vision" e "Dolby Atmos" mostram o logo
-  // que a opcao liga. Fica depois do texto, centrada na linha, e so entra se
-  // couber antes da cauda (a marca some antes de cortar o rotulo).
-  { int fm = marcaDaOpcao(op);
-    if (fm >= 0) {
-      float mw = marca_formato_largura((FormatoMarca)fm, AJ_MARCA_ROTULO_H);
-      float mx = linha.x + AJ_PAD + (float)rot.w + 22.0f;
-      if (mx + mw < linha.x + linha.w - AJ_PAD - cauda - 20.0f) {
-        float k = cr / 255.0f;
-        marca_formato((FormatoMarca)fm, mx, y + (AJ_LINHA_H - AJ_MARCA_ROTULO_H) * 0.5f,
-                      AJ_MARCA_ROTULO_H, k, k, k, aTexto);
-      }
-    } }
-}
-
-// GRUPO RECOLHIVEL: titulo e descricao a esquerda (a composicao das linhas de
-// addon do guia), e a direita quantas opcoes ha dentro e o sinal de abrir.
-// "+"/"−" e nao seta: a fonte embarcada nao tem o chevron para baixo do web,
-// e o par mais/menos le a 3 m sem ambiguidade.
-static void desenhaGrupo(int item, float y, float f, float dx, float aPag) {
-  if (y + AJ_GRUPO_H < AJ_TOPO - 40.0f || y > AJ_BASE + 40.0f) return;
-  float a = anim_clamp((y - (AJ_TOPO - 70.0f)) / 60.0f, 0.0f, 1.0f) * aPag;
-  if (a <= 0.005f) return;
-  GfxRect linha = { AJ_LISTA_X + dx, y, AJ_LISTA_W, AJ_GRUPO_H };
-  int aberto = grupoAberto[secDoItem[item]] == item;
-  int emFoco = (f > 0.5f), n = 0, i;
-  char qtd[48];
-  desenhaSuperficie(linha, 12.0f / AJ_GRUPO_H, f, a);
-  for (i = item + 1; i < AJ_N_TELA && grupoDoItem[i] == item; i++) n++;
-  { int c1 = emFoco ? AJ_TEXTO_ESCURO : 240;
-    int c2 = emFoco ? AJ_TEXTO_ESCURO2 : 168;
-    TxtLinha sinal = txt_linha(TXT_HEADLINE, aberto ? "\xe2\x88\x92" : "+", c1, c1, c1, 255);
-    float xDir = linha.x + linha.w - AJ_PAD;
-    TxtLinha tq;
-    float larg;
-    snprintf(qtd, sizeof qtd, n == 1 ? i18n("%d opção") : i18n("%d opções"), n);
-    tq = txt_linha(TXT_CAPTION, qtd, c2, c2, c2, 255);
-    txt_desenhar_alpha(sinal, xDir - sinal.w, y + (AJ_GRUPO_H - sinal.h) * 0.5f - 2.0f, a);
-    txt_desenhar_alpha(tq, xDir - sinal.w - 22.0f - tq.w, y + (AJ_GRUPO_H - tq.h) * 0.5f, a);
-    // O ICONE DO BLOCO (Lucide, TELA[]): e ele, e nao a linha, que diz a
-    // familia das opcoes de dentro. Mesmo lado do da coluna de categorias (32)
-    // e a mesma tinta do titulo, para ler junto dele sobre o foco claro.
-    float tx = linha.x + AJ_PAD;
-    if (TELA[item].icone) {
-      float ci = emFoco ? (focoEscuro() ? 0.10f : 1.0f) : 0.86f;
-      gfx_icone((GfxRect){ tx, y + (AJ_GRUPO_H - AJ_IDX_ICONE) * 0.5f,
-                           AJ_IDX_ICONE, AJ_IDX_ICONE },
-                TELA[item].icone, ci, ci, ci, a);
-      tx += AJ_IDX_ICONE + 20.0f;
-    }
-    larg = linha.x + linha.w - AJ_PAD - sinal.w - tq.w - 60.0f - tx;
-    { TxtLinha t = txt_linha_corta(TXT_CALLOUT, TELA[item].titulo, c1, c1, c1, 255, larg);
-      txt_desenhar_alpha(t, tx, y + 16.0f, a); }
-    { TxtLinha t = txt_linha_corta(TXT_CAPTION, TELA[item].sub, c2, c2, c2, 255, larg);
-      txt_desenhar_alpha(t, tx, y + 58.0f, a); } }
-}
-
-
-// --- COLUNA DE SECOES -------------------------------------------------------
-// Ela nao e enfeite: e o unico caminho entre categorias que o controle da TV
-// alcanca (ver a nota em ajustes_evento). Por isso ela esta SEMPRE visivel, e
-// nao so quando tem foco — um atalho que a pessoa nao ve nao existe, foi o que
-// aconteceu com PgUp/PgDn.
-static void desenhaIndice(void) {
-  float y = AJ_TOPO;
-  int j;
-  for (j = 0; j < nSecoes + 2; j++) {
-    if (j == 2) {
-      gfx_cor((GfxRect){AJ_IDX_X + 14, y + 6, AJ_IDX_W - 28, 1}, 0, 0.16f, 0.18f, 0.22f, 1);
-      y += 24;
-    }
-    int selecionado = j == uxIndice, foco = selecionado && focoIndice;
-    const char *titulo = j == 0 ? "Buscar ajuste" : j == 1 ? "Diferentes do padrão" : TELA[secIni[j - 2]].titulo;
-    const char *icone = j == 0 ? "menu_search" : j == 1 ? "aj_rotate-ccw-clock" : TELA[secIni[j - 2]].icone;
-    GfxRect r = { AJ_IDX_X, y, AJ_IDX_W, AJ_IDX_H };
-    float c = foco ? (focoEscuro() ? 0.10f : 1.0f) : selecionado ? 0.94f : 0.67f;
-    if (foco) desenhaSuperficie(r, 0.20f, 1, 1);
-    else if (selecionado) gfx_cor(r, 0.20f, 0.114f, 0.145f, 0.204f, 1);
-    gfx_icone((GfxRect){r.x + 14, y + 13, 28, 28}, icone, c, c, c, 1);
-    TxtLinha t = txt_linha_corta(TXT_CAPTION, titulo, (int)(c * 255), (int)(c * 255), (int)(c * 255), 255, r.w - 66);
-    txt_desenhar(t, r.x + 54, y + (r.h - t.h) * 0.5f);
-    y += AJ_IDX_H + 4;
-  }
-}
 
 // --- FOLHA "ORDENAR E ATIVAR FILEIRAS" --------------------------------------
 #define AJ_FIL_W      1480.0f
@@ -8976,7 +8756,6 @@ static void ajDesenharTudo(Uint32 agora) {
 }
 
 float ajustes_ilha_x(void) { return aj2X0() * ajustes_tamanho_ajustes(); }
-int ajustes_edicao_ativa(void) { return uxEditor != 0; }
 int ajustes_relogio_cabe(void) {
   return !(teclado_aberto() || (ajModalAberto() && !filAberta));
 }

@@ -50,7 +50,6 @@ int  ilha_tem(const char *chave);
 // E o "ja dito" de verdade: quem marca um evento como visto no disco
 // (avisodisp) pergunta aqui, e nao no instante em que mandou o aviso — um
 // aviso que a fila descartou, ou que venceu debaixo do painel, nao foi lido.
-int  ilha_mostrou(const char *chave);
 
 // --- PRIORIDADE, CONTADOR E A CENTRAL (mockup aprovado em 02/10) ------------------
 //
@@ -176,7 +175,6 @@ void ilha_atividade(const char *texto, float progresso);
 // ponto que respira e o texto em 26/600; com nome de icone, o icone no acento,
 // o texto em 24/600 e o trilho de 180 x 6 com a porcentagem AO LADO do texto
 // (nao embaixo). NULL = ilha_atividade.
-void ilha_atividade_ex(const char *texto, float progresso, const char *icone);
 // Optional live details: NULL removes the activity's expandable panel.
 void ilha_atividade_detalhes(const char *titulo, const char *texto);
 // Compact stats for the expandable panel (Home loading): the panel then draws
@@ -209,7 +207,6 @@ void ilha_posicionar(int guia);
 
 void ilha_desenhar(Uint32 agora);
 // 1 quando ha aviso ou atividade aberta (o relogio sozinho nao conta).
-int  ilha_ocupada(void);
 
 // --- CARTAO PERSISTENTE: atividade ao vivo (pedido do dono, 01/10) ---
 //
@@ -268,7 +265,6 @@ int  ilha_pediu(IlhaCartao *c, int *qual);
 int  ilha_minimizar(const char *fundoReserva);
 // Logo depois do ilha_minimizar: 1 = o video pausado segue no plano de baixo
 // (sessao retida, Android) e o voo nasce dissolvendo a partir dele.
-void ilha_minimizar_dissolver(int sim);
 int  ilha_minimizando(void);
 
 // Retangulo da pilula (ou do modal, enquanto ele esta na tela) no ultimo

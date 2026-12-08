@@ -50,10 +50,6 @@ int rede_saude_passo(RedeSaude *s, int ok, unsigned host, unsigned agora) {
   return passoDesde(s, ok, host, agora, agora);
 }
 
-int rede_saude_passo_dns(RedeSaude *s, unsigned host, unsigned agora) {
-  return passoDesde(s, -1, host, agora, agora);
-}
-
 // Chamado com trava; stdout faz parte do registro enviado.
 static void transicao(int mudou, unsigned agora) {
   if (!mudou) return;
@@ -198,13 +194,3 @@ int rede_hosts_ler(RedeHost *dst, int max) {
   return n;
 }
 
-int rede_saude_resumo(int *falhas, int *hosts, char *ultHost, size_t tam, unsigned *haMs) {
-  int tem;
-  pthread_mutex_lock(&trava);
-  *falhas = global.falhas; *hosts = global.nHosts;
-  tem = temUltOk;
-  if (ultHost && tam) snprintf(ultHost, tam, "%s", tem ? ultOkHost : "");
-  if (haMs) *haMs = tem ? agoraMs() - ultOkMs : 0;
-  pthread_mutex_unlock(&trava);
-  return tem;
-}

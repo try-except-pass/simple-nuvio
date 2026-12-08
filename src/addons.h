@@ -149,7 +149,6 @@ typedef struct {
                    OrigemAviso aviso, void *avisoU, Stream **saida);
   void (*liberar)(void *);
 } OrigemPreparoOps;
-void addons_definir_origem_extra_preparo(OrigemExtra f, const OrigemPreparoOps *ops);
 int  addons_origem_extra_ativa(void);
 void addons_buscar(const char *imdb, const char *tipo);
 // Recarregar explicito: descarta a resposta anterior e vai a rede, inclusive

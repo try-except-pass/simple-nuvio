@@ -926,11 +926,6 @@ static int reenviar(const char *id, long long ms) {
 }
 
 int contapend_reenviar(void) { return reenviar(NULL, 0); }
-int contapend_reenviar_overrides(const char *imdb, long long ms) {
-  char id[24];
-  idVisto(imdb, id, sizeof id);
-  return reenviar(id, ms);
-}
 
 static pthread_mutex_t fioTrava = PTHREAD_MUTEX_INITIALIZER;
 static int fioNoAr, deNovo;

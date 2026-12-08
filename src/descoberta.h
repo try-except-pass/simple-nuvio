@@ -288,7 +288,6 @@ unsigned desc_vertudo_revisao(void);
 int  desc_vertudo_carregando(void);
 // 1 quando a ultima pagina veio curta: nao ha mais o que pedir.
 int  desc_vertudo_fim(void);
-void desc_vertudo_fechar(void);
 
 void desc_episodios(int indiceItem, int temporada);
 // Solta o pedido de episodios que chegou enquanto outro carregava. Chame por
@@ -375,12 +374,5 @@ int  desc_titulo_buscando(void);
 // Sem ele o "a seguir" do Continuar assistindo fica como o remoto o deu.
 void desc_lapides_primeira(int (*primeira)(const char *imdb, int temporada, int episodio,
                                            long long remotoMs, int *pt, int *pe));
-
-// RITMO DOS PEDIDOS DE CATALOGO (fileiras ilimitadas no Android, 2.0.4).
-// Quantas fileiras uma rodada de montar() pede quando faltam `alvo`, e quantos
-// GET de catalogo ficam em voo ao mesmo tempo (os fios da rodada). Expostos
-// para tests/fileiras_android.sh provar que 100 fileiras nao viram 100 pedidos.
-int desc_catalogos_por_rodada(int alvo);
-int desc_catalogos_em_voo(void);
 
 #endif

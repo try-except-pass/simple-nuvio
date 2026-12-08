@@ -62,7 +62,6 @@ void legenda_desligar(void);
 // Liga com um corpo ja em memoria (parser sincrono). Ver a nota em legenda.c.
 void legenda_definir_corpo(const char *corpo);
 /* O mesmo, para o lote seguinte da mesma faixa: sem apagar o quadro. */
-void legenda_atualizar_corpo(const char *corpo);
 /* GERACAO DA FAIXA ATIVA. Toda troca de dono da legenda (desligar, carregar,
  * definir) a incrementa. Quem entrega em segundo plano (o mkvass) guarda a
  * geracao que recebeu e entrega COM ela: se a legenda mudou de dono no meio

@@ -128,7 +128,6 @@ void sorg_carregar(void) {
 int sorg_ordem(void)  { sorg_carregar(); return ordem; }
 int sorg_grupo(void)  { sorg_carregar(); return grupo; }
 int sorg_estilo(void) { sorg_carregar(); return estilo; }
-int sorg_social(void) { sorg_carregar(); return social; }
 
 static void definir(int *campo, int v, int n) {
   sorg_carregar();
@@ -141,7 +140,6 @@ static void definir(int *campo, int v, int n) {
 void sorg_definir_ordem(int v)  { definir(&ordem, v, SORG_ORDEM_N); }
 void sorg_definir_grupo(int v)  { definir(&grupo, v, SORG_GRUPO_N); }
 void sorg_definir_estilo(int v) { definir(&estilo, v, SORG_ESTILO_N); }
-void sorg_definir_social(int v) { definir(&social, v, SORG_SOCIAL_N); }
 
 int sorg_n_categorias(void) { sorg_carregar(); return nCats; }
 int sorg_categoria_id(int i) { return i >= 0 && i < nCats ? cats[i].id : 0; }

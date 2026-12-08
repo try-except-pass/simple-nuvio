@@ -331,19 +331,6 @@ void lst_abrir(const LstLista *l, const char *midia) {
     } }
 }
 
-// GANCHO DE TESTE/CAPTURA: poe `n` itens como se a lista aberta os tivesse
-// baixado, e faz lst_abrir deixa-los em paz. Sem rede nenhuma lista tem item, e
-// o resumo do menu de contexto (ctxmenu.c) so se julga com eles na tela.
-void lst_teste_itens(const CatItem *v, int n) {
-  CatItem *copy = n > 0 ? malloc(sizeof *copy * (size_t)n) : NULL;
-  if (n > 0 && !copy) return;
-  if (n > 0) memcpy(copy, v, sizeof *copy * (size_t)n);
-  pthread_mutex_lock(&itTrava);
-  free(itens); itens = copy;
-  nItens = n; itProprios = 1; itInjetado = n > 0;
-  pthread_mutex_unlock(&itTrava);
-}
-
 int lst_itens_n(void) {
   int v;
   pthread_mutex_lock(&itTrava);

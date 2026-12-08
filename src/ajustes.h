@@ -22,7 +22,6 @@
 
 int  ajustes_iniciar(void);
 // Per device: 0 = TV (default), 1 = Mobile. Applied before the initial viewport.
-int  ajustes_interface_mobile(void);
 
 // Pasta onde os ajustes sao lidos e gravados. Chamar uma vez, no inicio.
 void ajustes_dir(const char *dir);
@@ -56,7 +55,6 @@ int  ajustes_gpu_efeitos(void);
 // Lands on the interface typeface row.
 void ajustes_abrir_na_fonte(void);
 // Lands on the Home layout row.
-void ajustes_abrir_no_layout(void);
 // O "Reconectar" do modal do Trakt na ilha (02/10): pousa na linha do Trakt,
 // onde o OK comeca o pareamento.
 // Fontes e addons > Escolha da fonte, na linha "Espera pelos add-ons": o destino
@@ -66,7 +64,6 @@ void ajustes_abrir_na_espera_fonte(void);
 // guia.
 void ajustes_abrir_no_guia(void);
 // O guia esta na tela (por cima das ilhas de Ajustes).
-int  ajustes_guia_aberto(void);
 // Os atalhos "Abrir a Biblioteca / o Explorar /
 // Perfil e Stats" do guia: 2..5 na ordem, lido e zerado pelo app.c.
 enum { AJ_TELA_BIBLIOTECA = 2, AJ_TELA_EXPLORAR = 4, AJ_TELA_PERFIL };
@@ -328,11 +325,9 @@ int   ajustes_hero_fonte(void);         // origem local da arte do hero (ARTEHER
 // 1 = destaque/detalhe com foto diferente da do card (regra em artehero.h).
 int   ajustes_hero_arte_diferente(void);
 int   ajustes_ps_fundo(void);            // 0 filmes, 1 listras, 2 arte do perfil, 3 luz, 4 projetor
-int   ajustes_ps_fundo_automatico(void); // #90: fundo da escolha de perfil (psfundo.c)
 // Teto de memoria para imagens escolhido em Ajustes, em MB; 0 = automatico.
 int   ajustes_tex_mb(void);
 int   ajustes_posteres_deitados(void);  // modernLandscapePostersEnabled
-int   ajustes_gradiente_foco_classico(void); // classicFocusGradientEnabled
 // #95: 1 = ao reabrir, fileiras comecam no primeiro tile (ignora home-pos.txt).
 // x onde o conteudo comeca. Nao e constante: o recuo e sempre 104 e a rail
 // soma os 144 dela quando esta fixa.
@@ -366,11 +361,9 @@ float ajustes_ui_antes_depois(const char *rot, int a, int b, const char *unid, i
                               float x, float y, float w, int compacto, float cr, float cg, float cb);
 void  ajustes_ui_grafico_memoria(float x, float y, float w, float h);
 // O mesmo grafico com o historico de exemplo (previa das Novidades da 1.8.0).
-void  ajustes_ui_grafico_exemplo(float x, float y, float w, float h);
 int   ajustes_relogio_cabe(void);
 int   ajustes_relogio_navegavel(void);
 int   ajustes_pediu_relogio(void);
-int   ajustes_edicao_ativa(void);
 // A FAIXA QUE A RAIL FIXA RESERVA na borda esquerda, em px de tela: com ela
 // presa, a borda da pilula de icones do menu (Moderna 136, Padrao 88, vezes o
 // Tamanho da interface) + 64 de vao - os 104 do recuo do conteudo; 0 recolhida
@@ -386,7 +379,6 @@ void  ajustes_area_conteudo(float padEsq, float padDir, float *x, float *w);
 
 // --- LAYOUT: rotulos e metadados --------------------------------------------
 int   ajustes_rotulos_poster(void);     // posterLabelsEnabled
-int   ajustes_nome_addon(void);         // catalogAddonNameEnabled
 int   ajustes_sufixo_tipo(void);        // catalogTypeSuffixEnabled
 int   ajustes_ocultar_nao_lancados(void);   // hideUnreleasedContent
 void  ajustes_definir_ocultar_nao_lancados(int ligado);
@@ -455,7 +447,6 @@ void  ajustes_definir_destaque(int fonte, int diferente);
 int   ajustes_notas_home(void);
 // discoverLocation: 0 in_search, 1 in_sidebar, 2 off
 int   ajustes_local_descobrir(void);
-int   ajustes_descobrir_na_busca(void); // searchDiscoverEnabled (derivado)
 
 // --- LAYOUT: continuar assistindo -------------------------------------------
 // "Resolucao da interface" (RES_* em resolucao.h; padrao Automatica = 1080p).
@@ -491,7 +482,6 @@ int ajustes_colecao_exibicao(void);
 float ajustes_tamanho_ui(void);
 // Search tab keyboard / card size factors (0.8..3.0; 1 = as before).
 int ajustes_sombra_foco(void);       // glow behind the focused poster (accent color), default on
-int ajustes_sinopse_completa(void);   // title page: 1 = whole synopsis (default), 0 = 3 lines + reader
 float ajustes_busca_teclado(void);
 float ajustes_busca_cartaz(void);
 int   ajustes_borda_foco_busca(void);   // focus ring on Search results
@@ -553,7 +543,6 @@ int   ajustes_legenda_forcada_auto(void);    // #287: 1 = audio in the subtitle 
 int   ajustes_legenda_sync_auto(void);       // local, ligada por padrão
 int   ajustes_audio_offset_ms(void);        // Converted audio presentation, -500..500 ms; default 0.
 int   ajustes_legenda_sync_audio(void);      // 1 = offer "Por audio" in subtitle AutoSync (F06; local, default off)
-int   ajustes_trailer_zoom_tpk(void);        // #241: 1 = experimental trailer zoom on the native .tpk (local, default off)
 int   ajustes_teclado_na_tela(void);         // times the Teclado option is on the Ajustes list (0 = hidden here)
 int   ajustes_teclado_android(void);          // Android keyboard: 0 automatic, 1 app grid, 2 system IME (local)
 int   ajustes_mic_busca(void);               // Samsung (.tpk/.wgt) search mic button: 0 automatic, 1 on, 2 off (local)
@@ -636,7 +625,6 @@ int   ajustes_meta_so_cinemeta(void);
 // --- LAYOUT: foco no poster --------------------------------------------------
 int   ajustes_expandir_poster(void);         // focusedPosterBackdropExpandEnabled
 float ajustes_expandir_poster_atraso(void);  // em segundos
-int   ajustes_navegacao_horizontal_rapida(void); // fastHorizontalNavigationEnabled
 // 1 = desenhar o anel colorido no cartaz em foco da Home. Desligado, o foco
 // continua dito pelo TAMANHO do cartaz e pela animacao; o que sai e so a borda.
 // Opcao LOCAL: o app oficial nao tem equivalente, entao ela nao vem nem vai no
@@ -647,7 +635,6 @@ int   ajustes_borda_foco(void);
 int   ajustes_profundidade(void);            // cardDepthEnabled
 float ajustes_profundidade_borda(void);      // 0..1 (cardDepthEdgeStrength/100)
 float ajustes_profundidade_brilho(void);     // 0..1 (cardDepthSheenStrength/100)
-float ajustes_profundidade_cobertura(void);  // 0..1 (cardDepthEdgeCoverage/100)
 
 // --- LAYOUT: tamanho do item -------------------------------------------------
 // ATENCAO, e a armadilha que ja custou uma medida errada: no layout MODERNO

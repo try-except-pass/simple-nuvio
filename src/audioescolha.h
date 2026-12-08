@@ -60,7 +60,6 @@ void audioesc_lembrar_faixa(const char *idioma, const char *codec, const char *r
 // Ha escolha lembrada para o titulo atual?
 int  audioesc_tem_lembrada(void);
 // A escolha lembrada para o titulo atual, ou NULL.
-const AudioLembrada *audioesc_lembrada(void);
 
 // O bingeGroup da fonte que esta tocando ("" = nao declarou; NULL = nenhuma).
 // app.c copia a cada troca de fonte, no fio do app: a escolha do audio roda no

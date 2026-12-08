@@ -79,7 +79,6 @@ GLuint tex_obter_larg(const char *caminho, float largLayout);
 // Chamar a cada quadro enquanto o decode nao terminou; nao pede novo decode.
 void tex_publicar_paleta(const char *caminho);
 // Sixteen-by-sixteen spatial RGBA averages computed during the existing decode.
-int tex_cores(const char *caminho, unsigned char out[16*16*4]);
 // Entrega a textura menor ja existente enquanto a maior e reprocessada.
 GLuint tex_obter_larg_qualquer(const char *caminho, float largLayout);
 // Para LOGO DE TITULO: igual as duas acima, mas o pedido fura a fila de rede e
@@ -153,7 +152,6 @@ int  tex_marca_escura(const char *caminho);
 // detalhe), -1 enquanto nao carregou. So o de tom unico pode ser tingido pela
 // forma do alfa (GFX_MARCA) sem virar um bloco chapado.
 #define NV_LOGO_TOM_UNICO_DESVIO 28
-int  tex_logo_tom_unico(const char *caminho);
 
 // Identificador estável derivado do caminho, usado apenas no trace de uma
 // sessão. Não imprime nem armazena a URL original.
@@ -168,7 +166,6 @@ int  tex_cor_fundo(const char *caminho, float *r, float *g, float *b);
 // Luminancia media dos pixels opacos, 0..255; -1 enquanto nao carregou. E a
 // mesma medida de tex_marca_escura, exposta crua: o guia a usa para escolher
 // um azulejo ESCURO sob logo claro (o Paramount+ branco sumia no claro).
-int  tex_luminancia(const char *caminho);
 // 1 se a textura carregada tem alfa 255 em TODO pixel (conferido no decode);
 // 0 se tem transparencia, nao carregou ou nao se sabe.
 int  tex_opaca(const char *caminho);

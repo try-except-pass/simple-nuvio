@@ -315,10 +315,6 @@ void gpun_descartar_cor(int padrao) {
   if (descarte) descarte(GL_FRAMEBUFFER, 1, &a);
 }
 
-void gpun_redimensionar(int w, int h) {
-  (void)w; (void)h;
-}
-
 static int upscaleNitido(void) {
   return ampliarApp && intW > 0 && intH > 0 &&
          telaW > intW && telaH > intH;

@@ -54,9 +54,6 @@ void botao_pilula(GfxRect r, const char *rotulo, const char *icone,
 // o 235 de repouso antes. Assim a linha custom e a pilula nunca divergem.
 int  botao_superficie(GfxRect r, float foco, float a);
 
-// Botao redondo so com icone. `r` e o quadrado do disco.
-void botao_disco(GfxRect r, const char *icone, float foco, float a);
-
 // A cor de FOCO de todo botao (preenchimento e luz): o acento escurecido, a
 // mesma do player de filme. Devolve a tinta (0.067 ou 1.0) por
 // ajustes_acento_tinta. Quem pinta uma superficie de foco propria usa esta.

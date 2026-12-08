@@ -242,12 +242,6 @@ float notasui_desenhar_linha_vao(const NotasPlano *p, float x, float yc, float v
 float notasui_desenhar_linha(const NotasPlano *p, float x, float yc, float a) {
   return notasui_desenhar_linha_vao(p, x, yc, VAO_ITEM, a);
 }
-float notasui_plano_largura(const NotasPlano *p, float vao) {
-  float w = 0.0f;
-  int i;
-  for (i = 0; i < p->n; i++) w += p->larg[i] + (i ? vao : 0.0f);
-  return w;
-}
 
 // ---------------------------------------------------------------------------
 // A MARCA SOZINHA (selo de nota do card de episodio)
@@ -315,30 +309,10 @@ static int notasB2(void) { return ajustes_vidro() && !notasEmpilhadas(); }
 static const float COR_LARANJA[3] = { 0.941f, 0.541f, 0.294f };   // #f08a4b
 static const float COR_AMARELO[3] = { 0.910f, 0.773f, 0.278f };   // #e8c547
 static const float COR_VERDE[3]   = { 0.263f, 0.827f, 0.620f };   // #43d39e
-static const float COR_MENTA[3]   = { 0.663f, 0.918f, 0.753f };   // #a9eac0
 
 void notasui_cor_faixa(int n100, float *r, float *g, float *b) {
   const float *c = n100 < 70 ? COR_LARANJA : n100 <= 82 ? COR_AMARELO : COR_VERDE;
   *r = c[0]; *g = c[1]; *b = c[2];
-}
-
-static void mistura(const float *a, const float *b, float t, float *r, float *g, float *bb) {
-  if (t < 0.0f) t = 0.0f;
-  if (t > 1.0f) t = 1.0f;
-  *r = a[0] + (b[0] - a[0]) * t;
-  *g = a[1] + (b[1] - a[1]) * t;
-  *bb = a[2] + (b[2] - a[2]) * t;
-}
-
-// Episodio (decimos): as MESMAS tres cores, numa rampa continua de 6,0 a 9,0+
-// (episodio de serie quase sempre vive entre 7 e 9; com os cortes 70/82
-// cravados a temporada inteira sairia amarela). Acima de 8 clareia para menta,
-// como o mapa do mockup.
-void notasui_cor_rampa(int d, float *r, float *g, float *b) {
-  if (d <= 60)      { *r = COR_LARANJA[0]; *g = COR_LARANJA[1]; *b = COR_LARANJA[2]; }
-  else if (d < 73)  mistura(COR_LARANJA, COR_AMARELO, (float)(d - 60) / 13.0f, r, g, b);
-  else if (d < 79)  mistura(COR_AMARELO, COR_VERDE, (float)(d - 73) / 6.0f, r, g, b);
-  else              mistura(COR_VERDE, COR_MENTA, (float)(d - 80) / 10.0f, r, g, b);
 }
 
 void notasui_painel(GfxRect r, float raio, float a) { painel(r, raio, a); }
@@ -380,7 +354,6 @@ static void medir(const NotasSecao *s, Medidas *m) {
   }
 }
 
-int notasui_fontes_tem(const NotasSecao *s) { Medidas m; medir(s, &m); return m.nFontes > 0; }
 int notasui_fontes_n(const NotasSecao *s)   { Medidas m; medir(s, &m); return m.nFontes; }
 float notasui_fontes_altura(const NotasSecao *s) { Medidas m; medir(s, &m); return m.h; }
 
@@ -625,111 +598,3 @@ float notasui_fontes_desenhar(const NotasSecao *s, float x, float y, float a,
 #define MAPA_ROT_W   60.0f
 #define MAPA_GAP      6.0f
 
-void notasui_mapa_card(const NotasSecao *s, GfxRect c, int selT, int selI, float aa) {
-  int t, i, nt = 0, maxEps = 0;
-  int melhorT = -1, melhorI = -1, piorT = -1, piorI = -1, melhor = 0, pior = 1000;
-  float px = c.x + MAPA_PAD, pw = c.w - MAPA_PAD * 2.0f, py = c.y + 30.0f;
-  float gx, gw, gy, gh, cw, ch;
-  TxtLinha lt;
-  if (c.y >= NV_TELA_H || c.y + c.h <= 0.0f) return;
-  painel(c, CARD_RAIO, aa);
-  lt = texto(TXT_G26B, "Notas por episódio", 245);
-  txt_desenhar_alpha(lt, px, py, aa);
-  py += (float)lt.h + 6.0f;
-  { TxtLinha l = txt_linha_corta(TXT_ILHA_SUB, "Cada quadrado é um episódio; a cor é a nota.",
-                                 180, 184, 192, 255, pw);
-    txt_desenhar_alpha(l, px, py, aa); py += (float)l.h + 22.0f; }
-  if (s && s->nTemp > 0 && s->nEps && s->epNota) {
-    nt = s->nTemp;
-    for (t = 0; t < nt; t++) {
-      int n = s->nEps(t);
-      if (n > EX_EP_MAX) n = EX_EP_MAX;
-      if (n > maxEps) maxEps = n;
-      for (i = 0; i < n; i++) {
-        int d = s->epNota(t, i);
-        if (d <= 0) continue;
-        if (d > melhor) { melhor = d; melhorT = t; melhorI = i; }
-        if (d < pior)   { pior = d; piorT = t; piorI = i; }
-      }
-    }
-  }
-  // Espaco da grade: do fim do subtitulo ate a legenda e a frase do pe.
-  gx = px + MAPA_ROT_W; gw = pw - MAPA_ROT_W;
-  gy = py; gh = c.y + c.h - 30.0f - 100.0f - gy;
-  if (nt > 0 && maxEps > 0) {
-    int ntD = nt;
-    cw = (gw - MAPA_GAP * (float)(maxEps - 1)) / (float)maxEps;
-    if (cw > 72.0f) cw = 72.0f;
-    ch = (gh - MAPA_GAP * (float)(nt - 1)) / (float)nt;
-    if (ch > 46.0f) ch = 46.0f;
-    // Serie enorme: as temporadas que cabem com celula de 12 px, sem esconder a grade.
-    if (ch < 12.0f) {
-      ch = 12.0f;
-      ntD = (int)((gh + MAPA_GAP) / (ch + MAPA_GAP));
-      if (ntD < 1) ntD = 1;
-    }
-    { float gap = ch < 20.0f ? 3.0f : MAPA_GAP;
-      int numDentro = cw >= 40.0f && ch >= 28.0f;
-      int rotTodos = ch >= 18.0f;
-      for (t = 0; t < ntD; t++) {
-        float ry = gy + (ch + gap) * (float)t;
-        int n = s->nEps(t);
-        if (n > EX_EP_MAX) n = EX_EP_MAX;
-        if (rotTodos || (s->tempNum(t) % 5) == 0 || t == 0) {
-          char rot[12];
-          TxtLinha l;
-          snprintf(rot, sizeof rot, "T%d", s->tempNum(t));
-          l = texto(rotTodos ? TXT_G20M : TXT_ILHA_NUM, rot, 180);
-          txt_desenhar_alpha(l, px, ry + (ch - (float)l.h) * 0.5f, aa);
-        }
-        for (i = 0; i < maxEps; i++) {
-          GfxRect q = { gx + (cw + MAPA_GAP) * (float)i, ry, cw, ch };
-          float rr = (ch < 20.0f ? 4.0f : 10.0f) / ch, cr, cg, cb;
-          int d = i < n ? s->epNota(t, i) : 0;
-          if (i >= n) continue;
-          if (d <= 0) { gfx_cor(q, rr, 1, 1, 1, 0.06f * aa); }
-          else {
-            notasui_cor_rampa(d, &cr, &cg, &cb);
-            gfx_cor(q, rr, cr, cg, cb, aa);
-            if (numDentro) {
-              char v[8];
-              TxtLinha l;
-              snprintf(v, sizeof v, virgula() ? "%d,%d" : "%d.%d", d / 10, d % 10);
-              l = txt_linha(TXT_LOG_19B, v, 13, 18, 16, 255);
-              txt_desenhar_alpha(l, q.x + (cw - (float)l.w) * 0.5f, q.y + (ch - (float)l.h) * 0.5f, aa);
-            }
-          }
-          if (t == selT && i == selI)
-            gfx_anel_fora(q, rr, 2.0f, 2.0f, 1, 1, 1, 0.85f * aa);
-        }
-      }
-      gy += (ch + gap) * (float)ntD - gap; }
-  }
-  // Legenda: 6 ... 9+ na rampa (so com grade para explicar).
-  if (nt > 0 && maxEps > 0) { float ly = gy + 24.0f, lx = px;
-    int k, seg = 16;
-    float sw = 160.0f / (float)seg;
-    TxtLinha l0 = texto(TXT_ILHA_NUM, "6", 130), l1 = texto(TXT_ILHA_NUM, "9+", 130);
-    txt_desenhar_alpha(l0, lx, ly, aa);
-    lx += (float)l0.w + 10.0f;
-    for (k = 0; k < seg; k++) {
-      float cr, cg, cb;
-      notasui_cor_rampa(60 + (int)(30.0f * ((float)k + 0.5f) / (float)seg), &cr, &cg, &cb);
-      gfx_cor((GfxRect){ lx + sw * (float)k, ly + (float)l0.h * 0.5f - 4.0f, sw + 0.5f, 8.0f },
-              0, cr, cg, cb, aa);
-    }
-    txt_desenhar_alpha(l1, lx + 160.0f + 10.0f, ly, aa); }
-  // Melhor e pior, no pe do cartao.
-  if (melhorT >= 0) {
-    char b1[64], b2[64], b[140];
-    snprintf(b1, sizeof b1, i18n("Melhor: T%dE%d  ·  %.1f"), s->tempNum(melhorT),
-             s->epNum(melhorT, melhorI), melhor / 10.0f); idioma_decimal_texto(b1, ajustes_idioma());
-    if (piorT >= 0 && (piorT != melhorT || piorI != melhorI)) {
-      snprintf(b2, sizeof b2, i18n("Pior: T%dE%d  ·  %.1f"), s->tempNum(piorT),
-               s->epNum(piorT, piorI), pior / 10.0f); idioma_decimal_texto(b2, ajustes_idioma());
-      snprintf(b, sizeof b, "%s.   %s.", b1, b2);
-    } else snprintf(b, sizeof b, "%s.", b1);
-    txt_bloco_corta(TXT_ILHA_SUB, b, 180, 184, 192, px, c.y + c.h - 30.0f - 52.0f,
-                    pw, 26.0f, aa, 2);
-  }
-}

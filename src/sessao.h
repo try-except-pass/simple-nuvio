@@ -107,9 +107,6 @@ void sessao_sair(void);
 // quem chega durante uma renovacao espera o resultado dela.
 char *sessao_rpc(const char *funcao, const char *corpoJson, int *status);
 
-// Mesma coisa para /functions/v1/<nome>.
-char *sessao_funcao(const char *nome, const char *corpoJson, int *status);
-
 // LEITURA de tabela como o usuario. Existe porque nem toda superficie tem RPC:
 // a lista de addons so sai da tabela `addons`, e ler com a chave anonima
 // devolve 401 "permission denied for table addons" — o RLS precisa do token de

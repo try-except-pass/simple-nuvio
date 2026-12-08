@@ -1006,7 +1006,6 @@ static int heroItemNaVista(int idx) {
 }
 // Qualquer fonte explicita (sorteio ou fileiras escolhidas) anda em janelas de
 // HOME_HERO_LISTA titulos sem repeticao ate esgotar, e entao recomeca: sem teto.
-static int heroEhSorteio(void) { return fil_hero_fonte()[0] != 0; }
 
 // Candidatos (indices de catalogo) da fonte: "*" = catalogo todo (filtrado pela
 // aba quando `filtro`); senao as fileiras escolhidas (varias, separadas por tab).
@@ -5603,11 +5602,6 @@ static void desenhaAtalhos(int r, float y) {
   }
 }
 
-static const char *heroTrailerYoutube(const char *imdb) {
-  (void)imdb;
-  return NULL;
-}
-
 // O carrossel compartilha o mesmo contrato do pedido de trailer: espera
 // enquanto a fonte ainda pode chegar, segura enquanto o elemento prepara e
 // nunca segura quando a preferencia foi desligada. `home_atualizar` chama esta
@@ -8072,15 +8066,6 @@ static int home_item_focado_(HomeItem *out) {
   *out = itemFoco;
   return 1;
 }
-
-int home_n_artes(void) { return nBd; }
-// Quando ha catalogo, a arte vem dele (na ordem certa, casada com o titulo);
-// sem catalogo, cai na varredura da pasta.
-const char *home_backdrop(int i) {
-  const CatItem *c = cat_item_exato(i);
-  return c && c->backdrop[0] ? c->backdrop : NULL;
-}
-const char *home_arte(int i) { return (nBd && i >= 0 && i < nBd) ? bd[i] : NULL; }
 
 // Consome o pedido de abrir: quem le, zera. Assim o OK vale uma vez so, mesmo
 // que o quadro demore.

@@ -1075,9 +1075,6 @@ void episodios_menu_visto(int idxCat, int temporada, int episodio,
 void episodios_menu_temporada(int idxCat, int temporada) {
   menuAbrirTemporada(idxCat, temporada, 1);
 }
-int  episodios_lote(int idxCat, int temporada, VistoPar *saida, int max) {
-  return montarLote(idxCat, VM_TEMP, temporada, 0, saida, max);
-}
 int  episodios_menu_modo_temporada(void) { return vmAberto && vmModoTemp; }
 int  episodios_menu_aberto(void) { return vmAberto && vmSo; }
 int  episodios_menu_visivel(void) { return vmSo && menuVisivel(); }
@@ -1085,7 +1082,6 @@ int  episodios_menu_painel(void) { return vmSo && menuVisivel() && vmPainel(); }
 void episodios_menu_atualizar(float dt) { if (vmSo) menuAtualizar(dt); }
 int  episodios_menu_caixa(GfxRect *r) { if (vmTemCaixa && r) *r = vmCaixa; return vmTemCaixa; }
 float episodios_menu_anim(void) { return vmAnim; }
-int  episodios_menu_foco(void) { return vmFoco; }
 int episodios_menu_trocou(int *t,int *e) {
   if (!vmTroca) return 0; vmTroca=0; *t=vmT; *e=vmE; return 1;
 }

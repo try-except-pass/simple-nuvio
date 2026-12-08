@@ -26,7 +26,6 @@ int  fundo_modo(void);
 // Pinta o fundo no modo escolhido em `area` (coordenadas de layout; a tela
 // inteira e o caso normal), com a arte `arteUrl` (a mesma chave do cache de
 // texturas; NULL ou "" = sem arte, so a cor de fundo e o veu) e alfa `a`.
-void fundo_desenhar(GfxRect area, const char *arteUrl, float a);
 // O mesmo, num modo pedido (as previas de Ajustes › Fundo). `raioPx` arredonda
 // os cantos (0 na tela cheia); fora da tela cheia a Borrada estica a copia
 // desfocada no retangulo, sem o assado, que e de tela inteira.

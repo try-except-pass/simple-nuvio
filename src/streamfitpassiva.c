@@ -13,11 +13,6 @@ void streamfitpassiva_permitir(uint64_t geracao) {
   permitida = geracao;
   pthread_mutex_unlock(&trava);
 }
-uint64_t streamfitpassiva_permitida(void) {
-  uint64_t g;
-  pthread_mutex_lock(&trava); g = permitida; pthread_mutex_unlock(&trava);
-  return g;
-}
 
 int streamfitpassiva_receber(uint64_t rede, uint64_t geracao, const char *origem,
                              const int *kbps, int n, uint64_t fimMs) {

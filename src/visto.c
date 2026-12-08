@@ -25,38 +25,6 @@ int visto_reenviar(const char *imdb, const char *tipo, const VistoPar *pares, in
 
 void visto_iniciar(void) { contapend_reenviar_com(visto_reenviar); }
 
-int visto_episodios_ja(const char *imdb, const char *tipo, const VistoPar *pares,
-                       int n, int visto, int destinos) {
-  int ok = 1;
-  if (!imdb || !imdb[0] || !pares || n < 1) return 0;
-  if (n > VT_LOTE) n = VT_LOTE;
-  NvPerfilSessao sessao = nv_perfil_sessao_ler();
-  if (!nv_perfil_sessao_travar(sessao)) return 0;
-  contapend_gesto(imdb, tipo, pares, n, visto, destinos, NULL, 0);
-  nv_perfil_sessao_destravar();
-  // A CONTA PASSA PELO JORNAL (contapend.c): o gesto fica em disco antes da
-  // rede e so sai de la com 2xx. Era uma RPC solta — sem rede, a marca se
-  // perdia. Quem ja registrou (visto_episodios) manda VISTO_CONTA_JORNAL.
-  if (destinos & VISTO_CONTA) {
-    ok &= contapend_enviar() >= 0 ? 1 : 0;
-  }
-  return ok;
-}
-
-int visto_titulo_ja(const char *imdb, const char *tipo, const int *temporadas,
-                    int nt, int visto, int destinos) {
-  int ok = 1;
-  if (!imdb || !imdb[0]) return 0;
-  NvPerfilSessao sessao = nv_perfil_sessao_ler();
-  if (!nv_perfil_sessao_travar(sessao)) return 0;
-  contapend_gesto(imdb, tipo, NULL, 0, visto, destinos, temporadas, nt);
-  nv_perfil_sessao_destravar();
-  if (destinos & VISTO_CONTA) {
-    ok &= contapend_enviar() >= 0 ? 1 : 0;
-  }
-  return ok;
-}
-
 // A COPIA E DO FIO: quem chamou pode ter o CatItem trocado de bloco pela
 // descoberta antes de o fio ler (mesma razao do Envio de episodios.c).
 typedef struct {

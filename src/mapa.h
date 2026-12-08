@@ -110,15 +110,6 @@ typedef struct {
   int anoMin, anoMax;
 } Mapa;
 
-// Monta o mapa local na hora (fio principal) e, havendo chave do TMDB, dispara
-// o fio que cruza de verdade. Chamar ao abrir a tela. Repetir com as mesmas
-// sementes nao refaz rede.
-void mapa_pedir(void);
-
-// Copia o retrato publicado quando a revisao e diferente de `*revisao`.
-// 1 quando copiou (e atualiza `*revisao`).
-int  mapa_copiar(Mapa *dst, unsigned *revisao);
-
 // Logout: apaga o cache em disco e o retrato em memoria.
 void mapa_esquecer(void);
 
@@ -256,10 +247,6 @@ unsigned mapa_hash_titulo(const char *titulo);
 // i18n(). NULL quando a palavra nao esta na tabela: melhor nao mostrar do que
 // misturar ingles cru numa frase em portugues.
 const char *mapa_tema_nome(const char *kw);
-
-// So para capturas (tests/explorar_shot.c): publica um cruzamento pronto, sem
-// rede, como se o fio do TMDB tivesse terminado.
-void mapa_publicar_teste(const MapaSemente *s, int n, const MapaCreditos *c, int nc);
 
 // --- vizinhanca e climas: as partes puras --------------------------------------
 

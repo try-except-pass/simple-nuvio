@@ -62,7 +62,6 @@ const TgDados *tgraf_dados(int idxCatalogo);
 int  tgraf_coluna(const TgDados *d, int numero);
 
 
-float tgraf_altura(void);
 float tgraf_altura_dados(const TgDados *d);
 // Desenha o bloco em (x, y), largura `w`. `foco` = coluna focada (-1 = a
 // fileira nao tem o foco); `selNumero` = temporada escolhida na pagina.
