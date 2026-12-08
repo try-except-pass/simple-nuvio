@@ -2,10 +2,13 @@
 #include "ponteiro.h"
 #include "gfx.h"
 #include "layout.h"
+#ifdef NV_WINDOWS
+#include "win/window.h"
+#endif
 #include <stdio.h>
 #include <string.h>
 #include <math.h>
-#if !defined(NV_LINUX_DESKTOP) || \
+#if (!defined(NV_LINUX_DESKTOP) && !defined(NV_WINDOWS)) || \
     defined(NV_PONT_WEBOS_TESTE)
 #include <dlfcn.h>
 #define NV_PONT_WEBOS 1
@@ -131,7 +134,13 @@ int ponteiro_teste_lista(const PonteiroAlvo **v) { if (v) *v = lista[pronto]; re
 
 float ponteiro_x(void) { return px; }
 float ponteiro_y(void) { return py; }
-int ponteiro_ativo(void) { return visivel || toqueDisponivel; }
+int ponteiro_ativo(void) {
+#ifdef NV_WINDOWS
+  return 1;   // a mouse can click without moving first
+#else
+  return visivel || toqueDisponivel;
+#endif
+}
 
 // See ponteiro.h. A touch counts as activity too: a finger on the screen is also a
 // hand on the remote, and without this the bar vanished under a resting finger.
@@ -297,6 +306,9 @@ static void converter(Uint32 janelaId, int x, int y) {
     if (win) SDL_GetWindowSize(win, &w, &h);
     if (w <= 0 || h <= 0) { w = (int)NV_TELA_W; h = (int)NV_TELA_H; }
   }
+#ifdef NV_WINDOWS
+  nv_win_map(&x, &y, &w, &h);   // the picture is letterboxed in the window
+#endif
   px = (float)x * NV_TELA_W / (float)w;
   py = (float)y * NV_TELA_H / (float)h;
   if (px < 0) px = 0;
@@ -916,7 +928,7 @@ void ponteiro_rolagem(PonteiroRolagemFn fn) {
 void ponteiro_desenhar(void) {
   float g, d, sobre;
   if (!visivel) { fecharQuadro(); return; }
-#ifdef NV_PONT_WEBOS
+#if defined(NV_PONT_WEBOS) || defined(NV_WINDOWS)
   // A seta no webOS e a do sistema (main.c deixa SDL_ShowCursor ligado: sem
   // ele o SDL da LG nao entrega movimento). Desenhar outra seria cursor duplo.
   fecharQuadro();

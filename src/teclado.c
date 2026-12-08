@@ -720,6 +720,21 @@ static void aplicar(void) {
 static void teclado_evento_(const SDL_Event *e) {
   SDL_Keycode k;
   if (aberto && st_evento(e)) return;   // teclado da TV: valor inteiro por sistexto
+#ifdef NV_WINDOWS
+  // Physical keyboard: type into the field and focus Done, so Enter submits.
+  if (aberto && e->type == SDL_TEXTINPUT) {
+    char t[TECLADO_LONGO + 1];
+    snprintf(t, sizeof t, "%s%s", texto, e->text.text);
+    definirDoSistema(t);
+    fileira = nFileiras - 1; coluna = colunaPronto();
+    return;
+  }
+  if (aberto && e->type == SDL_KEYDOWN && e->key.keysym.sym == SDLK_BACKSPACE) {
+    if (n > 0) { do n--; while (n > 0 && ((unsigned char)texto[n] & 0xC0) == 0x80); texto[n] = 0; }
+    return;
+  }
+  if (e->type == SDL_KEYDOWN && e->key.keysym.sym == SDLK_SPACE) return;   // arrives as text
+#endif
   if (!aberto || e->type != SDL_KEYDOWN) return;
   k = e->key.keysym.sym;
   if (k == SDLK_AC_BACK || k == SDLK_ESCAPE || k == SDLK_BACKSPACE ||
