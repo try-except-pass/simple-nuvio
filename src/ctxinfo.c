@@ -3,7 +3,6 @@
 #include "extras.h"
 #include "notasui.h"
 #include "imdbnota.h"
-#include "agenda.h"
 #include "logotitulo.h"
 #include "descoberta.h"
 #include "badges.h"
@@ -119,7 +118,6 @@ typedef struct {
   int  cru[EX_NFONTES], notasCarregando, temNotas;
   const char *sinopse;
   char prog[200]; float progFrac;
-  char agenda[200];
   int  salvo, visto;
 } Modelo;
 static ExResumo resumo;   // copia do quadro (a sinopse aponta para ca)
@@ -207,7 +205,6 @@ static void montar(const CatItem *ci, const CtxInfoEstado *st, Modelo *m) {
       if (ci->nomeEpisodio[0]) juntar(m->prog, sizeof m->prog, ci->nomeEpisodio);
     } }
 
-  if (serie && temId(ci)) agenda_frase(ci->imdb, m->agenda, sizeof m->agenda);
   m->salvo = st && st->salvo;
   m->visto = st && st->visto == 1;
 }
@@ -379,7 +376,7 @@ static float fazer(const CatItem *ci, const CtxInfoEstado *st, float x, float y,
   }
 
   // ONDE PAROU, AGENDA.
-  if (m.prog[0] || m.agenda[0]) y += 14.0f;
+  if (m.prog[0]) y += 14.0f;
   if (m.prog[0]) {
     y += linhaIcone("aj_circle-play", m.prog, cx, y, cw, ca, desenhar);
     if (m.progFrac > 0.0f) {
@@ -393,7 +390,6 @@ static float fazer(const CatItem *ci, const CtxInfoEstado *st, float x, float y,
       y += 10.0f;
     }
   }
-  if (m.agenda[0]) y += linhaIcone("aj_calendar", m.agenda, cx, y, cw, ca, desenhar);
 
   // SELOS de estado: o que ja e verdade sobre o titulo nesta conta.
   if (m.salvo || m.visto) {
@@ -429,9 +425,9 @@ void ctxinfo_texto(const CatItem *ci, const CtxInfoEstado *st, char *dst, size_t
   for (f = 0; f < EX_NFONTES; f++)
     if (m.cru[f] > 0) { n = strlen(dst); snprintf(dst + n, cap - n, " %d=%d", f, m.cru[f]); }
   n = strlen(dst);
-  snprintf(dst + n, cap - n, "%s\nsynopsis: %.60s\nprogress: %s\nschedule: %s\nbadges:%s%s\n",
+  snprintf(dst + n, cap - n, "%s\nsynopsis: %.60s\nprogress: %s\nbadges:%s%s\n",
            m.notasCarregando ? " (loading)" : "", m.sinopse ? m.sinopse : "", m.prog,
-           m.agenda, m.salvo ? " saved" : "", m.visto ? " watched" : "");
+           m.salvo ? " saved" : "", m.visto ? " watched" : "");
 }
 
 // A VERSAO COMPACTA, para dentro da linha expandida do painel de Salvos: meta +

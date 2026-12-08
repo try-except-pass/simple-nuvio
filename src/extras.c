@@ -11,7 +11,6 @@
 #include "js.h"
 #include "descoberta.h"
 #include "ajustes.h"
-#include "agenda.h"
 #include "idiomacod.h"
 #include "linguas.h"
 #include "idiomaorig.h"
@@ -147,7 +146,7 @@ static char colNome[80];
 // sinopse dela: o mini card da pagina e a tela de lista da saga.
 static char colCapa[160], colFundo[160], colSinopse[600];
 // Ficha tecnica e trailers: mesma viagem /movie/<id> da colecao.
-static char fichaStatus[32], fichaPaises[160], fichaCert[12], fichaLanc[16], fichaDigital[16];
+static char fichaStatus[32], fichaPaises[160], fichaCert[12], fichaLanc[16];
 // IDIOMA ORIGINAL do titulo, do `original_language` do TMDB. Vem no MESMO
 // corpo de /movie/<id> e /tv/<id> que este arquivo ja baixa — nenhuma viagem a
 // mais. Vazio quando o TMDB nao responde, e vazio e um estado a tratar, nao um
@@ -159,11 +158,7 @@ static char fichaStatus[32], fichaPaises[160], fichaCert[12], fichaLanc[16], fic
 // deducao nao existe aqui.
 static char fichaIdiomaOrig[8];
 static int  fichaDur;
-// AGENDA DA SERIE — proximo episodio e situacao, do MESMO corpo /tv/<id>.
-// Ver agenda.h para o porque de nao ser o Trakt. Os campos sempre estiveram
-// neste corpo; o parse antigo os jogava fora, como jogava fora status e
-// runtime do filme antes da ficha tecnica existir.
-static char agStatus[32], agDataProx[16], agDataUlt[16], agNomeEp[120];
+// Next episode to air (season, number), from the same /tv/<id> body.
 static int  agTemp, agEp;
 static struct { char yt[16], nome[80], mini[80]; int idiomaPreferido; } trailer[EX_TRAILER_MAX];
 static int  nTrailer;
@@ -748,7 +743,7 @@ static void *buscar(void *arg) {
         // neste corpo e eram descartados. Sao os tres campos de que a tela de
         // titulo e o calendario precisam para dizer QUANDO sai o proximo
         // episodio — ou para dizer que a serie acabou, em vez de inventar uma
-        // data. Ver agenda.h.
+        // data.
         //
         // `null` e um valor legitimo dos dois blocos: serie encerrada nao tem
         // proximo episodio. A guarda compara a posicao do "null" com a da
@@ -757,8 +752,6 @@ static void *buscar(void *arg) {
         if (serie) {
           const char *b = strstr(corpo, "\"next_episode_to_air\"");
           agTemp = agEp = 0;
-          agDataProx[0] = agNomeEp[0] = agDataUlt[0] = 0;
-          js_texto(corpo, fimC, "status", agStatus, sizeof agStatus);
           if (b) {
             const char *o = strchr(b, '{');
             const char *nulo = strstr(b, "null");
@@ -766,16 +759,7 @@ static void *buscar(void *arg) {
               const char *of = js_fim(o);
               agTemp = (int)js_num(o, of, "season_number", 0.0);
               agEp   = (int)js_num(o, of, "episode_number", 0.0);
-              js_texto(o, of, "air_date", agDataProx, sizeof agDataProx);
-              js_texto(o, of, "name", agNomeEp, sizeof agNomeEp);
             }
-          }
-          b = strstr(corpo, "\"last_episode_to_air\"");
-          if (b) {
-            const char *o = strchr(b, '{');
-            const char *nulo = strstr(b, "null");
-            if (o && (!nulo || nulo > o))
-              js_texto(o, js_fim(o), "air_date", agDataUlt, sizeof agDataUlt);
           }
         }
         if (!serie) {
@@ -794,21 +778,8 @@ static void *buscar(void *arg) {
           }
         }
 
-        // Movie alert eligibility uses dates already present in this response.
         if (!serie) {
           js_texto_raiz_em(corpo, fimC, "release_date", fichaLanc, sizeof fichaLanc);
-          const char *rd = strstr(corpo, "\"release_dates\"");
-          if (rd) rd = strchr(rd, '{');
-          const char *res = rd ? js_array(rd, js_fim(rd), "results") : NULL;
-          for (; res; res = js_prox(js_fim(res))) {
-            const char *d = js_array(res, js_fim(res), "release_dates");
-            for (; d; d = js_prox(js_fim(d))) if ((int)js_num(d, js_fim(d), "type", 0) == 4) {
-              char dia[40] = "";
-              js_texto(d, js_fim(d), "release_date", dia, sizeof dia);
-              if (strlen(dia) >= 10 && (!fichaDigital[0] || strncmp(dia, fichaDigital, 10) < 0))
-                snprintf(fichaDigital, sizeof fichaDigital, "%.10s", dia);
-            }
-          }
         }
 
         // --- ficha tecnica (so filme: a serie nao tem secao de Detalhes) ---
@@ -978,12 +949,6 @@ static void *buscar(void *arg) {
 
         pthread_mutex_unlock(&trava);
         free(corpo);
-        // FORA DA TRAVA de proposito: agenda_registrar grava em disco e tem
-        // trava propria. Segurar a deste modulo durante uma escrita de arquivo
-        // faria o desenho esperar o disco no fio principal.
-        if (serie && (agStatus[0] || agDataProx[0]))
-          agenda_registrar(id, NULL, NULL, agStatus, agTemp, agEp, agNomeEp,
-                           agDataProx, agDataUlt);
         // TRAILER DA TEMPORADA MAIS RECENTE, quando a obra nao tem nenhum
         // (#123). Um GET a mais so nesse caso; o trailer de temporada e da
         // serie, nao de episodio.
@@ -1213,9 +1178,8 @@ static void zerarPublicado(void) {
   nRel = nTemps = nCol = 0;
   colNome[0] = colCapa[0] = colFundo[0] = colSinopse[0] = 0;
   nTrailer = fichaDur = nEstudio = 0;
-  fichaStatus[0] = fichaPaises[0] = fichaCert[0] = fichaLanc[0] = fichaDigital[0] = 0;
+  fichaStatus[0] = fichaPaises[0] = fichaCert[0] = fichaLanc[0] = 0;
   fichaIdiomaOrig[0] = 0;
-  agStatus[0] = agDataProx[0] = agDataUlt[0] = agNomeEp[0] = 0;
   agTemp = agEp = 0;
   memset(notas, 0, sizeof notas);
 }
@@ -1300,17 +1264,12 @@ int extras_carregando(void) {
   return v;
 }
 const char *extras_ficha_status(void)        { return fichaStatus; }
-const char *extras_agenda_status(void)       { return agStatus; }
-const char *extras_agenda_data(void)         { return agDataProx; }
-const char *extras_agenda_data_ultimo(void)  { return agDataUlt; }
-const char *extras_agenda_nome_ep(void)      { return agNomeEp; }
 int         extras_agenda_temporada(void)    { return agTemp; }
 int         extras_agenda_episodio(void)     { return agEp; }
 int         extras_ficha_duracao(void)       { return fichaDur; }
 const char *extras_ficha_paises(void)        { return fichaPaises; }
 const char *extras_ficha_classificacao(void) { return fichaCert; }
 const char *extras_ficha_lancamento(void)    { return fichaLanc; }
-const char *extras_ficha_digital(void)       { return fichaDigital; }
 
 int extras_n_trailers(void) { return nTrailer; }
 int extras_trailer_idioma_preferido(int i) {

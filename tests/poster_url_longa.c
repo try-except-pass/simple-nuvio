@@ -112,7 +112,6 @@ char *redeTeste(const char *u, int timeout, long *n);
 #include "../src/tex_cache.c"
 #undef rede_baixar_bin
 #include "salvos.h"
-#include "agenda.h"
 #include "contalib.h"
 #include "dados.h"
 #include <unistd.h>
@@ -237,10 +236,6 @@ static int testar(size_t alvo) {
   CONFERE("conta: fundo de 600/1173/2000 caracteres inteiro ou vazio, nunca um prefixo",
           contalib_n() == 1 && inteiraOuVazia(contalib_item(0)->backdrop, fundo));
 
-  agenda_registrar(ci->imdb, ci->titulo, ci->poster, "Returning Series", 1, 1,
-                   "Piloto", "2030-10-11", "2026-10-10");
-  CONFERE("agenda: registro conserva poster inteiro", agenda_registro(ci->imdb) &&
-          !strcmp(agenda_registro(ci->imdb)->poster, url));
   { CatFileira f = {0}; CatItem copia;
     snprintf(f.chave, sizeof f.chave, "addon_movie_top"); f.n = 1;
     cat_definir_tudo(ci, 1, &f, 1);

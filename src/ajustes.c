@@ -2366,7 +2366,7 @@ static const struct { int op, v; } FIXAS[] = {
   { AJ_TEMA, -1 }, { AJ_COR_LOGO, 0 }, { AJ_TMDB_LIGADO, 0 }, { AJ_TMDB_BASICO, 0 },
   { AJ_TMDB_FICHA, 0 }, { AJ_TMDB_DATAS, 0 }, { AJ_TMDB_ELENCO, 0 }, { AJ_TMDB_PROD, 1 }, { AJ_TMDB_REDES, 1 },
   { AJ_TMDB_EPS, 1 }, { AJ_TMDB_TRAILERS, 1 }, { AJ_TMDB_MAIS, 0 }, { AJ_TMDB_COL, 1 }, { AJ_TMDB_CW, 0 },
-  { AJ_MDB_LIGADO, 1 }, { AJ_MENU_EXPLORAR, 1 }, { AJ_MENU_AGENDA, 1 }, { AJ_MENU_PERFIL, 1 }, { AJ_P2P_LIGADO, 1 },
+  { AJ_MDB_LIGADO, 1 }, { AJ_MENU_EXPLORAR, 1 }, { AJ_MENU_PERFIL, 1 }, { AJ_P2P_LIGADO, 1 },
   { AJ_DET_SO_CINEMETA, 1 }, { AJ_NT_IMDB, 0 }, { AJ_NT_TOMATES, 1 }, { AJ_NT_AUDIENCIA, 1 }, { AJ_NT_META, 1 },
   { AJ_NT_METAUSER, 1 }, { AJ_NT_TRAKT, 1 }, { AJ_NT_TMDB, 1 }, { AJ_NT_LETTER, 1 }, { AJ_NT_MAL, 1 },
   { AJ_NT_EBERT, 1 }, { AJ_NT_SCORE, 1 }, { AJ_SELOS_CORES, 1 }, { AJ_RELOGIO, 0 },
@@ -2391,6 +2391,7 @@ static const struct { int op, v; } FIXAS[] = {
 };
 // Saem da tela sem valor fixo: botoes, numeros e o que mora fora do ajustes.txt (o estado continua onde estava).
 static const int SO_FORA[] = {
+  AJ_MENU_AGENDA,
   AJ_DEBRID_AD, AJ_DEBRID_AD_TESTAR, AJ_DEBRID_RD, AJ_DEBRID_TB, AJ_DEBRID_PM, AJ_DEBRID_RD_TESTAR,
   AJ_DEBRID_TB_TESTAR, AJ_DEBRID_PM_TESTAR,
   AJ_SALVOS_DEST, AJ_MDB_CHAVE, AJ_P2P_URL, AJ_P2P_TESTAR, AJ_PERFIL_PESQ, AJ_SEEKR_AJUSTE, AJ_SELOS_PACOTE,
@@ -3466,7 +3467,6 @@ const char *ajustes_trailer_audio(void) {
 }
 int   ajustes_trailer_fonte(void)     { int v = valor[AJ_TRAILER_FONTE]; return (v >= 0 && v < nValores(AJ_TRAILER_FONTE)) ? v : 0; }
 int  ajustes_menu_explorar(void)      { return lig(AJ_MENU_EXPLORAR); }
-int  ajustes_menu_agenda(void)        { return lig(AJ_MENU_AGENDA); }
 int  ajustes_menu_perfil(void)        { return lig(AJ_MENU_PERFIL); }
 int  ajustes_gpu_efeitos(void) { return valor[AJ_GPU_EFEITOS]; }
 int  ajustes_itens_fileira(void) {
@@ -5159,7 +5159,7 @@ static int somenteDesteAparelho(int op) {
     case AJ_PULAR_ABERTURA: case AJ_PULAR_RESUMO: case AJ_PROXIMO_AUTO: case AJ_PULAR_CREDITOS: case AJ_PROXIMO_CONTAGEM: /* idem: local desta TV */
     case AJ_PLR_FORMATO: case AJ_PLR_FORMATO_POS: case AJ_PLR_CODEC: /* o web nao tem a fileira de formato */
     case AJ_SEEKR_LIGADO: case AJ_SEEKR_FITA: case AJ_SEEKR_AJUSTE: /* o web nao tem o Seekr */
-    case AJ_MENU_EXPLORAR: case AJ_MENU_GUIA: case AJ_MENU_AGENDA: case AJ_MENU_PERFIL:
+    case AJ_MENU_EXPLORAR: case AJ_MENU_GUIA: case AJ_MENU_PERFIL:
     // Linha do titulo: o web nao tem, e nenhuma conta pode desliga-las aqui.
     case AJ_NT_IMDB: case AJ_NT_TOMATES: case AJ_NT_AUDIENCIA: case AJ_NT_META:
     case AJ_NT_METAUSER: case AJ_NT_TRAKT: case AJ_NT_TMDB: case AJ_NT_LETTER:
@@ -6555,7 +6555,7 @@ static const char *ajudaOpcaoBase(int op) {
     case AJ_RETOMADA_MORNA: return "Ligado por padrão: mesma fonte e posição, sem prender o player. Prepara a conexão ao focar Retomar. Disco e último quadro no Android.";
     case AJ_MANTER_PRAZO: return "Sem limite não vence pelo relógio. Outro vídeo, perfil, pouca memória, suspensão ou saída do app liberam o player.";
     case AJ_ESMAECER: return "Quanto tempo sem apertar nada até a tela escurecer e entrar o descanso. Qualquer tecla acorda (a primeira só acorda, não faz nada). Nunca com o filme tocando; com ele pausado, a tela só escurece.";
-    case AJ_DESCANSO_ESTILO: return "Vitrine mostra títulos do catálogo em tela cheia, um de cada vez; OK abre o que está na tela. Relógio mostra a hora grande e a próxima estreia da Agenda. Só escurecer apaga a tela quase toda, com um relógio pequeno. Nos três nada fica parado no mesmo lugar.";
+    case AJ_DESCANSO_ESTILO: return "Vitrine mostra títulos do catálogo em tela cheia, um de cada vez; OK abre o que está na tela. Só escurecer apaga a tela quase toda, com um relógio pequeno. Nos três nada fica parado no mesmo lugar.";
     case AJ_DESCANSO_FONTE: return "De onde a vitrine tira os títulos: o catálogo inteiro, ou só o que está na sua lista e em Continuar assistindo.";
     case AJ_PROPORCAO_PADRAO: return "Como a imagem do filme ocupa a tela quando o vídeo começa. Último usado mantém o que você escolheu por último no player. Os outros modos valem em todo vídeo, e você ainda pode trocar durante a reprodução com a tecla 0 ou o botão Proporção. Em TVs que não recortam a imagem, os modos de zoom caem para Original.";
     case AJ_HDR_UI: return "Com HDR ou Dolby Vision, a interface fica esbranquiçada. Automático reduz o branco em um quinto e adensa os vidros, só com HDR ativo. Onde o player não informa o HDR, não muda nada.";
@@ -6629,7 +6629,7 @@ static const char *ajudaOpcaoBase(int op) {
     case AJ_WEB_AJUSTES: return "Abre uma página na rede de casa para mudar estes ajustes pelo navegador do computador ou do celular, com o efeito vendo-se na TV. As mudanças vão só para o perfil em uso. Ligue, abra o endereço abaixo na mesma rede e desligue quando terminar.";
     case AJ_LOG_REDE: return "Mostra o registro desta TV numa página da sua rede: abra o endereço abaixo no celular ou no computador, na mesma rede. Sem senhas nem chaves; endereços vão cortados no host. Desligue quando terminar.";
     case AJ_DIAGNOSTICO: return "Testa manifestos, fontes e artes dos addons, mede os tempos e aplica um perfil seguro de Qualidade ou Desempenho. O teste não marca títulos como assistidos.";
-    case AJ_MENU_EXPLORAR: case AJ_MENU_GUIA: case AJ_MENU_AGENDA: case AJ_MENU_PERFIL: case AJ_MENU_GALERIA:
+    case AJ_MENU_EXPLORAR: case AJ_MENU_GUIA: case AJ_MENU_PERFIL: case AJ_MENU_GALERIA:
       return "Desligado, o item some da barra lateral. Nada é apagado: ligue de novo para ele voltar.";
 
     // --- Integracoes

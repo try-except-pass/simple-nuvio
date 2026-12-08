@@ -1,4 +1,4 @@
-// TRAILER NA SAMSUNG (#136). Duas rotas sem sessao, como /v1/noticias: nada
+// TRAILER NA SAMSUNG (#136). Duas rotas sem sessao: nada
 // da pessoa passa por aqui, so o id publico de um video.
 //
 // /v1/trailer/imdb?id=tt123  A API GraphQL do IMDb responde 403 sem

@@ -6,7 +6,6 @@
 #include "menu.h"
 #include "text.h"
 #include "biblioteca.h"
-#include "agendaui.h"
 #include "busca.h"
 #include "buscasrec.h"
 #include "catalogo.h"
@@ -28,10 +27,6 @@ static SDL_Event evento(SDL_Keycode k) {
 static void tecla(SDL_Keycode k) {
   SDL_Event e = evento(k);
   menu_evento(&e);
-}
-static void agendaTecla(SDL_Keycode k) {
-  SDL_Event e = evento(k);
-  agendaui_evento(&e);
 }
 static void buscaTecla(SDL_Keycode k) {
   SDL_Event e = evento(k);
@@ -132,30 +127,6 @@ int main(void) {
     for (i = 0; i < 8 && !ajustes_quer_sair(); i++) ajustes_evento(&e);
     assert(ajustes_quer_sair()); }
 
-  // Agenda: o cabecalho interno sempre ganha; so CIMA nele abre o menu.
-  agendaui_iniciar();
-  agendaTecla(SDLK_UP);
-  { int cab; agendaui_teste_foco(NULL, &cab, NULL, NULL, NULL, NULL);
-    assert(cab != 0 && !agendaui_quer_sair()); }
-  agendaTecla(SDLK_UP);
-  assert(agendaui_quer_sair());
-  agendaui_iniciar();
-  agendaTecla(SDLK_UP); agendaTecla(SDLK_RIGHT); agendaTecla(SDLK_RETURN); // Mes
-  { int cel;
-    agendaui_teste_foco(NULL, NULL, NULL, NULL, &cel, NULL);
-    while (cel >= 7) { agendaTecla(SDLK_UP); agendaui_teste_foco(NULL, NULL, NULL, NULL, &cel, NULL); }
-  }
-  agendaTecla(SDLK_UP);
-  { int hoje, cab; agendaui_teste_foco(NULL, &hoje, NULL, NULL, NULL, NULL);
-    assert(hoje != 0 && !agendaui_quer_sair());
-    agendaTecla(SDLK_LEFT); agendaui_teste_foco(NULL, &cab, NULL, NULL, NULL, NULL);
-    assert(cab != 0 && cab != hoje && !agendaui_quer_sair()); // Anterior
-    agendaTecla(SDLK_RIGHT); agendaTecla(SDLK_RIGHT);
-    agendaui_teste_foco(NULL, &cab, NULL, NULL, NULL, NULL);
-    assert(cab != 0 && cab != hoje && !agendaui_quer_sair()); } // Proximo
-  agendaTecla(SDLK_UP);
-  assert(agendaui_quer_sair());
-
   // Busca: Recentes e o campo sao destinos internos acima de Populares/resultados.
   { CatItem itens[3]; CatFileira fil;
     memset(itens, 0, sizeof itens); memset(&fil, 0, sizeof fil);
@@ -200,8 +171,6 @@ int main(void) {
   { SDL_Event e; SDL_memset(&e, 0, sizeof e); e.type = SDL_KEYDOWN; e.key.keysym.sym = SDLK_UP;
     biblioteca_evento(&e);
     assert(!biblioteca_quer_sair()); }
-  agendaui_iniciar(); agendaTecla(SDLK_UP); agendaTecla(SDLK_UP);
-  assert(!agendaui_quer_sair());
   busca_iniciar(); busca_teste_layout_recentes();
   buscaTecla(SDLK_TAB); buscaTecla(SDLK_DOWN); buscaTecla(SDLK_UP); buscaTecla(SDLK_UP);
   assert(!busca_quer_sair());

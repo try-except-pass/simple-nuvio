@@ -81,14 +81,14 @@ int main(int argc, char **argv) {
     gfx_escala_ui_definir(1); gfx_escala_txt_definir(scale);
     check(ajustes_foco_acento() == (g && c), "existing glass gate", scales[s], g, c, l, -1);
     for (t = 0; t < 4; t++) {
-      static const int ids[] = { SP_ABA_SALVOS, SP_ABA_AVISOS, SP_ABA_AGENDA, SP_ABA_SALVOS };
+      static const int ids[] = { SP_ABA_SALVOS, SP_ABA_AVISOS, SP_ABA_SALVOS, SP_ABA_SALVOS };
       float previous = gfx_escala_entrar();
       float rowY = SP_ABAS_Y, kickY = SP_KICK_Y;
       TxtLinha mini = txt_linha(TXT_MINI, i18n("Ligue ou desligue as abas e mude a ordem."), 243, 242, 239, 255);
       int x0 = (int)roundf(SP_X * scale), y0 = (int)roundf(SP_Y * scale), y;
       gfx_escala_sair(previous);
       aba = ids[t]; editando = t == 3; foco = 0;
-      editLapis = 0; pilIni = 0; nAg = 0; 
+      editLapis = 0; pilIni = 0;
       check(kickY + mini.h + 12 <= rowY + .01f, "kicker bottom + 12 <= tabs top", scales[s], g, c, l, t);
       for (k = 0; k < 2; k++) { frame(); SDL_Delay(2); }
       if (t != 3) {

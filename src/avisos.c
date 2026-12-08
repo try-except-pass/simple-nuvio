@@ -18,7 +18,6 @@
 #include "ajustes.h"
 #include "salvosintro.h"
 #include <math.h>
-#include "agenda.h"
 #include "perfis.h"
 #include "catalogo.h"
 #include "salvos.h"
@@ -65,13 +64,13 @@
 // olhando um card do outro lado da tela leva um tempo para notar o canto.
 #define AV_TOAST_MS   20000.0f
 
-enum { AV_AGENDA, AV_CANAL };
+enum { AV_CANAL };
 typedef struct {
   char id[72];
   int  tipo;
   char titulo[160];
   char texto[420];
-  char alvo[24];        // imdb (agenda) ou versao (update)
+  char alvo[24];        // versao (update)
   int  visto;
   int  anunciar;        // novo: a ilha ainda nao disse o assunto (anunciarNaIlha)
 } Aviso;
@@ -93,9 +92,6 @@ static void soltarOk(int longo);
 static float entrada, rol;
 static int   toastN;
 static int   vistosSujos;
-
-// Acoes entregues a app.c.
-static char pediuAbrir[24];
 
 // Previous session died (safe mode reads it).
 static int   crashDetectado;
@@ -127,8 +123,7 @@ static void vistosLer(void) {
 static int foiVisto(const char *id) {
   char chave[72];
   int i;
-  int privado = !strcmp(id, "rec") || !strncmp(id, "agenda:", 7) ||
-                !strncmp(id, "pedidos:", 8);
+  int privado = !strcmp(id, "rec") || !strncmp(id, "pedidos:", 8);
   if (privado) {
     snprintf(chave, sizeof chave, "p%d:%s", perfis_ativo(), id);
     for (i = 0; i < nVistos; i++) if (!strcmp(vistos[i], chave)) return 1;
@@ -141,7 +136,7 @@ static int foiVisto(const char *id) {
 static void marcarVisto(const char *id) {
   if (foiVisto(id)) return;
   if (nVistos >= 120) { memmove(vistos[0], vistos[1], sizeof vistos[0] * 119); nVistos = 119; }
-  if (!strcmp(id, "rec") || !strncmp(id, "agenda:", 7) || !strncmp(id, "pedidos:", 8))
+  if (!strcmp(id, "rec") || !strncmp(id, "pedidos:", 8))
     snprintf(vistos[nVistos++], sizeof vistos[0], "p%d:%s", perfis_ativo(), id);
   else snprintf(vistos[nVistos++], sizeof vistos[0], "%s", id);
   vistosSujos = 1;
@@ -439,8 +434,6 @@ void avisos_iniciar(void) {
       // DADO DE MENTIRA, nao rotulo: os textos abaixo imitam o que a rede
       // traria (nome de amigo, titulo, aviso do dono), por isso passam por
       // demoAviso e nao por i18n — a varredura de i18n sabe disso.
-      novos += demoAviso("demo:agenda", AV_AGENDA, i18n("Episódio novo"),
-                   "Outlander — T7E9 · Unfinished Business", "tt3006802");
       novos += demoAviso("demo:canal", AV_CANAL, "Aviso do dono",
                    "Texto de exemplo do canal de avisos.", NULL);
       pthread_mutex_unlock(&trava);
@@ -455,31 +448,8 @@ void avisos_encerrar(void) {
   seguro_encerrar();   // confirma o que estava em prova e fecha a sessao no diario
 }
 
-// Fontes que o app ja tem: um item por estado, atualizado a cada volta.
-static void colherLocais(void) {
-  int novos = 0;
-  pthread_mutex_lock(&trava);
-  // Agenda: lembretes vencidos (agendaviso.c continua abrindo o cartao dele;
-  // aqui fica o rastro na lista para quem fechou o cartao sem ler).
-  { const AgItem *dev[8];
-    int q = agenda_devidos(dev, 8), i;
-    for (i = 0; i < q; i++) {
-      char id[72], txt[300];
-      snprintf(id, sizeof id, "agenda:%s:%s", dev[i]->imdb, dev[i]->dataProx);
-      if (dev[i]->temporada > 0 && dev[i]->episodio > 0)
-        snprintf(txt, sizeof txt, i18n("%s — T%dE%d%s%s"), dev[i]->titulo, dev[i]->temporada, dev[i]->episodio,
-                 dev[i]->nomeEp[0] ? " · " : "", dev[i]->nomeEp);
-      else snprintf(txt, sizeof txt, "%s", dev[i]->titulo);
-      novos += por(id, AV_AGENDA, i18n("Episódio novo"), txt, dev[i]->imdb);
-    } }
-  pthread_mutex_unlock(&trava);
-  toast(novos);
-}
-
 void avisos_atualizar(float dt, Uint32 agora) {
-  static Uint32 ultColheita;
   entrada = anim_mola(entrada, aberto ? 1.0f : 0.0f, dt, NV_MOLA_TELA);
-  if (agora - ultColheita > 2000) { ultColheita = agora; colherLocais(); }
 #ifdef NV_LEVE
   canalProximo = agora + AV_CANAL_INTERVALO_MS;   // build de diagnostico: sem canal
 #endif
@@ -502,24 +472,12 @@ int  avisos_aberto(void) { return aberto; }
 void avisos_abrir(void)  {
   aberto = 1; foco = 0; rol = 0.0f; toastN = 0; ilha_retirar_grupo();
 }
-const char *avisos_pediu_abrir(void) {
-  static char saida[24];
-  if (!pediuAbrir[0]) return NULL;
-  snprintf(saida, sizeof saida, "%s", pediuAbrir);
-  pediuAbrir[0] = 0;
-  return saida;
-}
-
 void avisos_abrir_sessao(void) {
   pthread_mutex_lock(&trava);
   // As marcas ja possuem o dono no id; gravar nao as transfere para o novo perfil.
   vistosGravar();
-  for (int i = n - 1; i >= 0; i--)
-    if (itens[i].tipo == AV_AGENDA)
-      tirar(itens[i].id);
   aberto = foco = 0; entrada = rol = 0.0f; okDesde = 0;
   toastN = toastPendente = 0;
-  pediuAbrir[0] = 0;
   pthread_mutex_unlock(&trava);
 }
 
@@ -547,8 +505,10 @@ static void soltarOk(int longo) {
   if (longo) {
     avisos_lista_dispensar(foco);
     if (foco >= avisos_lista_linhas()) foco = avisos_lista_linhas() > 0 ? avisos_lista_linhas() - 1 : 0;
-  } else if (avisos_lista_ok(foco)) fechar();
-  else if (foco >= avisos_lista_linhas()) foco = 0;
+  } else {
+    avisos_lista_ok(foco);
+    if (foco >= avisos_lista_linhas()) foco = 0;
+  }
 }
 
 int avisos_evento(const SDL_Event *e) {
@@ -599,7 +559,6 @@ int avisos_evento(const SDL_Event *e) {
 
 static const char *icone(int tipo) {
   switch (tipo) {
-    case AV_AGENDA: return "lembrete";
     default:        return "menu_settings";
   }
 }
@@ -617,11 +576,9 @@ static const char *icone(int tipo) {
 // versao nova (Atualizar / Depois)
 // e o aviso do dono (o texto
 // inteiro; Fechar / Dispensar). Voltar recolhe sem mudar nada; "Dispensar"
-// tira o item da lista de vez (avisos_dispensar, avisodisp.h). O
-// episodio novo abre o modal do cartao de estreia (ilhacart.c), quando ele
-// esta na pilula. Quem executa o botao e avisos_ilha_acao.
+// tira o item da lista de vez (avisos_dispensar, avisodisp.h). Quem executa o botao e avisos_ilha_acao.
 static void anunciarItem(const Aviso *it) {
-  char chave[96], txt[240], f1[200];
+  char chave[96], txt[240];
   IlhaAvisoEx e;
   static IlhaModal m;
   memset(&e, 0, sizeof e);
@@ -629,25 +586,6 @@ static void anunciarItem(const Aviso *it) {
   snprintf(chave, sizeof chave, "av:%s", it->id);
   e.chave = chave; e.grupo = 1; e.texto = txt;
   switch (it->tipo) {
-    case AV_AGENDA: {
-      const AgItem *ag = it->alvo[0] ? agenda_registro(it->alvo) : NULL;
-      const char *tit = ag && ag->titulo[0] ? ag->titulo : it->texto;
-      e.tipo = ILHA_ACENTO;
-      // ESTREIA HOJE (o episodio vai ao ar hoje) e SAIU (ja foi): o mesmo
-      // aviso de agenda, com a frase do dia. O de hoje e mais curto e nao
-      // leva a tecla: ainda nao ha o que assistir.
-      if (ag && agenda_dias(ag->dataProx) == 0) {
-        snprintf(txt, sizeof txt, i18n("%s estreia hoje"), ilha_forte(f1, sizeof f1, tit));
-        e.icone = "aj_calendar"; e.ms = 6000u;
-      } else {
-        if (ag && ag->temporada > 0 && ag->episodio > 0)
-          snprintf(txt, sizeof txt, i18n("Saiu T%dE%d de %s"), ag->temporada, ag->episodio, ilha_forte(f1, sizeof f1, tit));
-        else snprintf(txt, sizeof txt, i18n("Episódio novo de %s"), ilha_forte(f1, sizeof f1, tit));
-        e.icone = "aj_tv-minimal-play"; e.ms = 8000u;
-        e.cartao = ILHA_ESTREIA + 1;
-        e.tecla = 1;
-      }
-      break; }
     default:
       // AV_CANAL: o aviso do dono (e os de idioma e modo seguro, que usam o
       // mesmo tipo). A pilula diz o titulo; o texto inteiro fica no modal.
@@ -743,17 +681,14 @@ static int ehCanalExpansivel(int i) { return i >= 0 && i < n && itens[i].tipo ==
 // do ultimo desenho (todo hospedeiro desenha antes de rolar); antes do
 // primeiro, a da aba Avisos do painel Social.
 static float larguraTextoAviso = 610.0f;
-static int temAcaoAviso(const Aviso *av) {
-  return av->tipo == AV_AGENDA;
-}
 // A LINHA EM FOCO SEMPRE TEM A LINHA DE ACAO (06/10): e onde mora "Segure OK
-// para dispensar". Fora do foco so quem tem acao a desenha.
+// para dispensar".
 static float alturaAvisoF(int i, int focado) {
   const Aviso *av = &itens[i];
   float h = 18.0f + 29.0f + 18.0f;
   if (av->texto[0])
     h += 4.0f + ((float)txt_largura(TXT_ILHA_SUB, av->texto) > larguraTextoAviso ? 50.0f : 25.0f);
-  if (temAcaoAviso(av) || focado) h += 4.0f + 18.0f;
+  if (focado) h += 4.0f + 18.0f;
   return h < 92.0f ? 92.0f : h;
 }
 static float alturaAviso(int i) { return alturaAvisoF(i, 0); }
@@ -844,10 +779,6 @@ void avisos_lista_desenhar_ptr(float x, float y0, float w, float a, int focoLinh
       alturaCanalFoco = nova;
     }
     else txt_bloco(TXT_ILHA_SUB, av->texto, 243, 242, 239, tx, y + 51.0f, tw, 25.0f, a * 0.62f, 2);
-    switch (av->tipo) {
-      case AV_AGENDA: acao = i18n("OK abre o título"); break;
-      default: break;
-    }
     // Em foco, a acao ganha o segundo gesto: segurar OK dispensa (o menu na
     // aba Avisos de Salvos, direto no painel proprio da central).
     { char linhaAcao[200];
@@ -881,40 +812,9 @@ void avisos_lista_desenhar_ptr(float x, float y0, float w, float a, int focoLinh
 }
 
 // OK numa linha, para quem hospeda a lista (o painel proprio ou a aba de
-// Salvos). Devolve 1 quando a linha pediu para o hospedeiro FECHAR (a acao
-// abre outra coisa); 0 quando a lista continua (canal, envio de registro).
-int avisos_lista_ok(int linha) {
-  Aviso a;
-  int ha = 0;
-  pthread_mutex_lock(&trava);
-  if (linha >= 0 && linha < n) { a = itens[linha]; ha = 1; }
-  pthread_mutex_unlock(&trava);
-  if (!ha) {
-    // A ultima linha: "Dispensar todos". A lista fica (vazia) no hospedeiro.
-    if (linha == avisos_lista_n() && linha > 0) avisos_dispensar_todos();
-    return 0;
-  }
-  switch (a.tipo) {
-    case AV_AGENDA: snprintf(pediuAbrir, sizeof pediuAbrir, "%s", a.alvo); return 1;
-    default: return 0;
-  }
-}
-
-// A ESTREIA AINDA NAO LIDA mais recente (ilhacart.c poe na ilha). Os itens
-// entram no fim da lista, entao o mais novo e o de indice maior.
-int avisos_estreia_pendente(char *id, size_t tamId, char *imdb, size_t tamImdb) {
-  int i, achou = 0;
-  pthread_mutex_lock(&trava);
-  for (i = n - 1; i >= 0; i--)
-    if (itens[i].tipo == AV_AGENDA && !itens[i].visto && itens[i].alvo[0] &&
-        !avisodisp_sessao_tem(itens[i].id)) {   // "Depois" no modal: so na proxima sessao
-      snprintf(id, tamId, "%s", itens[i].id);
-      snprintf(imdb, tamImdb, "%s", itens[i].alvo);
-      achou = 1;
-      break;
-    }
-  pthread_mutex_unlock(&trava);
-  return achou;
+// Salvos). So a ultima, "Dispensar todos", faz algo.
+void avisos_lista_ok(int linha) {
+  if (linha == avisos_lista_n() && linha > 0) avisos_dispensar_todos();
 }
 
 void avisos_marcar_visto(const char *id) {
@@ -935,23 +835,12 @@ void avisos_marcar_lidos(void) {
 }
 
 // --- dispensar (06/10) ---------------------------------------------------------------
-// Ver avisodisp.h. A estreia tambem marca
-// (agenda.c), para o cartao "Estreou hoje" nao abrir por ela — o lembrete
-// continua ligado e o proximo episodio avisa.
+// Ver avisodisp.h.
 void avisos_dispensar(const char *id) {
-  char ch[96], imdb[24] = "";
-  int i, tipo = -1;
+  char ch[96];
   if (!id || !id[0]) return;
   snprintf(ch, sizeof ch, "%s", id);   // id pode apontar para dentro de itens[]
-  pthread_mutex_lock(&trava);
-  for (i = 0; i < n; i++) if (!strcmp(itens[i].id, ch)) {
-    tipo = itens[i].tipo;
-    snprintf(imdb, sizeof imdb, "%s", itens[i].alvo);
-    break;
-  }
-  pthread_mutex_unlock(&trava);
   avisodisp_por(ch);
-  if ((tipo == AV_AGENDA || (tipo < 0 && !strncmp(ch, "agenda:", 7))) && imdb[0]) agenda_marcar_avisado(imdb);
   pthread_mutex_lock(&trava);
   marcarVisto(ch);
   tirar(ch);
@@ -982,22 +871,16 @@ int avisos_lista_dispensar(int linha) {
   return 1;
 }
 
-int avisos_lista_item(int linha, char *id, size_t tamId, char *titulo, size_t tamTit,
-                      char *imdbLembrete, size_t tamImdb) {
+int avisos_lista_item(int linha, char *id, size_t tamId, char *titulo, size_t tamTit) {
   int ok = 0;
-  if (imdbLembrete && tamImdb) imdbLembrete[0] = 0;
   pthread_mutex_lock(&trava);
   if (linha >= 0 && linha < n) {
     const Aviso *a = &itens[linha];
     if (id && tamId) snprintf(id, tamId, "%s", a->id);
-    if (titulo && tamTit) snprintf(titulo, tamTit, "%s", a->tipo == AV_AGENDA && a->texto[0] ? a->texto : a->titulo);
-    if (imdbLembrete && tamImdb && a->tipo == AV_AGENDA && a->alvo[0])
-      snprintf(imdbLembrete, tamImdb, "%s", a->alvo);
+    if (titulo && tamTit) snprintf(titulo, tamTit, "%s", a->titulo);
     ok = 1;
   }
   pthread_mutex_unlock(&trava);
-  // So oferece "Remover lembrete" quando ele ainda esta ligado.
-  if (ok && imdbLembrete && imdbLembrete[0] && agenda_lembrete(imdbLembrete) != 1) imdbLembrete[0] = 0;
   return ok;
 }
 

@@ -14,12 +14,8 @@
 //   - dispensado (este arquivo): a linha sai da lista, o cartao da pilula, e
 //     a MESMA chave nao volta nem depois de reiniciar.
 //
-// A CHAVE E O EVENTO, nao o tipo: "agenda:<imdb>:<data do episodio>",
-// "update:<versao>", o id do aviso do dono, "crash:<quando>",
-// "enquete:<id>". Dispensar a estreia de T2E5 nao cala T2E6 (outra data,
-// outra chave), nem a versao 1.8.1 cala a 1.8.2. O lembrete da serie continua
-// ligado: dispensar e sobre o aviso, nao sobre a intencao (para isso ha
-// "Remover lembrete", agenda_alternar_lembrete).
+// A CHAVE E O EVENTO, nao o tipo: o id do aviso do dono, o aviso de idioma, o
+// de modo seguro.
 //
 // POR PERFIL, EM DISCO: avisos-dispensados.txt na pasta de dados, uma linha
 // "<perfil> <chave>" (o formato do enquete.txt). Teto de AVD_MAX linhas; a mais

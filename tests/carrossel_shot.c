@@ -28,7 +28,6 @@
 // desenho; o custo em ms de GPU so existe na TV.
 #include "ajustes.h"
 #include "nvtmp.h"
-#include "agenda.h"
 #include "artehero.h"
 #include "catalogo.h"
 #include "addons.h"
@@ -318,13 +317,6 @@ int main(int argc, char **argv) {
       assert(col_carregar(dirDados) == 2);
     }
     assert(col_definir_json(js) == 4);
-  }
-  if (getenv("NV_AGENDA")) {
-    agenda_iniciar(); agenda_definir_hoje("2026-10-03");
-    for (int j = 0; j < total; j++) if (!strcmp(itens[j].tipo, "series"))
-      agenda_registrar(itens[j].imdb, itens[j].titulo, itens[j].poster,
-                        "Returning Series", 2, 5, "Episódio de ensaio",
-                        "2026-10-07", "2026-09-30");
   }
   cat_definir_tudo(itens, total, fils, NF);
   if (getenv("NV_EP_LIST")) for (int j=0;j<total;j++) if (!strcmp(itens[j].tipo,"series")) {

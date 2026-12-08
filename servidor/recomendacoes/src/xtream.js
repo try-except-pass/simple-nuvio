@@ -1,4 +1,4 @@
-// SSRF guard shared by noticia.js and proxy.js: only public http/https hosts.
+// SSRF guard used by proxy.js: only public http/https hosts.
 // (The Xtream route that used to live here was removed with live TV.)
 
 // IPv4 em dotted-quad (o parser de URL ja normalizou) -> privado/reservado?

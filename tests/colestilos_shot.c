@@ -11,7 +11,6 @@
 #include "ajustes.h"
 #include "nvtmp.h"
 #include "addons.h"
-#include "agenda.h"
 #include "artehero.h"
 #include "catalogo.h"
 #include "colecoes.h"

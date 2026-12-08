@@ -45,8 +45,6 @@ static TituloTempo detalheTempo;
 #include "trailerapple.h"
 #include "trailerfonte.h"
 #include "player.h"
-#include "agenda.h"
-#include "agendaui.h"
 #include "vistoep.h"
 #include "pessoa.h"
 #include "streams.h"
@@ -1398,8 +1396,6 @@ static void abrirInterno(const HomeItem *it) {
   trailerSemFonteLogado = 0;
   trailercinema_zerar(&trailerCinema);
   idx = it->indice;
-  { const CatItem *ci = cat_item(idx);
-    if (ci && !strcmp(ci->tipo, "movie")) agenda_filme_aberto(ci->imdb); }
   titulo_tempo_inicio(&detalheTempo, "detalhe", cat_item(idx));
   // O TRAILER DO CARTAZ CONTINUA AQUI, COM SOM (pedido do rawldon, canario
   // tpk-janela; so o .tpk, NV_TRAILER_CONTINUA_DETALHE em trailerfonte.h).
@@ -2223,41 +2219,6 @@ static int temInicio(void) {
   { int t0 = 0, e0 = 0, de = 0;
     return episodioAlvo(&t0, &e0, &de) && de == 2; }
 }
-// O BOTAO "LEMBRAR-ME", e as duas condicoes para ele existir.
-//
-// SO EM SERIE COM DATA FUTURA. Serie encerrada, cancelada ou sem data
-// anunciada nao ganha botao: um "Lembrar-me" que nao tem dia para lembrar e
-// exatamente a promessa vazia que este trabalho existe para nao fazer.
-//
-// E UM CIRCULAR, e o rotulo saiu. Pedido do dono depois de ver a captura da
-// pilula: "aqui ser so o relogio e quando tiver ativo ele ficar um verdinho
-// bonito". A objecao antiga a um circular era que nao havia glifo proprio —
-// deixou de valer quando o despertador entrou no pacote de arte, e ele e o
-// unico glifo da linha que se MEXE, entao a 3 m ele e o mais facil de achar, e
-// nao o mais dificil.
-//
-// O ESTADO continua dito em palavra, e nao so em cor: com o botao em foco, a
-// linha logo acima dele (a mesma que diz "Proximo episodio T3E9 · em 3 dias")
-// passa a dizer o nome e o estado do botao. Ver a nota em desenhaLembrete: este
-// app nao tem canal de leitura de tela, e todo circular dele e mudo — esta e a
-// unica superficie onde um nome cabia sem empurrar a grade medida no aparelho.
-static int temLembrar(void) {
-  const CatItem *ci = cat_item(idx);
-  if (!ci || !ci->imdb[0]) return 0;
-  if (!strcmp(ci->tipo, "movie"))
-    return agenda_lembrete(ci->imdb) || agenda_filme_elegivel(
-      extras_ficha_lancamento(), extras_ficha_digital(), stream_filme_fontes(ci->imdb));
-  return ehSerie() && agenda_pode_lembrar(ci->imdb);
-}
-static const char *rotuloLembrar(void) {
-  const CatItem *ci = cat_item(idx);
-  int ligado = ci && agenda_lembrete(ci->imdb);
-  if (ci && !strcmp(ci->tipo, "movie")) return i18n(ligado ? "Aviso ativo" : "Avisar quando sair");
-  return i18n(ligado ? "Lembrete ativo" : "Lembrar-me");
-}
-// Instante em que o dono ligou o lembrete, para o despertador tocar inteiro
-// no quadro seguinte ao OK. 0 = nao houve troca nesta sessao.
-static Uint32 lembreteEm;
 // "ASSISTIR TRAILER" (#234): a primeira linha da ilha "Mais opcoes". So
 // existe quando ha trailer para tocar (fonte conhecida na ordem do ajuste, ou
 // um trailer do YouTube onde o navegador e o caminho) — sem fonte o botao some
@@ -2294,8 +2255,7 @@ static int temMais(void) {
   return 0;
 }
 static int nBotoesTodos(void) {
-  return (ehSerie() ? 3 : 4) + (temInicio() ? 1 : 0) + (temLembrar() ? 1 : 0)
-         + (temMais() ? 1 : 0);
+  return (ehSerie() ? 3 : 4) + (temInicio() ? 1 : 0) + (temMais() ? 1 : 0);
 }
 
 static int acoesAgrupadas(void) {
@@ -2318,7 +2278,7 @@ static int nBotoes(void) {
 // acoes e do detail que apertou, e o roteador pode trocar de titulo antes de
 // consumir o pedido.
 enum { ACAO_PRIMARIO = 0, ACAO_LISTA = 1, ACAO_ASSISTIDO = 2, ACAO_FONTES = 3,
-       ACAO_INICIO = 4, ACAO_LEMBRAR = 6,
+       ACAO_INICIO = 4,
        ACAO_TRAILER = 8, ACAO_EXPLORAR = 9, ACAO_MAIS = 10 };
 static int acaoEm(int n) {
   if (n == 0) return ACAO_PRIMARIO;
@@ -2328,13 +2288,6 @@ static int acaoEm(int n) {
   }
   if (acoesAgrupadas() && n > 0) {
     if (n == 1) return ACAO_LISTA;
-    n--;
-  }
-  // O "Lembrar-me" e o SEGUNDO botao de texto, e o desconto vem antes da conta
-  // dos circulares — pela mesma razao que o de temInicio: sem ele a posicao de
-  // um circular escorregaria e o OK dispararia a acao do vizinho.
-  if (temLembrar()) {
-    if (n == 1) return ACAO_LEMBRAR;
     n--;
   }
   if (acoesAgrupadas() && n > 0) n++; // skip the list action already used as group anchor
@@ -2669,16 +2622,6 @@ static void detail_evento_(const SDL_Event *e) {
         // "Assistir do comeco" (issue #46): mesmo caminho do primario, mas o
         // roteador zera a retomada DESTA sessao depois de armar o episodio.
         pedDoInicio = 1;
-      } else if (acao == ACAO_LEMBRAR) {
-        // Liga/desliga na hora e GRAVA. Nao ha confirmacao nem folha: o estado
-        // volta no proprio rotulo do botao, que e o unico lugar onde o dono
-        // vai procurar por ele.
-        const CatItem *ci = cat_item(idx);
-        if (ci && ci->imdb[0]) {
-          if (!strcmp(ci->tipo, "movie")) agenda_filme_alternar(ci->imdb, ci->titulo, ci->poster);
-          else agenda_alternar_lembrete(ci->imdb);
-          lembreteEm = SDL_GetTicks();
-        }
       } else if (acao == ACAO_LISTA) {
         pedMarcar = 1;
       } else if (acao == ACAO_ASSISTIDO) {
@@ -3782,91 +3725,6 @@ static float larguraSecundario(const char *rot) {
   return detalheRetrato() ? fminf(w, (larguraTextoHero() - NV_DETW2_BTN_GAP) * .5f) : w;
 }
 
-// O BOTAO DO LEMBRETE — so o relogio, e verde quando esta armado.
-//
-// Era uma pilula com o despertador e o rotulo "Lembrar-me" / "Lembrete ativo".
-// O dono olhou a captura e pediu o contrario: "aqui ser so o relogio e quando
-// tiver ativo ele ficar um verdinho bonito". Entao ele passou a ser um CIRCULO
-// do mesmo diametro dos vizinhos (96, NV_DETW2_CIRC) — a linha de acoes tem uma
-// gramatica so, e um botao de forma propria ali le como peca de outro app.
-//
-// TRES ESTADOS DE SUPERFICIE, e nenhum deles depende so de cor:
-//   desligado, em repouso  circulo #222 e relogio claro, parado, sem ondas
-//   LIGADO,    em repouso  circulo ESMERALDA e relogio escuro, tremendo, com
-//                          as ondas de som ao lado
-//   em foco                circulo claro preenchido e relogio escuro, a mesma
-//                          regra dos outros circulares (ver desenhaBotao: o
-//                          aparelho marca foco por ESCALA mais inversao de cor,
-//                          e nao por anel)
-// Quem nao distingue verde de cinza le o estado pelas ONDAS e pelo tremor, que
-// so existem com o lembrete ligado. Numa TV a tres metros essa redundancia nao
-// e formalidade: o verde e o cinza tem quase a mesma luminancia em quem enxerga
-// pouca cor, e ai a unica diferenca que resta e a forma.
-//
-// O VERDE E O ESMERALDA #66bb6a DA PALETA DE ACENTOS, nao um verde novo — a
-// mesma regra que o selo do Social ja segue. Ver agendaui_cor_lembrete: sobre a
-// superficie clara do foco ele entra escurecido, porque cheio daria 2,2:1 e
-// sumiria.
-//
-// O NOME DO BOTAO. Este app nao tem canal de leitura de tela (nao ha TTS, nao
-// ha voice guidance), e TODOS os circulares dele — mais, assistido, fontes,
-// recomendar — sao mudos: foi o que se achou procurando "como os outros icones
-// se nomeiam". Em vez de repetir isso, o nome saiu na LINHA DE ESTADO logo
-// acima da fileira, que com o botao em foco passa a dizer o nome e o estado.
-// E o unico lugar com espaco medido: a grade do hero vem do aparelho e uma
-// legenda sob o circulo encostaria na linha de apoio a 4px.
-// O GLIFO USA A MEDIDA DA FILEIRA, 0,333, e nao mais um 0,42 proprio.
-//
-// O 0,42 existia porque o despertador antigo, so de contorno, parecia menor que
-// o "+" cheio ao lado. A conta mostrou que a compensacao andava para o lado
-// errado: com o icone velho (4762 px de tinta no arquivo de 128, contra 2923 da
-// nuvem e 3582 do aviao), 0,42 punha 472 px2 de tinta dentro do circulo de 96,
-// contra 182 da nuvem e 223 do aviao. O botao nao estava pequeno, estava
-// gritando. Com o desenho novo (4054 px, ver lembrete.svg) o mesmo 0,333 dos
-// vizinhos da 253 px2 — dentro da faixa deles, que vai de 118 ("+") a 316
-// (olho). Um numero a menos, e o que sobrou e o que a fileira ja usava.
-static void desenhaLembrete(GfxRect r, int ligado, int focado, float a) {
-  float cr, cg, cb, g;
-  int claro = focado || ligado;
-  if (focado) {
-    float cx = r.x + r.w * 0.5f, cy = r.y + r.h * 0.5f;
-    r.w *= NV_DETW2_FOCO_SY; r.h *= NV_DETW2_FOCO_SY;
-    r.x = cx - r.w * 0.5f; r.y = cy - r.h * 0.5f;
-  }
-  if (focado) {
-    // Cor de realce, como os vizinhos. `claro` passa a dizer se a SUPERFICIE
-    // e clara — e disso que agendaui_cor_lembrete escolhe o verde escurecido
-    // ou o cheio; sem lembrete armado o glifo e a tinta de contraste.
-    float fr, fg, fb, t = focoAcento(&fr, &fg, &fb);
-    luzFoco(r, a);
-    gfx_cor(r, NV_RAIO_PILL, fr, fg, fb, a);
-    claro = t < 0.5f;
-    // Glifo na tinta que contrasta com o realce, armado ou nao: o estado vai
-    // pelas ondas e pelo tremor, nao pela cor.
-    cr = cg = cb = t; goto glifo;
-  } else if (ligado) {
-    // ARMADO SEM FOCO: disco CHEIO na cor de realce, sem contorno, glifo na
-    // tinta de contraste — igual ao foco, so que no tamanho de repouso. O
-    // anel branco fino que esteve aqui um dia "ficou feio" (dono, 21/09/2026),
-    // e o disco verde anterior nao conversava com nenhuma cor da tela. As
-    // ondas e o tremor do despertador continuam dizendo o estado.
-    float fr, fg, fb, t = focoAcento(&fr, &fg, &fb);
-    gfx_cor(r, NV_RAIO_PILL, fr, fg, fb, a);
-    cr = cg = cb = t;
-    goto glifo;
-  } else gfx_cor(r, NV_RAIO_PILL, 0.133f, 0.133f, 0.133f, a);
-  agendaui_cor_lembrete(ligado, claro, &cr, &cg, &cb);
-glifo:
-  { const CatItem *ci = cat_item(idx);
-    if (ligado && ci && !strcmp(ci->tipo, "movie")) {
-      // Owner-requested active movie state, readable on either surface.
-      cr = claro ? .04f : .20f; cg = claro ? .42f : .83f; cb = claro ? .29f : .62f;
-    } }
-  g = r.w * NV_DETW2_CIRC_GLIFO;
-  { GfxRect ic = { r.x + (r.w - g) * 0.5f, r.y + (r.h - g) * 0.5f, g, g };
-    agendaui_despertador(ic, ligado, cr, cg, cb, a, SDL_GetTicks(), lembreteEm); }
-}
-
 // Ano solto do campo `meta` ("2025 · 1 h 54 min" -> "2025" e "1 h 54 min").
 void partirMeta(const char *meta, char *ano, size_t na, char *resto, size_t nr) {
   ano[0] = 0; resto[0] = 0;
@@ -4130,25 +3988,15 @@ static void heroWeb(float a, float desloc) {
   // colada nele; a agenda ("Próximo episódio T2E5 · em 3 dias") explica o
   // TITULO e fica acima dela.
   //
-  // A agenda so ocupa altura quando existe frase. Serie sem registro ainda, ou
-  // registro sem data e sem situacao conhecida, nao empurra nada — a linha
-  // some, e o hero fica exatamente como era.
-  char agLinha[200] = "";
-  { const CatItem *ciAg = cat_item(idx);
-    if (ehSerie() && ciAg && ciAg->imdb[0])
-      agenda_frase(ciAg->imdb, agLinha, sizeof agLinha);
-    // dono (2026-10-26): o "Avisar quando sair" de filme acima da sinopse saiu
-  }
   float yEstado = yAcoes - NV_DETW_GAP_RETOM;
-  float yRetom = yEstado, yAgenda = yEstado;
+  float yRetom = yEstado;
   if (temRetom > 0.0f) { yEstado -= NV_DETW_RETOM_H; yRetom = yEstado; }
-  if (agLinha[0]) { yEstado -= carro ? 46.0f : NV_DETW_RETOM_H; yAgenda = yEstado; }
 
   // Sobe alguns pixels enquanto entra: continua o movimento da arte em vez de
   // aparecer pronto no lugar. `desloc` e a rolagem do documento.
   float sobe = (1.0f - a) * 26.0f + desloc;
   yMeta1 += sobe; ySin += sobe;
-  yRetom += sobe; yAgenda += sobe; yAcoes += sobe; yEstado += sobe;
+  yRetom += sobe; yAcoes += sobe; yEstado += sobe;
 
   // --- logo -----------------------------------------------------------------
   // O logo e desenhado com 261 de largura mas a arte de origem costuma vir bem
@@ -4162,7 +4010,7 @@ static void heroWeb(float a, float desloc) {
   // pedindo a largura real, aparece na hora e troca pela nitida em seguida.
   titulo_tempo_logo(&detalheTempo, "detalhe", arqLogo, texLogo, 0);
   if (a > 0.05f) titulo_tempo_info(&detalheTempo, "detalhe", ci, 0);
-  float baseLogo = ((temRetom > 0.0f || agLinha[0]) ? yEstado : yAcoes)
+  float baseLogo = (temRetom > 0.0f ? yEstado : yAcoes)
                    - NV_DETW_LOGO_GAP;
   float espacoLogo = baseLogo - 110.0f - (!nomeAbaixo ? hNome : 0);
   if (espacoLogo < 0) espacoLogo = 0;
@@ -4342,19 +4190,6 @@ static void heroWeb(float a, float desloc) {
       if (a > 0.3f) ponteiro_alvo(rs.x, rs.y, rs.w, rs.h, ponteiroDetalhe, NULL, -1, nb);
       bx += rs.w + NV_DETW2_BTN_GAP; nb++;
     }
-    if (temLembrar() && !acoesAgrupadas()) {
-      const CatItem *ciL = cat_item(idx);
-      int foc = nivel == 0 && botao == nb;
-      float ext = foc ? det_foco_extra(NV_DETW2_CIRC, NV_DETW2_FOCO_SY) : 0.0f;
-      bx += ext;
-      GfxRect rs = { bx, cyBtn - NV_DETW2_CIRC * 0.5f,
-                     NV_DETW2_CIRC, NV_DETW2_CIRC };
-      if (detalheRetrato()) rs = heroAcaoRect(&bx, &cyBtn, rs.w, rs.h);
-      desenhaLembrete(rs, ciL && agenda_lembrete(ciL->imdb),
-                      nivel == 0 && botao == nb, a);
-      if (a > 0.3f) ponteiro_alvo(rs.x, rs.y, rs.w, rs.h, ponteiroDetalhe, NULL, -1, nb);
-      bx += det_avanco(NV_DETW2_CIRC, nivel == 0 && botao == nb, NV_DETW2_FOCO_SY, NV_DETW2_BTN_GAP); nb++;
-    }
     if (acoesAgrupadas()) {
       static float reveal, revealVelocity;
       static Uint32 revealTick;
@@ -4386,9 +4221,7 @@ static void heroWeb(float a, float desloc) {
         GfxRect rc = {bx+((j-first)*(NV_DETW2_CIRC+NV_DETW2_BTN_GAP)+ext)*stagger+jext,
           anchor.y,NV_DETW2_CIRC,NV_DETW2_CIRC};
         int action = acaoEm(j);
-        if (action == ACAO_LEMBRAR)
-          desenhaLembrete(rc,ci && agenda_lembrete(ci->imdb),selected,a*stagger);
-        else desenhaBotao(rc,NULL,action,selected,a*stagger);
+        desenhaBotao(rc,NULL,action,selected,a*stagger);
         if (action == ACAO_MAIS) maisAncora = rc;
         if (maisAcoes && a > .3f && stagger > .85f)
           ponteiro_alvo(rc.x,rc.y,rc.w,rc.h,ponteiroDetalhe,NULL,-1,j);
@@ -4406,60 +4239,6 @@ static void heroWeb(float a, float desloc) {
       if (acaoEm(nb) == ACAO_MAIS) maisAncora = rc;
       if (a > 0.3f) ponteiro_alvo(rc.x, rc.y, rc.w, rc.h, ponteiroDetalhe, NULL, -1, nb);
       bx += NV_DETW2_CIRC + ext + NV_DETW2_BTN_GAP;
-    }
-  }
-
-  // --- linha da AGENDA ------------------------------------------------------
-  // Cor de realce e nao branco: e a unica linha do hero que fala de uma data
-  // FUTURA, e a 3 m ela precisa se separar da retomada logo abaixo sem virar
-  // um segundo titulo. O texto ja vem traduzido e por extenso de agenda.c —
-  // nao ha segundo formatador de data neste arquivo.
-  if (agLinha[0]) {
-    float ar, ag, ab;
-    // COM O DESPERTADOR EM FOCO, esta linha deixa de falar do TITULO e passa a
-    // falar do BOTAO — nome, estado e o que ele realmente faz. E a legenda que
-    // um circular mudo nao tem onde por, e cai justamente no ponto para onde o
-    // olho ja foi: 37px acima do botao que acabou de receber o foco.
-    //
-    // A frase do mecanismo vem junto de proposito. Numa TV nao ha notificacao —
-    // nem webOS nem Tizen entregam nada a um app fechado — e "Lembrar-me"
-    // sozinho promete um aviso que nao existe. A tela Agenda ja diz isto uma
-    // vez; aqui e onde a duvida nasce.
-    char leg[220];
-    int emFoco = nivel == 0 && temLembrar() && acaoEm(botao) == ACAO_LEMBRAR;
-    int ligado = 0;
-    { const CatItem *ciL = cat_item(idx);
-      ligado = ciL && ciL->imdb[0] && agenda_lembrete(ciL->imdb); }
-    if (emFoco) {
-      snprintf(leg, sizeof leg, "%s \xc2\xb7 %s", rotuloLembrar(),
-               i18n(ehSerie() ? "o aviso aparece quando você abrir o app no dia" :
-                    "o aviso aparece no app quando houver uma fonte"));
-    } else {
-      snprintf(leg, sizeof leg, "%s", agLinha);
-    }
-    if (carro && !emFoco) {
-      TxtLinha label = txt_linha_corta(TXT_CAPTION2, leg, 232, 235, 240, 255,
-                                      larguraTextoHero() - 28.0f);
-      float w = label.w + 28.0f, h = 34.0f;
-      // O TEXTO do selo na margem do texto, como logo e sinopse (dono,
-      // 12/10/2026); o fundo sai 14px para a esquerda, como o foco do botao.
-      GfxRect pill = {NV_DETW2_X - 14.0f, yAgenda, w, h};
-      ajustes_acento(&ar, &ag, &ab);
-      gfx_cor(pill, .5f, ar, ag, ab, .16f*a);
-      gfx_cor((GfxRect){pill.x+1, pill.y+1, pill.w-2, pill.h-2}, .5f,
-              .075f, .08f, .095f, .76f*a);
-      txt_desenhar_alpha(label, pill.x + 14.0f,
-                        pill.y + (h-label.h)*.5f, a);
-    } else {
-    // SEMPRE BRANCA (dono, 21/09/2026: "mantenha o texto sempre em branco").
-    // Era a cor de realce — rosa sobre cascalho laranja nao se le.
-    ar = ag = ab = 1.0f;
-    (void)ligado;
-    { TxtLinha l = txt_linha_corta(TXT_CAPTION, leg, (int)(ar * 255.0f + 0.5f),
-                                   (int)(ag * 255.0f + 0.5f),
-                                   (int)(ab * 255.0f + 0.5f), 255,
-                                   larguraTextoHero());
-      txt_desenhar_alpha(l, NV_DETW2_X, yAgenda + (NV_DETW_RETOM_H - l.h) * 0.5f, a); }
     }
   }
 

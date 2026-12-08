@@ -19,7 +19,6 @@ static int ponteiroDetalhe;
 #define BOTAO_PAD_X 24
 #define BOTAO_PAD_X2 24
 #define ACAO_LISTA 1
-#define ACAO_LEMBRAR 2
 #define ACAO_MAIS 3
 #define BT_TEXTO_REP 235
 #define NV_RAIO_PILL .5f
@@ -29,8 +28,7 @@ static int temInicio(void) { return restart; }
 static int nBotoesTodos(void) { return total; }
 static int nBotoes(void) { return total; }
 static int detalheRetrato(void) { return 0; }
-static int temLembrar(void) { return reminder; }
-static int acaoEm(int j) { return j == total-1 ? ACAO_MAIS : (reminder ? ACAO_LEMBRAR : ACAO_LISTA); }
+static int acaoEm(int j) { return j == total-1 ? ACAO_MAIS : ACAO_LISTA; }
 static float larguraPrimario(const char *s) { (void)s; return 321; }
 static float larguraSecundario(const char *s) { (void)s; return 200; }
 static GfxRect heroAcaoRect(float *x,float *y,float w,float h) { return (GfxRect){*x,*y-h*.5f,w,h}; }
@@ -45,7 +43,6 @@ static float ajustes_acento_tinta(void *r,void *g,void *b) { return 1; }
 static float botao_cor_foco(float *r,float *g,float *b) { *r=*g=*b=1; return 1; }
 static const char *i18n(const char *s) { return s; }
 static const CatItem *cat_item(int i) { return ci; }
-static int agenda_lembrete(const char *s) { return 0; }
 static TxtLinha txt_linha(int e,const char *s,int r,int g,int b,int a) { return (TxtLinha){100,24}; }
 #define foco_anel(...) ((void)0)
 #define player_morph_de(...) ((void)0)
@@ -53,15 +50,12 @@ static TxtLinha txt_linha(int e,const char *s,int r,int g,int b,int a) { return 
 #define gfx_icone(...) ((void)0)
 #define txt_desenhar_alpha(...) ((void)0)
 static void desenhaSecundario(GfxRect,const char *,int,float);
-static void desenhaLembrete(GfxRect,int,int,float);
 #include "row.h"
 static void desenhaSecundario(GfxRect r,const char *s,int f,float a) { botao_pilula(r,s,NULL,f,0,0,a); }
-static void desenhaLembrete(GfxRect r,int on,int f,float a) { desenhaBotao(r,NULL,ACAO_LEMBRAR,f,a); }
 
 int main(void) {
   for (grouped=0; grouped<2; grouped++)
   for (restart=0; restart<2; restart++)
-  for (reminder=0; reminder<2; reminder++)
   for (vidro=0; vidro<2; vidro++)
   for (int step=0; step<=4; step++) {
     expansion=step*.25f;

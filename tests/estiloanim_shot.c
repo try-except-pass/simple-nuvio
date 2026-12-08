@@ -6,7 +6,6 @@
 //   bash tests/estiloanim_shot.sh [pasta]
 #include "ajustes.h"
 #include "nvtmp.h"
-#include "agenda.h"
 #include "artehero.h"
 #include "catalogo.h"
 #include "corviva.h"
@@ -241,9 +240,6 @@ int main(int argc, char **argv) {
   }
   cat_definir_tudo(itens, total, fils, 2);
 
-  agenda_definir_hoje("2026-10-06");
-  agenda_registrar(itens[0].imdb, itens[0].titulo, itens[0].poster, "Returning Series",
-                   2, 9, "Episódio 9", "2026-10-10", "2026-10-03");
   quadros(60, NULL);
 
   ponteiro_iniciar();

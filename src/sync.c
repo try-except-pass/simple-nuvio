@@ -5,7 +5,6 @@
 #include "perfis.h"
 #include "perfisessao.h"
 #include "perfilinfantil.h"
-#include "agenda.h"
 #include "dados.h"
 #include "addons.h"
 #include "colecoes.h"
@@ -2137,10 +2136,6 @@ void sync_esquecer_usuario(void) {
   sorg_esquecer();
   // O mapa do gosto da Explorar e derivado do historico de quem saiu.
   mapa_esquecer();
-  // E A AGENDA: o calendario e os lembretes sao a lista de series de quem
-  // saiu, com o dia em que cada uma volta. Mesmo argumento dos salvos, e com o
-  // agravante de a tela Agenda mostrar essa lista inteira de uma vez.
-  agenda_esquecer();
   // E AS RECOMENDACOES, pela mesma razao com um agravante proprio: elas trazem
   // o NOME de quem mandou. Sem esta linha a proxima pessoa a entrar abriria a
   // aba Social com a lista de amigos de quem saiu.

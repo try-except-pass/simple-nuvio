@@ -136,7 +136,6 @@ const char *extras_ficha_status(void);          // "Released", "Post Production"
 int         extras_ficha_duracao(void);         // minutos; 0 = nao ha
 const char *extras_ficha_paises(void);          // "United States of America, Canada"
 const char *extras_ficha_classificacao(void);   // "R", "PG-13", "14"
-const char *extras_ficha_digital(void);         // earliest announced digital release, ISO or empty
 const char *extras_ficha_lancamento(void);      // "2026-01-15"
 
 // TRAILERS. O id do YouTube, nome e miniatura saem do /movie/<id> ou /tv/<id>
@@ -172,24 +171,7 @@ int         extras_hero_trailer_idioma_preferido(const char *imdb);  // same, fo
 int         extras_hero_trailer_parse(const char *json, char *dst, unsigned cap);
 #endif
 
-// AGENDA DA SERIE — quando sai o proximo episodio, e a situacao da serie.
-//
-// Sai do MESMO corpo /tv/<id> que ja trazia redes, "mais como este" e a lista
-// de temporadas: `status`, `next_episode_to_air` e `last_episode_to_air`
-// sempre estiveram la e eram descartados. NENHUM PEDIDO DE REDE NOVO na
-// pagina de titulo — a mesma conta da ficha tecnica do filme, acima.
-//
-// Vazio quando nao chegou ou quando o TMDB nao tem o campo, e ai quem desenha
-// OMITE a linha. Serie encerrada devolve `status` com data vazia: e o caso em
-// que a interface diz "Série encerrada" em vez de uma data inventada.
-//
-// Estes campos tambem sao entregues a agenda.c, que os guarda por perfil — os
-// acessores aqui existem para o teste e para quem quiser o dado cru da visita
-// em curso.
-const char *extras_agenda_status(void);       // "Returning Series", "Ended"
-const char *extras_agenda_data(void);         // "2026-09-18"; "" = nao ha
-const char *extras_agenda_data_ultimo(void);  // ultimo episodio que foi ao ar
-const char *extras_agenda_nome_ep(void);
+// Next episode to air, from the /tv/<id> body already fetched. 0 = unknown.
 int         extras_agenda_temporada(void);
 int         extras_agenda_episodio(void);
 

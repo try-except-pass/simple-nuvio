@@ -421,8 +421,6 @@ IGNORAR = {
     "eglMakeCurrent no fio do app falhou: 0x%x",
     "crédit", "crédito",            # palavra procurada no capitulo do MKV
     "episodio", "episódio",         # palavra procurada no nome do video TMDB (extras.c)
-    "película",                     # palavra de apoio da busca de manchetes em espanhol (noticias.c, PAR)
-    "seriál",                       # idem em tcheco e eslovaco (noticias.c, PAR)
     # Nome NATIVO de um idioma no seletor (ajustes.c, V_IDIOMA): sem i18n de
     # proposito, quem trocou para uma lingua que nao le precisa achar a sua.
     "Türkçe",
@@ -532,9 +530,6 @@ IGNORAR = {
     "faixa nao e ASS",
     "sem indice da faixa",
     "sem CueRelativePosition",
-    # Chave do JSON do worker (noticia.c, /v1/noticia) e fragmento de class
-    # HTML que o extrator descarta (leitura.c, "saiba-mais"): dado, nao rotulo.
-    '"titulo"', "saiba-mais",
     # novidades20.c: textos da tabela CAP[] (e a lista B[] do resumo) com "%" no
     # meio da frase ("200%"). Nao sao formato de snprintf: sao chaves, e o desenho
     # passa cada uma por i18n() (novidades20.c, linhas de `i18n(e->t)`). Todas

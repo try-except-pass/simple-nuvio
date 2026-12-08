@@ -4,12 +4,11 @@
 #include "../src/ilha.c"
 #include "ilhacart.h"
 #include "catalogo.h"
-#include "agenda.h"
 #include <assert.h>
 #include <time.h>
 
 static Uint32 agora = 1000;
-static int logada = 1, perfil = 1, vistos;
+static int logada = 1, perfil = 1;
 static const char *conta = "fixture-a";
 static CatItem titulo;
 int anim_politica_reduzida;
@@ -33,13 +32,6 @@ const CatItem *cat_item(int idx) { return idx == 0 ? &titulo : NULL; }
 int cat_n_episodios(int idx) { (void)idx; return 0; }
 const CatEp *cat_episodio(int idx, int ep) { (void)idx; (void)ep; return NULL; }
 int cat_indice_por_imdb(const char *id) { return !strcmp(id, titulo.imdb) ? 0 : -1; }
-const AgItem *agenda_registro(const char *id) { (void)id; return NULL; }
-int agenda_dias(const char *d) { (void)d; return 0; }
-int avisos_estreia_pendente(char *id, size_t ti, char *imdb, size_t tm) {
-  (void)id; (void)ti; (void)imdb; (void)tm; return 0;
-}
-void avisos_marcar_visto(const char *id) { (void)id; vistos++; }
-
 static IlhaCartao criar(int t, int e) {
   snprintf(titulo.imdb, sizeof titulo.imdb, "fixture-titulo");
   snprintf(titulo.titulo, sizeof titulo.titulo, "Titulo ficticio");
@@ -78,15 +70,15 @@ int main(void) {
 
   // O backend retido vence em 2 min; este cartao continua com a regra de
   // 30 min sem tecla, inclusive a fronteira estrita que ja existia.
-  ilhacart_atualizar(agora + 120001, NULL); assert(ilhacart_vivo_vale(&c));
-  ilhacart_atualizar(agora + 1800000, NULL); assert(ilhacart_vivo_vale(&c));
-  ilhacart_atualizar(agora + 1800001, NULL); assert(!temCartao[ILHA_VIVO]);
+  ilhacart_atualizar(agora + 120001); assert(ilhacart_vivo_vale(&c));
+  ilhacart_atualizar(agora + 1800000); assert(ilhacart_vivo_vale(&c));
+  ilhacart_atualizar(agora + 1800001); assert(!temCartao[ILHA_VIVO]);
   puts("ok regra de 30 min preservada e independente da retencao de 2 min");
 
   // Pilula ociosa/inativa pode ter deixado o modal e um pedido ja copiados.
   // A troca de conta deve invalidar essas copias mesmo sem temCartao/Vivo.
   c = criar(0, 0); abrirModal(ILHA_VIVO); pedirRetomar();
-  ilhacart_atualizar(agora + 1800001, NULL); assert(!temCartao[ILHA_VIVO]);
+  ilhacart_atualizar(agora + 1800001); assert(!temCartao[ILHA_VIVO]);
   assert(ilhacart_vivo_vale(&c)); // a copia aberta ainda e desta identidade
   conta = "fixture-b"; ilhacart_validar_identidade(); conferirRemovido(&c);
   conta = "fixture-a";
@@ -101,10 +93,8 @@ int main(void) {
   abrirModal(ILHA_VIVO); pedirRetomar();
   assert(pedido == ILHA_PEDIU_TOCAR); assert(ilha_minimizar(NULL));
   ilha_avisar("fixture-aviso", ILHA_OK, "", "Aviso ficticio", 5000, 0);
-  IlhaCartao ep = {0}; snprintf(ep.chave, sizeof ep.chave, "estreia:fixture");
-  snprintf(ep.imdb, sizeof ep.imdb, "fixture-estreia"); ilha_cartao(ILHA_ESTREIA, &ep);
   perfil = 2; ilhacart_validar_identidade(); conferirRemovido(&c);
-  assert(temCartao[ILHA_ESTREIA] && ilha_tem("fixture-aviso") && !vistos);
+  assert(ilha_tem("fixture-aviso"));
   nova = criar(0, 0); assert(!ilhacart_vivo_vale(&c)); assert(strcmp(c.chave, nova.chave));
   puts("ok perfil A-B apaga cartao/modal/pedido/voo; mesmo IMDb nao revive copia antiga");
 
@@ -120,16 +110,6 @@ int main(void) {
   assert(!ilhacart_vivo_vale(&nova));
   conta = "fixture-a"; ilhacart_validar_identidade(); conferirRemovido(&c);
   puts("ok logout/login A-B e mudanca direta de conta nao reutilizam cartao");
-
-  criar(0, 0); abrirModal(ILHA_ESTREIA); pedirRetomar();
-  assert(pedidoQual == ILHA_ESTREIA);
-  // Reabre para conferir tambem o modal da estreia, alem de seu pedido.
-  abrirModal(ILHA_ESTREIA); perfil = 2; ilhacart_validar_identidade();
-  assert(ilha_modal_visivel() && !strcmp(modalC.imdb, ep.imdb));
-  assert(!strcmp(mostraC.imdb, ep.imdb) && temCartao[ILHA_ESTREIA]);
-  assert(ilha_pediu(&c, &perfil) == ILHA_PEDIU_TOCAR && perfil == ILHA_ESTREIA);
-  assert(!strcmp(c.imdb, ep.imdb) && ilha_tem("fixture-aviso") && !vistos);
-  puts("ok estreia/modal/pedido e aviso preservados na invalidacao de ILHA_VIVO");
 
   puts("ilhacart_identidade: tudo ok"); return 0;
 }

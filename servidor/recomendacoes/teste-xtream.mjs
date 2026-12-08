@@ -1,4 +1,4 @@
-// SSRF guard (src/xtream.js, used by noticia.js and proxy.js), plain Node.
+// SSRF guard (src/xtream.js, used by proxy.js), plain Node.
 //
 //   node servidor/recomendacoes/teste-xtream.mjs
 import assert from "node:assert/strict";

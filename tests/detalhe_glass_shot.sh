@@ -30,11 +30,6 @@ for s in src/*.c src/dts/*.c; do
   case "$s" in src/main.c|src/detail.c) continue;; esac
   extra=""
   o="$OBJ/$(basename "$s" .c).o"
-  # Count the shared wrapping helper too, without production instrumentation.
-  if [ "$s" = src/agendaui.c ] && [ -n "${NUVIO_TRAKT_CHECK:-}" ]; then
-    o="$OBJ/agendaui-trakt.o"
-    extra="-Dtxt_largura=trakt_largura -Dtxt_token_tam=trakt_token_tam"
-  fi
   if [ "$s" = src/notasui.c ] && [ "${NUVIO_DETAIL_CHECK:-}" = b2 ]; then
     o="$OBJ/notasui-b2.o"
     extra="-Dgfx_vidro_painel=b2_panel -Dgfx_luz_canto=b2_tint -Dgfx_cor=b2_color -Dtxt_desenhar_alpha=b2_text -Dtxt_bloco_corta=b2_block"

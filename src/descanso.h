@@ -5,8 +5,8 @@
 //            informacoes entrando uma de cada vez: titulo (logo quando ha),
 //            ano/duracao/genero e uma linha da sinopse. A cada DESC_ITEM_S a
 //            tela respira no escuro e troca. OK abre o titulo (so na Home).
-//   RELOGIO  hora grande em numeral fino, data, a proxima estreia da Agenda e
-//            uma linha que enche ao longo do minuto. O bloco anda devagar pela
+//   RELOGIO  hora grande em numeral fino, data e uma
+//            linha que enche ao longo do minuto. O bloco anda devagar pela
 //            tela (OLED: nada fica no mesmo pixel).
 //
 // O update pede as texturas e escolhe os titulos; o desenho so le GLuint.

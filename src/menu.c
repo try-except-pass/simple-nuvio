@@ -143,8 +143,8 @@ static int mostra(int i) {
   switch (i) {
     case MENU_GALERIA:  return ajustes_menu_galeria();
     case MENU_EXPLORAR: return ajustes_menu_explorar();
-    case MENU_AGENDA:   return ajustes_menu_agenda();
     case MENU_PERFIL:   return ajustes_menu_perfil();
+    case MENU_AGENDA:   return 0;  // retired: the slot stays so saved orders keep their indices
     case MENU_BIBLIOTECA: return 0;  // dono (2026-10-26): Biblioteca fora da barra; a tela segue acessivel por Ajustes
     default:            return 1;
   }
@@ -1483,18 +1483,6 @@ static void topoMedir(TopoTira *t) {
              : 2.0f * t->pad + txt_linha_corta(TOPO_TXT, topoRotulo(t->ordem[k]), 255, 255, 255, 255, t->rotMax).w;
     t->larg += t->ws[k];
   }
-}
-
-// Espaco (px da tela real) entre a borda direita da barra do topo e a margem da ilha: o teto da largura da
-// pilula do cartao, para ela nunca cobrir a barra (dono, 2026-10-26). 0 = sem barra no topo, sem teto.
-float menu_topo_livre_direita(void) {
-  TopoTira t;
-  float larg, borda;
-  if (!topo()) return 0.0f;
-  topoMedir(&t);
-  larg = (t.larg + 2.0f * TOPO_TRILHA) * TOPO_K * NV_MENU_ESCALA;
-  borda = NV_LAYOUT_REAL_W * 0.5f + larg * 0.5f;
-  return NV_LAYOUT_REAL_W - borda - NV_ILHA_MARGEM_D * gfx_escala_ui_base() - 16.0f;
 }
 
 // x da pilula k na tira (0 = inicio dela): tab_pill_x deles.

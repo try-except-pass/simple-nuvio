@@ -2,7 +2,7 @@
 """Gera src/ajustes_ux_guia_dados.inc a partir de design/guia-de-uso/guia.json.
 
 O GUIA DE USO (Ajustes › Sobre e ajuda › Guia de uso) e conteudo, nao codigo:
-os 83 recursos em 11 capitulos, com o texto, o "Onde fica" e o atalho de cada
+os recursos em 11 capitulos, com o texto, o "Onde fica" e o atalho de cada
 um, vem do JSON aprovado com o mockup (cada entrada tem a prova no codigo em
 "prova"). Este script so traduz o JSON para tabelas C. Mudou o JSON, rode de
 novo e mande os dois juntos:
@@ -44,10 +44,9 @@ ALVO = {
     "o-perfis": "AJ_ADDONS",
     "a-vidro": "AJ_VIDRO", "a-cor": "AJ_TEMA",
     "a-logo": "AJ_COR_LOGO", "a-fonte": "AJ_FONTE_UI", "a-cartaz": "AJ_LARGURA_DP",
-    "a-posters": "AJ_POSTER_PROV", "a-selo": "AJ_SELO_VISTO", "d-diag": "AJ_DIAGNOSTICO",
-    "d-vel": "AJ_VELOCIDADE", "d-mem": "AJ_TEX_MB", "d-img": "AJ_QUALIDADE_IMG",
-    "d-leve": "AJ_RESOLUCAO", "p-registro": "AJ_ENVIAR_LOG",
-    "p-trava": "AJ_VELOCIDADE",
+    "a-selo": "AJ_SELO_VISTO", "d-diag": "AJ_DIAGNOSTICO",
+    "d-mem": "AJ_TEX_MB", "d-img": "AJ_QUALIDADE_IMG",
+    "d-leve": "AJ_RESOLUCAO",
     # 2.0.3: o guia passa a contar a 2.0 (docs/releases/2.0.x/NOTAS.md).
     "f-regras": "AJ_FONTE_REGEX", "f-rapido": "AJ_FONTE_CONFERIR_VARIAS", "f-som": "AJ_DTS_AC3",
     "f-proporcao": "AJ_PROPORCAO_PADRAO",
@@ -55,7 +54,7 @@ ALVO = {
     "a-descanso": "AJ_ESMAECER", "a-abertura": "AJ_LOGO_APP", "p-som": "AJ_DTS_AC3",
 }
 TELA = {"Abrir a Biblioteca": "GT_BIBLIOTECA",
-        "Abrir a Agenda": "GT_AGENDA", "Abrir o Explorar": "GT_EXPLORAR",
+        "Abrir o Explorar": "GT_EXPLORAR",
         "Abrir Perfil e Stats": "GT_PERFIL"}
 VISUAL = {
     "c-guia": "GV_GUIA", "h-layout": "GV_LAYOUTS", "h-fileiras": "GV_FILEIRAS",
@@ -73,7 +72,7 @@ def main():
     caps = g["caps"]
     ids = [k["id"] for k in caps]
     ent = g["entradas"]
-    assert len(ent) == 79 and len(caps) == 11, (len(ent), len(caps))
+    assert len(ent) == 72 and len(caps) == 11, (len(ent), len(caps))
     for k in list(ALVO) + list(VISUAL):
         assert any(e["id"] == k for e in ent), k
     out = ["// GERADO por tools/guia_inc.py a partir de design/guia-de-uso/guia.json.",

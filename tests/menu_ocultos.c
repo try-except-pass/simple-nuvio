@@ -37,7 +37,7 @@ int main(void) {
   fclose(f);
   ajustes_dir(dir);
   assert(ajustes_menu_explorar());
-  assert(!ajustes_menu_agenda() && ajustes_menu_perfil());
+  assert(ajustes_menu_perfil());
 
   menu_iniciar();
   assert(descer(1) == MENU_EXPLORAR);

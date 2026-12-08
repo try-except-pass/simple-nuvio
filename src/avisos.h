@@ -1,15 +1,13 @@
 // CENTRAL DE AVISOS — o unico lugar onde o app "chama" a pessoa.
 //
 // Nem webOS nem Tizen entregam notificacao a um app fechado, e este app nao
-// tem servico de fundo (ver agendaviso.h). O que da para fazer e avisar com o
-// app ABERTO, e antes disto cada coisa avisava do seu jeito: o cartao de
-// atualizacao abria sozinho, o lembrete de serie abria outro cartao.
+// tem servico de fundo. O que da para fazer e avisar com o
+// app ABERTO.
 // Pedido do dono (19/09/2026): um toast quando chega algo, AZUL/CH+ abre, e
 // uma lista com tudo — mais um canal para ELE avisar de defeito conhecido
 // enquanto nao esta consertado.
 //
-// DUAS ORIGENS, um mesmo item:
-//   agenda   episodio de serie com lembrete estreou      -> abre o titulo
+// ORIGEM:
 //   canal    aviso do dono, de avisos.json no proprio    -> so le
 //            repositorio (raw.githubusercontent.com)
 //
@@ -57,14 +55,9 @@ int  avisos_n_novos(void);
 // TESTE (#99): a linha em foco da central aberta; -1 com ela fechada.
 int  avisos_teste_foco(void);
 
-// ACOES PEDIDAS PELO PAINEL, entregues a app.c uma vez cada (o mesmo contrato
-// de spainel_pediu_abrir): o IMDb de um titulo a abrir, ou um dos codigos.
-const char *avisos_pediu_abrir(void);
-
 // A LISTA COMO COMPONENTE, para a aba AVISOS do painel de Salvos: quem hospeda
-// desenha na caixa que tem, guarda o proprio foco e chama _ok no OK. _ok
-// devolve 1 quando a linha abre outra coisa (o hospedeiro fecha); _marcar_lidos
-// ao fechar. Uma linha mede AVISOS_LINHA_H, EXCETO a linha em foco de um aviso
+// desenha na caixa que tem, guarda o proprio foco e chama _ok no OK;
+// _marcar_lidos ao fechar. Uma linha mede AVISOS_LINHA_H, EXCETO a linha em foco de um aviso
 // do canal, que cresce para o texto inteiro: o hospedeiro posiciona por
 // avisos_lista_y / avisos_lista_altura_linha, que sabem disso.
 #include <stddef.h>
@@ -79,29 +72,23 @@ void  avisos_lista_desenhar(float x, float y, float w, float a, int focoLinha);
 // a faixa [clipY0, clipY1). focar NULL = nao registra (= avisos_lista_desenhar).
 void  avisos_lista_desenhar_ptr(float x, float y, float w, float a, int focoLinha,
                                 void (*focar)(int, int), float clipY0, float clipY1);
-// 1 = fez algo e o hospedeiro fecha.
-int   avisos_lista_ok(int linha);
+void  avisos_lista_ok(int linha);
 void  avisos_marcar_lidos(void);
 
 // DISPENSAR (06/10, avisodisp.h). Tira o item da lista e grava a chave por
 // perfil: a mesma chave nao volta, nem depois de reiniciar; um evento novo
-// (outro episodio, outra versao) volta. A ULTIMA LINHA da lista, quando ha itens, e
+// (outra versao) volta. A ULTIMA LINHA da lista, quando ha itens, e
 // "Dispensar todos": avisos_lista_linhas() = n + 1 (o hospedeiro navega por
 // ela; avisos_lista_n() continua sendo a contagem de avisos), e
-// avisos_lista_ok(n) dispensa todos e devolve 0 (a lista fica, vazia).
-// avisos_lista_item: o id, o titulo para o menu e, numa estreia com o lembrete
-// ainda ligado, o imdb para "Remover lembrete" ("" sem). 0 = linha invalida.
+// avisos_lista_ok(n) dispensa todos (a lista fica, vazia).
+// avisos_lista_item: o id e o titulo para o menu. 0 = linha invalida.
 void  avisos_dispensar(const char *id);
 void  avisos_dispensar_todos(void);
 int   avisos_lista_dispensar(int linha);
 int   avisos_lista_linhas(void);
-int   avisos_lista_item(int linha, char *id, size_t tamId, char *titulo, size_t tamTit,
-                        char *imdbLembrete, size_t tamImdb);
+int   avisos_lista_item(int linha, char *id, size_t tamId, char *titulo, size_t tamTit);
 
-// A ilha (ilhacart.c): o episodio novo (AV_AGENDA) ainda nao lido mais
-// recente — o id do item e o imdb da serie — e marcar UM item como lido. Uma
-// estreia ADIADA nesta sessao ("Depois", avisodisp_sessao_*) nao conta.
-int  avisos_estreia_pendente(char *id, size_t tamId, char *imdb, size_t tamImdb);
+// Marca UM item como lido.
 void avisos_marcar_visto(const char *id);
 
 // Botao do MODAL DA ILHA de um aviso da central (chave "av:<id>", ver

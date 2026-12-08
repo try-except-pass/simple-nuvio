@@ -17,8 +17,6 @@ addons_stream_pending	ok
 addons_sync_ui	ok
 addonslista	falha
 addonurl	falha
-agenda	ok
-agenda_geometry	falha
 aiostream_instances	falha
 ajustes_aviso_legal	ok
 ajustes_creditos	falha
@@ -83,8 +81,6 @@ autosync	ok
 autosync_corpus	falha
 avaliar21_pngs	falha
 avisodisp	ok
-avisofonte	ok
-avisofonte_build	falha
 avisos_corte	ok
 bibfonte	ok
 bibfonte_baseline	falha
@@ -441,7 +437,6 @@ legref	falha
 legref_fixtures	falha
 legref_pgs	falha
 legsync	falha
-leitura	ok
 lg_missing_subtitles	ok
 lg_subtitle_selection	falha
 library639	falha

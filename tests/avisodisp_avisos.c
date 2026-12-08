@@ -13,39 +13,30 @@
 
 int main(void) {
   const char *d = getenv("NUVIO_DADOS");
-  char id[72], imdb[64], tit[160];
+  char id[72], tit[160];
   assert(d && strstr(d, "nuvio-avisodisp"));
   dados_iniciar(d);
 
-  // Arranque: os quatro da demonstracao, mais a linha "Dispensar todos".
+  // Startup: the demo notice plus the "Dismiss all" row.
   avisos_iniciar();
-  assert(avisos_lista_n() == 4 && avisos_lista_linhas() == 5);
-  assert(avisos_lista_item(1, id, sizeof id, tit, sizeof tit, imdb, sizeof imdb));
-  assert(!strcmp(id, "demo:agenda") && !imdb[0]);   // sem lembrete ligado: sem "Remover lembrete"
+  assert(avisos_lista_n() == 1 && avisos_lista_linhas() == 2);
+  assert(avisos_lista_item(0, id, sizeof id, tit, sizeof tit));
+  assert(!strcmp(id, "demo:canal"));
 
-  // Dispensar um: sai da lista.
+  // Dismissed stays dismissed after a restart.
   avisos_dispensar("demo:canal");
-  assert(avisos_lista_n() == 3);
-
-  // Reinicio: a RAM esquece, a origem repoe os mesmos ids — o dispensado nao volta.
+  assert(avisos_lista_n() == 0);
   avisos_encerrar();
   avisodisp_esquecer();
   avisos_iniciar();
-  assert(avisos_lista_n() == 3);
+  assert(avisos_lista_n() == 0);
 
-  // Evento novo (outra chave) avisa normalmente.
+  // A new key shows normally; dismiss by row and by "Dismiss all".
   avisos_modo_seguro("seguro:teste-2", "Ajuste desfeito", "texto");
-  assert(avisos_lista_n() == 4);
-
-  // "Depois" na estreia: so nesta sessao, e o item continua na lista.
-  assert(avisos_estreia_pendente(id, sizeof id, imdb, sizeof imdb) && !strcmp(id, "demo:agenda"));
-  avisodisp_sessao_por("demo:agenda");
-  assert(!avisos_estreia_pendente(id, sizeof id, imdb, sizeof imdb));
-  assert(avisos_lista_n() == 4 && !avisodisp_tem("demo:agenda"));
-
-  // Dispensar pela linha (o menu do painel) e "Dispensar todos" (a ultima linha).
-  assert(avisos_lista_dispensar(0) && avisos_lista_n() == 3);
-  assert(avisos_lista_ok(avisos_lista_n()) == 0);
+  avisos_modo_seguro("seguro:teste-3", "Ajuste desfeito", "texto");
+  assert(avisos_lista_n() == 2);
+  assert(avisos_lista_dispensar(0) && avisos_lista_n() == 1);
+  avisos_lista_ok(avisos_lista_n());
   assert(avisos_lista_n() == 0 && avisos_lista_linhas() == 0);
 
   // E nada volta no arranque seguinte.

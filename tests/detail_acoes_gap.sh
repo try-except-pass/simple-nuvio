@@ -18,7 +18,7 @@ start = b.index('void botao_pilula(')
 end = b.index('  if (vidro) {', start)
 out.append(b[start:end] + '  record(r, -1);\n}\n')
 start = s.index('  { float cyBtn = yAcoes +')
-end = s.index('  // --- ILHA DE AMIGOS', start)
+end = s.index('  // A confirmed foreign image', start)
 out.append('static void row(void) { float a = 1;\n' + s[start:end] + '\n}\n')
 pathlib.Path(sys.argv[2]).write_text('\n'.join(out))
 PY

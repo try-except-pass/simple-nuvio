@@ -34,8 +34,6 @@
 #include "cacheboost.h"
 #include "video.h"
 #include "avisos.h"
-#include "agenda.h"
-#include "agendaui.h"
 #include "dvtela.h"
 #include "posplay.h"
 #include "salvosintro.h"
@@ -583,35 +581,6 @@ static void testeAvisos(void) {
   { SDL_Event e; SDL_zero(e); e.type = SDL_KEYDOWN; e.key.keysym.sym = SDLK_ESCAPE; entregar(&e); quadros(40); }
 }
 
-// --- Agenda: tres episodios futuros, sem rede -----------------------------
-static char *semRede(const char *url, int seg, const char *const *cab, int *st) {
-  (void)url; (void)seg; (void)cab; if (st) *st = 0; return NULL;
-}
-static int lerAgenda(void) { int l, c; agendaui_teste_foco(&l, &c, NULL, NULL, NULL, NULL); return c ? -100 - c : l; }
-static void testeAgenda(void) {
-  static const Tela T = { agendaui_evento, agendaui_atualizar, agendaui_desenhar };
-  int n, d;
-  printf("\n== Agenda\n");
-  agenda_rede_teste(semRede);
-  agenda_definir_hoje("2026-09-16");
-  agenda_iniciar();
-  agenda_registrar("tt5550001", "Slow Horses", "deploy/app/art/07.jpg", "Returning Series", 5, 3,
-                   "Uncle Sam", "2026-09-18", "2026-09-10");
-  agenda_registrar("tt5550002", "The Diplomat", "deploy/app/art/08.jpg", "Returning Series", 3, 2,
-                   "Episode 2", "2026-09-20", "2026-09-12");
-  agenda_registrar("tt5550003", "Andor", "deploy/app/art/09.jpg", "Returning Series", 2, 4,
-                   "Episode 4", "2026-09-25", "2026-09-11");
-  agenda_montar();
-  tela = &T;
-  agendaui_iniciar();
-  mover(5, 5); quadros(60);
-  d = distintos(lerAgenda, &n);
-  printf("     (agenda: %d itens, %d alvos, %d focos)\n", agenda_n(), n, d);
-  CONFERE(n >= 3, "agenda: botoes e linhas sao alvos");
-  CONFERE(d >= 3, "agenda: passar por cima foca itens diferentes");
-  captura("agenda-hover-linha.png");
-}
-
 int main(int argc, char **argv) {
   const char *quero = getenv("NUVIO_DADOS");
   SDL_GLContext gl;
@@ -656,7 +625,6 @@ int main(int argc, char **argv) {
   testeAddons();
   testePainel();
   testeDiagnostico();
-  testeAgenda();
   setenv("NUVIO_AVISOS_DEMO", "1", 1);
   avisos_iniciar();
   testeAvisos();

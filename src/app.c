@@ -69,9 +69,6 @@
 #include "spotlight.h"
 #include "biblioteca.h"
 #include "explorar.h"
-#include "agendaui.h"
-#include "agenda.h"
-#include "agendaviso.h"
 #include "salvos.h"
 #include "contapend.h"
 #include "vistonao.h"
@@ -725,7 +722,6 @@ static void trocarTela(Tela nova) {
     case TELA_EXPLORAR:   explorar_iniciar();   break;
     case TELA_BUSCA:      busca_iniciar();      break;
     case TELA_BIBLIOTECA: biblioteca_iniciar(); break;
-    case TELA_AGENDA:     agendaui_iniciar();   break;
     case TELA_AJUSTES:    ajustes_iniciar();    break;
     case TELA_DIAGNOSTICO: diagnostico_iniciar(); break;
     default: break;
@@ -2117,7 +2113,6 @@ static void perfilEncerrarSessao(void) {
   ilha_modal_fechar(1);
   invalidarPerfil();
   ilhaacao_abrir_sessao();
-  agendaviso_abrir_sessao();
   ilha_abrir_sessao();
 }
 
@@ -2135,7 +2130,6 @@ static void perfilAbrirSessao(int antes) {
   ajustes_provedores_abrir_sessao();
   trocarSalvosDePerfil();
   lst_abrir_sessao();
-  agenda_iniciar();
   biblioteca_abrir_sessao();
   avisos_abrir_sessao();
   home_abrir_sessao();
@@ -2196,8 +2190,6 @@ int app_iniciar(const char *dirArte) {
   // a fileira sumiria da home a cada reinicio ate a pessoa passar por la.
   arranque_etapa("app_iniciar/lst_iniciar");
   lst_iniciar();
-  arranque_etapa("app_iniciar/agenda_iniciar");
-  agenda_iniciar();
   // A FONTE LEMBRADA, do mesmo jeito e pelo mesmo motivo: ela e lida antes do
   // primeiro Reproduzir, que pode acontecer segundos depois do arranque quando
   // a pessoa abre direto no "Continuar assistindo".
@@ -2434,8 +2426,7 @@ static int azulPodeAbrirSalvos(const SDL_Event *e) {
       SDL_IsTextInputActive()) return 0;
   switch (tela) {
     case TELA_HOME: case TELA_EXPLORAR: case TELA_BUSCA: case TELA_BIBLIOTECA:
-    case TELA_ADDONS:
-    case TELA_AGENDA: return 1;
+    case TELA_ADDONS: return 1;
     default: return 0;
   }
 }
@@ -2494,7 +2485,6 @@ static int relogioFocoPermitido(void) {
   if (detail_aberto()) return detail_relogio_navegavel();
   if (tela == TELA_AJUSTES) return ajustes_relogio_navegavel();
   if (tela == TELA_BUSCA) return busca_relogio_navegavel();
-  if (tela == TELA_AGENDA && agendaui_menu_aberto()) return 0;
   return 1;
 }
 static void relogioFocoLimpar(void) {
@@ -2598,7 +2588,6 @@ static int relogioPedidoPagina(void) {
     case TELA_EXPLORAR: return explorar_pediu_relogio();
     case TELA_BUSCA: return busca_pediu_relogio();
     case TELA_BIBLIOTECA: return biblioteca_pediu_relogio();
-    case TELA_AGENDA: return agendaui_pediu_relogio();
     case TELA_ADDONS: return addonsui_pediu_relogio();
     case TELA_AJUSTES: return ajustes_pediu_relogio();
     case TELA_HOME: return home_pediu_relogio();
@@ -2747,28 +2736,6 @@ void app_evento(const SDL_Event *e) {
   // aparece uma unica vez e faz uma pergunta; qualquer coisa respondendo por
   // baixo dele moveria o foco de uma tela que a pessoa nem esta vendo.
   if (sintro_aberto()) { sintro_evento(e); return; }
-  if (agendaviso_aberto()) {
-    agendaviso_evento(e);
-    AgItem aviso;
-    if (agendaviso_tomar_filme(&aviso)) {
-      int i = cat_indice_por_imdb_tipo(aviso.imdb, "movie");
-      if (i < 0) {
-        CatItem ci = {0};
-        snprintf(ci.imdb, sizeof ci.imdb, "%s", aviso.imdb);
-        snprintf(ci.tipo, sizeof ci.tipo, "movie");
-        snprintf(ci.titulo, sizeof ci.titulo, "%s", aviso.titulo);
-        snprintf(ci.poster, sizeof ci.poster, "%s", aviso.poster);
-        i = cat_acrescentar(&ci);
-      }
-      if (i >= 0) {
-        HomeItem it = {0}; it.indice = i;
-        it.rect = (GfxRect){0, 0, NV_TELA_W, NV_TELA_H};
-        abrirTitulo(&it, 0, 1);
-      }
-    }
-    return;
-  }
-
   // A folha de fontes fica acima de tudo: ela e uma pergunta, e enquanto ela
   // esta em pe nada mais deve responder ao D-pad.
   if (faixas_pilula_tecla(e)) return;
@@ -2839,7 +2806,6 @@ void app_evento(const SDL_Event *e) {
     case TELA_EXPLORAR:   explorar_evento(e);   break;
     case TELA_BUSCA:      busca_evento(e);      break;
     case TELA_BIBLIOTECA: biblioteca_evento(e); break;
-    case TELA_AGENDA:     agendaui_evento(e);   break;
     case TELA_ADDONS:     addonsui_evento(e);   break;
     case TELA_AJUSTES:    ajustes_evento(e);    break;
     case TELA_DIAGNOSTICO: diagnostico_evento(e); break;
@@ -2989,7 +2955,6 @@ static const char *homeTrailerBloqueio(void) {
   if (avisos_aberto()) return "notices";
   if (sintro_aberto()) return "intro";
   if (dicascontrole_ocupado()) return "whats-new";
-  if (agendaviso_aberto()) return "update-notice";
   if (faixas_aberta() || episodios_aberto() || stream_folha_aberta()) return "sheet";
   if (registro_aberto()) return "log";
   return NULL;
@@ -3213,7 +3178,6 @@ void app_atualizar(float dt, Uint32 agora) {
   // Um ciclo por vez, e so quando a conta existe. O passo e barato: sem fio
   // terminado ele nao faz nada.
   sync_passo((unsigned)agora);
-  agenda_filmes_atualizar();
   // SERVIDOR DA CONTA FORA DO AR (#215): um aviso discreto na ilha, uma vez
   // por queda, e retirado quando ele volta. Sem isto a pessoa via a home sem
   // addons (ou com os de ontem) e concluia que o app quebrou — e saia da conta
@@ -3250,19 +3214,6 @@ void app_atualizar(float dt, Uint32 agora) {
     perfilsel_iniciar();
     return;
   }
-  // First-run prompts: only here, with the Home really on screen (after login
-  // and profile choice, no player or title page on top).
-  if (tela == TELA_HOME && homePronta && !player_aberto() && !detail_aberto() && !dicascontrole_ocupado()) {
-    if (!diagnostico_intro_aberto()) {
-    // LEMBRETE VENCIDO: o unico aviso que esta TV consegue dar. Ultimo da fila
-    // pela mesma razao de todos os outros — dois cartoes juntos seria um por
-    // cima do outro —, e sem consulta de rede nenhuma: o que ele mostra ja
-    // esta em disco desde que o dono apertou "Lembrar-me".
-    if (!registro_aberto() && !sintro_aberto())
-      agendaviso_mostrar_se_houver();
-    }
-  }
-
   // E o ciclo automatico — nunca com o player aberto: rajada de HTTP no meio
   // do video disputa CPU e rede com o decodificador.
 #ifndef NV_LEVE
@@ -3314,10 +3265,9 @@ void app_atualizar(float dt, Uint32 agora) {
   // catalogo, pede o titulo a descoberta — o mesmo caminho que perfil.c e
   // social.c ja usam para um id que so eles conhecem.
   // A ILHA: cartoes (ilhacart.c) e o que o modal pediu.
-  { const CatItem *ab = detail_aberto() ? cat_item(detail_indice()) : NULL;
-    IlhaCartao ic;
+  { IlhaCartao ic;
     int qual = 0, o;
-    ilhacart_atualizar(agora, ab && ab->imdb[0] ? ab->imdb : NULL);
+    ilhacart_atualizar(agora);
     ilhasinais_passo(agora);
     { static char focoChave[80]; IlhaCartao foco; Stream s; char alvo[64];
       if (ajustes_retomada_morna() && !player_retido() && !player_aberto() &&
@@ -3345,7 +3295,6 @@ void app_atualizar(float dt, Uint32 agora) {
       ilha_modal_fechar(1);
     } else if ((o == ILHA_PEDIU_TOCAR || o == ILHA_PEDIU_DETALHES) && !player_aberto()) {
       int idx = cat_indice_por_imdb(ic.imdb);
-      if (qual == ILHA_ESTREIA) avisos_marcar_visto(ic.avisoId);
       if (o == ILHA_PEDIU_TOCAR && qual == ILHA_VIVO &&
           player_retomar_retido(ic.imdb, ic.serie ? ic.t : 0, ic.serie ? ic.e : 0)) {
         if (detail_aberto()) detail_fechar_seco();
@@ -3363,8 +3312,8 @@ void app_atualizar(float dt, Uint32 agora) {
       } else desc_pedir_titulo(ic.imdb);
     } else if (o == ILHA_PEDIU_DISPENSAR) {
       if (qual == ILHA_VIVO) player_descartar_retido();
-      ilhacart_dispensar(qual);
-    } else if (o == ILHA_PEDIU_DEPOIS) ilhacart_adiar(qual);
+      ilhacart_dispensar();
+    }
   }
   { DeepLink dl;
     if (tela != TELA_LOGIN && tela != TELA_ESCOLHA_PERFIL &&
@@ -3381,24 +3330,6 @@ void app_atualizar(float dt, Uint32 agora) {
   }
   if (!detail_aberto() && !player_aberto()) {
     const char *alvo = spainel_pediu_abrir();
-    if (!alvo) alvo = avisos_pediu_abrir();
-    if (!alvo && tela == TELA_AGENDA) alvo = agendaui_pediu_abrir();
-    // "ASSISTIR T<n>E<n>" DO MODAL DA AGENDA: abre o titulo e pede a
-    // reproducao do episodio no mesmo passe — o caminho do cartao de Continuar
-    // assistindo (issue #93): cwTocarT/E valem sobre o episodio que o detalhe
-    // adivinharia. Titulo fora do catalogo so abre (a descoberta o busca num
-    // fio e o episodio ja nao tem para onde ir); tocar la e um OK a mais.
-    if (!alvo && tela == TELA_AGENDA) {
-      int tt = 0, te = 0;
-      const char *tc = agendaui_pediu_tocar(&tt, &te);
-      if (tc && tc[0]) {
-        int k = cat_indice_por_imdb(tc);
-        if (k >= 0) {
-          abrirPorIndice(k);
-          if (detail_aberto()) { cwTocarT = tt; cwTocarE = te; detail_pedir_reproduzir(); }
-        } else desc_pedir_titulo(tc);
-      }
-    }
     // COPIA antes de esvaziar: `alvo = abrirTeste; abrirTeste[0] = 0` deixava
     // `alvo` apontando para a string que acabara de virar "" — a porta de
     // teste "abrir:<tt>" (main.c) nao abria nada.
@@ -3412,11 +3343,6 @@ void app_atualizar(float dt, Uint32 agora) {
       int k = cat_indice_por_imdb(alvo);
       if (k >= 0) abrirPorIndice(k); else desc_pedir_titulo(alvo);
     }
-  }
-  // "ABRIR A AGENDA COMPLETA" da aba Agenda do painel Social.
-  if (spainel_pediu_agenda()) {
-    if (spainel_aberto()) spainel_fechar();
-    trocarTela(TELA_AGENDA); menu_definir_destino(MENU_AGENDA);
   }
   // "Ver tudo" da fileira da Biblioteca (#672) abre a Biblioteca inteira.
   if (tela == TELA_HOME && home_pediu_biblioteca()) {
@@ -3444,7 +3370,6 @@ void app_atualizar(float dt, Uint32 agora) {
   if (tela == TELA_AJUSTES) {
     switch (ajustes_pediu_tela()) {
       case AJ_TELA_BIBLIOTECA: trocarTela(TELA_BIBLIOTECA); menu_definir_destino(MENU_BIBLIOTECA); break;
-      case AJ_TELA_AGENDA:     trocarTela(TELA_AGENDA);     menu_definir_destino(MENU_AGENDA);     break;
       case AJ_TELA_EXPLORAR:   trocarTela(TELA_EXPLORAR);   menu_definir_destino(MENU_EXPLORAR);   break;
       default: break;
     }
@@ -3477,7 +3402,6 @@ void app_atualizar(float dt, Uint32 agora) {
     int fechar = (tela == TELA_EXPLORAR   && explorar_quer_sair())
               || (tela == TELA_BUSCA      && busca_quer_sair())
               || (tela == TELA_BIBLIOTECA && biblioteca_quer_sair())
-              || (tela == TELA_AGENDA     && agendaui_quer_sair())
               || (tela == TELA_AJUSTES    && ajustes_quer_sair())
               || (tela == TELA_DIAGNOSTICO && diagnostico_quer_sair());
     if (fechar) {
@@ -3527,7 +3451,6 @@ void app_atualizar(float dt, Uint32 agora) {
       case MENU_EXPLORAR:   trocarTela(TELA_EXPLORAR);   break;
       case MENU_BUSCAR:     trocarTela(TELA_BUSCA);      break;
       case MENU_BIBLIOTECA: trocarTela(TELA_BIBLIOTECA); break;
-      case MENU_AGENDA:     trocarTela(TELA_AGENDA);     break;
       case MENU_AJUSTES:    trocarTela(TELA_AJUSTES);    break;
       default:              home_definir_vista(0); trocarTela(TELA_HOME); break;
     }
@@ -4268,7 +4191,6 @@ void app_atualizar(float dt, Uint32 agora) {
     case TELA_EXPLORAR:   explorar_atualizar(dt, agora);   break;
     case TELA_BUSCA:      busca_atualizar(dt, agora);      break;
     case TELA_BIBLIOTECA: biblioteca_atualizar(dt, agora); break;
-    case TELA_AGENDA:     agendaui_atualizar(dt, agora);   break;
     case TELA_AJUSTES:    ajustes_atualizar(dt, agora);    break;
     case TELA_DIAGNOSTICO: diagnostico_atualizar(dt, agora); break;
     default:              home_painel_aberto(spainel_aberto());
@@ -4285,7 +4207,6 @@ void app_atualizar(float dt, Uint32 agora) {
   sintro_atualizar(dt, agora);
   dicascontrole_home_livre(app_home_recebe_teclas(), dt);
   dicascontrole_atualizar(dt, agora);
-  agendaviso_atualizar(dt, agora);
   avisos_atualizar(dt, agora);
   if(tela==TELA_ADDONS) addonsui_atualizar(dt, agora);
 }
@@ -4318,7 +4239,6 @@ static void desenharAtrasDoPainel(void *ctx) {
       case TELA_EXPLORAR:   explorar_desenhar(agora);   break;
       case TELA_BUSCA:      busca_desenhar(agora);      break;
       case TELA_BIBLIOTECA: biblioteca_desenhar(agora); break;
-      case TELA_AGENDA:     agendaui_desenhar(agora);   break;
       case TELA_ADDONS:     addonsui_desenhar(agora);   break;
       case TELA_AJUSTES:    ajustes_desenhar(agora);    break;
       case TELA_DIAGNOSTICO: diagnostico_desenhar(agora); break;
@@ -4372,7 +4292,7 @@ static void desenharAtrasDoPainel(void *ctx) {
                         : tela == TELA_HOME ? home_topo_fracao()
                         : ajustes_menu_topo() ? (tela == TELA_BUSCA ? 1.0f : -1.0f)   // #461: a barra no topo fechada mora na home e, em cima do campo, na Pesquisar
                         : (tela == TELA_EXPLORAR || tela == TELA_BUSCA ||
-                           tela == TELA_BIBLIOTECA || tela == TELA_AGENDA ||
+                           tela == TELA_BIBLIOTECA ||
                            tela == TELA_AJUSTES) ? 1.0f : -1.0f);
     CAMADA_SE(menu_aberto());
     menu_desenhar(agora);
@@ -4485,7 +4405,6 @@ static void desenharTelas(Uint32 agora) {
 static int spotVeuPronto;   // o veu do Spotlight ja esta na copia congelada
 static int relogioCamadaAberta(void) {
   return sintro_aberto() ||
-      agendaviso_aberto() ||
       diagnostico_intro_aberto();
 }
 // FPS scenes need the Home to own the D-pad, not merely be underneath a modal.
@@ -4513,7 +4432,7 @@ static int relogioCabe(void) {
   if (tela == TELA_HOME) { if (!homePronta) return 0; }
   else if (tela != TELA_EXPLORAR && tela != TELA_BUSCA &&
            tela != TELA_BIBLIOTECA &&
-           tela != TELA_ADDONS && tela != TELA_AGENDA) return 0;
+           tela != TELA_ADDONS) return 0;
   // O MENU ABERTO NAO ESCONDE MAIS O RELOGIO (Glass UI, mockup "ilha" tela 1):
   // a ilha do menu nasce logo abaixo da do relogio, na mesma margem
   // (ilha_posicionar), e as duas formam a coluna da esquerda.
@@ -4595,8 +4514,6 @@ void app_desenhar(Uint32 agora) {
   // desta atualizacao, e nada pode aparecer por cima dele.
   CAMADA_SE(sintro_aberto());
   if (!registro_aberto()) sintro_desenhar(agora);
-  CAMADA_SE(agendaviso_aberto());
-  if (!registro_aberto()) agendaviso_desenhar(agora);
   // A central so aparece com a pessoa DENTRO do app: no login e na escolha de
   // perfil nao ha para quem avisar, e o relogio do toast so comeca a contar
   // no primeiro quadro em que ele pode ser visto (ver avisos.c).

@@ -13,7 +13,6 @@
 #include "sinopse.h"
 #include "tex_cache.h"
 #include "catalogo.h"
-#include "agenda.h"
 #include "ajustes.h"
 #include "idioma.h"
 #include "app.h"
@@ -59,7 +58,6 @@ static float esperaT;              // preto esperando a arte seguinte
 static int   atual = -1;           // indice de catalogo na tela (ou -1)
 static GLuint texArte, texLogo, texProx;
 static int   pedidoAbrir = -1;
-static char  proxLinha[256];       // "Proxima estreia" do relogio, montada ao entrar
 
 static unsigned sorteio(unsigned *e) { *e = *e * 1664525u + 1013904223u; return *e >> 8; }
 
@@ -104,36 +102,12 @@ static int itemDaFila(int pos) {
   return itemServe(i, DESC_FONTE_CATALOGO) ? i : -1;
 }
 
-static void montarProxima(void) {
-  int i, n, melhor = 99, achou = -1;
-  proxLinha[0] = 0;
-  n = agenda_n();
-  for (i = 0; i < n; i++) {
-    const AgItem *a = agenda_lista(i);
-    int d = a && a->dataProx[0] ? agenda_dias(a->dataProx) : AG_SEM_DATA;
-    // Sem titulo a linha saia " · T2 E3 · amanha": estreia sem nome nao diz
-    // nada a ninguem. A agenda preenche o titulo depois; ate la, fica a proxima.
-    if (d >= 0 && d <= 7 && d < melhor && a->titulo[0]) { melhor = d; achou = i; }
-  }
-  if (achou >= 0) {
-    const AgItem *a = agenda_lista(achou);
-    char quando[64];
-    agenda_falta(a->dataProx, quando, sizeof quando);
-    if (a->temporada > 0 && a->episodio > 0)
-      snprintf(proxLinha, sizeof proxLinha, i18n("%s · T%d E%d · %s"), a->titulo,
-               a->temporada, a->episodio, quando);
-    else snprintf(proxLinha, sizeof proxLinha, i18n("%s · %s"), a->titulo, quando);
-  }
-}
-
 static void entrar(unsigned agora) {
   tempoAtivo = 0.0f;
   itemT = 0.0f; esperaT = 0.0f;
   atual = -1; texArte = texLogo = texProx = 0;
   montarFila(agora ^ 0x9e3779b9u);
   atual = itemDaFila(0);
-  if (app_na_home() && agenda_n() == 0) agenda_montar();
-  montarProxima();
 }
 
 int descanso_indice_em_tela(void) {
@@ -204,13 +178,17 @@ static float suave(float t) {
 static void horaAgora(char *hora, size_t nh, char *suf, size_t ns, char *data, size_t nd, float *segFrac) {
   static const char *DIA[7] = { "domingo", "segunda-feira", "ter\xc3\xa7" "a-feira", "quarta-feira",
                                 "quinta-feira", "sexta-feira", "s\xc3\xa1" "bado" };
+  // Same i18n keys as the long date in descoberta.c.
+  static const char *MES[12] = {
+    "janeiro", "fevereiro", "mar\xc3\xa7o", "abril", "maio", "junho",
+    "julho", "agosto", "setembro", "outubro", "novembro", "dezembro" };
   time_t t = time(NULL);
   struct tm lt;
   hora[0] = 0; if (suf && ns) suf[0] = 0; if (data) data[0] = 0;
   if (!localtime_r(&t, &lt)) return;
   hora_tela_partes(hora, nh, suf, ns, &lt);
   if (data) snprintf(data, nd, i18n("%s, %d de %s"), i18n(DIA[lt.tm_wday]), lt.tm_mday,
-                     i18n(agenda_mes_nome(lt.tm_mon + 1)));
+                     i18n(MES[lt.tm_mon]));
   if (segFrac) *segFrac = (float)lt.tm_sec / 60.0f;
 }
 
@@ -219,7 +197,7 @@ static void desenharRelogio(unsigned agora, float a) {
   char hora[12], suf[4], data[96];
   float seg, px, py, cx, cy, ar, ag, ab, s = (float)agora / 1000.0f;
   int reduz = ajustes_animacoes_reduzidas();
-  TxtLinha lh, ld, lp;
+  TxtLinha lh, ld;
   horaAgora(hora, sizeof hora, suf, sizeof suf, data, sizeof data, &seg);
   // O bloco troca de lugar A CADA CICLO (painel OLED) e fica PARADO dentro
   // dele, em pixel inteiro: andar um pouco a cada quadro deixava o numeral e a
@@ -259,13 +237,7 @@ static void desenharRelogio(unsigned agora, float a) {
       gfx_cor((GfxRect){ x, yl, w * seg, 2.0f }, 0, ar, ag, ab, 0.70f * a);
       ld = txt_linha(TXT_HEADLINE, data, 200, 204, 212, 255);
       txt_desenhar_alpha(ld, floorf(cx - (float)ld.w * 0.5f), yl + 30.0f, 0.62f * a);
-      if (proxLinha[0]) {
-        TxtLinha k = txt_linha(TXT_CAPTION2, i18n("Próxima estreia"), 150, 154, 164, 255);
-        lp = txt_linha_corta(TXT_CALLOUT, proxLinha, 210, 214, 222, 255, 1100.0f);
-        txt_desenhar_alpha(k, floorf(cx - (float)k.w * 0.5f), yl + 30.0f + (float)ld.h + 40.0f, 0.5f * a);
-        txt_desenhar_alpha(lp, floorf(cx - (float)lp.w * 0.5f),
-                           yl + 30.0f + (float)ld.h + 40.0f + (float)k.h + 8.0f, 0.55f * a);
-      } }
+    }
   }
 }
 
