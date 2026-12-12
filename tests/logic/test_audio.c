@@ -111,6 +111,47 @@ static void R23_hand_picked_track_wins_over_original(void) {
   CHECK_EQ(out.index, 1); CHECK_EQ(out.why, SEL_AUDIO_ORIGINAL);
 }
 
+static void R23_same_release_gives_back_the_exact_track(void) {
+  AudioLembrada m = { "ja", "A_AAC", "Japanese AAC 2.0", 2, 2, "group-a" };
+  setup("ja");
+  track("ja", "aac", "Japanese AAC 2.0", 2);
+  track("ja", "aac", "Japanese AAC 2.0", 2);   // the commentary, under the same label
+  in.remembered = &m; in.binge = "group-a";
+  go();
+  CHECK_EQ(out.index, 1); CHECK_EQ(out.why, SEL_AUDIO_REMEMBERED);
+  in.binge = "";   // the track number means nothing outside its release
+  go();
+  CHECK_EQ(out.index, 0);
+}
+
+static void R9_only_dubs_is_missing(void) {
+  setup("ja");
+  track("por", "eac3", "Portuguese", 6);
+  track("eng", "eac3", "English", 6);
+  go();
+  CHECK_EQ(out.index, -1); CHECK_EQ(out.why, SEL_AUDIO_MISSING);
+}
+
+static void R8_placeholder_original_counts_as_unknown(void) {
+  static const char *const vague[] = { "xx", "zxx" };
+  for (int k = 0; k < 2; k++) {
+    setup(vague[k]);
+    track("por", "eac3", "Portuguese", 6);
+    go();
+    CHECK_EQ(out.index, -1); CHECK_EQ(out.why, SEL_AUDIO_UNKNOWN);
+  }
+}
+
+static void R9_untagged_track_gets_the_benefit_of_the_doubt(void) {
+  setup("en");
+  track("por", "eac3", "Portuguese", 6);
+  track("", "ac3", "Commentary", 2);
+  track(NULL, "ac3", "Track 3", 2);
+  track("", "ac3", "Track 4", 6);
+  go();
+  CHECK_EQ(out.index, 2); CHECK_EQ(out.why, SEL_AUDIO_UNKNOWN);
+}
+
 int main(void) {
   RUN(R6_plays_the_original_language);
   RUN(R6_original_covers_any_region_of_the_language);
@@ -121,5 +162,9 @@ int main(void) {
   RUN(R8_unknown_original_leaves_the_default_and_says_so);
   RUN(R9_no_original_track_is_reported);
   RUN(R23_hand_picked_track_wins_over_original);
+  RUN(R23_same_release_gives_back_the_exact_track);
+  RUN(R9_only_dubs_is_missing);
+  RUN(R8_placeholder_original_counts_as_unknown);
+  RUN(R9_untagged_track_gets_the_benefit_of_the_doubt);
   return T_END("audio");
 }
