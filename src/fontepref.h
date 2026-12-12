@@ -198,8 +198,8 @@ typedef struct {
 //     da mao: a folha nao marca a automatica como "Sua escolha anterior" e
 //     "escolher a fonte ao reproduzir" continua abrindo a folha.
 // A resolucao nao entra (uma "4K" de IA nao tira a fonte que ja provou que
-// toca); o que nao pode tocar aqui e recusado, e na mesma resolucao uma release
-// com evidencia claramente maior ainda vence (stream_grupo_sem_perda).
+// toca); o que o automatico nao pode usar (stream_automatico_disponivel) e
+// recusado.
 // Nada casou: -1 e o automatico de sempre. Outra fonte que TOCOU substitui
 // (e a que de fato esta disponivel); vale o prazo da mao (FONTEPREF_VALIDADE_S).
 // 1 = guardou/atualizou; 0 = nada (sem provedor, mao em vigor, a mesma de novo).
@@ -225,10 +225,6 @@ int fontepref_escolher_manual(const char *id);
 // app.c chama a cada quadro; sao so atribuicoes.
 void fontepref_configurar(int reusar, long long validadeS, int preferirGrupo, int grupoEntreSessoes);
 
-// A memoria em vigor deste titulo: a escolha a mao, senao a fonte que o
-// automatico tocou (se os ajustes a deixam valer). NULL = nenhuma. Para app.c
-// esperar pelo add-on dela antes de decidir (autoParcialPronto).
-const FontePref *fontepref_memoria(const char *id);
 
 // Le o arquivo do perfil corrente. Chamar no arranque, depois de
 // dados_iniciar. Sem pasta de dados e no-op silencioso (dados.c ja explicou no
@@ -300,11 +296,6 @@ int fontepref_escolher(const char *id);
 // Bumps whenever the manual or automatic tables change (load, save, profile):
 // callers that cache fontepref_escolher per stream list key on it too.
 unsigned fontepref_revisao(void);
-// A mesma memoria para uma lista propria do proximo episodio. O callback
-// compara a qualidade nessa lista, sem ler/instalar a lista em reproducao.
-int fontepref_escolher_lista(const char *id, const Stream *fontes, int n,
-                             int (*semPerda)(int indice, int forte, void *ctx), void *ctx);
-
 // --- NEXT: A FONTE QUE ESTA TOCANDO (dono, 16/10, como o Nuvio) -----------
 // No Next, a PRIMEIRA prioridade e uma fonte com o bingeGroup EXATO da fonte
 // que esta tocando agora (mesmo que ela tenha vindo de um recuo do automatico);
@@ -312,13 +303,8 @@ int fontepref_escolher_lista(const char *id, const Stream *fontes, int n,
 // So na RAM. fontepref_tocando: chamado quando uma fonte de episodio tocou de
 // verdade. _tocando_de: 1 se ha uma, com bingeGroup, para este titulo.
 // _binge_tocando: indice na lista atual (stream_item) ou -1.
-// _escolher_lista_next: o mesmo numa lista propria, e sem casar cai em
-// fontepref_escolher_lista. `forte` em semPerda = casou pelo bingeGroup: so
-// precisa poder tocar (a regra de evidencia nao vale).
 void fontepref_tocando(const char *id, const Stream *s);
 int  fontepref_tocando_de(const char *id, char *provedor, unsigned tamProv, char *binge, unsigned tamBinge);
 int  fontepref_binge_tocando(const char *id);
-int  fontepref_escolher_lista_next(const char *id, const Stream *fontes, int total,
-                                   int (*semPerda)(int indice, int forte, void *ctx), void *ctx);
 
 #endif

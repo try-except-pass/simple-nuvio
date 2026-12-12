@@ -2,7 +2,6 @@
 #include "intro.h"
 #include "proximo.h"
 #include "fontecache.h"
-#include "proximopreparo.h"
 #include "idioma.h"
 #include "catalogo.h"
 #include "extras.h"
@@ -96,7 +95,6 @@ static int temProximo(void) { return serie && proxT >= 0 && proxE > 0; }
 static int temPedidoEpisodio(void) { return pedT >= 0 && pedE > 0; }
 static char   preEpisodio[64], preAlvo[64];
 static int    preTentou;
-static int    preVideoTentou, preVideoRenovou;
 static FontecacheEscopo preEscopo;
 
 static void cancelarPreparo(int apagar) {
@@ -138,9 +136,6 @@ int posplay_sobre_video(void) { return visivel && (serie || aguardaCena); }
 static void esconder(void) {
   automaticoEntregue = 0;
   cancelarPreparo(!temPedidoEpisodio());
-  // O pedido Next consome no roteador antes de encerrar o player. Back/Down
-  // descartam; uma escolha explicita de Next conserva o mesmo worker/token.
-  if (!temPedidoEpisodio()) proximopreparo_cancelar();
   visivel = 0; fecharEm = 0; foco = 0; dispensado = 1;
 }
 
@@ -148,9 +143,7 @@ void posplay_fechar(void) {
   // Uma lista JA completa continua disponivel ao buscarParaPlayer do proximo.
   // O fio em voo e cancelado sem esperar HTTP na UI; nunca publica depois daqui.
   cancelarPreparo(0);
-  proximopreparo_cancelar();
   preTentou = 0; preEpisodio[0] = preAlvo[0] = 0;
-  preVideoTentou = preVideoRenovou = 0;
   visivel = 0; fecharEm = 0; foco = 0;
   cenaPendente = cenaNoFim = aguardaCena = 0;
   durVista = 0.0; durEstavel = 0.0;   // titulo novo: a duracao comeca de novo
@@ -181,8 +174,7 @@ void posplay_busca_usuario(void) {
   }
   automaticoEntregue = 0;
   cancelarPreparo(0);
-  proximopreparo_cancelar();
-  preTentou = preVideoTentou = preVideoRenovou = 0;
+  preTentou = 0;
   aguardaBusca = 1;
 }
 
@@ -191,15 +183,12 @@ void posplay_troca_manual(void) {
   pedT = pedE = 0;
   pedAutomatico = automaticoEntregue = 0;
   visivel = 0; fecharEm = 0; foco = 0; dispensado = 1;
-  // Nao chamar proximopreparo_cancelar: consumir/adotar vem antes de fechar
-  // o player. Um pedido de Anterior cancela o alvo diferente no roteador.
 }
 
 // Recuar e pedir para ficar neste episodio. O cartao continua servindo ao OK,
 // mas a contagem nao volta enquanto a pessoa ainda esta na mesma janela.
 void posplay_recuar(void) {
   cancelarAutomatico();
-  proximopreparo_cancelar();
   recuou = 1;
 }
 
@@ -273,27 +262,20 @@ static void prepararProximo(int ehSerie, double resta) {
   const CatItem *ci = cat_item(idx);
   long long quando;
   int t = 0, e = 0, n = cat_n_episodios(idx), proximo;
-  proximopreparo_passo(preEpisodio);
-  if (!ehSerie || !ci) {
-    proximopreparo_cancelar(); return;
-  }
+  if (!ehSerie || !ci) return;
   addons_capturar_escopo(&escopo);
-  int video = ajustes_fonte_precarregar() && !ajustes_fonte_manual();
-  if ((!ajustes_fonte_preparar() && !video) || ((preTentou || preVideoTentou) &&
+  if (preTentou &&
       (escopo.geracao != preEscopo.geracao || escopo.addons != preEscopo.addons ||
        escopo.perfil != preEscopo.perfil || escopo.sessao != preEscopo.sessao ||
-       strcmp(escopo.conta, preEscopo.conta)))) {
+       strcmp(escopo.conta, preEscopo.conta))) {
     cancelarPreparo(1);
-    proximopreparo_cancelar();
     return;
   }
   // Uma renovacao, 10 s antes da contagem final: o preparo feito antes dos
   // creditos pode ter expirado. Nao consulta periodicamente durante o episodio.
-  // O video ganha um minuto antes da janela para consultar os scrapers e
-  // carregar amostras; o preparo antigo de metadados conserva os seus 10 s.
-  if ((!video && (preTentou == 2 || (preTentou && resta > ajustes_proximo_contagem() + 10.0))) ||
+  if (preTentou == 2 || (preTentou && resta > ajustes_proximo_contagem() + 10.0) ||
       dispensado || recuou || aguardaBusca || durEstavel < PP_DUR_ESTAVEL_S ||
-      !player_janela_proximo(video ? 60.0 : 10.0)) return;
+      !player_janela_proximo(10.0)) return;
   player_episodio_atual(&t, &e);
   if (t < 0 || e <= 0) return;
   proximo = prox_indice_seguinte(n ? cat_episodio(idx, 0) : NULL, n, t, e);
@@ -304,18 +286,6 @@ static void prepararProximo(int ehSerie, double resta) {
   if (quando == PROX_SEM_DATA || quando > (long long)time(NULL) * 1000) return;
   if (!cat_id_stream(idx, px->temporada, px->episodio, preAlvo, sizeof preAlvo)) return;
   preEscopo = escopo;
-  if (video) {
-    // O novo toggle nao depende de preparar as fontes na pagina de titulo.
-    // Usa lista/resolvedor proprios, sem substituir streams do episodio atual.
-    if (!preVideoTentou) {
-      preVideoTentou = 1;
-      proximopreparo_agendar(idx, px->temporada, px->episodio,
-                             preEpisodio, preAlvo, &preEscopo);
-    } else if (!preVideoRenovou && resta <= ajustes_proximo_contagem() + 10.0) {
-      if (proximopreparo_renovar(preEpisodio, preAlvo)) preVideoRenovou = 1;
-    }
-    return;
-  }
   if (preTentou) {
     Stream *l = NULL;
     Uint32 idade = 0;
@@ -436,7 +406,7 @@ void posplay_atualizar(float dt, Uint32 agora, double posSeg, double durSeg,
 
   if (ehSerie && !janelaSerie && !aguardaBusca && recuou) {
     recuou = 0;
-    preVideoTentou = preVideoRenovou = 0;
+
   }
 
   if (ehSerie) {

@@ -708,15 +708,12 @@ void player_aprender_creditos(void) {
 }
 // A EXPLICACAO DA ESPERA NA ILHA (#202, inicio.h). app.c diz por quadro, ja
 // traduzida, o que a abertura esta esperando; vazio = nada a dizer. Com texto,
-// o cartao "Abrindo fonte" ganha uma linha e o OK abre Ajustes > Fontes e
-// addons > Escolha da fonte (player_pediu_ajustes_fonte). Transitoria: some
+// o cartao "Abrindo fonte" ganha uma linha. Transitoria: some
 // sozinha quando a abertura acaba, e nunca segura nada.
 static char motivoInicio[112];
-static int pedAjFonte;
 void player_definir_motivo_inicio(const char *texto) {
   snprintf(motivoInicio, sizeof motivoInicio, "%s", texto ? texto : "");
 }
-int player_pediu_ajustes_fonte(void) { int v = pedAjFonte; pedAjFonte = 0; return v; }
 Uint32 player_aberto_ha_ms(void) { return aberto && abertoEm ? SDL_GetTicks() - abertoEm : 0; }
 int player_pediu_fontes(void) { int p = pedFontes; pedFontes = 0; return p; }
 int player_pediu_proximo(int *t,int *e) {
@@ -747,7 +744,6 @@ const CatEp *player_proximo_episodio(void) {
 // chama; txt_linha tenta traduzir de novo, nao acha chave e deixa como esta.
 static char erroTitulo[160], erroDica[160];
 // "Fonte 2 de 3": a tentativa do automatico VOD (app.c, tentarProximaFonteVOD).
-static int tentativaN, tentativaM;
 static int durFonteAvisada, durFontePulou, pedProximaFonte;
 // Cache da duracao esperada da fonte corrente (achado 4 do review #205):
 // duracaoFonteEsperada varre os episodios do titulo, e durFonteAtualizar roda
@@ -782,7 +778,6 @@ static void erroEscolher(int i) {
   if (i == 0) pedFontes = 1;
   else { saindo = 1; pediuSair = 1; }
 }
-void player_definir_tentativa(int n, int max) { tentativaN = n; tentativaM = max; }
 // DE QUEM E O PROBLEMA (#205). Sem motivo proprio, o cartao diz o que o erro do
 // player ja deixa saber: servidor da fonte recusou (add-on/debrid), a conexao
 // nao chegou, ou formato/decoder (esse sim pode ser app ou TV). Nunca a URL.
@@ -2659,8 +2654,7 @@ static void durFonteAtualizar(double real, Uint32 agora) {
   player_toast_ex(aviso, 12000, "aj_triangle-alert", 1);
   durFonteAcaoAte = toastAte = agora + 12000;
   // warning only: switching is the source selector's (R3)
-  printf("[fonte] duracao incompatível: real=%.0fs esperada=%.0fs automatico=%d\n",
-         real, esperada, tentativaN > 0);
+  printf("[fonte] duracao incompatível: real=%.0fs esperada=%.0fs\n", real, esperada);
 }
 
 // player_regra_concluiu com o estado do player: e o que as saidas chamam.
@@ -3011,7 +3005,6 @@ void player_evento(const SDL_Event *e) {
     if (k == SDLK_UP && abrindoExp) { abrindoExp = 0; return; }
     if ((k == SDLK_RETURN || k == SDLK_KP_ENTER) && !abrecine_cinema(&cine)) {
       if (stream_n() > 0 && addons_busca_parcial()) { pedFontes = 1; return; }
-      if (motivoInicio[0]) { pedAjFonte = 1; return; }
     }
   }
 
@@ -4402,8 +4395,7 @@ static float alturaExpandido(void) {
   h += 24.0f + 14.0f + 4.0f + 22.0f;
   return h;
 }
-// A linha da explicacao (inicio.h), embaixo do cartao: texto a esquerda e a
-// dica "OK Ajustes" na ponta. So existe com motivo, e a altura acompanha.
+// A linha da explicacao (inicio.h), embaixo do cartao. So existe com motivo, e a altura acompanha.
 #define ABR_MOTIVO_H 40.0f
 static float alturaCarregando(void) {
   return (abrindoExp ? alturaExpandido() : ABR_COMPACTO_H) + (motivoInicio[0] ? ABR_MOTIVO_H : 0.0f);
@@ -4423,10 +4415,6 @@ static void motivoDesenhar(GfxRect r, float a) {
   float dw = 0.0f;
   TxtLinha l;
   if (!motivoInicio[0] && !(stream_n() > 0 && addons_busca_parcial())) return;
-  if (motivoInicio[0]) {
-    k[nk] = "OK"; rt[nk] = "Ajustes"; nk++;
-    dw = 150.0f;
-  }
   if (stream_n() > 0 && addons_busca_parcial()) {
     k[nk] = "OK"; rt[nk] = "Fontes"; nk++;
     dw = fmaxf(dw, 150.0f);
@@ -4445,11 +4433,7 @@ static void corpoCarregando(GfxRect r, float a, void *u) {
   float t = abrindoT, ac = a * (1.0f - t), ae = a * t, yc;
   AbrLinha L[ABR_MAX];
   int nL, i;
-  char fd[48];
   (void)u;
-  fd[0] = 0;
-  if (tentativaN >= 2 && tentativaM >= tentativaN)
-    snprintf(fd, sizeof fd, i18n("Fonte %d de %d"), tentativaN, tentativaM);
   arteCarregando(x, y, w, a);
   y += CAR_LOGO_H + 16.0f;
   // O ESSENCIAL, nos dois estados: o ponto que respira e o estado.
@@ -4473,10 +4457,6 @@ static void corpoCarregando(GfxRect r, float a, void *u) {
     float yy = yc + 10.0f;
     if (st && stream_selos_ha(st)) stream_selos_fileira(st, x + 32.0f, yy, w * 0.62f, 24.0f, .52f, ac);
     else if (st && st->badges) badges_desenhar_tom(st->badges, x + 32.0f, yy, w * 0.62f, 24.0f, .52f, .52f, .52f, ac);
-    if (fd[0]) {
-      TxtLinha l = txt_linha(TXT_ILHA_APOIO, fd, 243, 242, 239, 140);
-      txt_desenhar_alpha(l, x + w - 6.0f - (float)l.w, yy + 12.0f - (float)l.h * 0.5f, ac);
-    }
   }
 
   // EXPANDIDO: o episodio, as marcas e as linhas de detalhe com valor real.
@@ -4507,17 +4487,14 @@ static void corpoCarregando(GfxRect r, float a, void *u) {
       yy += 30.0f;
     }
     yy += 8.0f;
-    // Ha quanto tempo esta abrindo (relogio do proprio player) e a tentativa.
+    // Ha quanto tempo esta abrindo (relogio do proprio player).
     { char el[48];
       unsigned sec = abrindoDesde ? (unsigned)((abrindoAgora - abrindoDesde) / 1000u) : 0u;
       TxtLinha l;
       snprintf(el, sizeof el, i18n("Abrindo há %u s"), sec);
       l = txt_linha(TXT_G19M, el, 243, 242, 239, 140);
-      txt_desenhar_alpha(l, x + 6.0f, yy + 12.0f - (float)l.h * 0.5f, ae);
-      if (fd[0]) {
-        l = txt_linha(TXT_G19M, fd, 243, 242, 239, 140);
-        txt_desenhar_alpha(l, x + w - 6.0f - (float)l.w, yy + 12.0f - (float)l.h * 0.5f, ae);
-      } }
+      txt_desenhar_alpha(l, x + 6.0f, yy + 12.0f - (float)l.h * 0.5f, ae); }
+
     yy += 24.0f + 14.0f;
     // O TRILHO E INDETERMINADO, DE PROPOSITO. O pipeline nao da porcentagem
     // de abertura: video.h so diz ativo/pronto (loadCompleted), e o buffer_fim
@@ -4749,12 +4726,6 @@ static void desenharCinema(Uint32 agora, const CatItem *c, int furou) {
     snprintf(det, sizeof det, "%s", st ? st->provedor : "");
     // O nome e uma linha, como os rotulos da ilha.
     for (char *p = det; *p; p++) if ((unsigned char)*p < 32) *p = ' ';
-    if (tentativaN >= 2 && tentativaM >= tentativaN) {
-      size_t n = strlen(det);
-      snprintf(det + n, sizeof det - n, "%s", n ? " \xc2\xb7 " : "");
-      n = strlen(det);
-      snprintf(det + n, sizeof det - n, i18n("Fonte %d de %d"), tentativaN, tentativaM);
-    }
     if (det[0]) {
       TxtLinha d = txt_linha_corta(TXT_G19M, det, 243, 242, 239, 140, 1100.0f);
       txt_desenhar_alpha(d, canto ? tx : cx - d.w * 0.5f, y, v * entra);

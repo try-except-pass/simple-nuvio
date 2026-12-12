@@ -176,24 +176,8 @@ void stream_definir_lista_idade(const Stream *lista, int n, Uint32 idade);
 void stream_lista_acrescentar(const Stream *lista, int n, int ordemAddon);
 // O addon (ordemAddon) de cada fonte, como entrou; 0 na lista inteira.
 int  stream_ordem_addon(int i);
-// A escolha automatica ja pode sair com a lista parcial? Ver
-// fonteauto_pode_decidir. `preferida` e o indice da lembrada nesta lista (-1).
-// `instantaneo` (#202): "Espera pelos add-ons" = Instantaneo.
-int  stream_auto_pode_decidir(int preferida, int prefPendente, int prazoPassou, int instantaneo);
-// 1 = o add-on `nome` esta dentro de "Fontes do auto-play" (fonteregra).
-int  stream_addon_no_escopo(const char *nome);
-// REGRAS DE AUTO-PLAY (#202, fonteregra.h): o grupo da fonte i (-1 = fora,
-// 0..3 = ordem) e se a ultima escolha so falhou por causa delas.
-int  stream_regra_bloqueou(void);
-// Candidatas que o automatico ainda pode tentar nesta lista (nao excluidas).
-int  stream_n_candidatas(void);
-// A fila final da ULTIMA escolha automatica da sessao (a inteira, com o audio original na frente), para a
-// conferencia de sincronia em segundo plano (fontesincapp.c). `lembrada` = a fonte que a memoria do titulo pos na
-// frente (-1 = nenhuma). Devolve quantas; 0 = nao ha retrato dessa sessao.
-int  stream_sinc_fila(uint64_t sessao, unsigned *geracao, int *lembrada, int *fila, unsigned char *original, int max);
 // O link tocavel da candidata i, so se ja e um link direto pronto, sem cabecalhos, de lista ainda vigente.
 int  stream_sinc_link(unsigned geracao, int i, char *url, size_t tam);
-int  stream_sinc_arquivo(unsigned geracao, int i, char *out, size_t tam);
 
 // DE QUEM E A LISTA QUE ESTA EM MEMORIA — issue #101.
 //
@@ -232,26 +216,10 @@ float stream_selos_fileira(const Stream *s, float x, float y, float maxW, float 
 float stream_selos_medidos(const char *texto, float x, float y, float maxW, float h, float tom,
                            float a, int medir);
 
-// Indice do stream que o modo automatico escolhe, ou -1 se a lista esta vazia.
-int  stream_automatico(void);
 // A candidata que o automatico usaria se `atual` falhar (e nao esta excluida)
 // existe e NAO e pior que ela: mesma resolucao ou maior, Dolby Vision igual ou
 // melhor. 0 = nao ha proxima, ou a proxima baixaria a qualidade (#202).
 int  stream_proxima_sem_perda(int atual);
-// Primeira VOD nao tentada na ordem do addon, inclusive antes da atual.
-// Pula a atual e as ja falhadas; leitura protegida contra troca de lista.
-int  stream_proxima_vod(int atual);
-// Confere a proxima da ordem do addon fora do fio de desenho; -1 se acabou.
-// Devolve tambem quantas candidatas consumiram o orcamento (se nao NULL).
-int  stream_verificar_proxima_vod(int atual, int tentativas, int *conferidas);
-// Politica por reproducao; so o worker altera a sua copia da sessao. Nunca
-// grava URL/exclusoes na lista antes de o consumidor validar as geracoes.
-int stream_falha_tem_proxima(const FonteFalhaSessao *sessao, unsigned lista);
-int stream_falha_verificar(FonteFalhaSessao *sessao, unsigned lista, int escolhida,
-                           int (*cancelado)(void *), void *ctx,
-                           int *indice, int *servico, char *url, unsigned tam);
-int stream_falha_aplicar(int indice, unsigned lista, int servico, const char *url);
-int stream_falha_aplicar_sessao(int indice, unsigned lista, int servico, const char *url, uint64_t sessao);
 // Renova somente a rota ja escolhida, sem reservar outra tentativa na
 // politica. O consumidor aceita e publica a URL depois de validar o alvo.
 // Fresh, independent addon query for the same VOD file; never replaces the list.
@@ -261,36 +229,6 @@ int stream_vod_renovar(const struct AddonsConsulta *consulta, const char *id, co
                        Stream *saida);
 int stream_vod_renovada_aplicar(int indice, unsigned lista, const Stream *fonte, uint64_t sessao);
 void stream_falha_identidade(const Stream *fonte, char *dst, unsigned tam);
-// Lista de outro episodio: construir na UI, onde as preferencias estao
-// estaveis. O snapshot possui sua lista/fila/credenciais/politica e nunca
-// instala a lista nem altera exclusoes da reproducao atual.
-typedef struct StreamPreparo StreamPreparo;
-// Usa somente o runtime comprovado deste alvo para StreamFit; nunca herda
-// a duracao da reproducao em andamento. Sem alvo, a duracao e desconhecida.
-StreamPreparo *stream_preparo_criar_alvo(const Stream *fontes, int n, int preferida, const char *alvo);
-// Marca interna de preferencias/credenciais; nunca publicar em diagnosticos.
-uint64_t stream_preparo_config_atual(void);
-int stream_preparo_contexto_atual(const StreamPreparo *preparo);
-// BLOQUEIA no worker. 1 = fonte pronta, 0 = esgotou, -1 = cancelado.
-// `politica` recebe ownership da sessao (NULL sem failover); seus indices
-// pertencem a stream_preparo_lista. Fonte/indice so saem quando serve.
-int stream_preparo_resolver(StreamPreparo *preparo, int (*cancelado)(void *), void *ctx,
-                            Stream *fonte, int *indice, FonteFalhaSessao **politica);
-int stream_preparo_renovar(StreamPreparo *preparo, int indice, int (*cancelado)(void *),
-                           void *ctx, Stream *fonte);
-// Devolve ao snapshot a mesma politica ja gasta depois de uma falha nativa.
-// O resolver seguinte continua pares/URLs/limites sem recomecar a escolha.
-int stream_preparo_continuar(StreamPreparo *preparo, FonteFalhaSessao **politica);
-FonteFalhaSessao *stream_preparo_tomar_politica(StreamPreparo *preparo);
-Stream *stream_preparo_tomar_lista(StreamPreparo *preparo, int *n);
-void stream_preparo_liberar(StreamPreparo *preparo);
-// A fonte `i` pode ser seguida pela memoria do AUTOMATICO (fontepref): nao
-// excluida, nao aviso do addon, nao barrada pelas regras do dono e, na LG,
-// nunca um nao-MP4 no lugar do MP4 da mesma resolucao. Resolucao nao conta
-// (dono, 16/10: a fonte que ja tocou manda; uma "4K" de IA nao a tira); na
-// mesma resolucao, uma release com evidencia claramente maior ainda vence
-// (Code Geass). A manual nao passa por aqui.
-int  stream_grupo_sem_perda(int i, int forte);
 // Exclui uma candidata que ja foi entregue ao player e travou no pipeline.
 // A exclusao vale so para a lista atual; uma resposta nova limpa a memoria.
 // 1 = a fonte `indice` existe e ainda nao foi descartada pelo automatico nesta lista.
@@ -300,19 +238,10 @@ void stream_vod_falhou(int indice);
 void stream_vod_tocou(int indice);
 long stream_vod_falhou_ha(int indice);
 int  stream_automatico_excluir(int indice);
-// Exclui tambem as IRMAS da candidata (mesmo addon e mesmo rotulo), mas so
-// quando sobra outra candidata: quando o player nao conectou numa, as outras
-// costumam falhar igual.
-int  stream_automatico_excluir_irmas(int indice);
 
 // A FONTE LEMBRADA DESTE TITULO, quando ela existe nesta lista. Quem decide
 // qual e (provedor + trilha de audio) e fontepref.c; aqui ela e um indice que
-// stream_primeira_boa poe NA FRENTE da fila de verificacao, e que a folha
-// marca na tela. -1 desliga.
-//
-// Nao substitui stream_automatico(): a preferida e uma CANDIDATA, verificada
-// como as outras. Sumiu da lista, ou o link nao resolve, e a pontuacao assume
-// sem que ninguem precise escolher nada.
+// a folha marca na tela. -1 desliga.
 //
 // A lista nova zera isto (stream_definir_lista): indice da lista de ontem
 // aponta para outra fonte hoje.
@@ -326,20 +255,6 @@ int  stream_preferida(void);
 // sucesso. Renovar antes de reproduzir e o que evita isso.
 Uint32 stream_idade_ms(void);
 
-// Percorre as fontes na ordem da regra e devolve a primeira cujo link resolve
-// para conteudo DE VERDADE, testando ate `tentativas`. -1 se nenhuma serve.
-// BLOQUEIA — chamar de fio proprio.
-//
-// EM SERIE, UMA URL POR VEZ, e para na primeira que serve (issue #130): cada
-// candidata conferida de debrid vira um arquivo na conta da pessoa. Com
-// "Fonte automatica" em "Primeira da lista" `tentativas` vira 1 — so a fonte
-// que vai tocar e conferida. As que falham saem da fila desta lista
-// (stream_automatico_excluir) e nao sao conferidas de novo.
-int  stream_primeira_boa(int tentativas);
-int stream_primeira_boa_sessao(int tentativas, uint64_t sessao);
-// TOCAR ENQUANTO CONFERE (fonteantecipa.h): o indice da candidata que o player
-// ja pode abrir enquanto a conferencia dela roda, e o estado (FA_*). -1 = nada.
-int  stream_antecipada(int *estado);
 // Ate `max` URLs (256 bytes cada; so o host importa) das primeiras fontes que o
 // automatico tentaria, para aquecer.c abrir a conexao antes. Nunca resolve nada.
 int  stream_urls_para_aquecer(char dst[][256], int max);
@@ -355,24 +270,10 @@ extern void (*stream_cdn_lembrar)(const char *orig, const char *final, const cha
 // Publica para o parser e o teste; a lista ja vem com o campo preenchido.
 int  stream_texto_fora_de_cache(const char *texto);
 
-// A PONTUACAO DA FONTE AUTOMATICA (modo "Melhor fonte") e o teto de
-// "Qualidade maxima", para quem precisa ordenar uma lista que NAO e a do
-// titulo aberto: o teste de velocidade do diagnostico mede primeiro a fonte
-// que o automatico escolheria, com a mesma regra, sem copia-la.
-long stream_pontos(const Stream *s);
 // A fonte e MP4: s->mp4 (o addon disse), ".mp4" na URL ou ".mp4" no rotulo.
 // UMA resposta para o cartao (MP4/MKV) e para o anuncio ao video
 // (video_definir_mp4), que decide se a tela/sonda do Dolby Vision em MKV entra.
 int  stream_e_mp4(const Stream *s);
-// R9b: o que a tela mostra (1/0; -1 = desconhecido, o padrao, nao penaliza).
-void stream_definir_tela(int hdr, int dv);
-// Android: -1 desconhecido, 0 sem decoder 3840x2160, 1 suportado. Nao filtra a folha manual.
-void stream_definir_decoder4k(int hevc, int avc, int vp9, int av1);
-// Erro Media3 no automatico: nao repetir tamanho/codec nesta lista. `renderer`
-// diz de onde veio o erro: 0 video, 1 audio, 2 desconhecido. Erros de audio
-// (EAC3/AC4 sem suporte) nao bloqueiam codecs de video.
-void stream_automatico_erro_decoder(int indice, int codigo, int renderer);
-int  stream_cabe_no_teto(const Stream *s);
 
 unsigned stream_lista_geracao(void);
 
@@ -417,9 +318,5 @@ void stream_folha_desenhar(Uint32 agora);
 // Devolve 1 uma vez quando o usuario escolheu, com o indice em *escolhido.
 int  stream_folha_escolheu(int *escolhido);
 
-// Captured at dispatch, so a delayed worker cannot adopt another profile's list.
-int stream_verificar_proxima_vod_sessao(int atualIdx, int tentativas, int *conferidas, uint64_t sessao);
-// 1 (uma vez) quando a ultima escolha da politica de falha nao achou NENHUMA fonte com o audio original; `idioma` = o codigo.
-int stream_sem_audio_original(char *idioma, unsigned n);
 
 #endif

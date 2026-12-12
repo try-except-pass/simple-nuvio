@@ -1089,9 +1089,6 @@ int fontepref_auto_guardar(const char *id, const Stream *s) {
   return 1;
 }
 
-static const Stream *itemGlobal(int i, void *ctx) { (void)ctx; return stream_item(i); }
-static const Stream *itemVetor(int i, void *ctx) { return &((const Stream *)ctx)[i]; }
-
 // POINTS OF THE RELEASE: 1000 same addon + same fingerprint with a group, 300
 // without a group, 0 otherwise. Without an addon on either side it is 0: a
 // fingerprint alone ("1080p webdl") is shared by unrelated releases.
@@ -1149,12 +1146,11 @@ static int casar(const FontePref *p, const Stream *s, const char **como) {
   return pts + nota(s, p);
 }
 
-static int melhorManual(const FontePref *p, int total, const Stream *(*item)(int, void *),
-                        void *ctx, const char **como) {
-  int i, melhor = -1, melhorPts = -1;
+static int melhorManual(const FontePref *p, const char **como) {
+  int i, melhor = -1, melhorPts = -1, total = stream_n();
   const char *c = "", *ci;
   for (i = 0; i < total; i++) {
-    int pts = casar(p, item(i, ctx), &ci);
+    int pts = casar(p, stream_item(i), &ci);
     // `>` e nao `>=`: em empate fica o PRIMEIRO da lista (a ordem do addon).
     if (pts > melhorPts) { melhorPts = pts; melhor = i; c = ci; }
   }
@@ -1162,29 +1158,19 @@ static int melhorManual(const FontePref *p, int total, const Stream *(*item)(int
   return melhor;
 }
 
-// A memoria do automatico contra uma lista: a MESMA pontuacao da escolha a mao
-// (casar), so entre as fontes que podem tocar aqui (semPerda: nao excluida, nao
-// barrada pelas regras do dono, a regra do MP4 da LG, e na mesma resolucao a
-// evidencia de release). Resolucao NAO entra (o dono, 16/10: uma "4K" de IA
-// nao tira a fonte que ja provou que toca).
-static int melhorAuto(const AutoPref *a, int total, const Stream *(*item)(int, void *),
-                      void *ctx, int (*semPerda)(int, int, void *), void *ctxPerda, const char **como) {
-  int i, melhor = -1, melhorPts = -1;
+// A memoria do automatico contra a lista: a MESMA pontuacao da escolha a mao
+// (casar), so entre as fontes que o automatico pode usar.
+static int melhorAuto(const AutoPref *a, const char **como) {
+  int i, melhor = -1, melhorPts = -1, total = stream_n();
   const char *c = "", *ci;
   for (i = 0; i < total; i++) {
-    int pts = casar(&a->p, item(i, ctx), &ci);
-    if (pts <= melhorPts) continue;
-    // O mesmo bingeGroup so precisa poder tocar: a regra de evidencia nao o tira.
-    // Sem ele o resto soma no maximo 1600, entao >= PTS_BINGE e casou por ele
-    // (sem estado global: o preparo do proximo episodio roda em outro fio).
-    if (semPerda && !semPerda(i, pts >= PTS_BINGE, ctxPerda)) continue;
+    int pts = casar(&a->p, stream_item(i), &ci);
+    if (pts <= melhorPts || !stream_automatico_disponivel(i)) continue;
     melhorPts = pts; melhor = i; c = ci;
   }
   if (como) *como = c;
   return melhor;
 }
-
-static int semPerdaGlobal(int i, int forte, void *ctx) { (void)ctx; return stream_grupo_sem_perda(i, forte); }
 
 // Lado de leitura: ver melhorAuto.
 static int escolherAuto(const char *id) {
@@ -1195,7 +1181,7 @@ static int escolherAuto(const char *id) {
   fontepref_id_base(id, base, sizeof base);
   k = autoAchar(base);
   if (!autoUsavel(k)) return -1;
-  melhor = melhorAuto(&tabAuto[k], stream_n(), itemGlobal, NULL, semPerdaGlobal, NULL, &como);
+  melhor = melhorAuto(&tabAuto[k], &como);
   // Logged when the answer changes, not on every repeat of the same pick.
   { static char ultBase[24]; static int ultMelhor = -2;
     if (melhor >= 0 && (melhor != ultMelhor || strcmp(ultBase, base))) {
@@ -1207,17 +1193,6 @@ static int escolherAuto(const char *id) {
   return melhor;
 }
 
-const FontePref *fontepref_memoria(const char *id) {
-  const FontePref *p = fontepref_do_titulo(id);
-  char base[24];
-  int k;
-  if (p) return p;
-  if (!carregado) fontepref_iniciar();
-  fontepref_id_base(id, base, sizeof base);
-  k = autoAchar(base);
-  return autoUsavel(k) ? &tabAuto[k].p : NULL;
-}
-
 int fontepref_escolher_manual(const char *id) {
   const FontePref *p = fontepref_do_titulo(id);
   return p ? escolherManual(p) : -1;
@@ -1226,17 +1201,6 @@ int fontepref_escolher_manual(const char *id) {
 int fontepref_escolher(const char *id) {
   const FontePref *p = fontepref_do_titulo(id);
   return p ? escolherManual(p) : escolherAuto(id);
-}
-
-int fontepref_escolher_lista(const char *id, const Stream *fontes, int total,
-                             int (*semPerda)(int, int, void *), void *ctx) {
-  if (!fontes || total < 1) return -1;
-  const FontePref *p = fontepref_do_titulo(id);
-  if (p) return melhorManual(p, total, itemVetor, (void *)fontes, NULL);
-  char base[24]; fontepref_id_base(id, base, sizeof base);
-  int k = autoAchar(base);
-  if (!autoUsavel(k)) return -1;
-  return melhorAuto(&tabAuto[k], total, itemVetor, (void *)fontes, semPerda, ctx, NULL);
 }
 
 // --- NEXT: A FONTE QUE ESTA TOCANDO (dono, 16/10, como o Nuvio) -----------
@@ -1264,11 +1228,10 @@ int fontepref_tocando_de(const char *id, char *provedor, unsigned tamProv, char 
   return ok;
 }
 
-static int bingeTocando(const char *id, int total, const Stream *(*item)(int, void *), void *ctx,
-                        int (*podeTocar)(int, int, void *), void *ctxPode) {
+int fontepref_binge_tocando(const char *id) {
   char base[24];
   FontePref p;
-  int i, melhor = -1, melhorPts = -1;
+  int i, melhor = -1, melhorPts = -1, total = stream_n();
   if (!id || !cfgBinge) return -1;
   fontepref_id_base(id, base, sizeof base);
   pthread_mutex_lock(&travaTocando);
@@ -1277,34 +1240,20 @@ static int bingeTocando(const char *id, int total, const Stream *(*item)(int, vo
   if (!base[0] || !p.bingeGroup[0] || strcmp(base, p.id)) return -1;
   // Broad groups share releases: use the playing release/audio to break ties.
   for (i = 0; i < total; i++) {
-    const Stream *s = item(i, ctx);
-    if (!s || strcmp(s->bingeGroup, p.bingeGroup) || (podeTocar && !podeTocar(i, 1, ctxPode))) continue;
+    const Stream *s = stream_item(i);
+    if (!s || strcmp(s->bingeGroup, p.bingeGroup) || !stream_automatico_disponivel(i)) continue;
     int pts = casar(&p, s, NULL);
     if (pts > melhorPts) { melhorPts = pts; melhor = i; }
   }
+  if (melhor >= 0) { printf("[fonte] next: mesmo bingeGroup da fonte que tocava, posicao %d\n", melhor); fflush(stdout); }
   return melhor;
-}
-
-int fontepref_binge_tocando(const char *id) {
-  int i = bingeTocando(id, stream_n(), itemGlobal, NULL, semPerdaGlobal, NULL);
-  if (i >= 0) { printf("[fonte] next: mesmo bingeGroup da fonte que tocava, posicao %d\n", i); fflush(stdout); }
-  return i;
-}
-
-int fontepref_escolher_lista_next(const char *id, const Stream *fontes, int total,
-                                  int (*semPerda)(int, int, void *), void *ctx) {
-  int i;
-  if (!fontes || total < 1) return -1;
-  i = bingeTocando(id, total, itemVetor, (void *)fontes, semPerda, ctx);
-  if (i >= 0) { printf("[fonte] next (preparado): mesmo bingeGroup da fonte que tocava, posicao %d\n", i); fflush(stdout); return i; }
-  return fontepref_escolher_lista(id, fontes, total, semPerda, ctx);
 }
 
 static int escolherManual(const FontePref *p) {
   const char *como = "";
   // UMA passada pela lista inteira, por pontos (fontepref.h). Nao casou nada:
   // -1, e o automatico assume como sempre — a lembrada nunca trava a escolha.
-  int melhor = melhorManual(p, stream_n(), itemGlobal, NULL, &como);
+  int melhor = melhorManual(p, &como);
   if (melhor >= 0)
     printf("[fonte] preferida de %s na posicao %d por %s (lancamento=%s)\n", p->id, melhor, como,
            p->lancamento[0] ? p->lancamento : "-");

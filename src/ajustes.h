@@ -57,9 +57,6 @@ void ajustes_abrir_na_fonte(void);
 // Lands on the Home layout row.
 // O "Reconectar" do modal do Trakt na ilha (02/10): pousa na linha do Trakt,
 // onde o OK comeca o pareamento.
-// Fontes e addons > Escolha da fonte, na linha "Espera pelos add-ons": o destino
-// do OK na explicacao da espera na ilha do player (#202).
-void ajustes_abrir_na_espera_fonte(void);
 // GUIA DE USO (Ajustes › Sobre e ajuda): a proxima abertura vai direto ao
 // guia.
 void ajustes_abrir_no_guia(void);

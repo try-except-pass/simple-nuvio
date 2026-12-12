@@ -2578,9 +2578,8 @@ int ajustes_pediu_diagnostico(void) { int v = pediuDiagnostico; pediuDiagnostico
 static int focoItem = 0;
 static int focoOp = -1;
 // One-shot requests: the next ajustes_iniciar lands on that row.
-static int abrirNaFonte, abrirNoLayout, abrirNaEspera;
+static int abrirNaFonte, abrirNoLayout;
 void ajustes_abrir_na_fonte(void) { abrirNaFonte = 1; }
-void ajustes_abrir_na_espera_fonte(void) { abrirNaEspera = 1; }
 static int abrirNoGuia;
 void ajustes_abrir_no_guia(void) { abrirNoGuia = 1; }
 // A tela do Guia de uso (ajustes_ux_guia.inc), aberta por cima das ilhas.
@@ -5782,7 +5781,6 @@ int ajustes_iniciar(void) {
   if (abrirNoLayout) { abrirNoLayout = 0; focarOpcao(AJ_HOME_LAYOUT); }
   // #202: o OK da explicacao de espera na ilha do player cai na linha que manda
   // nela, dentro de Fontes e addons > Escolha da fonte.
-  if (abrirNaEspera) { abrirNaEspera = 0; focarOpcao(AJ_FONTE_PRAZO); }
   // Open the user guide: its row in About and help, with the guide on top.
   guiaFechar();
   if (abrirNoGuia) { abrirNoGuia = 0; focarOpcao(AJ_GUIA); guiaAbrir(); }

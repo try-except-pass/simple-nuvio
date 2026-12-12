@@ -35,10 +35,8 @@ int player_pediu_fontes(void);
 // Troca pelo caminho VOD existente: 1 = OK no aviso, 2 = salto automatico.
 int player_pediu_proxima_fonte(void);
 // A explicacao da espera na ilha do player (inicio.h, #202): texto ja traduzido
-// por quadro, "" = nada. O OK no cartao de abertura com texto pede Ajustes >
-// Fontes e addons > Escolha da fonte; o app.c consome com este.
+// por quadro, "" = nada.
 void player_definir_motivo_inicio(const char *texto);
-int  player_pediu_ajustes_fonte(void);
 // Ha quantos ms o player abriu (o Play); 0 fechado. Para o log do inicio (#202).
 Uint32 player_aberto_ha_ms(void);
 int player_pediu_proximo(int *temporada, int *episodio);
@@ -95,9 +93,6 @@ void player_toast(const char *texto, unsigned ms);
 // pilula da ilha abre com ele (plrilha.h). player_toast e o informativo.
 void player_toast_ex(const char *texto, unsigned ms, const char *icone, int ambar);
 void player_limpar_erro_fonte(void);   // fonte "morta" que voltou a entregar
-// A tentativa do automatico de fontes ("Fonte 2 de 3" na ilha ao abrir):
-// `n` = qual (1 = a primeira), `max` = o teto. 0, 0 = nenhuma.
-void player_definir_tentativa(int n, int max);
 // 1 quando a fonte atual falhou. O app usa no watchdog de canal: stream de TV
 // ao vivo que nao abre troca sozinho para o proximo da lista.
 int  player_fonte_falhou(void);
