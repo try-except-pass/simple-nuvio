@@ -1,6 +1,5 @@
 #include "fontesinc.h"
 #include "autosync.h"
-#include "fonteauto.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

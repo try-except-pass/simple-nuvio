@@ -153,7 +153,7 @@ int ajustes_fonte_manual(void);
 // "Fonte automatica" = "Primeira da lista" (issue #130): o automatico toca a
 // primeira fonte na ordem do addon e confere SO ela. 0 = "Melhor fonte", a
 // regra de pontuacao de streams.c. "Do addon" na prioridade tambem ativa
-// primeira, sem teto de qualidade nem memoria de fonte. Ver fonteauto.h.
+// primeira, sem teto de qualidade nem memoria de fonte.
 int ajustes_fonte_primeira(void);
 // #400: ordem visual do addon, local; nao altera autoplay.
 int ajustes_fonte_ordem_addon(void);

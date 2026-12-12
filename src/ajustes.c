@@ -894,8 +894,7 @@ static const char *V_POSTER_PROV[] = { "Desligado", "SpatialPosters", "RPDB", "M
 // era a do antigo tema de cor, que desde 03/10 se chama "Da arte"; a traducao
 // dela agora e a do layout. O valor gravado continua HOME_LAYOUT_DINAMICA.
 static const char *V_HOME_LAYOUT[] = { "Moderna", "Padrão", "Dinâmica" };
-// "Fonte automatica" (issue #130). O INDICE e o gravado (fonteAutoLocal) e o
-// FONTEAUTO_* de fonteauto.h: 0 = a regra de pontuacao, 1 = a primeira da
+// "Fonte automatica" (issue #130). O INDICE e o gravado (fonteAutoLocal): 0 = a regra de pontuacao, 1 = a primeira da
 // lista do addon, e so ela — o "Auto-play first source" do Nuvio.
 static const char *V_FONTE_AUTO[] = { "Melhor fonte", "Primeira da lista" };
 // Quantas OUTRAS fontes o automatico tenta quando a escolhida nao abre. O
@@ -1305,7 +1304,7 @@ static const Opcao OPCOES[AJ_N] = {
   // sobe quatro segundos depois de pausar; ver pausao.h.
   ESC("Painel ao pausar",           V_LIGA, 2),   // pauseOverlayEnabled
   ESC("Escolher a fonte ao reproduzir", V_LIGA, 2), // local: ver ajustes_fonte_manual
-  ESC("Fonte automática",           V_FONTE_AUTO, 2),  // local: ver fonteauto.h
+  ESC("Fonte automática",           V_FONTE_AUTO, 2),  // local
   ESC("Outra fonte se falhar",      V_FONTE_REPOR, 5), // local: ver ajustes_fonte_repor
   ESC("Texto das fontes",           V_FONTE_TEXTO, 3), // local: ver ajustes_fonte_texto_addon
 

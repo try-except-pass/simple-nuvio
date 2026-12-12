@@ -27,7 +27,7 @@
 // da fila: permitida = 0 + faltas, de fora ("os outros") = FR_GRUPO_OUTROS +
 // faltas, com faltas = quantas condicoes da regex a fonte nao cumpre (0 =
 // casa; 1..FR_FALTAS_MAX so em Preferir). Sem nada configurado tudo e grupo 0
-// e a escolha e exatamente a de antes. fonteauto.h monta a fila grupo a grupo.
+// e a escolha e exatamente a de antes.
 //
 // As listas e a regex sao POR PERFIL e vao para a conta com as chaves do
 // oficial (stream_auto_play_regex, stream_auto_play_selected_addons,

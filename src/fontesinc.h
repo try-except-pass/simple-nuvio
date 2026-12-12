@@ -4,12 +4,15 @@
 // alinhada a esta fonte (offset, escala ou trechos), a mesma decisao que o legsync toma depois, com a fonte tocando.
 //
 // NAO toca o player, o overlay nem a fonte que esta tocando: so le e julga. Quem chama (fio proprio, fora do
-// stream_primeira_boa_sessao, issue #130) decide o que fazer com o veredito.
+// the start gate, issue #130) decide o que fazer com o veredito.
 #ifndef NV_FONTESINC_H
 #define NV_FONTESINC_H
 #include "legenda.h"
 #include "legref.h"
 #include <stdint.h>
+
+// Verdict of one source against one subtitle. NAO = checked and does not fit, or unreadable.
+enum { FSINC_DESCONHECIDA = 0, FSINC_CONFIRMADA = 1, FSINC_NAO = 2, FSINC_PROVAVEL = 3 };
 
 typedef struct FonteSincLeitor FonteSincLeitor;
 // `ler` NULL = HTTP Range (rede.c). Cria o fio da legref; nao faz rede.

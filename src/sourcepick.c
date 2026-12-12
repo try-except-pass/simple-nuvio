@@ -1,6 +1,5 @@
 #include "sourcepick.h"
 #include "addons.h"
-#include "fonteauto.h"
 #include "fontesinc.h"
 #include "legenda.h"
 #include "legsync.h"

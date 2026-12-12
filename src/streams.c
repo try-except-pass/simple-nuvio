@@ -2,8 +2,6 @@
 #include "plrui.h"
 #include "ondever.h"
 #include "naovideo.h"
-#include "fonteantecipa.h"
-#include "fonteparalela.h"
 #include "tex_cache.h"
 #include "livetv_regras.h"
 #include "idioma.h"
@@ -38,7 +36,6 @@
 #include "perfisessao.h"
 #include "fonteregra.h"
 #include "fontepref.h"
-#include "fonteauto.h"
 #include "fontenota.h"
 #include "linguas.h"
 #include "fontesmortas.h"
@@ -929,39 +926,6 @@ static int playlistVazia(const char *url, const char *cabecalhos) {
   free(corpo);
   return vazia;
 }
-
-// VERIFICACAO DAS CANDIDATAS: EM SERIE, E SO ATE A PRIMEIRA QUE SERVE — #130.
-//
-// HISTORICO, para ninguem desfazer por velocidade. Ate a 1.4.3 isto era um
-// lote de 4 fios sobre ate 8 candidatas (+ a preferida). A regra de escolha era
-// a mesma ("a de maior pontuacao que resolve"), so que os 4 fios saiam JUNTOS
-// e cada um, ao terminar, pegava a proxima da fila enquanto a primeira ainda
-// nao tinha resposta. Com a primeira sendo um torrent lento no TorBox (cache,
-// createtorrent, ate 3 olhadas no mylist, requestdl), os outros tres fios
-// passavam por 4, 5, 6... Resultado no painel do relator do #130: SEIS
-// arquivos da Lioness carregados para UMA reproducao — e cada um conta na cota
-// do mes do servico.
-//
-// Conferir uma candidata de debrid nao e so perguntar. O GET com Range que
-// rede_url_final faz no link de reproducao do AIOStreams e o que manda o
-// AIOStreams adicionar o torrent na conta; o infoHash sem url passa por
-// debrid_resolver, que faz createtorrent/addMagnet. Nos dois casos a conta da
-// pessoa ganha um arquivo.
-//
-// O QUE A SERIE CUSTA EM TEMPO: nada, quando a primeira serve — o lote tambem
-// esperava o veredito da PRIMEIRA DA ORDEM antes de decidir (issue #61). So
-// quando ha falhas na frente elas passam a somar em vez de se sobrepor, e a
-// falha tipica (fora de cache, aviso, 4xx) responde em segundos.
-//
-// A fila e montada por fonteauto.c: no modo "Primeira da lista" ela tem UMA
-// candidata, e nenhuma outra URL e tocada.
-#define VER_MAX  128   // a lista inteira depois dos filtros (a conferencia de sincronia olha TODAS, na ordem da lista)
-
-// A CONFERENCIA DA CORRIDA PARALELA mora no heap, com contagem: os fios de
-// fonteparalela que ainda conferem quando ela volta continuam lendo e
-// escrevendo nela (c->abortou, c->rodada). Na pilha de stream_primeira_boa, o
-// quadro ja estava desfeito — o ASAN pegou SEGV em verificarOuParar no Mac.
-// Duas referencias: a de quem pediu e a da corrida (solta pelo ultimo fio).
 
 static int resolverUrl(const char *url, const char *cabecalhos, int segundos,
                         char *fim, unsigned tam, char *mime, unsigned mimeTam, long *corpo) {

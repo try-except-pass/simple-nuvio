@@ -3121,7 +3121,7 @@ static int consultar(const char *id, const char *tipo, const char *base, int fio
   // "StreamFusionReborn falha 28 ... after 12002 milliseconds with 0 bytes",
   // e so a segunda volta trouxe fonte. Com a lista publicada aos poucos (#221)
   // o prazo longo nao segura quem ja respondeu, e a fonte automatica tem prazo
-  // proprio (fonteauto). Canal ao vivo e prefetch continuam com 12 s.
+  // proprio (sourcepick). Canal ao vivo e prefetch continuam com 12 s.
   c.timeout = progresso ? ADD_PRAZO_VOD_S : 12;
   c.inicio = SDL_GetTicks();
   pthread_mutex_init(&c.trava, NULL);
