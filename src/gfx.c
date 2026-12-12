@@ -157,13 +157,23 @@ static int escUiFixa;   // NUVIO_TAMANHO_UI (capturas): Ajustes nao sobrescreve
 // home, detalhe e biblioteca ligam so ela (gfx_escala_txt_entrar).
 void gfx_escala_ui_definir(float s) { if (!escUiFixa) escUi = (s >= 0.8f && s <= 3.0f) ? s : 1.0f; }
 void gfx_escala_txt_definir(float s) { escTxt = (s >= 0.8f && s <= 3.0f) ? s : 1.0f; }
-float gfx_escala_ui(void) { return escUi * escTxt; }
+// ONE ELEMENT'S OWN SCALE (sizes.h). While it is the active one, every reader of
+// the scales below sees it; a layer entered inside it goes back to the global pair.
+static float escElem;   // 0 = no element
+static int noElemento(void) { return escElem > 0.0f && escAtiva == escElem; }
+float gfx_escala_ui(void) { return noElemento() ? escElem : escUi * escTxt; }
 float gfx_escala_ui_base(void) { return escUi; }
-float gfx_escala_txt(void) { return escTxt; }
-float gfx_poster_k(void) { return escAtiva != 1.0f ? 1.0f / escTxt : 1.0f; }
+float gfx_escala_txt(void) { return noElemento() ? escElem : escTxt; }
+float gfx_poster_k(void) { return escAtiva != 1.0f ? 1.0f / gfx_escala_txt() : 1.0f; }
+GfxElemento gfx_elemento_entrar(float f) {
+  GfxElemento ant = { escAtiva, escElem };
+  escAtiva = escElem = f;
+  return ant;
+}
+void gfx_elemento_sair(GfxElemento ant) { escAtiva = ant.ativa; escElem = ant.elem; }
 float gfx_escala(void) { return escAtiva; }
 float gfx_escala_entrar(void) { float a = escAtiva; escAtiva = escUi * escTxt; return a; }
-float gfx_escala_tela_txt(void) { return (escTxt != 1.0f && escAtiva == escTxt) ? escTxt : 1.0f; }
+float gfx_escala_tela_txt(void) { float t = gfx_escala_txt(); return (t != 1.0f && escAtiva == t) ? t : 1.0f; }
 float gfx_escala_txt_entrar(void) { float a = escAtiva; escAtiva = escTxt; return a; }
 void gfx_escala_sair(float anterior) { escAtiva = anterior; }
 // TRANSFORMACAO DE GRUPO (gfx_transformar): escala em torno de (ox, oy) e

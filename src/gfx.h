@@ -511,6 +511,10 @@ float gfx_escala_txt_entrar(void);
 // camada ativa e exatamente ela, senao 1 (a tela de sempre).
 float gfx_escala_tela_txt(void);
 float gfx_poster_k(void);
+// Draw at one element's own factor (not clamped to the settings' range).
+typedef struct { float ativa, elem; } GfxElemento;
+GfxElemento gfx_elemento_entrar(float f);
+void gfx_elemento_sair(GfxElemento ant);
 int  gfx_iniciar(void);
 void gfx_tex_aquecer(GLuint tex); // amostra offscreen antes de publicar arte nova
 void gfx_encerrar(void);

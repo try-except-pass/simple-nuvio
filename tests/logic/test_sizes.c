@@ -69,11 +69,25 @@ static void a_damaged_file_is_never_overwritten(void) {
   sizes_load("build/test");
 }
 
+static void an_element_scale_is_seen_by_its_screen_only(void) {
+  gfx_escala_txt_definir(1.2f);
+  GfxElemento a = gfx_elemento_entrar(0.7f);   // below what the settings allow
+  CHECK_EQ(gfx_escala() == 0.7f && gfx_escala_txt() == 0.7f && gfx_escala_ui() == 0.7f, 1);
+  CHECK_EQ(gfx_escala_tela_txt() == 0.7f, 1);
+  float e = gfx_escala_entrar();               // a popup over it
+  CHECK_EQ(gfx_escala() == 1.2f && gfx_escala_ui() == 1.2f, 1);
+  gfx_escala_sair(e);
+  gfx_elemento_sair(a);
+  CHECK_EQ(gfx_escala() == 1.0f && gfx_escala_txt() == 1.2f, 1);
+  gfx_escala_txt_definir(1.0f);
+}
+
 int main(void) {
   RUN(a_box_is_never_larger_than_the_screen);
   RUN(a_narrow_box_shrinks_its_contents);
   RUN(a_global_scale_does_not_change_a_size);
   RUN(a_saved_size_survives_a_restart_and_unknown_lines_are_kept);
   RUN(a_damaged_file_is_never_overwritten);
+  RUN(an_element_scale_is_seen_by_its_screen_only);
   return T_END("sizes");
 }

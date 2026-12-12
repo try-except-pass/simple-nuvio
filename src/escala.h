@@ -61,6 +61,11 @@ static inline float escala_min(float m) {
 #define TXT_INI() float txtAnt_ = gfx_escala_txt_entrar()
 #define TXT_FIM() gfx_escala_sair(txtAnt_)
 
+// ONE SIZE-LIST ENTRY (sizes.h): a screen or layer at its own factor, in place
+// of TXT_INI / ESCALA_INI. Needs "sizes.h".
+#define ELEM_INI(id) GfxElemento elemAnt_ = gfx_elemento_entrar(size_factor(id))
+#define ELEM_FIM() gfx_elemento_sair(elemAnt_)
+
 #endif
 
 #ifdef NV_TXT_TELA

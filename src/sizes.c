@@ -107,7 +107,7 @@ int sizes_save(void) {
   if (!f) return 0;
   for (int i = 1; i < SIZE_COUNT; i++)
     if (chosen[i].w > 0 || chosen[i].h > 0 || chosen[i].row > 0)
-      fprintf(f, "%s %.1f %.1f %.1f\n", LIST[i].name, chosen[i].w, chosen[i].h, chosen[i].row);
+      fprintf(f, "%s %d %d %d\n", LIST[i].name, (int)(chosen[i].w + .5f), (int)(chosen[i].h + .5f), (int)(chosen[i].row + .5f));   // whole px: no locale decimal mark
   fputs(other, f);
   ok = !ferror(f);
   if (fclose(f)) ok = 0;
