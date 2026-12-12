@@ -221,7 +221,7 @@ static int pilBusca, pilFalhaBaixar;
 static char pilTexto[200];
 static char pilIdioma[16], pilProvedor[64];
 static uint64_t pilHash;
-static uint64_t pilEsperaHash;   // a legenda que o plano esta tentando (para legauto_lembrar)
+static uint64_t pilEsperaHash;   // a legenda que o plano esta tentando
 
 static Uint32 pilAgora(void) { return SDL_GetTicks(); }
 static void pilIr(int e, Uint32 agora) { if (pil.estado != e) { pil.estado = e; pil.desde = agora ? agora : 1u; } }
@@ -259,11 +259,6 @@ static void pilEmbutida(const char *rotulo, Uint32 agora) {
   pilBusca = pil.rastreia = 0; pil.final = 2; pil.espera = 0;
   snprintf(pilProvedor, sizeof pilProvedor, "%s", rotulo && *rotulo ? rotulo : i18n("Embutida"));
   pilIr(PIL_APLICADA, agora);
-}
-
-static void pilLembrar(void) {
-  const CatItem *ci = cat_item(player_indice());
-  if (ci && pilHash) legauto_lembrar(ci->imdb[0] ? ci->imdb : ci->titulo, pilIdioma, pilHash);
 }
 
 // Sync pedido a mao (seletor/menu): "Sincronizando…" na hora, mesmo ciclo do
@@ -313,7 +308,6 @@ static void pilAtualizar(Uint32 agora) {
     r = legsync_pil_passo(&pil, &v, agora, pilProvedor, pilTexto, sizeof pilTexto);
     if (r & LEGSYNC_PIL_ESCONDEU) pilEsperaHash = pilHash;
     if (r & LEGSYNC_PIL_FINAL_TARDE) { pilHash = pilEsperaHash; pil.rastreia = 0; }
-    if (r & LEGSYNC_PIL_LEMBRAR && pilHash) pilLembrar();
     if (r & LEGSYNC_PIL_BAIXAR) { if (!legendaSeguinte(v.falhaDownload == 2)) { pilFalhaBaixar = 1; pilFalhou(pilIdioma, agora); } return; }
     if (r & LEGSYNC_PIL_ZERAR) pilZerar();
     return;

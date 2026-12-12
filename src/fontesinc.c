@@ -22,8 +22,6 @@ struct FonteSincLeitor {
   int refFalhou;              // a leitura da ultima url nao deu referencia: nao tenta de novo
   char refIdioma[24];         // idioma da faixa lida como referencia
   int refDialogo;             // 1 = faixa de dialogo (nem forcada nem so letreiros)
-  char motivo[40];
-  int semReferencia;          // a ultima leitura: o arquivo nao tem faixa de texto/PGS, ou nao e Matroska
   long duracaoMs;
 };
 
@@ -31,13 +29,12 @@ FonteSincLeitor *fontesinc_leitor_criar(LegRefLer ler, void *u) {
   FonteSincLeitor *l = calloc(1, sizeof *l);
   if (!l) return NULL;
   l->ref = (ler || legref_disponivel()) ? legref_criar(ler, u) : NULL;
-  snprintf(l->motivo, sizeof l->motivo, "platform");
   return l;
 }
 
 static void soltar(FonteSincLeitor *l) {
   legenda_documento_liberar(l->refDoc);
-  l->refDoc = NULL; l->refFalhou = 0; l->url[0] = 0; l->refIdioma[0] = 0; l->refDialogo = 0; l->semReferencia = 0; l->duracaoMs = 0;
+  l->refDoc = NULL; l->refFalhou = 0; l->url[0] = 0; l->refIdioma[0] = 0; l->refDialogo = 0; l->duracaoMs = 0;
 }
 
 void fontesinc_leitor_destruir(FonteSincLeitor *l) {
@@ -47,11 +44,9 @@ void fontesinc_leitor_destruir(FonteSincLeitor *l) {
   free(l);
 }
 
-const char *fontesinc_motivo(const FonteSincLeitor *l) { return l ? l->motivo : "none"; }
-int fontesinc_referencia_ausente(const FonteSincLeitor *l) { return l && l->semReferencia; }
 long fontesinc_duracao_ms(const FonteSincLeitor *l) { return l ? l->duracaoMs : 0; }
 
-// Le a referencia de `url` (uma vez). 0 = nao veio (l->motivo diz por que), -1 = cancelado.
+// Le a referencia de `url` (uma vez). 0 = nao veio (a falha fica em refFalhou), -1 = cancelado.
 static int lerReferencia(FonteSincLeitor *l, const char *url, uint64_t sessao, const char *idiomaRef,
                          int (*cancelado)(void *), void *u) {
   LegRefOrcamento o = { FS_LEITURA_BYTES, FS_PEDIDOS, FS_RITMO };
@@ -61,15 +56,15 @@ static int lerReferencia(FonteSincLeitor *l, const char *url, uint64_t sessao, c
   soltar(l);
   snprintf(l->url, sizeof l->url, "%s", url);
   l->sessao = sessao;
-  if (!l->ref) { snprintf(l->motivo, sizeof l->motivo, "platform"); l->refFalhou = 1; return 0; }
+  if (!l->ref) { l->refFalhou = 1; return 0; }
   pedido = legref_pedir(l->ref, url, sessao, idiomaRef, NULL, 0, &o);
-  if (!pedido) { snprintf(l->motivo, sizeof l->motivo, "no_track"); l->refFalhou = 1; return 0; }
+  if (!pedido) { l->refFalhou = 1; return 0; }
   for (;;) {
     st = legref_status(l->ref);
     if (st.fase != LEGREF_LENDO) break;
     if ((cancelado && cancelado(u)) || ms >= FS_PRAZO_MS) {
       legref_cancelar(l->ref);
-      if (ms >= FS_PRAZO_MS) { snprintf(l->motivo, sizeof l->motivo, "timeout"); l->refFalhou = 1; return 0; }
+      if (ms >= FS_PRAZO_MS) { l->refFalhou = 1; return 0; }
       return -1;
     }
     usleep(5000); ms += 5;
@@ -77,8 +72,6 @@ static int lerReferencia(FonteSincLeitor *l, const char *url, uint64_t sessao, c
   l->duracaoMs = st.duracaoMs;
   if (st.fase == LEGREF_PRONTO) l->refDoc = legref_tomar(l->ref, pedido);
   if (!l->refDoc) {
-    l->semReferencia = st.motivo == LEGREF_SEM_FAIXA || st.motivo == LEGREF_NAO_MKV;
-    snprintf(l->motivo, sizeof l->motivo, "%s", legref_motivo(st.motivo));
     l->refFalhou = 1;
     return 0;
   }
@@ -104,25 +97,6 @@ int fontesinc_faixa(FonteSincLeitor *l, const char *url, uint64_t sessao, const 
   if (idioma && tam) snprintf(idioma, tam, "%s", l->refIdioma);
   if (dialogo) *dialogo = l->refDialogo;
   return 1;
-}
-
-int fontesinc_julgar(FonteSincLeitor *l, const char *url, uint64_t sessao, const char *idiomaRef,
-                     const LegendaDocumento *doc, int (*cancelado)(void *), void *u, int *offsetMs) {
-  AutoSyncConfig cfg;
-  AutoSyncResultado r;
-  if (offsetMs) *offsetMs = 0;
-  if (!l || !url || !url[0] || !doc) return FSINC_NAO;
-  if (garantir(l, url, sessao, idiomaRef, cancelado, u) < 0) return FSINC_DESCONHECIDA;   // outra fonte: le a dela
-  if (l->refFalhou || !l->refDoc) return FSINC_NAO;     // a mesma fonte ja falhou: o mesmo veredito, sem ler de novo
-  cfg = autosync_config(AUTOSYNC_QUICK);
-  r = autosync_comparar(doc, l->refDoc, &cfg, cancelado, u);
-  if (r.estado == AUTOSYNC_CANCELLED) return FSINC_DESCONHECIDA;
-  snprintf(l->motivo, sizeof l->motivo, "%s", autosync_motivo(r.motivo));
-  if (r.estado == AUTOSYNC_ACCEPTED && !r.referenciaInvalida) {
-    if (offsetMs) *offsetMs = r.offsetMs;
-    return FSINC_CONFIRMADA;
-  }
-  return FSINC_NAO;
 }
 
 int fontesinc_comparar(const FonteSincLeitor *l, const LegendaDocumento *doc, int (*cancelado)(void *), void *u,

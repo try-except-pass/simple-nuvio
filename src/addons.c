@@ -905,39 +905,15 @@ int addons_faltam_tipo(char *nomes, unsigned tam, int *plugins) {
 
 int addons_faltam(char *nomes, unsigned tam) { return addons_faltam_tipo(nomes, tam, NULL); }
 
-// QUEM NAO SEGURA MAIS A DECISAO AUTOMATICA (#202, addonstats.h). A espera de
-// Ajustes ("Espera pelos add-ons") vale como limite do "lento": um add-on que
-// nesta TV passa dela na maioria das buscas quase nunca chega a tempo, e
-// esperar por ele so gasta o prazo inteiro. 0 = ninguem e ignorado (Instantaneo
-// nao espera ninguem; "Todos os add-ons" e a pessoa pedindo para esperar).
-// Ele segue sendo consultado e, quando responde, entra na lista como sempre.
-static unsigned espDecisaoMs;
-void addons_definir_espera_decisao(int ms) { espDecisaoMs = ms > 0 ? (unsigned)ms : 0; }
-static int naoSegura(const char *nome) {
-  return nome && nome[0] && addonstats_ignoravel(nome, espDecisaoMs);
-}
-
-int addons_faltam_decisivos(void) {
-  int i, k = 0;
-  if (!addons_busca_parcial()) return 0;
-  pthread_mutex_lock(&progTrava);
-  for (i = 0; i < nAddon && i < ADD_MAX; i++)
-    if (progEstado[i] == 1 && !naoSegura(chaveEstatisticaAddon(i))) k++;
-  for (i = 0; i < ADD_EXTRA_MAX; i++)
-    if (progEstadoEx[i] == 1 && !naoSegura(chaveEstatisticaPlugin(progNomeEx[i]))) k++;
-  pthread_mutex_unlock(&progTrava);
-  return k;
-}
-
 // O que a ilha do player diz sobre a espera (inicio.h): o primeiro que a
-// decisao ainda espera, e o primeiro que desistiu nesta busca.
+// busca ainda espera, e o primeiro que desistiu nesta busca.
 void addons_inicio_info(AddonsInicioInfo *o) {
   int i;
   memset(o, 0, sizeof *o);
   if (!addons_busca_parcial()) return;
   pthread_mutex_lock(&progTrava);
   for (i = 0; i < nAddon && i < ADD_MAX; i++) {
-    if (progEstado[i] == 1 && !naoSegura(chaveEstatisticaAddon(i))) {
+    if (progEstado[i] == 1) {
       if (!o->pendentes++) {
         snprintf(o->pendente, sizeof o->pendente, "%s", addon[i].nome);
         o->pendenteMudo = addonstats_mudo_seguidas(chaveEstatisticaAddon(i)) > 0;
@@ -946,7 +922,7 @@ void addons_inicio_info(AddonsInicioInfo *o) {
       snprintf(o->semRespostaNome, sizeof o->semRespostaNome, "%s", addon[i].nome);
   }
   for (i = 0; i < ADD_EXTRA_MAX; i++) {
-    if (progEstadoEx[i] == 1 && !naoSegura(chaveEstatisticaPlugin(progNomeEx[i]))) {
+    if (progEstadoEx[i] == 1) {
       if (!o->pendentes++) {
         snprintf(o->pendente, sizeof o->pendente, "%s", progNomeEx[i]);
         o->pendenteMudo = addonstats_mudo_seguidas(chaveEstatisticaPlugin(progNomeEx[i])) > 0;
@@ -955,45 +931,6 @@ void addons_inicio_info(AddonsInicioInfo *o) {
       snprintf(o->semRespostaNome, sizeof o->semRespostaNome, "%s", progNomeEx[i]);
   }
   pthread_mutex_unlock(&progTrava);
-}
-
-int addons_pendente_antes(int idx) {
-  int i, r = 0;
-  if (!addons_busca_parcial()) return 0;
-  pthread_mutex_lock(&progTrava);
-  for (i = 0; i < idx && i < nAddon && i < ADD_MAX; i++)
-    if (progEstado[i] == 1 && !naoSegura(chaveEstatisticaAddon(i))) { r = 1; break; }
-  for (i = 0; !r && i < idx - ADD_MAX && i < ADD_EXTRA_MAX; i++)
-    if (progEstadoEx[i] == 1 && !naoSegura(chaveEstatisticaPlugin(progNomeEx[i]))) r = 1;
-  pthread_mutex_unlock(&progTrava);
-  return r;
-}
-
-int addons_pendente_nome(const char *nome) {
-  int i, r = 0;
-  if (!nome || !*nome || !addons_busca_parcial()) return 0;
-  pthread_mutex_lock(&progTrava);
-  for (i = 0; i < nAddon && i < ADD_MAX; i++)
-    if (progEstado[i] == 1 && !strcasecmp(addon[i].nome, nome)) { r = 1; break; }
-  for (i = 0; !r && i < ADD_EXTRA_MAX; i++)
-    if (progEstadoEx[i] == 1 && !strcasecmp(progNomeEx[i], nome)) r = 1;
-  pthread_mutex_unlock(&progTrava);
-  return r;
-}
-
-// O MELHOR GRUPO (fonteregra.h, #202) que algum addon/plugin que ainda nao
-// respondeu pode trazer: o menor `f(nome, plugin)` >= 0 entre os pendentes;
-// 99 quando nenhum pendente pode mudar a escolha.
-int addons_pendente_grupo_min(int (*f)(const char *nome, int plugin, void *u), void *u) {
-  int i, m = 99;
-  if (!f || !addons_busca_parcial()) return m;
-  pthread_mutex_lock(&progTrava);
-  for (i = 0; i < nAddon && i < ADD_MAX; i++)
-    if (progEstado[i] == 1 && !naoSegura(chaveEstatisticaAddon(i))) { int g = f(addon[i].nome, 0, u); if (g >= 0 && g < m) m = g; }
-  for (i = 0; i < ADD_EXTRA_MAX; i++)
-    if (progEstadoEx[i] == 1 && !naoSegura(chaveEstatisticaPlugin(progNomeEx[i]))) { int g = f(progNomeEx[i], 1, u); if (g >= 0 && g < m) m = g; }
-  pthread_mutex_unlock(&progTrava);
-  return m;
 }
 
 static int abaEstado(unsigned char est) {

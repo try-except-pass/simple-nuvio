@@ -32,7 +32,6 @@ typedef struct {
 
 // De onde veio a escolha (para o log).
 enum { AUDIOESC_NADA = 0, AUDIOESC_LEMBRADA, AUDIOESC_PREF1, AUDIOESC_PREF2, AUDIOESC_ORIGINAL };
-const char *audioesc_origem_nome(int origem);
 
 // 1 quando o codec/rotulo e DTS (qualquer variante) ou TrueHD/MLP.
 int audioesc_dts_truehd(const char *codec, const char *rotulo);
@@ -52,18 +51,12 @@ typedef struct {
 // mantem.
 void audioesc_titulo(const char *chave);
 // A pessoa escolheu esta faixa a mao (folha de audio): vale ate outro titulo.
-void audioesc_lembrar(const char *idioma, const char *codec, const char *rotulo, int canais);
-// The same with the exact track: `numero` (audio memory identity) at this source,
-// cujo bingeGroup vem de audioesc_fonte_binge. Grava no perfil.
+// `numero` (audio memory identity) e a faixa exata nesta fonte, cujo bingeGroup vem de audioesc_fonte_binge. Grava no perfil.
 void audioesc_lembrar_faixa(const char *idioma, const char *codec, const char *rotulo, int canais,
                             int numero);
-// Ha escolha lembrada para o titulo atual?
-int  audioesc_tem_lembrada(void);
 // The hand-picked track in force (NULL = none) and the playing bingeGroup.
 const AudioLembrada *audioesc_lembrada(void);
 const char *audioesc_binge(void);
-// A escolha lembrada para o titulo atual, ou NULL.
-
 // O bingeGroup da fonte que esta tocando ("" = nao declarou; NULL = nenhuma).
 // app.c copia a cada troca de fonte, no fio do app: a escolha do audio roda no
 // fio do Kotlin (Android) e nao pode ler a lista de fontes de la.
@@ -78,26 +71,10 @@ void audioesc_definir_memoria(const AudioLembrada *(*ler)(const char *titulo),
 void audioesc_soltar(void);
 
 // O indice escolhido entre `c[0..n)`, ou -1 (nao mexer). `origem` (opcional)
-// diz o passo. Usa a escolha lembrada e as preferencias em vigor.
-int audioesc_escolher(const AudioCand *c, int n, int *origem);
-
-// O mesmo, puro, com tudo explicito (teste). `lembrada` pode ser NULL; prefs
-// vazias ou repetidas sao puladas. Sem bingeGroup (escolher_com) nao ha faixa
-// exata; com `binge` igual ao da lembrada, a faixa do mesmo numero (e do mesmo
-// idioma, quando os dois tem etiqueta) vence a parecenca.
-int audioesc_escolher_com(const AudioCand *c, int n, const AudioLembrada *lembrada,
-                          const char *pref1, const char *pref2, const char *original, int *origem);
+// diz o passo. `lembrada` pode ser NULL; prefs vazias ou repetidas sao puladas.
+// Com `binge` igual ao da lembrada, a faixa do mesmo numero (e do mesmo idioma,
+// quando os dois tem etiqueta) vence a parecenca.
 int audioesc_escolher_binge(const AudioCand *c, int n, const AudioLembrada *lembrada, const char *binge,
                             const char *pref1, const char *pref2, const char *original, int *origem);
 
-// SO AUDIO ORIGINAL (dono, 25/10/2026): a fonte cujas faixas de audio sao TODAS
-// de outro idioma que o original do titulo (dublagem) e largada, e a fila segue
-// para a proxima. Nao decide quando o idioma original e desconhecido ou quando
-// alguma faixa nao tem etiqueta. Puro, para o teste.
-int audioesc_sem_original(const AudioCand *c, int n, const char *original);
-// Com estado: 1 = largue esta fonte. Nao larga se a pessoa escolheu a faixa a
-// mao neste titulo; depois de AUDIOESC_PULOS_MAX largadas seguidas deixa tocar,
-// para que um titulo que so existe dublado nao fique sem fonte.
-#define AUDIOESC_PULOS_MAX 6
-int audioesc_pular_dublada(const AudioCand *c, int n);
 #endif

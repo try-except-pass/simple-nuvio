@@ -34,7 +34,6 @@
 #include "addons.h"
 #include "marco.h"
 #include "perfisessao.h"
-#include "fonteregra.h"
 #include "fontepref.h"
 #include "fontenota.h"
 #include "linguas.h"
@@ -132,9 +131,6 @@ static int *exib;
 #define AUTO_EXCL_MAX 32
 static int automaticasExcluidas[AUTO_EXCL_MAX];
 static int nAutomaticasExcluidas;
-// #409: so Android publica estas capacidades. -1 preserva LG/Tizen/host.
-static int decoder4k[4] = { -1, -1, -1, -1 }; // HEVC, AVC, VP9, AV1
-static int decoderFalhaAltura[4];             // apenas a lista atual
 static pthread_mutex_t autoExclTrava = PTHREAD_MUTEX_INITIALIZER;
 // Trava entre a lista e os fios de verificacao (ver Lote, abaixo): a troca de
 // lista e as leituras/escritas dos fios em `lista[]` passam por ela.
@@ -603,7 +599,6 @@ void stream_definir_lista_idade(const Stream *l, int qtd, Uint32 idade) {
   selosAgendar(0, n);
   pthread_mutex_lock(&autoExclTrava);
   nAutomaticasExcluidas = 0;
-  memset(decoderFalhaAltura, 0, sizeof decoderFalhaAltura);
   pthread_mutex_unlock(&autoExclTrava);
   // LISTA NOVA, INDICE VELHO NAO VALE. A preferida e uma posicao na lista
   // ANTERIOR; mantida, ela apontaria para outra fonte do episodio seguinte —
@@ -747,46 +742,6 @@ static StreamfitResultado fitAutoResultado(const Stream *s) {
   return fitAutoResultadoAlvo(s, NULL);
 }
 
-// CAPACIDADE DA TELA (R9b). Nenhuma plataforma sabe responder ANTES de tocar se
-// a TV mostra HDR/Dolby Vision (video_tem_dolby_vision so existe com o
-// pipeline aberto), entao o padrao e -1 = desconhecido, e desconhecido NAO
-// penaliza: so um 0 explicito tira o formato da conta.
-static int telaHdr = -1, telaDv = -1;
-
-static int acha(const char *t, const char *termo) {
-  size_t n = strlen(termo);
-  for (; *t; t++) if (!strncasecmp(t, termo, n)) return 1;
-  return 0;
-}
-
-
-
-#ifndef NV_STREAMS_LG
-#if !defined(NV_LINUX_DESKTOP)   // Windows ranks sources like the TV
-#define NV_STREAMS_LG 1
-#else
-#define NV_STREAMS_LG 0
-#endif
-#endif
-static int degrauRes(const Stream *s) {
-  return s->altura >= 2160 ? 3 : s->altura >= 1080 ? 2 : s->altura >= 720 ? 1 : 0;
-}
-
-// EVIDENCIA DE QUALIDADE ALEM DA RESOLUCAO (fontenota.h): tipo de lancamento,
-// bitrate confiavel, audio, codec, idioma preferido e compatibilidade. Antes
-// disto dois 1080p SDR empatavam e o +300 do MP4 decidia (Code Geass S1E3: um
-// WEB-DL de 2 Mbps em MP4 na frente de um REMUX de 36 Mbps).
-//
-// CACHE POR INDICE DA LISTA: pontos() roda por fonte a cada quadro com a folha
-// aberta, e a nota varre o texto inteiro da fonte. O texto nao muda depois de
-// a fonte entrar; mudam a lista (geracao), a duracao conhecida e a preferencia
-// de idioma — qualquer uma delas zera o cache.
-static pthread_mutex_t notaTrava = PTHREAD_MUTEX_INITIALIZER;
-static FonteNota *notaCache;
-static int notaCacheN, notaCacheCap;
-static unsigned notaCacheGer;
-static double notaCacheDur;
-static char notaCacheIdioma[16];
 static const char *idiomaPreferidoFonte(void) {
   // "Original" vale o idioma DESTE titulo. O player so o define ao abrir — depois de a fonte ser escolhida —, e
   // ate la ficava o do titulo anterior: as fontes eram ordenadas pelo idioma errado (dono, 2026-10-26).
@@ -842,12 +797,6 @@ static int temAudioPedido(const Stream *s) {
 
 
 
-
-static pthread_mutex_t grupoTrava = PTHREAD_MUTEX_INITIALIZER;
-static signed char *grupoCache;
-static int grupoCacheN, grupoCacheCap;
-static unsigned grupoCacheGer, grupoCacheVer;
-static FonteRegraCfg grupoCacheCfg;
 
 // Endereco de aviso e nao de conteudo. Estes dois foram MEDIDOS no aparelho:
 // o AIOStreams manda para slate.m3u8/slate.mp4 ("This playback link couldn't be
@@ -1113,7 +1062,6 @@ int stream_sinc_link(unsigned geracao, int i, char *url, size_t tam) {
 // So sem altura e sem tamanho: um filme de verdade com "support" no nome tem
 // pelo menos um dos dois.
 
-static unsigned lgMp4LogGer; static int lgMp4LogIdx = -1;
 
 
 
@@ -2029,17 +1977,6 @@ static void porLinha(int i, float *y, int automatica) {
   *y += h + FOLHA_LINHA_GAP;
   nOrdem++;
 }
-// Tamanho para ordenar: desconhecido (0) vai para o fim do grupo.
-static long tamanhoOrdem(int i) { return lista[i].tamanhoMB > 0 ? lista[i].tamanhoMB : -1; }
-
-// POR QUALIDADE (dono, 02/10): a fonte "Melhor para esta TV" e a PRIMEIRA linha,
-// sozinha e sem cabecalho — o selo dela ja diz o que ela e —, e cada grupo
-// vem do MAIOR arquivo para o menor. Tamanho e o que mais separa duas fontes
-// do mesmo grupo de qualidade (Remux de 60 GB contra encode de 4 GB).
-// "Do addon" (#400) preserva ORD sem aplicar esta organizacao.
-static int *grupoTmp;
-static int *grupoFitTmp;
-static int grupoTmpCap;
 static float dicaTorrentsAltura;
 static float medirDicaTorrents(void) {
   char texto[1536];

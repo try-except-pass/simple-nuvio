@@ -8,10 +8,7 @@
 // por identidade de configuracao e perfil, num arquivo pequeno.
 //
 // O QUE SE FAZ COM ISSO, e so isto:
-//   - um add-on MUDO (sem resposta nas ultimas ADDONSTATS_MUDO_IGNORA buscas
-//     seguidas) ou CONSISTENTEMENTE MAIS LENTO que a espera da pessoa deixa de
-//     segurar a decisao automatica. Ele continua sendo consultado e, quando
-//     responde, entra na lista manual como sempre;
+//   - a ilha do player diz quando o add-on que falta ja foi mudo;
 //   - a segunda tentativa de quem ja foi mudo cai de 30 s para 10 s, e some
 //     quando foi mudo as ultimas ADDONSTATS_MUDO_PULA vezes.
 // Nada aqui mexe na ordem nem na qualidade: so em QUANTO se espera.
@@ -24,7 +21,6 @@
 
 #define ADDONSTATS_JANELA 8          // amostras guardadas por identidade
 #define ADDONSTATS_MAX 288           // nomes (128 addons + 160 scrapers de plugin)
-#define ADDONSTATS_MUDO_IGNORA 2     // seguidas sem resposta: sai da espera
 #define ADDONSTATS_MUDO_PULA 3       // seguidas: sem segunda tentativa
 #define ADDONSTATS_SEGUNDA_MUDO_S 10 // segunda tentativa de quem ja foi mudo
 
@@ -34,13 +30,6 @@
 void addonstats_registrar(const char *nome, unsigned ms, int respondeu);
 // Quantas buscas seguidas, da mais recente para tras, ficaram sem resposta.
 int  addonstats_mudo_seguidas(const char *nome);
-// 1 quando, em pelo menos 3 amostras, 2 de cada 3 passaram de `limiteMs`
-// (mudo conta como passou).
-int  addonstats_lento(const char *nome, unsigned limiteMs);
-// 1 quando deixa de segurar a decisao automatica: mudo seguido ou lento.
-// `limiteMs` = a espera de Ajustes; 0 = nao ignora ninguem (sem espera, ou
-// "Todos os add-ons").
-int  addonstats_ignoravel(const char *nome, unsigned limiteMs);
 // Prazo da segunda tentativa deste add-on, em segundos: `padraoS` para quem
 // nunca falhou, ADDONSTATS_SEGUNDA_MUDO_S para quem foi mudo na ultima busca,
 // 0 = nao tentar de novo (mudo as ultimas ADDONSTATS_MUDO_PULA).

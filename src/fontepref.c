@@ -971,29 +971,6 @@ static int nota(const Stream *s, const FontePref *p) {
   return n;
 }
 
-// CAMADA 1: o bingeGroup que o addon declarou. Sem provedor na condicao, como
-// no app web (um `find` por bingeGroup e mais nada): o campo JA E a declaracao
-// de identidade de fonte, e exigir provedor por cima so criaria um jeito novo
-// de nao casar.
-static int porBinge(const FontePref *p) {
-  int i, melhor = -1, melhorNota = -1, total = stream_n();
-  if (!cfgBinge || !p->bingeGroup[0]) return -1;
-  for (i = 0; i < total; i++) {
-    const Stream *s = stream_item(i);
-    int n;
-    if (!s || !s->bingeGroup[0]) continue;
-    if (strcmp(s->bingeGroup, p->bingeGroup)) continue;
-    n = nota(s, p);
-    // `>` e nao `>=`, a mesma disciplina de stream_automatico: em empate fica
-    // o PRIMEIRO da lista, que e a ordem em que o addon devolveu.
-    if (n > melhorNota) { melhorNota = n; melhor = i; }
-  }
-  return melhor;
-}
-
-// CAMADA 2: a heuristica da 1.0.55, intacta. Ela atende os addons que nao
-// mandam bingeGroup — que sao muitos — e o episodio em que o addon MUDOU o
-// rotulo de agrupamento.
 // A trilha `t` de hoje CONTEM todas as marcas da lembrada? "BR+DUB" contem
 // "DUB"; "" nao contem nada e e contida por tudo.
 static int contemMarcas(const char *t, const char *lembrada) {
@@ -1015,36 +992,6 @@ static int contemMarcas(const char *t, const char *lembrada) {
     p = f + 1;
   }
   return 1;
-}
-
-static int porTrilha(const FontePref *p) {
-  int i, melhor = -1, melhorNota = -1, total = stream_n(), passo;
-  // DOIS PASSOS. 1: provedor E trilha iguais (o casamento estrito de
-  // sempre). 2: mesmo provedor e a trilha de hoje CONTEM as marcas da
-  // lembrada — o episodio seguinte do mesmo addon costuma vir com uma marca
-  // a mais no rotulo ("Dual Audio" hoje, "BR DUB" amanha), e o estrito
-  // falhava; com "escolher a fonte ao reproduzir" ligado isso reabria a folha
-  // em Retomar (rawldon, #72 na rc1: "sometimes pressing Resume opens the
-  // source list"). A regra de fontepref.h continua: nenhuma marca lembrada
-  // some — quem escolheu DUB nao cai num ORIGINAL.
-  for (passo = 0; passo < 2 && melhor < 0; passo++) {
-    for (i = 0; i < total; i++) {
-      const Stream *s = stream_item(i);
-      char t[FONTEPREF_TRILHA];
-      int n;
-      if (!s || !s->provedor[0]) continue;
-      if (strcasecmp(s->provedor, p->provedor)) continue;
-      fontepref_trilha(s, t, sizeof t);
-      if (passo == 0 ? strcmp(t, p->trilha) != 0 : !contemMarcas(t, p->trilha)) continue;
-      n = nota(s, p);
-      if (n > melhorNota) { melhorNota = n; melhor = i; }
-    }
-    if (melhor >= 0 && passo == 1) {
-      printf("[fonte] preferida de %s casou por provedor com trilha aproximada\n", p->id);
-      fflush(stdout);
-    }
-  }
-  return melhor;
 }
 
 static int escolherManual(const FontePref *p);

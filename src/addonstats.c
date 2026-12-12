@@ -68,32 +68,6 @@ int addonstats_mudo_seguidas(const char *nome) {
   return k;
 }
 
-static int lento(const Reg *r, unsigned limiteMs) {
-  int i, acima = 0;
-  if (!r || r->n < 3 || limiteMs == 0) return 0;
-  for (i = 0; i < r->n; i++) if (!r->ok[i] || r->ms[i] > limiteMs) acima++;
-  return acima * 3 >= r->n * 2;
-}
-
-int addonstats_lento(const char *nome, unsigned limiteMs) {
-  int v;
-  pthread_mutex_lock(&trava);
-  v = lento(achar(nome, 0), limiteMs);
-  pthread_mutex_unlock(&trava);
-  return v;
-}
-
-int addonstats_ignoravel(const char *nome, unsigned limiteMs) {
-  Reg *r;
-  int v;
-  if (limiteMs == 0) return 0;
-  pthread_mutex_lock(&trava);
-  r = achar(nome, 0);
-  v = r && (mudoSeg(r) >= ADDONSTATS_MUDO_IGNORA || lento(r, limiteMs));
-  pthread_mutex_unlock(&trava);
-  return v;
-}
-
 int addonstats_segunda_s(const char *nome, int padraoS) {
   int m;
   pthread_mutex_lock(&trava);
