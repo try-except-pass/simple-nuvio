@@ -287,6 +287,9 @@ void video_reaplicar_audio(void) {
     t[i].t.rotulo = faixaAudio[i].rotulo; t[i].t.canais = faixaAudio[i].canais;
     t[i].t.dts = audioesc_dts_truehd(faixaAudio[i].codec, faixaAudio[i].rotulo); t[i].t.pode = 1;
     t[i].t.numero = faixaAudio[i].numero;
+#ifdef FAIXAS_SEM_TRUEHD
+    if (strcasestr(faixaAudio[i].codec, "truehd")) t[i].t.pode = 0;
+#endif
     t[i].name = faixaAudio[i].nome;
   }
   sel_audio(&in, &out);

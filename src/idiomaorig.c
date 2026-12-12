@@ -518,4 +518,5 @@ int idiomaorig_esperar(const char *imdb, int serie, const char *chaveTmdb, char 
     printf("[idioma-orig] %s: no final answer in %d ms; using '%s'\n", imdb, (int)(SDL_GetTicks() - t0), out);
     fflush(stdout);
   }
+  return estado;
 }

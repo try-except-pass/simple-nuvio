@@ -39,10 +39,10 @@ void idiomaorig_iniciar(const char *arquivo);
 // e escolhida.
 enum { IDIOMA_NUNCA = 0, IDIOMA_FILA, IDIOMA_CORRENDO, IDIOMA_ACHADO, IDIOMA_SEM };
 // Nao bloqueia: copia em `out` o idioma que se sabe agora ("" = nada ainda; CORRENDO pode trazer a do TMDB,
-// provisoria; SEM traz "en") e, se ainda nao foi feito, poe o titulo na fila URGENTE. Devolve o estado.
+// provisoria; SEM traz "") e, se ainda nao foi feito, poe o titulo na fila URGENTE. Devolve o estado.
 int idiomaorig_de(const char *imdb, int serie, const char *chaveTmdb, char out[8]);
 // Bloqueia (fio proprio) ate ACHADO/SEM, `prazoMs` ou `seguir(u)` == 0. Sem resposta final, `out` fica com a
-// provisoria do TMDB ou "en". Devolve o estado.
+// provisoria do TMDB ou "". Devolve o estado.
 int idiomaorig_esperar(const char *imdb, int serie, const char *chaveTmdb, char out[8], int prazoMs,
                        int (*seguir)(void *), void *u);
 // Para TODO titulo que entra no catalogo (sem bloquear, fila de fundo; o que ja se sabe nao vai). `imdb` pode

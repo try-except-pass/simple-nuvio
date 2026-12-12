@@ -612,6 +612,7 @@ static int       dvNaCarga, dvRecuado, viuVideo;
 static int       semDVForcado;
 
 #include "select.h"
+#define FAIXAS_SEM_TRUEHD 1   // not proven on a TV
 #include "video_faixas.inc"   // track storage and selection, shared with video_mpv.c
 
 // Afirmacao de DV da fonte escolhida. Setada por video_definir_dv ANTES do

@@ -411,7 +411,12 @@ static int autoTroca(const char *idioma, const uint64_t *tent, int n, int voltar
     pk.add = v; pk.nAdd = nv;
     pk.media = legauto_midia(video_url_atual());
     if (fontesincapp_legenda_da_fonte(stream_atual(), &sinc)) pk.synced = sinc;
-    pk.failed = tent; pk.nFailed = n;
+    for (int i = 0; i < n && nLegFalhas < LEG_FALHAS_MAX; i++) {
+      int k = 0;
+      while (k < nLegFalhas && legFalhas[k] != tent[i]) k++;
+      if (k == nLegFalhas) legFalhas[nLegFalhas++] = tent[i];
+    }
+    pk.failed = legFalhas; pk.nFailed = nLegFalhas;
     pk.damaged = legQuebrada;
     pk.remembered = -1;
     j = subpick(&pk, NULL);
@@ -440,6 +445,7 @@ static void reiniciarFaixas(int preservarPrebusca) {
   if (!preservarPrebusca) mkvass_parar();
   legenda_desligar(); legenda_pre_reiniciar();
   legAuto = 1; legAutoDesde = 0; legTentativas = 0; legRetentaEm = 0; nLegFalhas = 0; legQuebrada = 0; legsync_aceitar_quebrada(0); pilZerar(); pil.espera = 0;
+  memAtraso = player_leg_estilo()->atrasoMs;
   legendasui_reiniciar();   // F04: the second subtitle belongs to the session too
   // #202: speed is per playback: a new title starts at 1x.
   velFoco = 0; velPedidaUi = VEL_NORMAL; video_velocidade(VEL_NORMAL);
@@ -1074,7 +1080,7 @@ static void legendaAutomatica(Uint32 agora) {
   uint64_t sinc = 0;
   pk.original = ling_original(); pk.sub1 = ling_legenda(); pk.sub2 = ling_legenda2();
   pk.embLang = emb; pk.embType = tipos; pk.nEmb = nEmb;
-  pk.add = v; pk.nAdd = nAdd ? addons_legendas_copiar(v, LEG_MAX, NULL, NULL) : 0;
+  pk.add = v; pk.nAdd = nAdd ? addons_legendas_copiar(v, nAdd, NULL, NULL) : 0;
   pk.media = legauto_midia(video_url_atual());
   if (fontesincapp_legenda_da_fonte(stream_atual(), &sinc)) pk.synced = sinc;
   pk.remembered = lembrada;
@@ -1098,6 +1104,12 @@ static void legendaAutomatica(Uint32 agora) {
     legRetentaEm = agora + 8000u;
     return;
   }
+  if (r >= 0 && !addFechado && lembrada != r &&
+      (!(sel.level & 1) || (mt && mt->tipo == 'a' && lembrada < 0 && passou < FX_AUTO_EMB_MS))) {
+    if (r < nEmb && r != legendaAtiva()) escolherLegenda(r);   // built-in: cannot fail to load
+    pilBuscando(pref, agora);
+    return;
+  }
   legAuto = 0;
   if (r < 0) {
     pilBusca = 0;
@@ -1110,7 +1122,7 @@ static void legendaAutomatica(Uint32 agora) {
          r < nEmb ? "embutida" : "addon", r < nEmb ? r : r - nEmb,
          r < nEmb ? emb[r] : add[r - nEmb], sel.level, lembrada == r ? ", lembrada" : "", (unsigned)passou);
   fflush(stdout);
-  if (sel.unconfirmed) player_toast(i18n("Subtitle sync not confirmed"), 4000);
+  if (sel.unconfirmed && !ajustes_legenda_sync_auto()) player_toast(i18n("Subtitle sync not confirmed"), 4000);
   // R23: the selector's delay goes with the pick, and both are remembered.
   { VideoLegendaEstilo *e = player_leg_estilo();
     if (e->atrasoMs != sel.delayMs) { e->atrasoMs = sel.delayMs; player_leg_estilo_mudou(); } }
@@ -1276,7 +1288,7 @@ void faixas_atualizar(float dt, Uint32 agora) {
   legendaPreDownload();
   legendaAutomatica(agora);
   // R23: a delay changed after the pick goes with the title too.
-  if (!legAuto && legendaAtiva() >= 0 && player_leg_estilo()->atrasoMs != memAtraso) lembrarManual(legendaAtiva());
+  if (!legAuto && player_aberto() && legendaAtiva() >= 0 && player_leg_estilo()->atrasoMs != memAtraso) lembrarManual(legendaAtiva());
   if (!legAuto) legenda_pre_descartar("automatica encerrada");
   pilAtualizar(agora);
   // Recuo vencido: a MESMA faixa de novo. O overlay nao foi desligado — o que
