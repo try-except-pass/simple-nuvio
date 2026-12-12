@@ -25,6 +25,7 @@
 #include "fontesincapp.h"
 #include "streams.h"
 #include "legauto.h"
+#include "subpick.h"
 #include "legmemoria.h"
 #include "cacheboost.h"
 #include "velocidade.h"
@@ -279,34 +280,23 @@ static void pilManual(Uint32 agora) {
   } else pilIr(PIL_SINCRONIZANDO, agora);
 }
 
-// A LEGENDA ESCOLHIDA NAO BAIXOU (dono, 2026-10-27): a proxima do mesmo idioma entra no lugar, ate 4,
-// pelo mesmo trocador do AutoSync. So depois da ultima a pilula diz que nao deu.
-#define LEG_FALHAS_MAX 4
+// R18: the chosen subtitle did not download or did not fit. The selector picks
+// the next one among those not tried; a damaged one stays as its fallback.
+#define LEG_FALHAS_MAX 64
 static uint64_t legFalhas[LEG_FALHAS_MAX];
 static int nLegFalhas;
-static uint64_t legQuebrada;   // a primeira que chegou com o texto quebrado: volta se nenhuma outra servir
+static uint64_t legQuebrada;   // loads, but the text is broken
 static int autoTroca(const char *idioma, const uint64_t *tent, int n, int voltar, char *nome, unsigned tamNome);
 static int legendaSeguinte(int quebrada) {
   char nome[96];
-  int r;
   if (!pilHash || !pilIdioma[0]) return 0;
   if (quebrada && !legQuebrada) legQuebrada = pilHash;
-  if (nLegFalhas < LEG_FALHAS_MAX) {
-    legFalhas[nLegFalhas++] = pilHash;
-    if (autoTroca(pilIdioma, legFalhas, nLegFalhas, 0, nome, sizeof nome)) {
-      printf("[legenda] nao baixou; tentando outra em '%s' (%d de %d): %s\n", pilIdioma, nLegFalhas,
-             LEG_FALHAS_MAX, nome);
-      fflush(stdout);
-      return 1;
-    }
-  }
-  // Acabaram as do idioma: a quebrada vence outro idioma e nenhuma (dono, 2026-10-27). Uma volta so.
-  if (!legQuebrada) return 0;
-  legsync_aceitar_quebrada(legQuebrada);
-  r = autoTroca(NULL, &legQuebrada, 1, 1, nome, sizeof nome);
-  legQuebrada = 0;
-  if (r) { printf("[legenda] nenhuma outra em '%s' serviu; fica a de texto quebrado: %s\n", pilIdioma, nome); fflush(stdout); }
-  return r;
+  if (nLegFalhas >= LEG_FALHAS_MAX) return 0;
+  legFalhas[nLegFalhas++] = pilHash;
+  if (!autoTroca(pilIdioma, legFalhas, nLegFalhas, 0, nome, sizeof nome)) return 0;
+  printf("[legenda] tentando outra: %s\n", nome);
+  fflush(stdout);
+  return 1;
 }
 static void pilAtualizar(Uint32 agora) {
   int r;
@@ -405,36 +395,38 @@ static void pilPedir(void) {
 static int autoTroca(const char *idioma, const uint64_t *tent, int n, int voltar,
                      char *nome, unsigned tamNome) {
   Legenda *v = malloc(sizeof *v * LEG_MAX);
-  int nv, j, k;
+  int nv, j = -1;
   if (!v) return 0;
   nv = addons_legendas_copiar(v, LEG_MAX, NULL, NULL);
-  int jw = -1;   // a que a conferencia viu sincronizar com a fonte que toca vai primeiro
-  { uint64_t hw;
-    if (!voltar && fontesincapp_legenda_da_fonte(stream_atual(), &hw))
-      for (j = 0; j < nv; j++) if (v[j].url[0] && legsync_hash_url(v[j].url) == hw) { jw = j; break; } }
-  for (int j2 = -1; j2 < nv; j2++) {
-    int jaFoi = 0;
-    j = j2 < 0 ? jw : j2;
-    if (j < 0 || (j2 >= 0 && j == jw)) continue;
-    uint64_t h = legsync_hash_url(v[j].url);
-    if (!v[j].url[0]) continue;
-    if (voltar) { if (n < 1 || h != tent[0]) continue; }
-    else {
-      if (!idioma || !idioma[0] || strcasecmp(idioma, v[j].idioma)) continue;
-      for (k = 0; k < n; k++) if (tent[k] == h) jaFoi = 1;
-      if (jaFoi) continue;
-    }
-    snprintf(nome, tamNome, "%s", v[j].provedor[0] ? v[j].provedor : v[j].rotulo);
-    pil.troca = 1;   // a pilula segue em "Sincronizando…" com a nova
-    emTroca = 1; faixas_escolher_externa(&v[j]); emTroca = 0;
-    pilProvedorCurto(nome, pilProvedor, sizeof pilProvedor); pilHash = h;
-    if (pil.espera) pilEsperaHash = h;
-    if (pil.estado == PIL_APLICADA && !pil.espera) pilIr(PIL_SINCRONIZANDO, pilAgora());
-    free(v);
-    return 1;
+  if (voltar) {   // AutoSync going back to the one it started from
+    for (int i = 0; i < nv && j < 0; i++)
+      if (v[i].url[0] && n > 0 && legsync_hash_url(v[i].url) == tent[0]) j = i;
+  } else {
+    SubPick pk = { 0 };
+    uint64_t sinc = 0;
+    (void)idioma;   // the selector goes by the Settings languages (R21)
+    pk.original = ling_original(); pk.sub1 = ling_legenda(); pk.sub2 = ling_legenda2();
+    pk.add = v; pk.nAdd = nv;
+    pk.media = legauto_midia(video_url_atual());
+    if (fontesincapp_legenda_da_fonte(stream_atual(), &sinc)) pk.synced = sinc;
+    pk.failed = tent; pk.nFailed = n;
+    pk.damaged = legQuebrada;
+    pk.remembered = -1;
+    j = subpick(&pk, NULL);
   }
+  if (j < 0) { free(v); return 0; }
+  uint64_t h = legsync_hash_url(v[j].url);
+  for (int i = 0; i < n; i++)
+    if (!voltar && h == tent[i] && h != legQuebrada) { free(v); return 0; }
+  if (h == legQuebrada) { legsync_aceitar_quebrada(h); legQuebrada = 0; }
+  snprintf(nome, tamNome, "%s", v[j].provedor[0] ? v[j].provedor : v[j].rotulo);
+  pil.troca = 1;   // a pilula segue em "Sincronizando…" com a nova
+  emTroca = 1; faixas_escolher_externa(&v[j]); emTroca = 0;
+  pilProvedorCurto(nome, pilProvedor, sizeof pilProvedor); pilHash = h;
+  if (pil.espera) pilEsperaHash = h;
+  if (pil.estado == PIL_APLICADA && !pil.espera) pilIr(PIL_SINCRONIZANDO, pilAgora());
   free(v);
-  return 0;
+  return 1;
 }
 
 static void reiniciarFaixas(int preservarPrebusca) {
@@ -1010,13 +1002,13 @@ static void legendaPreDownload(void) {
   }
 }
 static void legendaAutomatica(Uint32 agora) {
-  const char *emb[NV_FAIXA_MAX], *add[LEG_MAX], *audio, *pref;
-  const VideoFaixa *fa;
+  const char *emb[NV_FAIXA_MAX], *add[LEG_MAX], *pref = "";
+  // languages come from Settings; the memory below is this title's only (R21, R23)
   const CatItem *ci;
   const LegMem *mt;
   char tit[64], addIdiomas[LEG_MAX][sizeof ((Legenda *)0)->idioma];
   int tipos[NV_FAIXA_MAX];
-  int nEmb, nAdd = 0, embFechado, addFechado = 1, i, r, soForcada, origem, forcadaAuto;
+  int nEmb, nAdd = 0, embFechado, addFechado = 1, i, r;
   Uint32 passou;
   if (!legAuto || aberta || !player_aberto() || !player_com_video()) return;
   if (legRetentaEm && (Sint32)(agora - legRetentaEm) < 0) return;
@@ -1029,36 +1021,17 @@ static void legendaAutomatica(Uint32 agora) {
   // primeiro quadro dava agora - marco = -1, e o log dizia "aos 4294967295 ms".
   passou = (Sint32)(agora - legAutoDesde) > 0 ? agora - legAutoDesde : 0;
   if (!video_n_audio() && !video_n_legenda() && passou < 8000u) return;
-  // 2.0.3: A PREFERENCIA EM VIGOR nao e mais so a de Ajustes/da conta. Antes,
-  // sem idioma em Ajustes (o caso da TCL do dono) isto decidia NADA no
-  // primeiro quadro e a legenda escolhida a mao nunca voltava. Agora: a
-  // escolha deste titulo > Ajustes > a ultima escolha a mao (legmemoria.h).
   ci = cat_item(player_indice());
   tituloAtual(tit, sizeof tit);
   mt = tit[0] ? legmem_do_titulo(tit) : NULL;
-  pref = legmem_preferencia(ling_legenda(), mt, legmem_ultima(), &origem);
   nEmb = video_n_legenda();
   if (nEmb > NV_FAIXA_MAX) nEmb = NV_FAIXA_MAX;
-  // Faixa de LETREIROS/FORCADA nunca liga como a legenda inteira: nao traduz
-  // o dialogo, e ligada pela preferencia parece legenda quebrada. #287: ela so
-  // liga quando o AUDIO ja esta no idioma da legenda (ling_legenda_auto_tipo).
+  // Signs and forced tracks are marked so the selector keeps them apart (R12, R20).
   for (i = 0; i < nEmb; i++) {
     const VideoFaixa *f = video_legenda(i);
     emb[i] = f ? f->idioma : "";
     tipos[i] = !f ? LING_LEG_COMUM : f->tipoLeg ? f->tipoLeg : f->letreiro ? LING_LEG_LETREIROS : LING_LEG_COMUM;
   }
-  fa = video_audio(video_audio_atual());
-  audio = fa ? fa->idioma : "";
-  // #383: A LEGENDA INTEIRA ESCOLHIDA A MAO NESTE TITULO vence o #287. A faixa
-  // exata quase nunca existe no episodio seguinte (addon: o id leva a URL, que
-  // e de UM episodio; embutida: outro numero em outra fonte) e o que sobra e o
-  // idioma — com o audio no mesmo idioma o #287 respondia "so a forcada" e a
-  // escolha sumia: serie em ingles com legenda em ingles abria sem legenda.
-  forcadaAuto = ajustes_legenda_forcada_auto() &&
-                !(origem == LEGMEM_DE_TITULO &&
-                  (mt->tipo == 'a' || (mt->tipo == 'e' && !strcmp(mt->id, "c"))));
-  soForcada = forcadaAuto && audio[0] && pref[0] &&
-              strcasecmp(pref, "none") && ling_casa(audio, pref);
   embFechado = video_mkv_sondado() != 0 || passou >= FX_AUTO_EMB_MS;
   // So confia na lista dos addons quando ela e DESTE titulo: sem imdb o app
   // nao pede legenda nenhuma (app.c), e o que estiver em memoria e do anterior.
@@ -1073,46 +1046,41 @@ static void legendaAutomatica(Uint32 agora) {
     addFechado = addons_legendas_prontas();
   }
   if (passou >= FX_AUTO_FIM_MS) embFechado = addFechado = 1;
-  // O MESMO TITULO: a faixa exata que a pessoa escolheu, se ainda existe. Ela
-  // vale mais que "a primeira do idioma" (o arquivo pode ter pt e pt-BR, ou a
-  // completa e a SDH). Ainda nao apareceu e a lista dela nao fechou: espera.
-  if (origem == LEGMEM_DE_TITULO && mt->tipo) {
-    r = legendaExata(mt, nEmb, nAdd);
-    if (r < 0 && !(mt->tipo == 'e' ? embFechado : addFechado)) return;
-    if (r >= 0) {
-      legAuto = 0;
-      printf("[legenda] automatica: ultima escolha '%s' -> %s %d (faixa exata deste titulo) aos %u ms\n",
-             mt->idioma[0] ? mt->idioma : "?", r < nEmb ? "embutida" : "addon",
-             r < nEmb ? r : r - nEmb, (unsigned)passou);
-      fflush(stdout);
-      if (r == legendaAtiva() &&
-          !(r < nEmb && legOverlay != r && vaiOverlay(video_legenda(r)) && video_legenda_ordinal_mkv(r) >= 0))
-        return;
-      escolherLegenda(r);
-      return;
-    }
+  // R23: the subtitle last used for this title, without ranking, while it is still there.
+  int lembrada = -1;
+  if (mt && mt->tipo) {
+    lembrada = legendaExata(mt, nEmb, nAdd);
+    if (lembrada < 0 && !(mt->tipo == 'e' ? embFechado : addFechado)) return;
   }
-  r = ling_legenda_auto_tipo(pref, audio, forcadaAuto,
-                             emb, tipos, nEmb, embFechado, add, nAdd, addFechado);
-  // 2o IDIOMA (Ajustes/conta): so quando o principal nao tem NADA e as listas
-  // ja fecharam (NADA, nao ESPERA). Ex.: principal pt-pt, secundario pt-br.
-  if (r == LING_AUTO_NADA && origem == LEGMEM_DE_AJUSTE) {
-    const char *p2 = ling_legenda2();
-    if (p2[0] && strcasecmp(p2, "none") && !(ling_casa(p2, pref) && ling_casa(pref, p2))) {
-      int r2 = ling_legenda_auto_tipo(p2, audio, forcadaAuto,
-                                      emb, tipos, nEmb, embFechado, add, nAdd, addFechado);
-      if (r2 >= 0) { r = r2; pref = p2; }
-    }
-  }
-  if (r == LING_AUTO_ESPERA) {
-    // Passou do primeiro instante e ainda procura: a ilha diz o que esta fazendo.
-    if (!soForcada && passou >= 1200u && pref[0] && strcasecmp(pref, "none")) pilBuscando(pref, agora);
+  // Turned off by hand on this title.
+  if (mt && !strcmp(mt->idioma, "none")) {
+    legAuto = 0;
+    pilBusca = 0;
+    if (legendaAtiva() >= 0) escolherLegenda(-1);
     return;
   }
-  // dono (2026-10-26): sem legenda no idioma pedido (a busca dos addons falhou ou veio vazia) nao se desiste:
-  // refaz a busca e a escolha ate 6 vezes, de 8 em 8 s, para garantir uma legenda quando existir.
-  if (r == LING_AUTO_NADA && !soForcada && pref[0] && strcasecmp(pref, "none") && ci && ci->imdb[0] &&
-      legTentativas < 6) {
+  Legenda *v = malloc(sizeof *v * LEG_MAX);
+  if (!v) return;
+  SubPick pk = { 0 };
+  SelSubOut sel;
+  uint64_t sinc = 0;
+  pk.original = ling_original(); pk.sub1 = ling_legenda(); pk.sub2 = ling_legenda2();
+  pk.embLang = emb; pk.embType = tipos; pk.nEmb = nEmb;
+  pk.add = v; pk.nAdd = nAdd ? addons_legendas_copiar(v, LEG_MAX, NULL, NULL) : 0;
+  pk.media = legauto_midia(video_url_atual());
+  if (fontesincapp_legenda_da_fonte(stream_atual(), &sinc)) pk.synced = sinc;
+  pk.remembered = lembrada;
+  pk.searches = legTentativas;
+  pref = pk.sub1;
+  r = subpick(&pk, &sel);
+  free(v);
+  // Wait while a better one can still show up: nothing yet, or the file's own tracks are still unread.
+  if ((r < 0 && !(embFechado && addFechado)) || (!embFechado && sel.level != SEL_L_MAIN_SYNCED && lembrada < 0)) {
+    if (passou >= 1200u && pref[0] && strcasecmp(pref, "none")) pilBuscando(pref, agora);
+    return;
+  }
+  // R18: nothing found, ask the add-ons again (up to 6 times, 8 s apart).
+  if (sel.searchAgain && ci && ci->imdb[0]) {
     legTentativas++;
     printf("[legenda] automatica: nada em '%s'; nova tentativa %d de 6\n", pref, legTentativas);
     fflush(stdout);
@@ -1122,68 +1090,23 @@ static void legendaAutomatica(Uint32 agora) {
     return;
   }
   legAuto = 0;
-  if (r == LING_AUTO_NADA && soForcada) {
-    // #287: o audio ja esta no idioma da legenda e o arquivo nao tem forcada.
-    // Sem legenda e o pedido, nao uma falha: a ilha fica quieta.
+  if (r < 0) {
     pilBusca = 0;
-    printf("[legenda] automatica: audio em '%s' = legenda '%s', sem forcada: nenhuma\n",
-           audio, pref);
+    if (pref[0] && strcasecmp(pref, "none") && !ling_mesma(ling_original(), pref)) pilFalhou(pref, agora);
+    printf("[legenda] automatica: nada em '%s' (%d embutida(s), %d de addon)\n", pref, nEmb, nAdd);
     fflush(stdout);
     return;
   }
-  if (r == LING_AUTO_NADA) {
-    pilBusca = 0;
-    // A PESSOA DESLIGOU A MAO (neste titulo, ou por ultimo): nenhuma, mesmo
-    // que o arquivo marque uma faixa como padrao.
-    if (!strcasecmp(pref, "none") && (origem == LEGMEM_DE_TITULO || origem == LEGMEM_DE_ULTIMA)) {
-      printf("[legenda] automatica: ultima escolha 'none' -> nenhuma\n");
-      fflush(stdout);
-      if (legendaAtiva() >= 0) escolherLegenda(-1);
-      return;
-    }
-    if (pref[0] && strcasecmp(pref, "none")) {
-      // Antes era silencio: a pessoa nao sabia se o app tentou. Agora a ilha diz.
-      pilFalhou(pref, agora);
-      printf("[legenda] automatica: nada em '%s' (%d embutida(s), %d de addon)\n",
-             pref, nEmb, nAdd);
-    }
-    fflush(stdout);
-    return;
-  }
+  printf("[legenda] automatica: %s %d (%s), nivel %d%s, aos %u ms\n",
+         r < nEmb ? "embutida" : "addon", r < nEmb ? r : r - nEmb,
+         r < nEmb ? emb[r] : add[r - nEmb], sel.level, lembrada == r ? ", lembrada" : "", (unsigned)passou);
+  fflush(stdout);
+  if (sel.unconfirmed) player_toast(i18n("Subtitle sync not confirmed"), 4000);
   // Ja esta nela (o arquivo marcou a faixa como padrao): nao religa — a nao
-  // ser que seja ASS com a TV desenhando: ai o overlay do app assume, que e o
-  // motivo do #92 (e o que adota a pre-busca feita antes do video).
+  // ser que seja ASS com a TV desenhando: ai o overlay do app assume (#92).
   if (r == legendaAtiva() &&
       !(r < nEmb && legOverlay != r && vaiOverlay(video_legenda(r)) && video_legenda_ordinal_mkv(r) >= 0))
     return;
-  // Varias legendas do idioma: a melhor, nao a primeira que respondeu (idioma
-  // exato, nome parecido com o arquivo, a que ja deu certo neste titulo).
-  if (r >= nEmb) {
-    Legenda *v = malloc(sizeof *v * LEG_MAX);
-    if (v) {
-      int nv = addons_legendas_copiar(v, LEG_MAX, NULL, NULL);
-      uint64_t lem = ci ? legauto_lembrada(ci->imdb[0] ? ci->imdb : ci->titulo, pref) : 0;
-      (void)fontesincapp_legenda_da_fonte(stream_atual(), &lem);   // a que a conferencia viu sincronizar com ESTA fonte
-      int b = legauto_escolher(v, nv, pref, legauto_midia(video_url_atual()), NULL, 0, lem);
-      if (b >= 0 && b < nAdd) r = nEmb + b;
-      free(v);
-    }
-  }
-  if (origem == LEGMEM_DE_TITULO || origem == LEGMEM_DE_ULTIMA)
-    printf("[legenda] automatica: ultima escolha '%s' -> %s %d (%s%s) aos %u ms\n", pref,
-           r < nEmb ? "embutida" : "addon", r < nEmb ? r : r - nEmb,
-           r < nEmb ? emb[r] : add[r - nEmb],
-           r < nEmb && tipos[r] == LING_LEG_FORCADA ? ", forcada: audio no mesmo idioma" :
-           r < nEmb && tipos[r] == LING_LEG_LETREIROS ? ", letreiros: audio no mesmo idioma" : "",
-           (unsigned)passou);
-  else
-    printf("[legenda] automatica: '%s' -> %s %d (%s%s) aos %u ms\n", pref,
-           r < nEmb ? "embutida" : "addon", r < nEmb ? r : r - nEmb,
-           r < nEmb ? emb[r] : add[r - nEmb],
-           r < nEmb && tipos[r] == LING_LEG_FORCADA ? ", forcada: audio no mesmo idioma" :
-           r < nEmb && tipos[r] == LING_LEG_LETREIROS ? ", letreiros: audio no mesmo idioma" : "",
-           (unsigned)passou);
-  fflush(stdout);
   escolherLegenda(r);
 }
 
