@@ -46,7 +46,7 @@ static const Item ITEMS[] = {
   { SIZE_GALLERY_ROWS,     SHOW_GALLERY, 0, "Galeria: espaço entre fileiras" },
   { SIZE_GALLERY_TITLES,   SHOW_GALLERY, 0, "Galeria: espaço entre cartazes" },
   { SIZE_TITLE,            SHOW_TITLE,   0, "Página do título: texto" },
-  { SIZE_TITLE_EPISODES,   SHOW_TITLE,   0, "Página do título: episódios" },
+  { SIZE_TITLE_EPISODES,   SHOW_BOX,     0, "Página do título: episódios" },
   { SIZE_LIBRARY,          SHOW_LIBRARY, 0, "Biblioteca: texto" },
   { SIZE_LIBRARY_POSTERS,  SHOW_LIBRARY, 0, "Biblioteca: cartazes" },
   { SIZE_PLAYER,           SHOW_BOX,     0, "Controles do player" },

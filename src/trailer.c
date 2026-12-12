@@ -1,4 +1,5 @@
 #include "trailer.h"
+#include "sizeguide.h"
 #include "plrui.h"
 #include "text.h"
 #include "layout.h"
@@ -149,6 +150,7 @@ static GfxRect naTela(GfxRect r) {
 void trailer_abrir(const char *fonte, GfxRect r, int som, int modoCheia) {
   int nova;
   if (!trailer_suportado() || !fonte || !fonte[0]) return;
+  if (sizeguide_open_now()) return;   // the guide shows real screens: nothing plays in them
   r = naTela(r);
   // SAMSUNG E SEMPRE MUDO, tambem em tela cheia (dono, 22/09/2026: "trailer
   // fica mudo"). A trava fica AQUI, no unico caminho ate o elemento, e nao so
