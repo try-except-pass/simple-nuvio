@@ -94,7 +94,7 @@
 #include "legsync.h"
 #include "badges.h"
 #include "streams.h"
-#include "fontesincapp.h"
+#include "sourcepick.h"
 #include "streamfitdur.h"
 #include "streamfitpassiva.h"
 #include "vazao.h"
@@ -473,7 +473,7 @@ static void *escolherFonteFalha(void *u) {
   return NULL;
 }
 static unsigned novaGeracaoFonte(void) {
-  fontesincapp_cancelar();   // uma escolha nova encerra a conferencia de sincronia da anterior
+  sourcepick_stop();   // a new choice ends the checks of the previous one
   return atomic_fetch_add_explicit(&stalkerGeracao, 1, memory_order_acq_rel) + 1;
 }
 static void limparFontePendente(void) {
@@ -1893,7 +1893,10 @@ static void aliviarMemoria(void) {
   assrender_aliviar();
   memlog_devolver();
 }
-static void abrirFonteManualDireta(const Stream *s) {
+static SelSourceOut selAgora;
+static double selPos;
+static int selVista = -1;   // stream whose length was already noted
+static void abrirFonteManualDireta(const Stream *s, int i) {
   novaGeracaoFonte(); limparFontePendente();
   aguardandoFonte = 0; preparoEspera = 0;
   limparFonteVOD();
@@ -1901,123 +1904,109 @@ static void abrirFonteManualDireta(const Stream *s) {
   video_definir_cabecalhos(s->cabecalhos);
   video_definir_mp4(stream_e_mp4(s));
   definirFonteVOD(s->url);
-  fonteManualDesde = SDL_GetTicks();
-  if (!fonteManualDesde) fonteManualDesde = 1;
+  // R5: from here on it follows the rules, going down from this one.
+  sourcepick_begin(-1, -1);
+  sourcepick_manual(i);
+  fonteVODAutomatica = 1;
+  fonteVODDesde = SDL_GetTicks() | 1u;
+  selPos = 0;
+  selVista = -1;
+  selAgora.nCheck = 0;
+  sourcepick_decide(i, (int)player_duracao_catalogo(), &selAgora);
+  sourcepick_check(selAgora.check, selAgora.nCheck);
 }
-// A fonte que SINCRONIZA com a legenda (fontesincapp.c): UMA troca no meio da reproducao, mantendo a posicao. O mesmo
-// caminho da repeticao da fonte em tentarProximaFonteVOD: guarda a posicao, o player volta a esperar e recebe o link.
-static void trocarPorSincronia(int alvo, int de, int sincronizada) {
-  const Stream *s = stream_item(alvo);
-  double pos;
-  if (!s || !s->url[0] || s->cabecalhos[0] || stream_atual() != de) return;   // a pessoa trocou antes: nao mexe
-  if (!player_aberto() || player_quer_sair() || aguardandoFonte != 0) return;
-  if (video_reconectando() || !fonteVODAutomatica) return;
-  pos = video_pos();
-  if (pos >= 0.0 && isfinite(pos)) player_definir_retomada_fonte(pos);
+// What the selector asked last, and where the playing video was.
+
+// Open stream i where the playing one stands (switch or next after a failure).
+static void abrirNaPosicao(int i) {
+  const Stream *s = stream_item(i);
+  double pos = video_pos();
+  if (!s || !s->url[0]) return;
+  if (!(pos > 0.0 && isfinite(pos))) pos = selPos;   // a dead pipeline may report 0
+  if (pos > 0.0) player_definir_retomada_fonte(pos);
   player_voltar_a_esperar();
-  stream_definir_atual(alvo);
+  stream_definir_atual(i);
   video_definir_dv(s->dolbyVision);
   video_definir_cabecalhos(s->cabecalhos);
   video_definir_mp4(stream_e_mp4(s));
   definirFonteVOD(s->url);
-  fonteVODDesde = SDL_GetTicks();
-  printf("[fonte] sincronia: trocou a fonte %d pela %d (%s) aos %.0f s\n", de, alvo,
-         sincronizada ? "legenda sincronizada" : "melhor degrau, sem confirmacao", pos);
-  fflush(stdout);
-  player_toast(i18n(sincronizada ? "Fonte trocada e legenda sincronizada" : "Fonte trocada"), 4000);
+  fonteVODDesde = SDL_GetTicks() | 1u;
 }
-static void tentarProximaFonteVOD(void) {
-  Uint32 desde;
-  int atual, motivo = 0;
-  if (!fonteVODAutomatica || !player_aberto() ||
-      player_quer_sair() || aguardandoFonte != 0 || !fonteVODDesde) return;
-  // Rede caiu com o video andando: a mesma fonte esta sendo recarregada
-  // (video_reconexao.h). So vira troca de fonte quando ela desistir (falhou).
-  if (video_reconectando()) return;
-  desde = SDL_GetTicks() - fonteVODDesde;
-  const char *err = video_erro_texto();
-  if (video_falhou() || player_fonte_falhou()) {
-    fontesonda_recusa(video_url_atual(), err, 0);
-    motivo = 1; sondarAposRecusa();
-  }
-  // Reloading a source that already played (Dolby Vision path handing back
-  // to the TV player, track switch) is not a source that never opened: on
-  // the C9 the 30 s deadline, counted from the first open, swapped a playing
-  // film to another source and lost the position.
-  else if (aberturaVencida(desde)) motivo = 2;
-  else if (!fonteFalha && video_bufferando_ms() > VOD_FONTE_BUFFER_MS) {
-    motivo = 3;
-  }
-  if (!motivo) return;
-  // #415 (LG G4, webOS 9): erro 600 com 4K tocando, 92 MB livres, e o app
-  // reabria a fonte no mesmo instante — o webOS o fechou por memoria. Antes de
-  // outro pipeline, solta o que der; ainda abaixo do piso, mostra o erro.
-  if (motivo == 1 && !memlog_pode_reabrir(memlog_livre_mb, aliviarMemoria)) {
-    printf("[mem] fonte falhou com %ld MB livres: sem nova tentativa\n", memlog_livre_mb());
-    fflush(stdout);
-    fonteVODAutomatica = 0;
-    player_erro_fonte();
-    return;
-  }
 
-  atual = stream_atual();
-  if (fonteFalha) {
-    // O backend pode zerar a posicao ao desistir de reconectar. A amostra do
-    // ultimo quadro valido fica na sessao, antes de parar o pipeline.
-    guardarPosicaoFonteFalha();
-    if (fonteFalhaPos >= 0.0) player_definir_retomada_fonte(fonteFalhaPos);
-    player_voltar_a_esperar();
-    if (pedirProximaFonteVOD(atual)) {
-      player_toast(i18n("Fonte falhou, tentando a próxima"), 3000);
-      player_definir_tentativa(fontefalha_tentativas(fonteFalha) + 1, fontefalha_teto(fonteFalha));
-      printf("[fonte] failover: fonte %d falhou (motivo=%d); verificando rota seguinte\n", atual, motivo);
+static void selSemOriginal(void) {
+  player_erro_fonte_motivo(i18n("No stream with original language audio found"),
+                           i18n("Volte à página do título e escolha uma fonte à mão."));
+}
+
+// Every frame while playing: tell the source selector what happened and do what it says.
+static void vigiarSelecao(void) {
+  int atual = stream_atual(), falhou = 0, motivo = 0;
+  SelSourceOut o;
+  if (!fonteVODAutomatica || !player_aberto() || player_quer_sair() || aguardandoFonte != 0 ||
+      !fonteVODDesde || atual < 0) return;
+  // The same source is being reloaded after a network drop (video_reconexao.h).
+  if (video_reconectando()) return;
+  if (video_falhou() || player_fonte_falhou()) {
+    fontesonda_recusa(video_url_atual(), video_erro_texto(), 0);
+    motivo = 1;
+    sondarAposRecusa();
+  } else if (aberturaVencida(SDL_GetTicks() - fonteVODDesde)) motivo = 2;
+  else if (video_bufferando_ms() > VOD_FONTE_BUFFER_MS) motivo = 3;
+  falhou = motivo != 0;
+  if (!falhou && video_fonte_tocou() && video_duracao() > 0.0) {
+    double pos = video_pos();
+    if (pos > 0.0) selPos = pos;
+    static double vistaDur;
+    if (selVista != atual || vistaDur != video_duracao()) {   // once per stream and length
+      selVista = atual;
+      vistaDur = video_duracao();
+      sourcepick_duration(atual, (long)(vistaDur * 1000.0));
+      falhou = player_duracao_catalogo() > 0 && vistaDur < player_duracao_catalogo() / 3;   // R3: partial video
+      if (!falhou) sourcepick_playing(atual);   // a partial video never counted as played
     }
-    return;
-  }
-  // A post-open player failure is not a dead URL. Retry this candidate once
-  // without consuming another selection slot, then keep sibling links eligible.
-  int abriu = video_fonte_tocou() || fonteVODRetentou;
-  if (atual >= 0 && motivo == 1 && abriu && !fonteVODRetentou) {
-    const Stream *s = stream_item(atual);
-    if (s && s->url[0]) {
-      double pos = video_pos();
-      fonteVODRetentou = 1;
-      if (pos >= 0.0 && isfinite(pos)) player_definir_retomada_fonte(pos);
-      player_voltar_a_esperar();
-      player_definir_fonte(s->url);
-      fonteVODDesde = SDL_GetTicks();
+  } else if (falhou) {
+    // #415 (LG G4): reopening at once with little memory got the app closed.
+    if (motivo == 1 && !memlog_pode_reabrir(memlog_livre_mb, aliviarMemoria)) {
+      printf("[mem] fonte falhou com %ld MB livres: sem nova tentativa\n", memlog_livre_mb());
+      fflush(stdout);
+      fonteVODAutomatica = 0;
+      player_erro_fonte();
       return;
     }
+    if (!video_fonte_tocou()) marcarFonteMorta(atual);
+    sourcepick_failed(atual);
   }
-  guardarPosicaoFonteFalha();
-  if (fonteFalhaPos >= 0.0) player_definir_retomada_fonte(fonteFalhaPos);
-  if (atual >= 0) {
-    if (abriu) stream_automatico_excluir(atual);
-    else marcarFonteMorta(atual);
-  }
-  if (atual >= 0 && motivo == 1 && !abriu) {
-    int k = stream_automatico_excluir_irmas(atual);
-    if (k) printf("[fonte] automatico VOD pulou %d link(s) irmao(s) de %d\n", k, atual);
-  }
-  if (fonteVODTentativas >= VOD_FONTE_MAX_TENTATIVAS ||
-      stream_proxima_vod(atual) < 0) {
-    printf("[fonte] automatico VOD sem proxima candidata (motivo=%d, %d de %d)\n",
-           motivo, fonteVODTentativas, VOD_FONTE_MAX_TENTATIVAS);
+  if (!falhou && !sourcepick_changed()) return;
+  sourcepick_decide(atual, (int)player_duracao_catalogo(), &o);
+  selAgora = o;
+  if (o.action == SEL_RETRY) {
+    abrirNaPosicao(o.index);
+  } else if ((o.action == SEL_PLAY || o.action == SEL_SWITCH) && o.index >= 0 && o.index != atual) {
+    printf("[fonte] selector: %d -> %d, level %d%s\n", atual, o.index, o.level,
+           falhou ? " (failed)" : "");
+    fflush(stdout);
+    abrirNaPosicao(o.index);
+    player_toast(falhou ? i18n("Fonte falhou, tentando a próxima") : i18n("Fonte trocada"), 4000);
+  } else if (o.action == SEL_GIVE_UP && falhou) {
     fonteVODAutomatica = 0;
-    // Stall / slow answer: point at the speed test before the user reports buffering.
-    if (motivo == 2 || motivo == 3)
-      player_erro_fonte_motivo(i18n(motivo == 2 ? "A fonte não respondeu a tempo." : "A fonte respondeu, mas não entregou dados suficientes."),
-          i18n("Confira Ajustes > Esta TV > Teste de velocidade e veja se o arquivo é menor que o tamanho recomendado antes de relatar um problema de travamento."));
-    else player_erro_fonte();
-    return;
+    player_erro_fonte();
+  } else if (o.action == SEL_NO_ORIGINAL) {
+    fonteVODAutomatica = 0;
+    video_parar();
+    selSemOriginal();
   }
-  player_voltar_a_esperar();
-  if (!pedirProximaFonteVOD(atual)) return;
-  player_toast(i18n("Fonte falhou, tentando a próxima"), 3000);
-  player_definir_tentativa(fonteVODTentativas + 1, VOD_FONTE_MAX_TENTATIVAS);
-  printf("[fonte] automatico VOD descartou %d; verificando proxima (%d/%d)\n",
-         atual, fonteVODTentativas + 1, VOD_FONTE_MAX_TENTATIVAS);
-  marco("fonte VOD travou; tentando proxima");
+  sourcepick_applied(&o);
+  sourcepick_check(o.check, o.nCheck);
+}
+
+// R6: the selector needs the original language; wait for it, up to 10 s.
+static int originalPendente(void) {
+  const CatItem *c = cat_item(player_indice());
+  char lang[8];
+  int estado;
+  if (!c || !c->imdb[0] || player_aberto_ha_ms() >= 10000u) return 0;
+  estado = idiomaorig_de(c->imdb, !strcmp(c->tipo, "series"), desc_chave_tmdb_reserva(), lang);
+  return estado != IDIOMA_ACHADO && estado != IDIOMA_SEM;
 }
 
 // TOCAR UM CANAL, direto — o "OK assiste" do guia e o zap do CH+/-.
@@ -3599,7 +3588,7 @@ void app_atualizar(float dt, Uint32 agora) {
         addons_buscar_legendas(alvo, ci->tipo);
       } }
     aquecerQuandoChegarem();
-    prepararAoAbrir();
+    // no prepare-on-open: the selector starts the first stream at once (R2)
     // "Assistir do comeco" (issue #46) segue o MESMO caminho do primario; a
     // unica diferenca e a trava de retomada, armada depois de o episodio ficar
     // definitivo — player_do_inicio sobrevive as re-chamadas tardias de
@@ -3707,12 +3696,12 @@ void app_atualizar(float dt, Uint32 agora) {
   // ordem, ate achar uma que leve ao arquivo — e so entao liga o video.
   if (aguardandoFonte == 1 &&
       (addons_estado() != ADD_BUSCANDO ||
-       ((!fontefalha_ativa()) && autoParcialPronto()))) {
+       (addons_busca_ms() >= 8000u && stream_n() > autoEsperaN)) && !originalPendente()) {
     unsigned geracao = novaGeracaoFonte();
     // QUANTO O PLAY ESPEROU PELA DECISAO, e por que ela saiu (#202). Medido no
     // D1 so havia a decisao parcial; a completa nao deixava rastro.
     printf("[fonte] decisao em %u ms (%s)\n", (unsigned)player_aberto_ha_ms(),
-           addons_busca_parcial() ? autoMotivo : addons_busca_incompleta() ? "busca encerrada com respostas pendentes" : "todos os add-ons responderam");
+           addons_busca_parcial() ? "first streams in" : addons_busca_incompleta() ? "busca encerrada com respostas pendentes" : "todos os add-ons responderam");
     fflush(stdout);
     if (addons_busca_parcial()) {
       char faltam[160];
@@ -3727,71 +3716,15 @@ void app_atualizar(float dt, Uint32 agora) {
     limparFontePendente();
     fonteEscolhida = -2;
     {
-      // A FONTE LEMBRADA DESTE TITULO ENTRA NA FRENTE DA FILA (issues #56/#57).
-      //
-      // AQUI e nao no botao: a lista so existe depois de os addons
-      // responderem, e este e o unico ponto por onde passam TODOS os caminhos
-      // que pedem fonte — Reproduzir/Retomar do detalhe, "assistir do comeco",
-      // trocar de episodio na folha, e o proximo episodio automatico. Um so
-      // lugar e o que impede a correcao de valer em tres telas e faltar na
-      // quarta.
-      //
-      // Nada lembrado devolve -1, stream_preferir(-1) desliga, e a verificacao
-      // roda exatamente como rodava antes. Quem nunca abriu a folha de fontes
-      // nao ve diferenca nenhuma.
+      // R23: the stream used last for this title. R24: a next episode starts on
+      // the same add-on and release group.
       char base[24];
-      int lembrada;
       idBaseDoTitulo(base, sizeof base);
-      // Com "escolher a fonte ao reproduzir" ligado so vale a escolha da PESSOA:
-      // a memoria do automatico (bingeGroup) nao pode tocar sozinha aqui nem
-      // aparecer como "Sua escolha anterior" na folha que vai abrir.
-      // NEXT: o bingeGroup exato da fonte que tocava vem antes de tudo (o Nuvio
-      // faz o mesmo, tambem com a escolha manual ligada).
-      lembrada = escolhaDoNext(base, NULL, 0) ? fontepref_binge_tocando(base) : -1;
-      if (lembrada < 0)
-        lembrada = base[0] ? (ajustes_fonte_manual() ? fontepref_escolher_manual(base)
-                                                     : fontepref_escolher(base)) : -1;
-      stream_preferir(lembrada);
-      // QUEM ESCOLHE E A PESSOA, quando ela pediu isso em Ajustes.
-      //
-      // A folha abre AQUI e nao no botao pelo mesmo motivo que a fonte
-      // lembrada e aplicada aqui: antes desta linha a lista nao existe — os
-      // addons acabaram de responder. Abrir no botao mostraria uma folha
-      // vazia.
-      //
-      // O ramo do canal fica de fora de proposito (ele esta no `if` acima):
-      // uma folha entre um zap e outro e o oposto do que se quer de TV ao
-      // vivo, e la a escolha ja e feita pela playlist que responde.
-      //
-      // #667: a remembered source sets the sheet's focus, never consent to play.
-      if (ajustes_fonte_manual() && stream_n() > 0) {
-        aguardandoFonte = 0;
-        folhaParaTocar = 1;
-        nomeParaFolha(); stream_folha_abrir();
-      } else {
-        char alvoP[64];
-        int idx;
-        alvoPlayer(alvoP, sizeof alvoP);
-        if (preparoUsar(alvoP, lembrada, &idx)) {
-          fonteEscolhida = idx;
-          if (idx == -2 && fonteFalha && pedirFonteJob(FJOB_FALHA, geracao, NULL) < 0)
-            fonteEscolhida = -1;
-          printf("[fonte] preparada ao abrir: usada, o Play abriu sem conferir de novo\n");
-          fflush(stdout);
-        } else if (preparoEmCurso(alvoP, lembrada)) {
-          preparoEspera = 1; preparoLembradaPlay = lembrada;
-          // O mesmo worker termina a escolha para este Play; nenhuma outra
-          // politica ou conferencia e posta na fila enquanto ele resolve.
-        } else if (fontefalha_ativa()) {
-          preparoEspera = 0;
-          if (!iniciarPoliticaFonte(lembrada, 0) || pedirFonteJob(FJOB_FALHA, geracao, NULL) < 0) {
-            aguardandoFonte = 0; limparFonteVOD(); player_erro_fonte();
-          }
-        } else {
-          preparoEspera = 0;
-          if (pedirFonteJob(FJOB_ADDON, geracao, NULL) < 0) { aguardandoFonte = 0; player_erro_fonte(); }
-        }
-      }
+      sourcepick_begin(base[0] ? fontepref_escolher(base) : -1,
+                       escolhaDoNext(base, NULL, 0) ? fontepref_binge_tocando(base) : -1);
+      sourcepick_decide(-1, (int)player_duracao_catalogo(), &selAgora);
+      sourcepick_applied(&selAgora);
+      fonteEscolhida = selAgora.action == SEL_PLAY ? selAgora.index : -1;
     }
   }
   if (fonteFalha && fonteFalhaEsperando && aguardandoFonte == 2 &&
@@ -3802,86 +3735,30 @@ void app_atualizar(float dt, Uint32 agora) {
   vigiarAntecipada();
   if (aguardandoFonte == 2 && fonteEscolhida != -2) {
     const Stream *s = fonteEscolhida >= 0 ? stream_item(fonteEscolhida) : NULL;
-    // O player ja esta tocando a escolhida (aberta antes do veredito)?
-    int jaTocando = fa_ja_tocando(antAberta, fonteEscolhida) && s != NULL;
-    if (antAberta >= 0 && !jaTocando) desfazerAntecipada("outra fonte foi a escolhida");
-    antAberta = -1;
     aguardandoFonte = 0;
-    printf("automatico (verificado): %s\n", s ? s->rotulo : "(nenhuma fonte serve)");
-    // A afirmacao de HDR/DV vai ANTES do tocar: e ela que o bind do ACB
-    // descreve ao tv.display. Sem isto o C9 exibe tudo mapeado em SDR.
+    printf("[fonte] selector: %s\n", s ? s->rotulo : "(no stream)");
+    marco(s ? "fonte escolhida" : "nenhuma fonte serve");
+    // HDR/DV is stated before the video starts: it is what tv.display is told.
     if (s) video_definir_dv(s->dolbyVision);
     if (s) video_definir_cabecalhos(s->cabecalhos);
-    // Anuncia o CONTENTOR pelo mesmo caminho: e o que dispensa a sonda de
-    // Matroska num arquivo que nunca teria um cabecalho desses.
     if (s) video_definir_mp4(stream_e_mp4(s));
-    { int esperarMais = !s && !ajustes_fonte_primeira() &&
-                        addons_busca_parcial();
-      marco(s ? "fonte escolhida" : esperarMais ? "fonte: nenhuma das parciais serve"
-                                                : "nenhuma fonte serve"); }
-    // NENHUMA DAS QUE JA CHEGARAM SERVE, MAS A BUSCA AINDA ESTA NO AR (#221):
-    // nao e "nenhuma fonte serve" — e esperar os addons que faltam. As que
-    // falharam ja sairam da fila (stream_automatico_excluir); a proxima
-    // escolha so sai com lista maior. "Primeira da lista" segue o caminho dela
-    // abaixo (uma conferida por vez, dentro do orcamento de tentativas).
-    if (!fonteFalha && !s && !ajustes_fonte_primeira() &&
-        addons_busca_parcial() && player_aberto() &&
-        !player_quer_sair()) {
-      printf("[fonte] nenhuma das %d que chegaram serve; esperando os addons que faltam\n",
-             stream_n());
-      autoEsperaN = stream_n();
+    if (!s && addons_busca_parcial() && player_aberto() && !player_quer_sair()) {
+      autoEsperaN = stream_n();   // none of these: wait for the add-ons still to answer
       aguardandoFonte = 1;
-    } else {
-    if (player_aberto() && !player_quer_sair()) {
+    } else if (player_aberto() && !player_quer_sair()) {
       stream_definir_atual(fonteEscolhida);
       if (s) {
-        if (jaTocando) {
-          printf("[fonte] conferencia confirmou a fonte que ja tocava (%u ms)\n",
-                 (unsigned)(SDL_GetTicks() - fonteVODDesde));
-          fflush(stdout);
-        } else definirFonteVOD(s->url);
-        {
-          fonteVODAutomatica = 1;
-          // A fonte que SINCRONIZA com a legenda (dono, 2026-10-27): em segundo plano, sem esperar nada daqui.
-          fontesincapp_iniciar(nv_perfil_sessao_ler(), stream_atual());
-          // Aberta antes do veredito: a contagem e o relogio dos 15 s sem sinal
-          // ja correm desde a abertura (abrirAntecipada), e nao recomecam.
-          if (!jaTocando) {
-            if (fonteFalha) {
-              fontefalha_marcar_aberta(fonteFalha);
-              fonteVODTentativas = fontefalha_tentativas(fonteFalha);
-            } else fonteVODTentativas++;
-            fonteVODDesde = SDL_GetTicks();
-            // "Fonte 2 de 3" na ilha do player: a troca deixa de ser muda.
-            player_definir_tentativa(fonteVODTentativas,
-                  fonteFalha ? fontefalha_teto(fonteFalha) : VOD_FONTE_MAX_TENTATIVAS);
-          }
-        }
-      }
-      // "PRIMEIRA DA LISTA" CONFERE UMA SO (issue #130), entao a conferencia
-      // que falha conta como uma tentativa do mesmo orcamento da reproducao
-      // que trava: a proxima da lista so e conferida se ainda cabe em "Outra
-      // fonte se falhar". No modo "Melhor fonte" a conferencia ja percorreu a
-      // fila dela, e aqui e erro como sempre foi.
-      else if (!fonteFalha && ajustes_fonte_primeira() &&
-               ++fonteVODTentativas < VOD_FONTE_MAX_TENTATIVAS &&
-               stream_proxima_vod(stream_atual()) >= 0) {
-        printf("[fonte] primeira da lista nao serviu; conferindo a seguinte (%d/%d)\n",
-               fonteVODTentativas + 1, VOD_FONTE_MAX_TENTATIVAS);
-        player_definir_tentativa(fonteVODTentativas + 1, VOD_FONTE_MAX_TENTATIVAS);
-        (void)pedirProximaFonteVOD(stream_atual());
-      }
-      // AS REGRAS DE AUTO-PLAY NAO DEIXARAM NENHUMA (#202: so add-ons
-      // permitidos sem "usar os outros", ou regex exigida que nada casa): a
-      // lista existe, so o automatico nao pode escolher. Como o oficial, abre
-      // a folha de fontes para a pessoa escolher, em vez do erro.
-      else if (stream_regra_bloqueou() && stream_n() > 0) {
+        definirFonteVOD(s->url);
+        fonteVODAutomatica = 1;
+        fonteVODDesde = SDL_GetTicks() | 1u;
+        selPos = 0;
+        selVista = -1;
+        sourcepick_check(selAgora.check, selAgora.nCheck);
+      } else {
         limparFonteVOD();
-        folhaParaTocar = 1;
-        nomeParaFolha(); stream_folha_abrir();
+        if (selAgora.action == SEL_NO_ORIGINAL) selSemOriginal();
+        else erroSemFonte();
       }
-      else { limparFonteVOD(); erroSemFonte(); }
-    }
     }
   }
 
@@ -3913,46 +3790,12 @@ void app_atualizar(float dt, Uint32 agora) {
   registrarFonteVODTocando();
   fitDuracaoMidia();
   fitPassivaPermitir();
-  // Mesmo resolver/ranking da troca VOD. A trava de UMA vez mora no player;
-  // sem candidata, conserva o video e o aviso (o OK abre a folha existente).
-  if (player_aberto() && !player_quer_sair() &&
-      aguardandoFonte == 0) {
-    int pedido = player_pediu_proxima_fonte();
-    // O pulo AUTOMATICO obedece "Outra fonte se falhar" (Ajustes): esgotadas
-    // as tentativas da reproducao, o que sobra e o aviso na tela — o OK do
-    // usuario (pedido 1) continua abrindo a folha de fontes.
-    // Com o motor de failover ligado (o padrao) o pulo por duracao NAO era atendido: `fonteFalha` zerava o pedido e o clipe
-    // de erro de 30 s do provedor tocava ate o fim (Godfather, log de 2.1.7). Agora vale enquanto o motor ainda tem tentativas.
-    if (pedido == 2 && (fonteFalha ? fontefalha_tentativas(fonteFalha) >= fontefalha_teto(fonteFalha)
-                                   : fonteVODTentativas >= VOD_FONTE_MAX_TENTATIVAS))
-      pedido = 0;
-    if (pedido == 1 && fonteFalha) {
-      // O pedido explicito (OK) abre Fontes.
-      nomeParaFolha(); stream_folha_abrir();
-    } else if (pedido == 2 && fonteFalha) {
-      int atual = stream_atual();
-      if (atual >= 0) stream_automatico_excluir(atual);
-      printf("[fonte] duracao: descartou %d; pedindo a proxima ao failover\n", atual);
-      fflush(stdout);
-      player_voltar_a_esperar();
-      (void)pedirProximaFonteVOD(atual);
-    } else if (pedido) {
-      int atual = stream_atual();
-      if (atual >= 0) stream_automatico_excluir(atual);
-      if (stream_proxima_vod(atual) >= 0) {
-        printf("[fonte] duracao: descartou %d; tentando proxima (%s)\n",
-               atual, pedido == 2 ? "automatico" : "OK");
-        player_voltar_a_esperar();
-        (void)pedirProximaFonteVOD(atual);
-      } else if (pedido == 1) {
-        nomeParaFolha(); stream_folha_abrir();
-      }
-    }
-  }
+  // Failures, a short video, the switch to a better stream: the source selector.
+  // The player's own "try the next one" (OK on its warning) opens the sheet.
+  if (player_aberto() && !player_quer_sair() && aguardandoFonte == 0 &&
+      player_pediu_proxima_fonte() == 1) { nomeParaFolha(); stream_folha_abrir(); }
   renovarVodInterrompido();
-  tentarProximaFonteVOD();
-  { int alvo, de, sinc; if (fontesincapp_trocar(&alvo, &de, &sinc)) trocarPorSincronia(alvo, de, sinc); }
-  if (fontesincapp_sem_legenda() && player_aberto()) player_toast(i18n("Legenda não encontrada"), 5000);
+  vigiarSelecao();
   lembrarAutomatica();
   bingeDaFonteAtual();
   lembrarTocando();
@@ -4014,7 +3857,7 @@ void app_atualizar(float dt, Uint32 agora) {
       player_abrir(cat_indice_vivo(titulo, imdb),NULL);
       player_definir_episodio(t,e);
       stream_definir_atual(fonte);
-      abrirFonteManualDireta(s);
+      abrirFonteManualDireta(s, fonte);
       // FONTE QUE O ADDON MARCA COMO FORA DE CACHE ("⏳", "[TB download]"):
       // tocar o link e o que manda o servico baixar, e o que o addon devolve
       // enquanto baixa e um clipe de aviso de ~8 s (registros 1136, 2191,

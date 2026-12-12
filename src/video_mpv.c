@@ -463,7 +463,6 @@ static void aoCarregar(void) {
   marco("video loadCompleted");
   lerFaixas();
   pronto = 1;
-  if (faixasFonteDublada()) { falhar("This source has no original-language audio"); return; }
   if (audioAoCarregar >= 0) {
     int a = audioAoCarregar;
     audioAoCarregar = -1;

@@ -223,6 +223,7 @@ void        player_aspecto_ciclar(void);       // proximo modo + aviso na tela
 // ESTILO DA LEGENDA, guardado em art/player.txt junto com o aspecto: e
 // preferencia do APARELHO e nao do titulo. A folha de faixas edita a struct e
 // chama player_leg_estilo_mudou(), que aplica no pipeline e grava.
+double player_duracao_catalogo(void);   // seconds from the catalogue, 0 unknown
 VideoLegendaEstilo *player_leg_estilo(void);
 // The same persisted style, before the first playback as well.
 void player_leg_estilo_carregar(void);

@@ -1,4 +1,6 @@
 #include "world.h"
+#include "sourcepick.h"
+#undef main   // streams.h pulls SDL, which renames it
 
 static World w;
 static SelSourceIn in;
@@ -329,7 +331,23 @@ static void R6_addon_language_names_are_understood(void) {
   CHECK_EQ(sel_stream_audio(&in.c, 2), 1);
 }
 
+// The app's stream as the selector sees it.
+static void R1_app_stream_flags_reach_the_selector(void) {
+  static Stream s;
+  SelStream t;
+  snprintf(s.url, sizeof s.url, "http://x/f.mkv");
+  snprintf(s.audioIdiomas, sizeof s.audioIdiomas, "en,pt");
+  s.filtroLido = 1;
+  sourcepick_map(&s, &t);
+  CHECK(!t.notice && !t.uncached && !t.torrentOnly && !t.filtered);
+  CHECK(!strcmp(t.addonAudio, "en,pt"));
+  s.naoVideo = 1; s.foraCache = 1; s.urlP2P = 1;
+  sourcepick_map(&s, &t);
+  CHECK(t.notice && t.uncached && t.torrentOnly);
+}
+
 int main(void) {
+  RUN(R1_app_stream_flags_reach_the_selector);
   RUN(R1_skips_notices_uncached_torrent_and_filtered);
   RUN(R2_plays_first_stream_while_checking_it);
   RUN(R2_plays_first_even_if_it_lacks_original_and_others_unknown);

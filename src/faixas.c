@@ -22,7 +22,7 @@
 #include "plrilha.h"
 #include "legendasui.h"
 #include "legsync.h"
-#include "fontesincapp.h"
+#include "sourcepick.h"
 #include "streams.h"
 #include "legauto.h"
 #include "subpick.h"
@@ -410,7 +410,7 @@ static int autoTroca(const char *idioma, const uint64_t *tent, int n, int voltar
     pk.original = ling_original(); pk.sub1 = ling_legenda(); pk.sub2 = ling_legenda2();
     pk.add = v; pk.nAdd = nv;
     pk.media = legauto_midia(video_url_atual());
-    if (fontesincapp_legenda_da_fonte(stream_atual(), &sinc)) pk.synced = sinc;
+    if (sourcepick_synced_sub(stream_atual(), &sinc)) pk.synced = sinc;
     for (int i = 0; i < n && nLegFalhas < LEG_FALHAS_MAX; i++) {
       int k = 0;
       while (k < nLegFalhas && legFalhas[k] != tent[i]) k++;
@@ -1082,7 +1082,7 @@ static void legendaAutomatica(Uint32 agora) {
   pk.embLang = emb; pk.embType = tipos; pk.nEmb = nEmb;
   pk.add = v; pk.nAdd = nAdd ? addons_legendas_copiar(v, nAdd, NULL, NULL) : 0;
   pk.media = legauto_midia(video_url_atual());
-  if (fontesincapp_legenda_da_fonte(stream_atual(), &sinc)) pk.synced = sinc;
+  if (sourcepick_synced_sub(stream_atual(), &sinc)) pk.synced = sinc;
   pk.remembered = lembrada;
   pk.rememberedDelayMs = mt ? mt->atrasoMs : 0;
   pk.searches = legTentativas;

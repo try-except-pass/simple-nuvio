@@ -1,4 +1,6 @@
 #include "world.h"
+#include "subpick.h"
+#include "legsync.h"
 
 static World w;
 static SelSubIn in;
@@ -206,7 +208,25 @@ static void R23_remembered_subtitle_and_delay_reused_without_ranking(void) {
   CHECK_EQ(out.index, 0); CHECK_EQ(out.delayMs, 0);
 }
 
+// The app's lists: built-in tracks first, then add-on ones, matched by URL hash.
+static void R12_app_lists_keep_their_places(void) {
+  static Legenda add[2];
+  const char *emb[1] = { "fra" };
+  uint64_t failed;
+  SubPick p = { .original = "en", .sub1 = "pt", .sub2 = "", .embLang = emb, .nEmb = 1,
+                .add = add, .nAdd = 2, .media = "", .remembered = -1 };
+  snprintf(add[0].url, sizeof add[0].url, "http://x/a.srt");
+  snprintf(add[1].url, sizeof add[1].url, "http://x/b.srt");
+  snprintf(add[0].idioma, sizeof add[0].idioma, "por");
+  snprintf(add[1].idioma, sizeof add[1].idioma, "por");
+  CHECK_EQ(subpick(&p, NULL), 1);
+  failed = legsync_hash_url(add[0].url);
+  p.failed = &failed; p.nFailed = 1;
+  CHECK_EQ(subpick(&p, NULL), 2);
+}
+
 int main(void) {
+  RUN(R12_app_lists_keep_their_places);
   RUN(R10_levels_go_confirmed_probably_untested_main_before_second);
   RUN(R10_full_built_in_track_counts_as_confirmed);
   RUN(R10_probably_same_length_as_a_confirmed_stream);

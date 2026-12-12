@@ -2559,6 +2559,8 @@ int player_regra_concluiu(double posSeg, double durSeg, double cred) {
 // dar o titulo por assistido — valer SO para episodio com minutagem na lista;
 // filme NENHUM tinha guarda. Foi por ai que o PRONTO atrasado do trailer do
 // IMDb virou a duracao do filme no #205.
+static double duracaoCatalogo(void);
+double player_duracao_catalogo(void) { return duracaoCatalogo(); }
 static double duracaoCatalogo(void) {
   if (epE <= 0) {
     const CatItem *c = cat_item(idxAtual());
