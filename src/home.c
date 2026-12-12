@@ -53,6 +53,7 @@ static void heroTempoInicio(int indice) {
 #include "layout.h"
 #include "telefoneui.h"
 #include "ajustes.h"
+#include "sizes.h"
 #include "cwordem.h"
 #include "catalogo.h"
 #include "artehero.h"
@@ -6235,7 +6236,8 @@ static void holofote(Uint32 agora) {
     if (clean) gfx_sem_recorte(); }
   holoTem = 0;
 }
-void home_holofote_desenhar(Uint32 agora) { TXT_INI(); holofote(agora); TXT_FIM(); }
+static void holofoteNaEscala(Uint32 agora);
+void home_holofote_desenhar(Uint32 agora) { holofoteNaEscala(agora); }
 // CARTAZ COM FICHA: a placa inteira atras, o texto a direita do cartaz. O
 // cartaz e desenhado depois, pelo caminho comum (pintarCartao), na largura 2:3.
 static void desenhaFicha(const CatItem *it, float px, float py, float w, float h, float f) {
@@ -8231,18 +8233,20 @@ void home_abrir_sessao(void) {
 // virtual real / texto; so os cartazes voltam ao tamanho real (gfx_poster_k).
 // As entradas publicas ligam a camada. Os retangulos de foco sao sempre em
 // pixels da tela real (home.h), inclusive durante o desenho de outra camada.
-static float homeUnidade(void) { return gfx_escala_txt(); }
-void home_evento(const SDL_Event *e) { ajustes_galeria_aplicar(homeVista); TXT_INI(); home_evento_(e); TXT_FIM(); ajustes_galeria_aplicar(0); }
-void home_atualizar(float dt, Uint32 agora) { ajustes_galeria_aplicar(homeVista); TXT_INI(); home_atualizar_(dt, agora); TXT_FIM(); ajustes_galeria_aplicar(0); }
+static SizeId homeTam(void) { return homeVista ? SIZE_GALLERY : SIZE_HOME; }
+static float homeUnidade(void) { return size_factor(homeTam()); }
+void home_evento(const SDL_Event *e) { ajustes_galeria_aplicar(homeVista); ELEM_INI(homeTam()); home_evento_(e); ELEM_FIM(); ajustes_galeria_aplicar(0); }
+void home_atualizar(float dt, Uint32 agora) { ajustes_galeria_aplicar(homeVista); ELEM_INI(homeTam()); home_atualizar_(dt, agora); ELEM_FIM(); ajustes_galeria_aplicar(0); }
 // heroArteRect is layer px: the trailer step runs in the same layer (#205).
-void home_trailer_passo(int topo, float dt, Uint32 agora) { TXT_INI(); home_trailer_passo_(topo, dt, agora); TXT_FIM(); }
+void home_trailer_passo(int topo, float dt, Uint32 agora) { ELEM_INI(homeTam()); home_trailer_passo_(topo, dt, agora); ELEM_FIM(); }
 void home_desenhar(Uint32 agora) {
   gfx_hero_sombra = ajustes_hero_sombra();
-  ajustes_galeria_aplicar(homeVista); TXT_INI(); home_desenhar_(agora); TXT_FIM(); ajustes_galeria_aplicar(0);
+  ajustes_galeria_aplicar(homeVista); ELEM_INI(homeTam()); home_desenhar_(agora); ELEM_FIM(); ajustes_galeria_aplicar(0);
 }
+static void holofoteNaEscala(Uint32 agora) { ELEM_INI(homeTam()); holofote(agora); ELEM_FIM(); }
 int home_cartao_foco_por_cima(int indice) {
   int r;
-  TXT_INI(); r = home_cartao_foco_por_cima_(indice); TXT_FIM();
+  ELEM_INI(homeTam()); r = home_cartao_foco_por_cima_(indice); ELEM_FIM();
   return r;
 }
 int home_ancora_foco(GfxRect *out) {

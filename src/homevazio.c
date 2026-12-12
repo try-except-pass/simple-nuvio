@@ -33,7 +33,9 @@ static GLuint qrTextura(void) {
 static void ok(int a, int b) { (void)a; (void)b; sync_manual_addons(); }
 
 void homevazio_desenhar(float alfa) {
-  GfxRect p = { (NV_TELA_W - HV_W) * 0.5f, (NV_TELA_H - HV_H) * 0.5f + 40.0f, HV_W, HV_H };
+  // The home draws at its own scale: centre in that virtual screen, not in 1920.
+  float vw = NV_TELA_W / gfx_escala(), vh = NV_TELA_H / gfx_escala();
+  GfxRect p = { (vw - HV_W) * 0.5f, (vh - HV_H) * 0.5f + 40.0f, HV_W, HV_H };
   GfxRect qr = { p.x + p.w - HV_QR - 56.0f, p.y + (p.h - HV_QR) * 0.5f, HV_QR, HV_QR };
   float tx = p.x + 64.0f, tw = qr.x - tx - 56.0f, y = p.y + 72.0f;
   const char *rot = i18n("Sincronizar addons");

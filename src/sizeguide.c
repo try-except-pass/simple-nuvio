@@ -7,6 +7,7 @@
 #include "busca.h"
 #include "catalogo.h"
 #include "escala.h"
+#include "home.h"
 #include "gfx.h"
 #include "idioma.h"
 #include "ilha.h"
@@ -17,7 +18,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-enum { SHOW_PILL, SHOW_SOURCES, SHOW_BOX, SHOW_SEARCH };
+enum { SHOW_PILL, SHOW_SOURCES, SHOW_BOX, SHOW_SEARCH, SHOW_HOME, SHOW_GALLERY };
 typedef struct { SizeId id; int screen, box; const char *name; } Item;   // box: 0 size only, 1 width+row, 2 width+height+row
 static const Item ITEMS[] = {
   { SIZE_SOURCES,        SHOW_SOURCES, 2, "Painel de fontes" },
@@ -30,12 +31,23 @@ static const Item ITEMS[] = {
   { SIZE_SEARCH_KEYS,    SHOW_SEARCH,  0, "Busca: teclado" },
   { SIZE_SEARCH_POSTERS, SHOW_SEARCH,  0, "Busca: cartazes" },
   { SIZE_SEARCH_GAP,     SHOW_SEARCH,  0, "Busca: espaçamento" },
+  { SIZE_HOME,             SHOW_HOME,    0, "Início: texto" },
+  { SIZE_HOME_POSTERS,     SHOW_HOME,    0, "Início: cartazes" },
+  { SIZE_HOME_ROWS,        SHOW_HOME,    0, "Início: espaço entre fileiras" },
+  { SIZE_HOME_TITLES,      SHOW_HOME,    0, "Início: espaço entre cartazes" },
+  { SIZE_HOME_CONTINUE,    SHOW_HOME,    0, "Início: continuar assistindo" },
+  { SIZE_HOME_LOGO,        SHOW_HOME,    0, "Início: logo do destaque" },
+  { SIZE_HOME_DETAILS,     SHOW_HOME,    0, "Início: detalhes do destaque" },
+  { SIZE_GALLERY,          SHOW_GALLERY, 0, "Galeria: texto" },
+  { SIZE_GALLERY_POSTERS,  SHOW_GALLERY, 0, "Galeria: cartazes" },
+  { SIZE_GALLERY_ROWS,     SHOW_GALLERY, 0, "Galeria: espaço entre fileiras" },
+  { SIZE_GALLERY_TITLES,   SHOW_GALLERY, 0, "Galeria: espaço entre cartazes" },
 };
 #define N (int)(sizeof ITEMS / sizeof *ITEMS)
 
 // The first screen of the guide: what to size.
 static const struct { const char *name; int from, to; } SCOPES[] = {
-  { "Tudo", 0, N }, { "Painéis de reprodução", 0, 4 }, { "Elementos flutuantes", 4, 6 }, { "Busca", 6, N },
+  { "Tudo", 0, N }, { "Painéis de reprodução", 0, 4 }, { "Elementos flutuantes", 4, 6 }, { "Busca", 6, 10 }, { "Início", 10, 17 }, { "Galeria", 17, N },
 };
 #define NS (int)(sizeof SCOPES / sizeof *SCOPES)
 
@@ -45,7 +57,11 @@ static Uint32 okDesde;
 static int okSegurado;
 static int amostra = -1;   // the sample screen now set up
 
+static int vistaAntes;
+static int daHome(int tela) { return tela == SHOW_HOME || tela == SHOW_GALLERY; }
+
 static void desmontar(void) {
+  if (daHome(amostra)) home_definir_vista(vistaAntes);
   if (amostra == SHOW_SOURCES) {
     SDL_Event e = {0};
     e.type = SDL_KEYDOWN; e.key.keysym.sym = SDLK_ESCAPE;
@@ -60,6 +76,7 @@ static void montar(int tela) {
   if (tela == amostra) return;
   desmontar();
   amostra = tela;
+  if (daHome(tela)) { vistaAntes = home_vista(); home_definir_vista(tela == SHOW_GALLERY); }
   if (tela == SHOW_SEARCH) busca_iniciar();
   if (tela == SHOW_SOURCES) {
     static const char *JSON = "{\"streams\":["
@@ -148,6 +165,7 @@ void sizeguide_update(float dt, Uint32 now) {
   if (item >= 0) montar(ITEMS[item].screen);
   else desmontar();
   if (amostra == SHOW_SEARCH) busca_atualizar(dt, now);
+  if (daHome(amostra)) home_atualizar(dt, now);
   if (amostra == SHOW_SOURCES) stream_folha_atualizar(dt, now);
 }
 
@@ -213,6 +231,7 @@ void sizeguide_draw(Uint32 now) {
   if (item >= 0) {
     const Item *it = &ITEMS[item];
     if (amostra == SHOW_SEARCH) busca_desenhar(now);
+    else if (daHome(amostra)) home_desenhar(now);
     else if (amostra == SHOW_SOURCES) stream_folha_desenhar(now);
     else if (it->screen == SHOW_BOX) caixa(it);
     if (amostra == SHOW_SOURCES || it->screen == SHOW_PILL) {

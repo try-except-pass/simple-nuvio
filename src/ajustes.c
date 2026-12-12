@@ -5,6 +5,7 @@
 #include "ajustes.h"
 #include "sizes.h"
 #include "sizeguide.h"
+static float galeriaOu(SizeId home, SizeId galeria);   // Home or Gallery entry
 #include "ajweb.h"
 #include "legfontes.h"
 #include "logrede.h"
@@ -2939,7 +2940,7 @@ int ajustes_sombra_foco(void) { return lig(AJ_SOMBRA_FOCO); }
 static float pctEntre(int op, int lo, int hi) { int v = valor[op]; return (v < lo ? lo : v > hi ? hi : v) / 100.0f; }
 int ajustes_borda_foco_busca(void) { return lig(AJ_BORDA_FOCO_BUSCA); }
 float ajustes_menu_tamanho(void) { return pctEntre(AJ_MENU_TAM_PCT, 50, 200); }
-float ajustes_cw_tamanho(void) { return pctEntre(AJ_CW_TAM_PCT, 60, 160); }
+float ajustes_cw_tamanho(void) { return size_factor(SIZE_HOME_CONTINUE); }
 float ajustes_hero_sombra(void) { return pctEntre(AJ_HERO_SOMBRA_PCT, 0, 100); }
 float ajustes_pausa_ilha_escala(void) { return pctEntre(AJ_PAUSA_ILHA_PCT, 70, 300); }
 float ajustes_relogio_escala(void) { return pctEntre(AJ_RELOGIO_PCT, 70, 200); }
@@ -3299,11 +3300,8 @@ int ajustes_hero_ano(void)     { return lig(AJ_HERO_ANO); }
 int ajustes_hero_duracao(void) { return lig(AJ_HERO_DURACAO); }
 int ajustes_hero_cheio(void)          { return lig(AJ_HERO_CHEIO); }
 int ajustes_hero_sinopse_grande(void) { return valor[AJ_HERO_SINOPSE_TAM] == 1 || ajustes_hero_tamanho() > 0; }
-float ajustes_hero_escala_logo(void) { static const float e[3] = { 1.0f, 1.25f, 1.5f }; return e[ajustes_hero_tamanho()]; }
-float ajustes_hero_escala_info(void) {
-  static const float e[3] = { 1.0f, 1.15f, 1.3f };
-  return e[ajustes_hero_tamanho()] * pctEntre(AJ_HERO_DETALHES_PCT, 70, 200);
-}
+float ajustes_hero_escala_logo(void) { return size_factor(SIZE_HOME_LOGO); }
+float ajustes_hero_escala_info(void) { return size_factor(SIZE_HOME_DETAILS); }
 int ajustes_hero_tamanho(void) { int v = valor[AJ_HERO_TAMANHO]; return v >= 0 && v <= 2 ? v : 0; }
 int ajustes_home_layout(void) {
   int v = valor[AJ_HOME_LAYOUT];
@@ -3461,8 +3459,8 @@ int ajustes_hist_conta(void)          { return lig(AJ_HIST_CONTA); }
 float ajustes_espaco_fator(int pct) {
   return (pct < 50 ? 50 : pct > 300 ? 300 : pct) / 100.0f;
 }
-float ajustes_espaco_fileiras(void) { return ajustes_espaco_fator(valor[AJ_ESPACO_FILEIRAS]); }
-float ajustes_espaco_titulos(void)  { return ajustes_espaco_fator(valor[AJ_ESPACO_TITULOS]); }
+float ajustes_espaco_fileiras(void) { return galeriaOu(SIZE_HOME_ROWS, SIZE_GALLERY_ROWS); }
+float ajustes_espaco_titulos(void)  { return galeriaOu(SIZE_HOME_TITLES, SIZE_GALLERY_TITLES); }
 // O piso do Continuar assistindo, em %. Fora da faixa do NUM (arquivo torto) volta para
 // dentro dela; nunca passa do Percentual assistido, que fecharia a faixa.
 int ajustes_cw_minimo(void) {
@@ -3488,7 +3486,7 @@ int   ajustes_profundidade(void)      { return lig(AJ_PROF); }
 float ajustes_profundidade_borda(void)     { return valor[AJ_PROF_BORDA] / 100.0f; }
 float ajustes_profundidade_brilho(void)    { return valor[AJ_PROF_BRILHO] / 100.0f; }
 
-int   ajustes_largura_poster_dp(void) { return valor[AJ_LARGURA_DP]; }
+int   ajustes_largura_poster_dp(void) { return (int)(126.0f * galeriaOu(SIZE_HOME_POSTERS, SIZE_GALLERY_POSTERS) + .5f); }
 int   ajustes_raio_poster_dp(void)    { return valor[AJ_RAIO_DP]; }
 // 0 baixa, 1 padrao, 2 alta. Quem consome sao tex_cache (teto de decodificacao)
 // e artehero (qual url pedir para a arte de tela cheia).
@@ -4421,6 +4419,7 @@ static void galAjSync(void) {
   galAjTrocado = galAjRun;
 }
 void ajustes_galeria_aplicar(int on) { galAjRun = on ? 1 : 0; galAjSync(); }
+static float galeriaOu(SizeId home, SizeId galeria) { return size_factor(galAjRun ? galeria : home); }
 static int gravarBase(void);
 static int gravar(void) {
   int r, run = galAjRun;

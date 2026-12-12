@@ -25,6 +25,17 @@ static const Entry LIST[SIZE_COUNT] = {
   [SIZE_SEARCH_KEYS]    = { "search_keys",    { 0, 0, 0 }, { 0, 0, 0 }, { 80.64f, 56, 130 },  56, 0 },
   [SIZE_SEARCH_POSTERS] = { "search_posters", { 0, 0, 0 }, { 0, 0, 0 }, { 252, 180, 360 }, 180, 0 },
   [SIZE_SEARCH_GAP]     = { "search_gap",     { 0, 0, 0 }, { 0, 0, 0 }, { 33.6f, 22, 100 },  56, 0 },
+  [SIZE_HOME]           = { "home",           { 0, 0, 0 }, { 0, 0, 0 }, {  30,  22,  37 },  25, 0 },
+  [SIZE_HOME_POSTERS]   = { "home_posters",   { 0, 0, 0 }, { 0, 0, 0 }, { 154.8f, 122, 320 }, 212, 0 },
+  [SIZE_HOME_ROWS]      = { "home_rows",      { 0, 0, 0 }, { 0, 0, 0 }, {  40,  24, 160 },  80, 0 },
+  [SIZE_HOME_TITLES]    = { "home_titles",    { 0, 0, 0 }, { 0, 0, 0 }, {  24,  12,  72 },  24, 0 },
+  [SIZE_HOME_CONTINUE]  = { "home_continue",  { 0, 0, 0 }, { 0, 0, 0 }, { 445.2f, 254, 508 }, 318, 0 },
+  [SIZE_HOME_LOGO]      = { "home_logo",      { 0, 0, 0 }, { 0, 0, 0 }, { 380, 266, 570 }, 380, 0 },
+  [SIZE_HOME_DETAILS]   = { "home_details",   { 0, 0, 0 }, { 0, 0, 0 }, { 34.5f, 20, 46 },  23, 0 },
+  [SIZE_GALLERY]        = { "gallery",        { 0, 0, 0 }, { 0, 0, 0 }, {  30,  22,  37 },  25, 0 },
+  [SIZE_GALLERY_POSTERS]= { "gallery_posters",{ 0, 0, 0 }, { 0, 0, 0 }, { 154.8f, 122, 320 }, 212, 0 },
+  [SIZE_GALLERY_ROWS]   = { "gallery_rows",   { 0, 0, 0 }, { 0, 0, 0 }, {  40,  24, 160 },  80, 0 },
+  [SIZE_GALLERY_TITLES] = { "gallery_titles", { 0, 0, 0 }, { 0, 0, 0 }, {  12,  12,  72 },  24, 0 },
 };
 
 static struct { float w, h, row; } chosen[SIZE_COUNT];   // 0 = the default
