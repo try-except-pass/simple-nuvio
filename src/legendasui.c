@@ -12,6 +12,7 @@
 #include "plrilha.h"
 #include "text.h"
 #include "ajustes.h"
+#include "sizes.h"
 #include "rede.h"
 #include "escala.h"
 #include "catalogo.h"
@@ -679,7 +680,7 @@ int legendasui_teste_foco(int *alvoOut, int *syncOut) {
 
 static int luVis(void) {
   // 80 px a mais de folga (a area segura da TV) e no maximo 6 linhas: o painel cabe inteiro na tela
-  int n = (int)((NV_VTELA_H - 48.0f - 40.0f - 60.0f - 183.0f - 80.0f + 4.0f) / (LU_LN_H + LU_LN_VAO));
+  int n = (int)((size_height(SIZE_TRACKS) - 60.0f - 183.0f - 80.0f + 4.0f) / (LU_LN_H + LU_LN_VAO));
   return n > 6 ? 6 : n < 2 ? 2 : n;
 }
 
@@ -1005,7 +1006,7 @@ static GfxRect menuGeo(GfxRect c) {
   for (int i = 0; i < 3; i++) { l[i].rot = menuRot(i); l[i].icone = menuIcone(i); }
   w = ctx_menu_largura(l, 3);
   y = ry + LU_LN_H + 6.0f;
-  if (y + h > NV_VTELA_H - 24.0f) y = ry - 6.0f - h;
+  if (y + h > NV_ILHA_Y + size_height(SIZE_TRACKS)) y = ry - 6.0f - h;
   return (GfxRect){ c.x + c.w - LU_PAD_X - 8.0f - w, y, w, h };
 }
 

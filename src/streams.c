@@ -26,6 +26,7 @@
 #include "layout.h"
 #include "ilha.h"
 #include "ajustes.h"
+#include "sizes.h"
 #include <stdio.h>
 #include <string.h>
 #include <strings.h>
@@ -59,7 +60,7 @@
 // player-mockup de 03/10): 820 de largura, a 40 das bordas, raio 36 — a
 // mesma folha dos Episodios no player.
 #include "telefoneui.h"
-#define FOLHA_W        telefoneui_largura(820.0f, NV_TELA_W, FOLHA_MARGEM)
+#define FOLHA_W        telefoneui_largura(size_width(SIZE_SOURCES), NV_TELA_W, FOLHA_MARGEM)
 #define FOLHA_MARGEM    40.0f
 #define FOLHA_RAIO_IL   36.0f
 #define FOLHA_PAD_E     48.0f  // da borda da folha ao cartao da linha
@@ -2119,15 +2120,16 @@ static int linhaDe(int indice) {
   return -1;
 }
 static int folhaIlha(void) { return player_aberto(); }
-static float folhaIlhaH(void) { return NV_TELA_H - FOLHA_ILHA_Y - FOLHA_ILHA_CAB - FOLHA_ILHA_BASE; }
+// The panel as a whole, clock strip included, from its entry in the size list.
+static float folhaIlhaH(void) { return size_height(SIZE_SOURCES) - FOLHA_ILHA_CAB; }
 static void folhaGeometria(void) {
   if (folhaRelogio) {
     // Island body (ilha_corpo): its top strip is the clock, the list starts below.
     folhaOY = NV_ILHA_Y + NV_ILHA_H + FOLHA_ILHA_PAD - 74.0f;
-    folhaBase = NV_TELA_H - FOLHA_ILHA_BASE - 16.0f;
+    folhaBase = NV_ILHA_Y + size_height(SIZE_SOURCES) - 16.0f;
   } else if (folhaIlha()) {
-    folhaOY = FOLHA_ILHA_Y + FOLHA_ILHA_CAB + FOLHA_ILHA_PAD - 74.0f;
-    folhaBase = NV_TELA_H - FOLHA_ILHA_BASE - 16.0f;
+    folhaOY = NV_ILHA_Y + FOLHA_ILHA_CAB + FOLHA_ILHA_PAD - 74.0f;
+    folhaBase = NV_ILHA_Y + size_height(SIZE_SOURCES) - 16.0f;
   } else {
     folhaOY = 0.0f;
     folhaBase = NV_TELA_H - FOLHA_MARGEM - 16.0f;
@@ -2881,12 +2883,13 @@ static void stream_folha_desenharCorpo_(Uint32 agora) {
       p.w = FOLHA_W;
       p.h = folhaIlhaH();
       p.semSombra = 1;
+      p.tam = SIZE_SOURCES;
       p.corpo = corpoIlhaFolha;
       plrilha_pedir(&p); }
     return;
   }
   if (folhaRelogio) {
-    if (aberta) { ilha_corpo(FOLHA_W, folhaBase + 16.0f - NV_ILHA_Y, corpoIlhaFolha, NULL); ilha_corpo_sem_sombra(); }
+    if (aberta) { ilha_corpo(FOLHA_W, folhaBase + 16.0f - NV_ILHA_Y, corpoIlhaFolha, NULL); ilha_corpo_sem_sombra(); ilha_corpo_tamanho(SIZE_SOURCES); }
     return; // ilha_desenhar owns the surface, dim and closing.
   }
   float x=NV_TELA_W-FOLHA_W-FOLHA_MARGEM+(1-anim)*(FOLHA_W+FOLHA_MARGEM);
@@ -2923,8 +2926,7 @@ static void corpoFolha(float x, float w, float anim, Uint32 agora, int ilha) {
   GfxRect ilhaR={x,0,w,NV_TELA_H};
   ajustes_acento(&ar,&ag,&ab);
   ai=(int)(ar*255.0f+.5f);
-  if (folhaRelogio) ilhaR = (GfxRect){x, NV_ILHA_Y, w, folhaBase + 16.0f - NV_ILHA_Y};
-  else if (ilha) plrilha_rect(&ilhaR);
+  if (folhaRelogio || ilha) ilhaR = (GfxRect){x, NV_ILHA_Y, w, folhaBase + 16.0f - NV_ILHA_Y};
   int ptr = aberta && anim > .5f && ponteiro_ativo();
   if (ptr && ilha) {
     ponteiro_alvo(0, 0, NV_TELA_W, NV_TELA_H, NULL, ponteiroFolhaFora, 0, 0);
@@ -3067,7 +3069,7 @@ static void corpoFolha(float x, float w, float anim, Uint32 agora, int ilha) {
     float y; char q[48];
     if(!secN[g]) continue;
     y=FOLHA_TOPO+secTopo(g)-rolagem;
-    if(y+FOLHA_SEC_H<FOLHA_TOPO-8||y>NV_TELA_H) continue;
+    if(y+FOLHA_SEC_H<FOLHA_TOPO-8||y>folhaBase) continue;
     { TxtLinha l=txt_linha(TXT_PAINEL_ITEM,GRUPO_NOME[g/2],242,242,240,255);
       txt_desenhar_alpha(l,tx,y+8,anim);
       // "4K  ULTRA HD  HDR": o nome da resolucao fica (dono gostou), e o
@@ -3090,11 +3092,11 @@ static void corpoFolha(float x, float w, float anim, Uint32 agora, int ilha) {
   }
   for(int row=primeiraVisivel(rolagem-8);row<nf;row++) {
     float y=FOLHA_TOPO+linhaTopo(row)-rolagem, h=linhaAltura(row), cy, colW, txtW;
-    if (y>NV_TELA_H) break;
+    if (y>folhaBase) break;
     int i=ordem[row], sel=grupo==1&&foco==row;
     const Stream *s=i>=0?&lista[i]:NULL;
     uint64_t tira, logos;
-    if(y+h<FOLHA_TOPO-8 || y>NV_TELA_H) continue;
+    if(y+h<FOLHA_TOPO-8 || y>folhaBase) continue;
     GfxRect r={lx,y,rw,h};
     if (i <= -2) {
       OndeVer o;
@@ -3110,7 +3112,7 @@ static void corpoFolha(float x, float w, float anim, Uint32 agora, int ilha) {
     if (ptr) {
       // So o que o recorte da lista deixa ver.
       float t = y < FOLHA_TOPO ? FOLHA_TOPO : y;
-      float b = y + r.h > NV_TELA_H ? NV_TELA_H : y + r.h;
+      float b = y + r.h > folhaBase ? folhaBase : y + r.h;
       if (b > t) ponteiro_alvo(r.x, t, r.w, b - t, ponteiroFolhaLinha, NULL, row, 0);
     }
     if(sel){

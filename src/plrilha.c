@@ -36,6 +36,8 @@
 // A frase do aviso no player: mais larga que a da ilha de fora (760), porque
 // os avisos de fonte do player sao frases inteiras e nao ha nada ao lado.
 #define PLR_TEXTO_MAX 1300.0f
+#include "sizes.h"
+static float pillLimit = 1.0e9f;   // widest pill that stays on screen, design px
 
 static PlrIlhaPedido ped, ult;      // o deste quadro e o ultimo com corpo
 static int temPed, temUlt, escondida;
@@ -183,6 +185,13 @@ static float montar(const PlrIlhaPedido *p, Linha *L) {
     L->temVel = 1;
     w += 12.0f + 1.0f + 12.0f + (float)L->vel.w;
   }
+  // Text is cut so the pill never leaves the screen (56 = its two paddings).
+  if (L->temTxt && w + 56.0f > pillLimit) {
+    float antes = (float)L->txt.w, max = antes - (w + 56.0f - pillLimit);
+    L->txt = txt_linha_corta(p->tituloLeve ? PLR_TIT_ESTILO : TXT_ILHA_NOME, p->texto,
+                             243, 242, 239, 255, max > 80.0f ? max : 80.0f);
+    w += (float)L->txt.w - antes;
+  }
   if (p && p->direita) L->dir = txt_linha(TXT_G19M, p->direita, 243, 242, 239, 140);
   L->w = w;
   return w;
@@ -296,14 +305,23 @@ static void cartaoCentro(Uint32 agora) {
 
 void plrilha_desenhar(Uint32 agora) {
   ESCALA_INI();
-  // dono (2026-10-26): com o video em pausa a bolha do canto cresce (Ajustes > tamanho da bolha ao pausar).
+  // The pill and each panel read their own entry in the size list (sizes.h).
   { static float k = 1.0f;
-    float alvo = pausao_visivel() ? ajustes_pausa_ilha_escala() : ajustes_relogio_escala();   // guia/player: o relogio segue o tamanho dos Ajustes
+    const PlrIlhaPedido *b = temPed && ped.w > 0.0f ? &ped : temUlt && corpoA > 0.02f ? &ult : NULL;
+    SizeId pill = pausao_visivel() ? SIZE_PAUSE_PILL : SIZE_CLOCK;
+    float alvo = b ? (b->tam ? size_k(b->tam) : 1.0f) : size_k(pill);
+    float ox = plrilha_direita() ? NV_TELA_W - X_ESQ : X_ESQ;
+    pillLimit = (NV_TELA_BASE_W - 2.0f * X_ESQ * gfx_escala()) / (gfx_escala() * alvo);
     k += (alvo - k) * (ajustes_animacoes_reduzidas() ? 1.0f : 0.25f);
     if (fabsf(k - alvo) < 0.005f) k = alvo;
-    if (k != 1.0f) gfx_transformar(plrilha_direita() ? NV_TELA_W - X_ESQ : X_ESQ, Y_TOPO, k, 0.0f, 0.0f);
+    if (k != 1.0f) gfx_transformar(ox, Y_TOPO, k, 0.0f, 0.0f);
     plrilha_desenharCorpo_(agora);
-    if (k != 1.0f) gfx_sem_transformar(); }
+    if (k != 1.0f) gfx_sem_transformar();
+    // plrilha_rect answers where the pill is drawn, not where it was laid out.
+    if (ultOk && k != 1.0f) {
+      ultRect.x = ox + (ultRect.x - ox) * k; ultRect.y = Y_TOPO + (ultRect.y - Y_TOPO) * k;
+      ultRect.w *= k; ultRect.h *= k;
+    } }
   cartaoCentro(agora);
   ESCALA_FIM();
 }
@@ -341,6 +359,13 @@ static void plrilha_desenharCorpo_(Uint32 agora) {
   conteudoW = montar(p, &L);
   alvoW = corpo ? ped.w : conteudoW + pad * 2.0f;
   alvoH = corpo ? CAB_H + ped.h : pilH;
+  if (corpo) {   // never past the screen, whatever the caller asked for
+    float s = gfx_escala() * (ped.tam ? size_k(ped.tam) : 1.0f);
+    float mw = (NV_TELA_BASE_W - 2.0f * X_ESQ * gfx_escala()) / s;
+    float mh = (NV_TELA_BASE_H - 2.0f * Y_TOPO * gfx_escala()) / s;
+    if (alvoW > mw) alvoW = mw;
+    if (alvoH > mh) alvoH = mh;
+  }
   if (!quer) { alvoW = PIL_H * 0.6f; alvoH = PIL_H * 0.6f; }
   if (W <= 0.0f) { W = alvoW; H = alvoH; }
   W = mola(&vW, W, alvoW, dt);

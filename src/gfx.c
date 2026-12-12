@@ -170,6 +170,12 @@ void gfx_escala_sair(float anterior) { escAtiva = anterior; }
 // deslocamento, em coordenadas de layout, ANTES do fator da camada. As
 // passadas internas (ESC_REAL, miniatura) desligam junto com o fator.
 static struct { int on; float ox, oy, s, dx, dy; } gfxTr, miniTrAnt;
+void gfx_transformar_ret(float *x, float *y, float *w, float *h) {
+  if (!gfxTr.on) return;
+  *x = gfxTr.ox + (*x - gfxTr.ox) * gfxTr.s + gfxTr.dx;
+  *y = gfxTr.oy + (*y - gfxTr.oy) * gfxTr.s + gfxTr.dy;
+  *w *= gfxTr.s; *h *= gfxTr.s;
+}
 void gfx_transformar(float ox, float oy, float s, float dx, float dy) {
   gfxTr.on = !(s == 1.0f && dx == 0.0f && dy == 0.0f);
   gfxTr.ox = ox; gfxTr.oy = oy; gfxTr.s = s; gfxTr.dx = dx; gfxTr.dy = dy;
@@ -2463,7 +2469,10 @@ void gfx_rect(GfxRect r, GLuint tex, GfxModo modo, float foco,
   if (modo == GFX_TEXTO) foco = 1.0f - gfx_hdr_ui;
   else if (gfx_hdr_ui < 0.999f && (!tex || modo == GFX_MARCA))
     esmaecer_cor_hdr(gfx_hdr_ui, &cr, &cg, &cb, &ca);
-  GFX_TR_RECT(r.x, r.y, r.w, r.h);
+  // A flat layer covering the whole screen is a dimming veil: a panel drawn
+  // smaller or larger (gfx_transformar) must not shrink it.
+  if (tex || r.x > 0.0f || r.y > 0.0f || (r.x + r.w) * escAtiva < NV_TELA_BASE_W - 0.5f ||
+      (r.y + r.h) * escAtiva < NV_TELA_BASE_H - 0.5f) GFX_TR_RECT(r.x, r.y, r.w, r.h);
   if (escAtiva != 1.0f) { r.x *= escAtiva; r.y *= escAtiva; r.w *= escAtiva; r.h *= escAtiva; }
   if (gfx_cortar_invisiveis && !giroOn && !miniAtiva && fillGpuArea(r, subAtual) == 0.0) return;
   // A COR DO DESTAQUE E A ASSINATURA. Com o degrade ligado, todo retangulo ou

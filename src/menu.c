@@ -23,6 +23,7 @@
 #include "layout.h"
 #include "segurar.h"
 #include "ajustes.h"
+#include "sizes.h"
 #include "botoes.h"
 #include "ponteiro.h"
 #include "home.h"
@@ -1398,7 +1399,7 @@ static void tvDesenhar(void) {
 #define TOPO_VAO_MIN   TOPO_VAO
 #define TOPO_PAD_MIN   TP(10.0f)
 #define TOPO_TXT       TXT_BODY     // o corpo dos rotulos da rail
-#define TOPO_RELOGIO   ((NV_ILHA_MARGEM_D * gfx_escala_ui_base() + ilha_relogio_largura() * ajustes_relogio_escala() + 16.0f) / NV_MENU_ESCALA)
+#define TOPO_RELOGIO   ((NV_ILHA_MARGEM_D * gfx_escala_ui_base() + ilha_relogio_largura() * size_k(SIZE_CLOCK) + 16.0f) / NV_MENU_ESCALA)
 // Tamanho da barra (Ajustes): a barra inteira escala em torno da linha de centro; as medidas abaixo ficam em tamanho 100 %.
 #define TOPO_K         ajustes_menu_tamanho()
 

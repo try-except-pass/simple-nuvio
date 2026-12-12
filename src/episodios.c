@@ -23,6 +23,7 @@
 #include "plrui.h"
 #include "progresso.h"
 #include "plrilha.h"
+#include "sizes.h"
 #include "ctxmenu.h"
 #include "movimento.h"
 #define NV_ESCALA_TELA   // o arquivo inteiro mede pela tela virtual (escala.h)
@@ -35,7 +36,7 @@
 // segmentado das temporadas, EP_VIS linhas de EP_ROW (still 240x135 com o
 // progresso e o disco de assistido sobre ela) e o rodape com a posicao e a
 // dica do "Segure OK". O menu de visto continua MODAL, dentro da ilha.
-#define EP_W     820.0f
+#define EP_W     size_width(SIZE_EPISODES)
 #define EP_PAD_X  18.0f
 #define EP_PAD_Y  22.0f
 #define EP_TIT_H  42.0f
@@ -45,8 +46,8 @@
 // (escala.h: 3 em 120%, 2 em 150%). O miolo fixo da ilha sao 251, a pilula da
 // hora por cima ~60, e as margens de cima e de baixo.
 static int epVis(void) {
-  int n = (int)((NV_TELA_H - 48.0f - 40.0f - 60.0f - 251.0f) / 160.0f);
-  return n > 4 ? 4 : n < 2 ? 2 : n;
+  int n = (int)((size_height(SIZE_EPISODES) - 60.0f - 251.0f) / 160.0f);
+  return n > 4 ? 4 : n < 1 ? 1 : n;
 }
 #define EP_VIS    epVis()
 #define EP_PE_H   47.0f
@@ -973,7 +974,7 @@ static void corpoIlha(GfxRect c, float a, void *u) {
   revalidar();
   ci = cat_item(titulo);
   ptr = aberto && a > .5f && !vmAberto && ponteiro_ativo();
-  plrilha_rect(&ilha);
+  ilha = (GfxRect){ c.x, c.y - 64.0f, c.w, c.h + 64.0f };   // the body plus the clock strip
   if (ptr) {
     ponteiro_alvo(0, 0, NV_TELA_W, NV_TELA_H, NULL, ponteiroEpFora, 0, 0);
     ponteiro_alvo(ilha.x, ilha.y, ilha.w, ilha.h, NULL, NULL, 0, 0);
@@ -1058,6 +1059,7 @@ static void episodios_desenharCorpo_(void) {
     memset(&p, 0, sizeof p);
     p.w = EP_W;
     p.h = alturaCorpo();
+    p.tam = SIZE_EPISODES;
     p.corpo = corpoIlha;
     p.modal = vmAberto && !vmSo;
     plrilha_pedir(&p); }

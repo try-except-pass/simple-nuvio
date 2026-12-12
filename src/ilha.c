@@ -12,6 +12,7 @@
 // troca seco. Saiu o estado (horaAnt/horaT) e as duas linhas extras por virada.
 #include "horafmt.h"
 #include "ilha.h"
+#include "sizes.h"
 #include "ilha_voo.h"
 #include "ajustes.h"
 #include "anim.h"
@@ -111,6 +112,7 @@ static float modalT, modalV, modalFocoA[ILHA_MODAL_BOTOES];
 // O CORPO PEDIDO (ilha_corpo): vale um quadro; o ultimo fica para a saida.
 static int corpoPed, corpoSemSombra;
 static float corpoW, corpoH, corpoT, corpoV;
+static int corpoTam;
 static float corpoWa, corpoHa, corpoVw, corpoVh;   // o tamanho na mola (o pedido muda)
 static IlhaCorpo corpoFn;
 static void *corpoU;
@@ -1752,11 +1754,12 @@ static void salvarVoo(Uint32 agora, float x, float y, int dir) {
 static void ilha_desenharCorpo_(Uint32 agora);
 // Camada ampliada (escala.h): o corpo desenha na tela virtual.
 void ilha_corpo(float w, float h, IlhaCorpo corpo, void *u) {
-  corpoPed = 1; corpoW = w; corpoH = h; corpoFn = corpo; corpoU = u; corpoSemSombra = 0;
+  corpoPed = 1; corpoW = w; corpoH = h; corpoFn = corpo; corpoU = u; corpoSemSombra = 0; corpoTam = 0;
   if (modalAberto) ilha_modal_fechar(1);
 }
 float ilha_corpo_t(void) { return corpoT; }
 void ilha_corpo_sem_sombra(void) { corpoSemSombra = 1; }
+void ilha_corpo_tamanho(int tam) { corpoTam = tam; }
 
 // A hora da pilula em repouso, no lugar exato dela: com o corpo aberto e a
 // pilula mostrando outra coisa (aviso, cartao), e ela que fica no cabecalho.
@@ -1770,13 +1773,18 @@ static void horaNoLugar(float x, int dir, float y, float a) {
 
 void ilha_desenhar(Uint32 agora) {
   ESCALA_INI();
-  // Tamanho do relogio (Ajustes): escala em torno do canto onde a pilula ancora.
-  { float k = ajustes_relogio_escala();
+  // Pill, panel and window each read their own entry in the size list (sizes.h).
+  { float k = size_k(SIZE_CLOCK);
     float ox = ancDef ? ancX : NV_TELA_W - NV_ILHA_MARGEM_D / gfx_escala_txt();
     float oy = ancDef ? ancY : NV_ILHA_Y / gfx_escala_txt();
     // dono (2026-10-26): a janela aberta nunca passa da tela. Com o "Tamanho da interface" e o do relogio
     // grandes, a escala do modal encolhe o quanto for preciso ate ele caber (40 px de folga); a pilula mantem o tamanho.
+    if (corpoT > 0.0f) {
+      float t = corpoT > 1.0f ? 1.0f : corpoT;
+      k += ((corpoTam ? size_k(corpoTam) : 1.0f) - k) * t;
+    }
     if (modalT > 0.0f) {
+      k += (size_k(SIZE_CONTINUE) - k) * (modalT > 1.0f ? 1.0f : modalT);
       float Mh = fmaxf(MD_H, modalAvisoH) + modalSinopseExtra();
       float fit = fminf((ox - 40.0f) / MD_W, (NV_TELA_H - 40.0f - oy) / Mh);
       if (fit > 0.2f && fit < k) k += (fit - k) * (modalT > 1.0f ? 1.0f : modalT);

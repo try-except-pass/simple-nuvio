@@ -916,7 +916,10 @@ void ponteiro_alvo(float x, float y, float w, float h,
   al = &lista[escreve][nLista[escreve]++];
   // Alvo registrado de dentro de uma camada ampliada (gfx_escala): a lista
   // guarda a tela REAL, a mesma em que o cursor anda.
-  { float e = gfx_escala(); x *= e; y *= e; w *= e; h *= e; }
+  { float e = gfx_escala();
+    // Full-screen "click outside" targets stay full-screen inside a transform.
+    if (x > 0.0f || y > 0.0f || w * e < NV_TELA_BASE_W - 1.0f) gfx_transformar_ret(&x, &y, &w, &h);
+    x *= e; y *= e; w *= e; h *= e; }
   al->x = x; al->y = y; al->w = w; al->h = h;
   al->focar = focar; al->ativar = ativar; al->a = a; al->b = b;
   al->arrasta = 0;

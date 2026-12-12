@@ -372,6 +372,8 @@ void gfx_sem_transformar(void);
 // e os retangulos das funcoes nao sao os da tela: quem registra alvos de
 // ponteiro/toque espera ele voltar 0.
 int  gfx_transformado(void);
+// Moves a rect (layout px) to where the active transform draws it.
+void gfx_transformar_ret(float *x, float *y, float *w, float *h);
 // GIRO DE GRUPO: todo retangulo desenhado ate gfx_sem_girar sai girado `rad`
 // radianos em torno de (cx, cy), em coordenadas de layout. Existe para a parede
 // inclinada da escolha de perfil e o feixe do projetor (perfilsel.c). O recorte

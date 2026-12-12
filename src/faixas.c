@@ -15,6 +15,7 @@
 #include "mkvass.h"
 #include "assrender.h"
 #include "ajustes.h"
+#include "sizes.h"
 #include "catalogo.h"
 #include "linguas.h"
 #include "audioescolha.h"
@@ -1421,7 +1422,7 @@ static void ajustarRolagem(void) {
 // posicao e as dicas. A faixa em uso leva o check no acento (estado); o foco e
 // a superficie um degrau mais clara. Com o foco no Estilo a MESMA ilha se
 // alarga no topo (5 x 2 opcoes) e a previa fica no video, onde a legenda toca.
-#define IL_W        720.0f
+#define IL_W        size_width(SIZE_TRACKS)
 #define IL_PAD_X     18.0f
 #define IL_PAD_Y     22.0f
 #define IL_TIT_H     42.0f
@@ -1432,7 +1433,7 @@ static void ajustarRolagem(void) {
 // virtual (escala.h; em 150% sao 4). A conta: o miolo fixo da ilha (183), a
 // pilula da hora por cima (~60) e as margens de cima e de baixo.
 static int ilVisN(int extra) {
-  int n = (int)((NV_TELA_H - 48.0f - 40.0f - 60.0f - 183.0f + 4.0f) / (88.0f + 4.0f)) - extra;
+  int n = (int)((size_height(SIZE_TRACKS) - 60.0f - 183.0f + 4.0f) / (88.0f + 4.0f)) - extra;
   return n > 6 ? 6 : n < 2 ? 2 : n;
 }
 #define IL_VIS        ilVisN(0)
@@ -2026,7 +2027,8 @@ static void faixas_desenharCorpo_(Uint32 agora) {
     if (!aberta) return;   // fechando: a ilha encolhe com o ultimo corpo
     { PlrIlhaPedido p;
       memset(&p, 0, sizeof p);
-      p.w = est ? NV_TELA_W - 192.0f : IL_W;
+      p.w = est ? (NV_TELA_BASE_W - 192.0f) / size_factor(SIZE_TRACKS) : IL_W;
+      p.tam = SIZE_TRACKS;
       p.h = est ? alturaEstilo() : modo ? legendasui_altura() : alturaLista(0);
       p.corpo = corpoIlha;
       plrilha_pedir(&p); } }

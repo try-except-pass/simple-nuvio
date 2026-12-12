@@ -1,0 +1,26 @@
+// The size list: one entry per resizable element, in px on the 1920x1080 canvas.
+// Nothing global multiplies these. Playback panels only for now; the size guide
+// and its file come next (redesign-plan.md).
+#ifndef NV_SIZES_H
+#define NV_SIZES_H
+
+typedef enum {
+  SIZE_NONE,
+  SIZE_SOURCES, SIZE_TRACKS, SIZE_EPISODES, SIZE_CONTINUE,
+  SIZE_CLOCK, SIZE_PAUSE_PILL,
+  SIZE_COUNT
+} SizeId;
+
+// w, h: the box (0 = follows its contents). row: the unit that sets text size.
+void size_set(SizeId id, float w, float h, float row);   // clamped to the entry's limits
+void size_get(SizeId id, float *w, float *h, float *row);
+
+// Canvas px per design px of the element's contents.
+float size_factor(SizeId id);
+// What a draw call inside a layer scaled by gfx_escala_ui() multiplies by.
+float size_k(SizeId id);
+// The box in the element's own design px, never larger than the screen.
+float size_width(SizeId id);
+float size_height(SizeId id);
+
+#endif
