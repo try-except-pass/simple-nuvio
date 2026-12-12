@@ -2658,16 +2658,9 @@ static void durFonteAtualizar(double real, Uint32 agora) {
   snprintf(aviso, sizeof aviso, i18n("Esta fonte parece ser outra obra (%s vs %s)"), r, e);
   player_toast_ex(aviso, 12000, "aj_triangle-alert", 1);
   durFonteAcaoAte = toastAte = agora + 12000;
+  // warning only: switching is the source selector's (R3)
   printf("[fonte] duracao incompatível: real=%.0fs esperada=%.0fs automatico=%d\n",
          real, esperada, tentativaN > 0);
-  if (tentativaN > 0 && !durFontePulou && agora - loadEm <= 10000u) {
-    // O automatico ainda pula, mas so depois da contagem: o aviso mostra
-    // "Manter esta fonte (OK)" ate la.
-    durFontePulou = 1; durFonteManter = 1;
-    durFonteSkipEm = agora + DUR_CONTAGEM_MS;
-    durFonteAcaoAte = toastAte = agora + DUR_CONTAGEM_MS;
-    printf("[fonte] duration: auto-play tries another source in %u s unless OK keeps this one\n", DUR_CONTAGEM_MS / 1000u);
-  }
 }
 
 // player_regra_concluiu com o estado do player: e o que as saidas chamam.

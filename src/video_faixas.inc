@@ -49,20 +49,6 @@ static void rotularLegenda(VideoFaixa *f) {
           snprintf(f->rotulo, sizeof f->rotulo, i18n("Legenda %d"), f->numero + 1);
 }
 
-// 1 = drop this source (dubbed only), so the queue moves on.
-static int faixasFonteDublada(void) {
-    if (nAudio > 0 && !ajustes_fonte_manual()) {
-      AudioCand c[NV_FAIXA_MAX];
-      int i;
-      for (i = 0; i < nAudio; i++) {
-        c[i].idioma = faixaAudio[i].idioma; c[i].codec = faixaAudio[i].codec;
-        c[i].rotulo = faixaAudio[i].rotulo; c[i].canais = faixaAudio[i].canais;
-        c[i].dts = 0; c[i].pode = 1; c[i].numero = faixaAudio[i].numero;
-      }
-      return audioesc_pular_dublada(c, nAudio);
-    }
-  return 0;
-}
 
 // --- idioma das legendas lido do proprio arquivo -----------------------------
 // Ver a nota no ponto de disparo, logo abaixo do parse do sourceInfo.

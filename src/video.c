@@ -1125,15 +1125,6 @@ static int eventoPayload(const char *p, unsigned minhaSessao) {
     // DTS/TrueHD antes (DTS que a TV recusa converte, ver audioNaoSup). Sem
     // regra que decida, NAO se mexe: a escolha do pipeline (faixa 0) e melhor
     // que uma trocada por chute — quem quer outra abre a folha de faixas.
-    // SO AUDIO ORIGINAL (audioescolha.h): fonte dublada conta como fonte que
-    // falhou, e a fila automatica segue para a proxima. Fonte escolhida a mao
-    // (Ajustes > Escolher a fonte você mesmo) nao e largada por tras da tela.
-    if (faixasFonteDublada()) {
-      falhou = 1;
-      ack_publicar();
-      snprintf(erroTexto, sizeof erroTexto, "This source has no original-language audio");
-      return 1;
-    }
     video_reaplicar_audio();
 
     // O PIPELINE NAO DA IDIOMA DE LEGENDA. Medido nesta TV, num arquivo com 43
