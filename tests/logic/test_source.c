@@ -346,7 +346,19 @@ static void R1_app_stream_flags_reach_the_selector(void) {
   CHECK(t.notice && t.uncached && t.torrentOnly);
 }
 
+static void R5_hand_pick_of_a_hidden_stream_is_not_stopped(void) {
+  setup(2);
+  w.s[0].uncached = 1;
+  w.s[1].filtered = 1;
+  w.s[0].addonAudio = "en";
+  in.picked = 0;
+  in.current = 0;
+  go();
+  CHECK(out.action != SEL_NO_ORIGINAL);
+}
+
 int main(void) {
+  RUN(R5_hand_pick_of_a_hidden_stream_is_not_stopped);
   RUN(R1_app_stream_flags_reach_the_selector);
   RUN(R1_skips_notices_uncached_torrent_and_filtered);
   RUN(R2_plays_first_stream_while_checking_it);

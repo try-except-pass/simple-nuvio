@@ -166,7 +166,8 @@ void sel_source(const SelSourceIn *in, SelSourceOut *out) {
     return;
   }
 
-  if (!anyOriginal) { out->action = SEL_NO_ORIGINAL; return; }
+  // the playing one may be unlisted (picked by hand): it is judged on its own audio
+  if (!anyOriginal && sel_stream_audio(&in->c, current) == 0) { out->action = SEL_NO_ORIGINAL; return; }
   curAudio = sel_stream_audio(&in->c, current);
   curLevel = sel_stream_level(&in->c, current, NULL);
   out->level = curLevel;

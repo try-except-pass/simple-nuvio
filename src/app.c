@@ -1776,14 +1776,14 @@ static void atualizarMotivoInicio(void) {
 static void lembrarAutomatica(void) {
   static int ultAtual = -1;
   static unsigned ultGer;
-  int t = 0, e = 0, at;
+  int at;
+  const CatItem *ci = cat_item(player_indice());
   if (!fonteVODAutomatica || !player_aberto() || player_quer_sair() ||
       aguardandoFonte != 0 || !video_pronto() || video_pos() < 3.0 ||
       video_falhou() || player_fonte_falhou()) return;
   at = stream_atual();
   if (at < 0 || (at == ultAtual && stream_lista_geracao() == ultGer)) return;
-  player_episodio_atual(&t, &e);
-  if (t < 0 || e <= 0) return;
+  if (ci && (!strcmp(ci->tipo, "channel") || !strcmp(ci->tipo, "tv"))) return;
   ultAtual = at; ultGer = stream_lista_geracao();
   { char base[24];
     idBaseDoTitulo(base, sizeof base);
@@ -1896,6 +1896,15 @@ static void aliviarMemoria(void) {
 static SelSourceOut selAgora;
 static double selPos;
 static int selVista = -1;   // stream whose length was already noted
+// Checks only for films and series: a live channel may allow one connection.
+static int selVigiando;
+static void selConferir(const SelSourceOut *o) {
+  const CatItem *c = cat_item(player_indice());
+  if (c && (!strcmp(c->tipo, "channel") || !strcmp(c->tipo, "tv"))) return;
+  sourcepick_check(o->check, o->nCheck);
+  selVigiando = 1;
+}
+
 static void abrirFonteManualDireta(const Stream *s, int i) {
   novaGeracaoFonte(); limparFontePendente();
   aguardandoFonte = 0; preparoEspera = 0;
@@ -1913,16 +1922,14 @@ static void abrirFonteManualDireta(const Stream *s, int i) {
   selVista = -1;
   selAgora.nCheck = 0;
   sourcepick_decide(i, (int)player_duracao_catalogo(), &selAgora);
-  sourcepick_check(selAgora.check, selAgora.nCheck);
+  selConferir(&selAgora);
 }
-// What the selector asked last, and where the playing video was.
-
 // Open stream i where the playing one stands (switch or next after a failure).
-static void abrirNaPosicao(int i) {
+static void abrirNaPosicao(int i, int parcial) {
   const Stream *s = stream_item(i);
   double pos = video_pos();
   if (!s || !s->url[0]) return;
-  if (!(pos > 0.0 && isfinite(pos))) pos = selPos;   // a dead pipeline may report 0
+  if (parcial || !(pos > 0.0 && isfinite(pos))) pos = selPos;   // dead pipeline, or a short clip
   if (pos > 0.0) player_definir_retomada_fonte(pos);
   player_voltar_a_esperar();
   stream_definir_atual(i);
@@ -1940,8 +1947,19 @@ static void selSemOriginal(void) {
 
 // Every frame while playing: tell the source selector what happened and do what it says.
 static void vigiarSelecao(void) {
-  int atual = stream_atual(), falhou = 0, motivo = 0;
+  int atual = stream_atual(), falhou = 0, motivo = 0, parcial = 0;
+  static double vistaDur;
   SelSourceOut o;
+  if (!player_aberto() || player_quer_sair()) {
+    if (selVigiando) sourcepick_stop();
+    selVigiando = 0;
+    return;
+  }
+  if (atual < 0 && fonteVODAutomatica && fonteVODDesde) {
+    const char *url = video_url_atual();
+    for (int i = 0; url && *url && i < stream_n() && atual < 0; i++)
+      if (!strcmp(stream_item(i)->url, url)) { stream_definir_atual(i); atual = i; }
+  }
   if (!fonteVODAutomatica || !player_aberto() || player_quer_sair() || aguardandoFonte != 0 ||
       !fonteVODDesde || atual < 0) return;
   // The same source is being reloaded after a network drop (video_reconexao.h).
@@ -1953,17 +1971,17 @@ static void vigiarSelecao(void) {
   } else if (aberturaVencida(SDL_GetTicks() - fonteVODDesde)) motivo = 2;
   else if (video_bufferando_ms() > VOD_FONTE_BUFFER_MS) motivo = 3;
   falhou = motivo != 0;
-  if (!falhou && video_fonte_tocou() && video_duracao() > 0.0) {
-    double pos = video_pos();
-    if (pos > 0.0) selPos = pos;
-    static double vistaDur;
-    if (selVista != atual || vistaDur != video_duracao()) {   // once per stream and length
+  if (!falhou && video_fonte_tocou()) {
+    double pos = video_pos(), dur = video_duracao(), esperada = player_duracao_catalogo();
+    if (selVista != atual || vistaDur != dur) {   // once per stream and length (0 = a live stream)
       selVista = atual;
-      vistaDur = video_duracao();
-      sourcepick_duration(atual, (long)(vistaDur * 1000.0));
-      falhou = player_duracao_catalogo() > 0 && vistaDur < player_duracao_catalogo() / 3;   // R3: partial video
-      if (!falhou) sourcepick_playing(atual);   // a partial video never counted as played
+      vistaDur = dur;
+      if (dur > 0.0) sourcepick_duration(atual, (long)(dur * 1000.0));
+      parcial = dur > 0.0 && esperada > 0 && dur < esperada / 3;   // R3: partial video
+      falhou = parcial;
+      if (!parcial) sourcepick_playing(atual);   // a partial video never counted as played
     }
+    if (!parcial && pos > 0.0 && dur > 0.0) selPos = pos;
   } else if (falhou) {
     // #415 (LG G4): reopening at once with little memory got the app closed.
     if (motivo == 1 && !memlog_pode_reabrir(memlog_livre_mb, aliviarMemoria)) {
@@ -1980,12 +1998,12 @@ static void vigiarSelecao(void) {
   sourcepick_decide(atual, (int)player_duracao_catalogo(), &o);
   selAgora = o;
   if (o.action == SEL_RETRY) {
-    abrirNaPosicao(o.index);
+    abrirNaPosicao(o.index, parcial);
   } else if ((o.action == SEL_PLAY || o.action == SEL_SWITCH) && o.index >= 0 && o.index != atual) {
     printf("[fonte] selector: %d -> %d, level %d%s\n", atual, o.index, o.level,
            falhou ? " (failed)" : "");
     fflush(stdout);
-    abrirNaPosicao(o.index);
+    abrirNaPosicao(o.index, parcial);
     player_toast(falhou ? i18n("Fonte falhou, tentando a próxima") : i18n("Fonte trocada"), 4000);
   } else if (o.action == SEL_GIVE_UP && falhou) {
     fonteVODAutomatica = 0;
@@ -1996,7 +2014,7 @@ static void vigiarSelecao(void) {
     selSemOriginal();
   }
   sourcepick_applied(&o);
-  sourcepick_check(o.check, o.nCheck);
+  selConferir(&o);
 }
 
 // R6: the selector needs the original language; wait for it, up to 10 s.
@@ -3720,8 +3738,8 @@ void app_atualizar(float dt, Uint32 agora) {
       // the same add-on and release group.
       char base[24];
       idBaseDoTitulo(base, sizeof base);
-      sourcepick_begin(base[0] ? fontepref_escolher(base) : -1,
-                       escolhaDoNext(base, NULL, 0) ? fontepref_binge_tocando(base) : -1);
+      int doNext = escolhaDoNext(base, NULL, 0) ? fontepref_binge_tocando(base) : -1;
+      sourcepick_begin(doNext < 0 && base[0] ? fontepref_escolher(base) : -1, doNext);
       sourcepick_decide(-1, (int)player_duracao_catalogo(), &selAgora);
       sourcepick_applied(&selAgora);
       fonteEscolhida = selAgora.action == SEL_PLAY ? selAgora.index : -1;
@@ -3753,7 +3771,8 @@ void app_atualizar(float dt, Uint32 agora) {
         fonteVODDesde = SDL_GetTicks() | 1u;
         selPos = 0;
         selVista = -1;
-        sourcepick_check(selAgora.check, selAgora.nCheck);
+        selConferir(&selAgora);
+        if (selAgora.originalUnknown) player_toast(i18n("Original language unknown"), 4000);   // R8
       } else {
         limparFonteVOD();
         if (selAgora.action == SEL_NO_ORIGINAL) selSemOriginal();

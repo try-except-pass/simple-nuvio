@@ -45,6 +45,7 @@ static struct {
   int switched, picked, chosen;
   uint64_t remembered, preferred;   // by identity: the list may be replaced
   unsigned seen;
+  long fired;               // deadline already reported
 } play;
 
 static uint64_t hashStr(const char *s) {
@@ -132,23 +133,29 @@ void sourcepick_decide(int current, int runtimeSec, SelSourceOut *out) {
   SelStream *st = calloc((size_t)(n > 0 ? n : 1), sizeof *st);
   SelSub *subs = calloc((size_t)(n > 0 ? n : 1) * (LEG_MAX + 1), sizeof *subs);
   uint64_t *keys = calloc((size_t)(n > 0 ? n : 1), sizeof *keys);
+  int *at = calloc((size_t)(n > 0 ? n : 1), sizeof *at), current0 = current;   // selector position -> list index
   uint64_t hash[LEG_MAX];
   char id[LEG_MAX][20];
 
   memset(out, 0, sizeof *out);
   out->index = -1;
-  if (!leg || !st || !subs || !keys) goto end;
+  if (!leg || !st || !subs || !keys || !at) goto end;
   nSub = addons_legendas_copiar(leg, LEG_MAX, NULL, NULL);
   for (u = 0; u < nSub; u++) {
     hash[u] = leg[u].url[0] ? legsync_hash_url(leg[u].url) : 0;
     snprintf(id[u], sizeof id[u], "%016llx", (unsigned long long)hash[u]);
   }
+  for (i = 0; i < n; i++) {   // stable sort by add-on
+    int q = i, order = stream_item(i)->addonOrdem;
+    while (q > 0 && stream_item(at[q - 1])->addonOrdem > order) { at[q] = at[q - 1]; q--; }
+    at[q] = i;
+  }
   for (i = 0; i < n; i++) {
-    const Stream *s = stream_item(i);
+    const Stream *s = stream_item(at[i]);
     sourcepick_map(s, &st[i]);
     keys[i] = keyOf(s);
     // refused earlier: too big for this decoder, or died in a previous playback
-    if (!stream_automatico_disponivel(i)) st[i].filtered = 1;
+    if (!stream_automatico_disponivel(at[i])) st[i].filtered = 1;
   }
 
   pthread_mutex_lock(&lock);
@@ -193,10 +200,10 @@ void sourcepick_decide(int current, int runtimeSec, SelSourceOut *out) {
   in.c.originalLang = ling_original();
   in.c.sub1 = ling_legenda();
   in.c.sub2 = ling_legenda2();
-  in.current = current;
-  in.picked = play.picked;
-  in.preferred = in.remembered = -1;
+  in.current = in.picked = in.preferred = in.remembered = -1;
   for (i = 0; i < n; i++) {
+    if (at[i] == current0) in.current = i;
+    if (at[i] == play.picked) in.picked = i;
     if (play.preferred && keys[i] == play.preferred) in.preferred = i;
     if (play.remembered && keys[i] == play.remembered) in.remembered = i;
   }
@@ -207,9 +214,11 @@ void sourcepick_decide(int current, int runtimeSec, SelSourceOut *out) {
   in.chosenLevel = play.chosen;
   sel_source(&in, out);
   play.deadline = out->deadlineMs;
+  if (out->index >= 0) out->index = at[out->index];
+  for (i = 0; i < out->nCheck; i++) out->check[i] = at[out->check[i]];
   pthread_mutex_unlock(&lock);
 end:
-  free(leg); free(st); free(subs); free(keys);
+  free(leg); free(st); free(subs); free(keys); free(at);
 }
 
 void sourcepick_applied(const SelSourceOut *out) {
@@ -229,7 +238,10 @@ void sourcepick_applied(const SelSourceOut *out) {
 
 int sourcepick_changed(void) {
   unsigned now = atomic_load(&serial);
-  if (play.deadline > 0 && (long)(SDL_GetTicks() - play.start) >= play.deadline) return 1;
+  if (play.deadline > 0 && play.fired != play.deadline && (long)(SDL_GetTicks() - play.start) >= play.deadline) {
+    play.fired = play.deadline;
+    return 1;
+  }
   if (now == play.seen) return 0;
   play.seen = now;
   return 1;
@@ -256,6 +268,7 @@ typedef struct {
   unsigned tok;
   uint64_t session;
   FonteSincLeitor *reader;
+  char url[4096];
   Legenda subs[LEG_MAX];
   int nSubs;
   LegendaDocumento *doc[LEG_MAX];
@@ -337,15 +350,12 @@ static void compareLanguage(Worker *w, uint64_t key, int index, const char *lang
 }
 
 static void checkStream(Worker *w, uint64_t key, unsigned gen, int i) {
-  static char url[4096], headers[512];   // one worker at a time uses them
+  char *url = w->url;
   char audio[64] = "", lang[24] = "";
   int dialogue = 0, hasAudio = 0, ref = 0;
   long ms = 0;
-  const Stream *s;
-  if (!stream_sinc_link(gen, i, url, sizeof url)) return;   // no direct link to read
-  s = stream_item(i);
-  snprintf(headers, sizeof headers, "%s", s ? s->cabecalhos : "");
-  int alive = stream_url_serve(url, headers);
+  if (!stream_sinc_link(gen, i, url, sizeof w->url)) return;   // no direct link to read
+  int alive = stream_url_serve(url, "");   // such a link needs no headers
   if (cancelled(w)) return;
   if (alive) {
     hasAudio = fontesinc_audio(w->reader, url, w->session, cancelled, w, audio, sizeof audio) == 1;
@@ -357,7 +367,7 @@ static void checkStream(Worker *w, uint64_t key, unsigned gen, int i) {
   Known *k = entry(key);
   if (k) {
     // a stream that is playing answered already; the probe cannot overrule that
-    if (!k->played) k->link = alive ? SEL_LINK_OK : SEL_LINK_BROKEN;
+    if (!k->played && k->link != SEL_LINK_BROKEN) k->link = alive ? SEL_LINK_OK : SEL_LINK_BROKEN;
     if (hasAudio) { k->audioRead = 1; snprintf(k->audio, sizeof k->audio, "%s", audio); }
     if (ref) { snprintf(k->embLang, sizeof k->embLang, "%s", lang); k->embForced = !dialogue; }
     if (ms > 0 && !k->durationMs) k->durationMs = ms;
