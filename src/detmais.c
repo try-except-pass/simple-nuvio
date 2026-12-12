@@ -85,11 +85,12 @@ GfxRect detmais_caixa(GfxRect anc) {
   float h = DM_PAD * 2.0f + (float)n * DM_LINHA + (float)(n > 0 ? n - 1 : 0) * DM_GAP;
   r.w = DM_W; r.h = h;
   r.x = anc.x;
-  if (r.x + r.w > NV_TELA_W - DM_BORDA) r.x = NV_TELA_W - DM_BORDA - r.w;
+  float vw = NV_TELA_W / gfx_escala(), vh = NV_TELA_H / gfx_escala();
+  if (r.x + r.w > vw - DM_BORDA) r.x = vw - DM_BORDA - r.w;
   // ABAIXO do circular, como um menu que desce do botao; perto do pe da tela
   // (filme com as quatro acoes) sobe e cobre o logo, que nao e lido agora.
   r.y = anc.y + anc.h + DM_VAO;
-  if (r.y + r.h > NV_TELA_H - DM_BORDA) r.y = anc.y - DM_VAO - r.h;
+  if (r.y + r.h > vh - DM_BORDA) r.y = anc.y - DM_VAO - r.h;
   return r;
 }
 

@@ -1,4 +1,5 @@
 // Ver celbotao.h para o porque.
+#include "sizes.h"
 #include "celbotao.h"
 #include "celular.h"
 #include "text.h"
@@ -214,9 +215,9 @@ static float alturaCartao(int temQr) {
 static void celb_desenharCorpo_(void);
 // Camada ampliada (escala.h): o corpo desenha na tela virtual.
 void celb_desenhar(void) {
-  ESCALA_INI();
+  ELEM_INI(SIZE_SIDE_PANELS);
   celb_desenharCorpo_();
-  ESCALA_FIM();
+  ELEM_FIM();
 }
 static void celb_desenharCorpo_(void) {
   float a, x, y, w, h, ar, ag, ab;

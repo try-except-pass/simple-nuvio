@@ -1,3 +1,4 @@
+#include "sizes.h"
 #include "posplay.h"
 #include "intro.h"
 #include "proximo.h"
@@ -628,9 +629,9 @@ static int ilhaDicas(GfxRect *ilha, float buttonX, const char *button) {
 static void posplay_desenharCorpo_(Uint32 agora, float baseY);
 // Camada ampliada (escala.h): o corpo desenha na tela virtual.
 void posplay_desenhar(Uint32 agora, float baseY) {
-  ESCALA_INI();
+  ELEM_INI(SIZE_NEXT_EPISODE);
   posplay_desenharCorpo_(agora, baseY);
-  ESCALA_FIM();
+  ELEM_FIM();
 }
 static void posplay_desenharCorpo_(Uint32 agora, float baseY) {
   float a = anim, x = NV_ILHA_MARGEM_D;   // a margem do player (PLR_MARGEM)

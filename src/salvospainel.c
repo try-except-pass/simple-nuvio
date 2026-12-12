@@ -1,3 +1,4 @@
+#include "sizes.h"
 #include "arteurl.h"
 // Painel "Salvos" — a camada da direita que a tecla AZUL abre. Ver salvospainel.h
 // para o que ele substituiu e por que.
@@ -2519,9 +2520,9 @@ static void desenharPainel(Uint32 agora);
 static void spainel_desenharCorpo_(Uint32 agora);
 // Camada ampliada (escala.h): o corpo desenha na tela virtual.
 void spainel_desenhar(Uint32 agora) {
-  { ESCALA_INI();
+  { ELEM_INI(SIZE_SIDE_PANELS);
     spainel_desenharCorpo_(agora);
-    ESCALA_FIM(); }
+    ELEM_FIM(); }
 }
 static void spainel_desenharCorpo_(Uint32 agora) {
   desenharPainel(agora);

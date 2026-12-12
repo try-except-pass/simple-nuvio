@@ -1,3 +1,4 @@
+#include "sizes.h"
 #include "imdbnota.h"
 // Tela de detalhe do titulo, no layout do APP WEB (sessao LOGADA).
 //
@@ -1945,8 +1946,7 @@ static int epModerna(void) { return ajustes_home_layout() == HOME_LAYOUT_MODERNA
 // Nao escala: o texto (as fontes sao as de sempre) e o selo "EPISODIO n",
 // cuja base tem de continuar na altura da base do selo Assistido, fixo.
 static float epEscala(void) {
-  static const float S[3] = { 0.80f, 1.0f, 1.25f };
-  return epModerna() ? S[ajustes_ep_tamanho()] : 1.0f;
+  return epModerna() ? size_factor(SIZE_TITLE_EPISODES) : 1.0f;
 }
 static float epThumbH(void) {
   return (epModerna() ? NV_DETP_EPM_THUMB_H * epEscala() : 236.0f) * gfx_poster_k();
@@ -6668,12 +6668,12 @@ int detail_sob_menu_ativo(void) { return sobMenu; }
 
 // ESCALA DE TEXTO E COMPONENTES (escala.h): as entradas publicas ligam a camada
 // de texto; o corpo mede NV_TELA_W/H na tela virtual dela.
-void detail_evento(const SDL_Event *e) { TXT_INI(); detail_evento_(e); TXT_FIM(); }
-void detail_atualizar(float dt, Uint32 agora) { TXT_INI(); detail_atualizar_(dt, agora); TXT_FIM(); }
+void detail_evento(const SDL_Event *e) { ELEM_INI(SIZE_TITLE); detail_evento_(e); ELEM_FIM(); }
+void detail_atualizar(float dt, Uint32 agora) { ELEM_INI(SIZE_TITLE); detail_atualizar_(dt, agora); ELEM_FIM(); }
 void detail_desenhar(Uint32 agora) {
   int clip = gfx_cortar_invisiveis;
   if (epModerna() && nivel >= 1 && foco.fileira == SEC_EPISODIOS)
     gfx_cortar_invisiveis = 1;
-  TXT_INI(); detail_desenhar_(agora); TXT_FIM();
+  ELEM_INI(SIZE_TITLE); detail_desenhar_(agora); ELEM_FIM();
   gfx_cortar_invisiveis = clip;
 }

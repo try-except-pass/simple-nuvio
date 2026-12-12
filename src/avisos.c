@@ -1,3 +1,4 @@
+#include "sizes.h"
 #include "arranque.h"
 #include "avisos.h"
 #include "queda.h"
@@ -874,9 +875,9 @@ int avisos_lista_item(int linha, char *id, size_t tamId, char *titulo, size_t ta
 static void avisos_desenharCorpo_(Uint32 agora);
 // Camada ampliada (escala.h): o corpo desenha na tela virtual.
 void avisos_desenhar(Uint32 agora) {
-  ESCALA_INI();
+  ELEM_INI(SIZE_SIDE_PANELS);
   avisos_desenharCorpo_(agora);
-  ESCALA_FIM();
+  ELEM_FIM();
 }
 static void avisos_desenharCorpo_(Uint32 agora) {
   (void)agora;

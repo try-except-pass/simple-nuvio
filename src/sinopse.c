@@ -1,3 +1,4 @@
+#include "sizes.h"
 #include "sinopse.h"
 #include "ajustes.h"
 #include <stdlib.h>
@@ -197,7 +198,7 @@ void sinopse_desenhar(void) {
   TxtLinha cab, titulo, botao;
   TxtEstilo estilo = sinopse_estilo(TXT_DET_SIN);
   if (!sinopse_aberta()) return;
-  ESCALA_INI();
+  ELEM_INI(SIZE_SIDE_PANELS);
   w = fminf(1100, NV_TELA_W - 48);
   h = NV_TELA_H - 48;
   pad = fminf(40, w * .06f); x = (NV_TELA_W - w) * .5f; y = (NV_TELA_H - h) * .5f;
@@ -243,5 +244,5 @@ void sinopse_desenhar(void) {
   plrui_linha_foco(fechar, 20, 1);
   txt_desenhar_alpha(botao, fechar.x + (fechar.w - botao.w) * .5f, fechar.y + (fechar.h - botao.h) * .5f, 1);
   ponteiro_alvo(toqueFechar.x, toqueFechar.y, toqueFechar.w, toqueFechar.h, NULL, fecharPonteiro, 0, 0);
-  ESCALA_FIM();
+  ELEM_FIM();
 }

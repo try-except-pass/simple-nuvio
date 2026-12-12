@@ -2340,6 +2340,10 @@ static const struct { int op, v; } PADROES_TV[] = {
 // Nuvio_GO (dono): opcoes que SAIRAM da tela e valem FIXAS. Aplicado depois de ler o arquivo, a conta e o perfil,
 // entao um ajustes.txt antigo nao muda o comportamento. -1 = o padrao de fabrica de valor[].
 static const struct { int op, v; } FIXAS[] = {
+  // Replaced by the size guide (sizeguide.h): pinned, so a stored value is ignored.
+  { AJ_TAMANHO_UI, -1 }, { AJ_TAMANHO_UI_PCT, -1 }, { AJ_ESCALA_TEXTO, -1 }, { AJ_ESCALA_TEXTO_PCT, -1 }, { AJ_TAMANHO_AJUSTES, -1 },
+  { AJ_HERO_TAMANHO, -1 }, { AJ_HERO_SINOPSE_TAM, -1 }, { AJ_DET_ESPACO, -1 }, { AJ_BUSCA_CARTAZ_GAP_PCT, -1 }, { AJ_RAIO_DP, -1 },
+  { AJ_AMPLIAR_UI, -1 }, { AJ_RELOGIO_PCT, -1 }, { AJ_PAUSA_ILHA_PCT, -1 },
   { AJ_PAUSA_OVERLAY, 0 },
   { AJ_FONTE_TEXTO, 0 }, { AJ_RAIL, 0 }, { AJ_RAIL_MODERNA, 0 },
   { AJ_PS_FUNDO, 0 }, { AJ_NOME_ADDON, 1 }, { AJ_SUFIXO_TIPO, 1 }, { AJ_CW_OK, 2 }, { AJ_CW_FONTE, 0 },
@@ -2939,12 +2943,12 @@ float ajustes_tamanho_ui(void) {
 int ajustes_sombra_foco(void) { return lig(AJ_SOMBRA_FOCO); }
 static float pctEntre(int op, int lo, int hi) { int v = valor[op]; return (v < lo ? lo : v > hi ? hi : v) / 100.0f; }
 int ajustes_borda_foco_busca(void) { return lig(AJ_BORDA_FOCO_BUSCA); }
-float ajustes_menu_tamanho(void) { return pctEntre(AJ_MENU_TAM_PCT, 50, 200); }
+float ajustes_menu_tamanho(void) { return size_factor(SIZE_MENU); }
 float ajustes_cw_tamanho(void) { return size_factor(SIZE_HOME_CONTINUE); }
 float ajustes_hero_sombra(void) { return pctEntre(AJ_HERO_SOMBRA_PCT, 0, 100); }
 float ajustes_pausa_ilha_escala(void) { return pctEntre(AJ_PAUSA_ILHA_PCT, 70, 300); }
 float ajustes_relogio_escala(void) { return pctEntre(AJ_RELOGIO_PCT, 70, 200); }
-float ajustes_menu_icone(void) { return pctEntre(AJ_MENU_ICONE_PCT, 70, 200); }
+float ajustes_menu_icone(void) { return size_factor(SIZE_MENU_ICONS); }
 float ajustes_menu_espaco(void) { return pctEntre(AJ_MENU_ESPACO_PCT, 0, 400); }
 int ajustes_menu_so_icones(void) { return lig(AJ_MENU_SO_ICONES); }
 float ajustes_busca_cartaz_gap(void) { return pctEntre(AJ_BUSCA_CARTAZ_GAP_PCT, 0, 300); }

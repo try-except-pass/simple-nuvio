@@ -1,3 +1,4 @@
+#include "sizes.h"
 #include "pausao.h"
 #include "catalogo.h"
 #include "ajustes.h"
@@ -183,9 +184,9 @@ static void ponteiroFicha(int a, int b) { (void)a; (void)b; }
 static void pausao_desenharCorpo_(Uint32 agora, const PausaoCena *cena);
 // Camada ampliada (escala.h): o corpo desenha na tela virtual.
 void pausao_desenhar(Uint32 agora, const PausaoCena *cena) {
-  ESCALA_INI();
+  ELEM_INI(SIZE_PAUSE_SCREEN);
   pausao_desenharCorpo_(agora, cena);
-  ESCALA_FIM();
+  ELEM_FIM();
 }
 static void pausao_desenharCorpo_(Uint32 agora, const PausaoCena *cena) {
   const CatItem *c;

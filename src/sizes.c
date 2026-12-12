@@ -36,6 +36,17 @@ static const Entry LIST[SIZE_COUNT] = {
   [SIZE_GALLERY_POSTERS]= { "gallery_posters",{ 0, 0, 0 }, { 0, 0, 0 }, { 154.8f, 122, 320 }, 212, 0 },
   [SIZE_GALLERY_ROWS]   = { "gallery_rows",   { 0, 0, 0 }, { 0, 0, 0 }, {  40,  24, 160 },  80, 0 },
   [SIZE_GALLERY_TITLES] = { "gallery_titles", { 0, 0, 0 }, { 0, 0, 0 }, {  12,  12,  72 },  24, 0 },
+  [SIZE_TITLE]          = { "title",          { 0, 0, 0 }, { 0, 0, 0 }, {  30,  22,  37 },  25, 0 },
+  [SIZE_TITLE_EPISODES] = { "title_episodes", { 0, 0, 0 }, { 0, 0, 0 }, { 512, 448, 800 }, 640, 0 },
+  [SIZE_LIBRARY]        = { "library",        { 0, 0, 0 }, { 0, 0, 0 }, {  30,  22,  37 },  25, 0 },
+  [SIZE_LIBRARY_POSTERS]= { "library_posters",{ 0, 0, 0 }, { 0, 0, 0 }, { 220, 176, 330 }, 220, 0 },
+  [SIZE_PLAYER]         = { "player",         { 0, 0, 0 }, { 0, 0, 0 }, {  30,  22,  36 },  25, 0 },
+  [SIZE_NEXT_EPISODE]   = { "next_episode",   { 0, 0, 0 }, { 0, 0, 0 }, {  30,  22,  36 },  25, 0 },
+  [SIZE_PAUSE_SCREEN]   = { "pause_screen",   { 0, 0, 0 }, { 0, 0, 0 }, {  30,  22,  36 },  25, 0 },
+  [SIZE_POPUPS]         = { "popups",         { 0, 0, 0 }, { 0, 0, 0 }, {  30,  22,  36 },  25, 0 },
+  [SIZE_SIDE_PANELS]    = { "side_panels",    { 0, 0, 0 }, { 0, 0, 0 }, {  30,  22,  36 },  25, 0 },
+  [SIZE_MENU]           = { "menu",           { 0, 0, 0 }, { 0, 0, 0 }, { 33.75f, 22, 45 }, 25, 0 },
+  [SIZE_MENU_ICONS]     = { "menu_icons",     { 0, 0, 0 }, { 0, 0, 0 }, { 28.8f, 20,  40 },  24, 0 },
 };
 
 static struct { float w, h, row; } chosen[SIZE_COUNT];   // 0 = the default

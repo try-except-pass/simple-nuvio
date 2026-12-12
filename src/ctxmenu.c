@@ -1,3 +1,4 @@
+#include "sizes.h"
 #include "ctxmenu.h"
 #include "perfisessao.h"
 #include "catalogo.h"
@@ -1763,11 +1764,11 @@ void ctx_inline_desenhar(float x, float y, float w, float faixaH, float a) {
 static void ctx_desenharCorpo_(Uint32 agora);
 // Camada ampliada (escala.h): o corpo desenha na tela virtual.
 void ctx_desenhar(Uint32 agora) {
-  ESCALA_INI();
+  ELEM_INI(SIZE_POPUPS);
   ctx_desenharCorpo_(agora);
   // Depois do corpo: o veu de 94% do menu apagaria o seletor que esta sumindo.
   if (estSaindo && anim >= 0.01f && !(modoInline() && pagina == 0)) desenhaEstilos(anim);
-  ESCALA_FIM();
+  ELEM_FIM();
 }
 // O cartao da home e em pixels reais; o menu desenha na tela virtual.
 static int cartaoDaHome(void) {

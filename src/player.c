@@ -24,6 +24,7 @@
 //   3. Parado alguns segundos, eles somem sozinhos — mas nao enquanto o video
 //      esta pausado. Pausado sem controles o usuario fica olhando um quadro
 //      congelado sem saber o que houve.
+#include "sizes.h"
 #include "horafmt.h"
 #include "player.h"
 #include "legfontes.h"
@@ -2436,10 +2437,10 @@ static int transporteDuasLinhas(void) {
   if (!transporteToque()) return 0;
   PlrAcao a[PLR_NBTNS]; int n = transporteAcoes(a);
   return NV_LAYOUT_REAL_H > NV_LAYOUT_REAL_W ||
-      (NV_VTELA_W - PLR_MARGEM * 2.0f) * gfx_escala_ui() < n * PLR_TOQUE_CELULA;
+      ((NV_TELA_BASE_W / size_factor(SIZE_PLAYER)) - PLR_MARGEM * 2.0f) * size_factor(SIZE_PLAYER) < n * PLR_TOQUE_CELULA;
 }
 static int transportePrimeiraLinha(void) { return transporteSerie() ? 4 : 2; }
-static float transporteCelulaH(void) { return PLR_TOQUE_CELULA / gfx_escala_ui(); }
+static float transporteCelulaH(void) { return PLR_TOQUE_CELULA / size_factor(SIZE_PLAYER); }
 static float transporteBarraY(void) {
   if (!transporteToque()) return PLR_BARRA_Y;
   int linhas = transporteDuasLinhas() ? 2 : 1;
@@ -4279,9 +4280,9 @@ static void ponteiroSkip(int a, int b) { (void)a; (void)b; if (!skipDisponivel()
 static void desenharAcoesEpisodioCorpo(void);
 // O botao de pular e OSD: camada ampliada (escala.h), na tela virtual.
 static void desenharAcoesEpisodio(void){
-  ESCALA_INI();
+  ELEM_INI(SIZE_PLAYER);
   desenharAcoesEpisodioCorpo();
-  ESCALA_FIM();
+  ELEM_FIM();
 }
 static void desenharAcoesEpisodioCorpo(void){
   const CatEp *prox=player_proximo_episodio();double fim;int tipo=0;
@@ -4958,9 +4959,9 @@ void player_desenhar(Uint32 agora) {
   // Com o veu da Cinema ainda na tela o trilho dela ja e o sinal (dono, 11/10:
   // o anel por cima do logo ficava feio).
   else if (comVideo && !erroFonte && !saindo && video_bufferando_ms() >= 600 && cine.veu <= 0.01f) {
-    ESCALA_INI();
+    ELEM_INI(SIZE_PLAYER);
     plrui_anel_solto(NV_VTELA_W * 0.5f, NV_VTELA_H * 0.5f, 56.0f, agora, entrada);
-    ESCALA_FIM();
+    ELEM_FIM();
   }
   if (erroFonte) {
     // A FONTE NAO ABRIU: a ilha do canto vira o MODAL (o mesmo das
@@ -5091,11 +5092,11 @@ void player_desenhar(Uint32 agora) {
   // OSD = CAMADA AMPLIADA (escala.h): veus, barra, titulo, botoes, tempo e
   // selos na tela virtual. A legenda logo abaixo e conteudo do filme: ela
   // sai da escala e fica no tamanho escolhido para ela.
-  { ESCALA_INI();
+  { ELEM_INI(SIZE_PLAYER);
     gfx_veu_css((GfxRect){ 0, NV_VTELA_H - 520.0f, NV_VTELA_W, 520.0f }, 0, 1.25f, 1.0f, 0.80f * a * cheio);
     gfx_veu_css((GfxRect){ 0, NV_VTELA_H - 300.0f, NV_VTELA_W, 300.0f }, 0, 1.0f, 1.0f, 0.60f * a * (1.0f - cheio));
     gfx_veu_css((GfxRect){ 0, 0, NV_VTELA_W, 260.0f }, 1, 1.38f, 1.0f, 0.52f * ac);
-    ESCALA_FIM(); }
+    ELEM_FIM(); }
 
   /*
    * Legenda e conteudo, enquanto o degrade e chrome do player. Ela precisa
@@ -5113,9 +5114,9 @@ void player_desenhar(Uint32 agora) {
 // pular), na camada ampliada: tudo aqui mede pela tela virtual.
 static void desenharOsdCorpo(Uint32 agora, float a, float ac, const CatItem *c);
 static void desenharOsd(Uint32 agora, float a, float ac, const CatItem *c) {
-  ESCALA_INI();
+  ELEM_INI(SIZE_PLAYER);
   desenharOsdCorpo(agora, a, ac, c);
-  ESCALA_FIM();
+  ELEM_FIM();
 }
 // FILEIRA DE FORMATO ("4K · Dolby Vision · Atmos · Inglês 5.1", como no pedido
 // #4141 do NuvioTV). Vem do FLUXO, nao de constante: selo que mente e pior que
@@ -5402,8 +5403,8 @@ static void desenharOsdCorpo(Uint32 agora, float a, float ac, const CatItem *c) 
     float x = cx, af = ac * fileira, dy = (1.0f - fileira) * PLR_DESLIZE * 0.5f;
     PlrAcao acoes[PLR_NBTNS]; int nAcoes = transporteAcoes(acoes);
     int toque = transporteToque(), duas = transporteDuasLinhas(), primeira = transportePrimeiraLinha();
-    float celulaH = transporteCelulaH(), espaco = 12.0f / gfx_escala_ui();
-    float diametro = toque ? (PLR_TOQUE_CELULA - 16.0f) / gfx_escala_ui() : transporteCurto ?
+    float celulaH = transporteCelulaH(), espaco = 12.0f / size_factor(SIZE_PLAYER);
+    float diametro = toque ? (PLR_TOQUE_CELULA - 16.0f) / size_factor(SIZE_PLAYER) : transporteCurto ?
         fminf(PLR_BTN_D, (cw - (nAcoes - 1) * PLR_BTN_GAP) / nAcoes) : PLR_BTN_D;
     float yRow = yRowTopo + dy;
     for (int j = 0; j < nAcoes; j++) {

@@ -61,6 +61,7 @@
 //      escolha separado do foco, o usuario perde de vista onde esta.
 //   2. A rolagem move o MINIMO para a linha focada caber. Alinhar a linha focada
 //      ao topo empurra o cabecalho para fora da tela na primeira descida.
+#include "sizes.h"
 #include "menu.h"
 #include "biblioteca.h"
 #include "contalib.h"
@@ -255,8 +256,8 @@ static int bibTinta2(void) { return 205; }
 #define BIB_COLUNAS_MAX      7
 // Cartazes mantem o tamanho real (Escala de texto nao os muda): k compensa a tela
 // virtual da camada de texto (gfx_poster_k, 1 em 100%).
-#define BIB_CARD_W       (220.0f * gfx_poster_k())
-#define BIB_POSTER_H     (330.0f * gfx_poster_k())
+#define BIB_CARD_W       (220.0f * gfx_poster_k() * size_factor(SIZE_LIBRARY_POSTERS))
+#define BIB_POSTER_H     (330.0f * gfx_poster_k() * size_factor(SIZE_LIBRARY_POSTERS))
 #define BIB_CARD_GAP      26.0f
 #define BIB_TIT_GAP       10.0f
 #define BIB_LINHA_PASSO  (BIB_POSTER_H * (1.0f + BIB_FOCO_ESCALA * 0.5f) + BIB_TIT_GAP + 14.0f + 52.0f + 2.8f)
@@ -2322,6 +2323,6 @@ static void biblioteca_desenhar_(Uint32 agora) {
 
 // ESCALA DE TEXTO E COMPONENTES (escala.h): as entradas publicas ligam a camada
 // de texto; o corpo mede NV_TELA_W/H na tela virtual dela.
-void biblioteca_evento(const SDL_Event *e) { TXT_INI(); biblioteca_evento_(e); TXT_FIM(); }
-void biblioteca_atualizar(float dt, Uint32 agora) { TXT_INI(); biblioteca_atualizar_(dt, agora); TXT_FIM(); }
-void biblioteca_desenhar(Uint32 agora) { TXT_INI(); biblioteca_desenhar_(agora); TXT_FIM(); }
+void biblioteca_evento(const SDL_Event *e) { ELEM_INI(SIZE_LIBRARY); biblioteca_evento_(e); ELEM_FIM(); }
+void biblioteca_atualizar(float dt, Uint32 agora) { ELEM_INI(SIZE_LIBRARY); biblioteca_atualizar_(dt, agora); ELEM_FIM(); }
+void biblioteca_desenhar(Uint32 agora) { ELEM_INI(SIZE_LIBRARY); biblioteca_desenhar_(agora); ELEM_FIM(); }
