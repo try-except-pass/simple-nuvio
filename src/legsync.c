@@ -21,7 +21,6 @@
 // andava la. 8 s = so le com o buffer perto de cheio.
 #define LS_FOLGA_MIN     8.0
 #define LS_AUTO_MAX      8                     // a escolhida + trocas (troca demais = legenda piscando)
-#define LS_AUTO_PARCIAL  6                     // trocas seguidas quando a recusa e "legenda parcial" (so metade do filme)
 #define LS_AUTO_REFS     2                     // R4: faixas de referencia incompletas que ainda vale pular
 
 static pthread_mutex_t M = PTHREAD_MUTEX_INITIALIZER;
@@ -65,7 +64,6 @@ static struct {
   // 2 sincronizou, 3 nao deu.
   int autoEtapa, autoFase, autoTrocou, autoRefTent, autoPend;
   int autoTroca, autoVolta;       // o proximo primaria_externa vem do trocador
-  int autoTrocasEp;               // trocas automaticas neste episodio (no maximo 1)
   int autoOrigN, primN;           // falas da escolha original / da legenda atual
   int manualFase, manualLog;      // LegSyncVisao.manualFase; ultima fase que foi ao log
   char autoNome[64];
@@ -151,7 +149,7 @@ static void novaSessao(const char *url, int manterPrimaria) {
   // R4: outra midia recomeca o plano; a mesma escolha de legenda tenta de novo.
   L.autoEtapa = 0; L.autoRefTent = 0; L.autoPend = 0; L.autoTroca = L.autoVolta = 0;
   L.autoFase = autoLigado && manterPrimaria && L.primTipo == 1 ? 1 : 0;
-  if (!manterPrimaria) { L.autoTrocou = 0; L.autoNome[0] = 0; L.nAutoTent = 0; L.autoTrocasEp = 0; L.autoOrigN = 0; }
+  if (!manterPrimaria) { L.autoTrocou = 0; L.autoNome[0] = 0; L.nAutoTent = 0; L.autoOrigN = 0; }
   snprintf(L.url, sizeof L.url, "%s", url ? url : "");
   L.urlHash = fnv(L.url);
   if (!manterPrimaria) {
@@ -275,7 +273,7 @@ void legsync_primaria_externa(const char *url, const char *idioma, const char *o
     L.autoFalha = AUTOSYNC_OK;
     if (L.autoTroca && L.autoVolta) { L.autoFase = 3; L.autoEtapa = 9; L.autoTrocou = 0; L.autoNome[0] = 0; }
     else if (L.autoTroca) {
-      L.autoFase = 1; L.autoTrocou = 1; L.autoNome[0] = 0; L.autoTrocasEp++;
+      L.autoFase = 1; L.autoTrocou = 1; L.autoNome[0] = 0;
       if (L.nAutoTent < LS_AUTO_MAX + 2) L.autoTent[L.nAutoTent++] = h;
     } else {
       L.autoFase = autoLigado ? 1 : 0; L.autoTrocou = 0; L.autoNome[0] = 0;
@@ -478,12 +476,11 @@ static void autoEncerrar(const char *motivo) {
 
 static void autoFalhou(int semReferencia) {
   if (semReferencia) { autoEncerrar("sem referencia para julgar outra"); return; }
-  // Parcial (CD1/CD2) nao e acaso: a proxima do idioma costuma ser a mesma metade (Truman Show: 3 da mesma fonte), entao segue ate achar uma inteira.
-  int parcial = L.autoFalha == AUTOSYNC_PARTIAL && L.autoTrocasEp < LS_AUTO_PARCIAL;
-  if ((L.autoTrocasEp == 0 || parcial) && L.nAutoTent < LS_AUTO_MAX && L.primIdioma[0]) {
+  // R18: a subtitle that fails the sync check hands over to the next one.
+  if (L.nAutoTent < LS_AUTO_MAX && L.primIdioma[0]) {
     L.autoPend = 1;
-    printf("[legsync] automatico: referencia recusou; troca uma vez\n"); fflush(stdout);
-  } else autoEncerrar(L.autoTrocasEp ? "ja trocou neste episodio" : "sem outra do idioma");
+    printf("[legsync] automatico: referencia recusou; tenta a seguinte\n"); fflush(stdout);
+  } else autoEncerrar("sem outra do idioma");
 }
 
 // R4: o motor do plano. Um passo por quadro, com M. Nunca bloqueia.
