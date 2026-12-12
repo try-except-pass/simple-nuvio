@@ -9,7 +9,8 @@ export MSYS_NO_PATHCONV=1
 . tools/ctr.sh
 ctr_build -q -t nuvio-linux -f tools/docker/linux.Dockerfile tools/docker >/dev/null
 mkdir -p build/testes
-c=$(docker create -w /work -v nuvio-ccache:/ccache nuvio-linux \
+# build/test lives on a volume, so the logic suite only recompiles what changed.
+c=$(docker create -w /work -v nuvio-ccache:/ccache -v nuvio-testobj:/work/build/test nuvio-linux \
       bash -c "mkdir -p build/testes; git init -q . && git add -A >/dev/null 2>&1; $1")
 trap 'docker rm -f "$c" >/dev/null' EXIT
 if [ -n "${NV_REF:-}" ]; then

@@ -23,7 +23,7 @@ all: $(addprefix run-,$(PICK))
 # No server keys: nothing in a logic test talks to a server.
 $(OUT)/obj/%.o: %.c tests/logic.mk
 	@mkdir -p $(dir $@)
-	@$(CC) $(CFLAGS) -MMD -MP -c $< -o $@
+	@$(CC) $(CFLAGS) -w -MMD -MP -c $< -o $@
 -include $(OBJ:.o=.d)
 
 $(OUT)/libapp.a: $(OBJ)
