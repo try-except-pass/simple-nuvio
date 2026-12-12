@@ -31,7 +31,7 @@ decide, so these tests give them a made-up list of streams and check the answer.
 | R15 | 2 minute limit; keeps going while no original audio is found | source: `R15_...` (3) |
 | R16 | Nothing reaches 1-4: best subtitle with "unconfirmed" | subtitle: `R16_...` |
 | R17 | Best guess shown at once, then corrected | subtitle: `R17_...` |
-| R18 | Failed or damaged subtitles, search again 6 times, all fail sync | subtitle: `R18_...` (4) |
+| R18 | Failed or damaged subtitles, search again 6 times, all fail sync | subtitle: `R18_...` (5) |
 | R19 | Stream cannot deliver its level: rank and switch again | source: `R19_...` |
 | R20 | Original = main language: forced only, streams in list order | source: `R20_...`; subtitle: `R20_...` |
 | R21 | Languages come from settings; exact beats general at the same level | subtitle: `R21_...` (2); language: `R21_...` (3) |

@@ -225,12 +225,11 @@ static void R12_app_lists_keep_their_places(void) {
   CHECK_EQ(subpick(&p, NULL), 2);
 }
 
-// A release from the field: the add-on subtitle named like the file is "probably" (R10).
-static void R10_same_file_name_wins_until_it_fails(void) {
+// A release from the field: three untagged-region Portuguese add-on subtitles, one named like the file.
+static SubPick grandTour(void) {
   static Legenda add[4];
   static const char *lang[4] = { "por", "por", "por", "eng" };
   const char *release = "The.Grand.Tour.S01E01.Eurocrash.Part.One.1080p.WEB-DL.DDP5.1.H.264-NTb.mkv";
-  uint64_t failed;
   SubPick p = { .original = "en", .sub1 = "pt-BR", .sub2 = "", .add = add, .nAdd = 4,
                 .media = release, .remembered = -1 };
   for (int i = 0; i < 4; i++) {
@@ -239,17 +238,28 @@ static void R10_same_file_name_wins_until_it_fails(void) {
   }
   snprintf(add[2].arquivo, sizeof add[2].arquivo,
            "The.Grand.Tour.S01E01.Eurocrash.Part.One.1080p.WEB-DL.DDP5.1.H.264-NTb.srt");
+  return p;
+}
+
+static void R10_same_file_name_is_probably_in_sync(void) {
+  SubPick p = grandTour();
   CHECK_EQ(subpick(&p, NULL), 2);
   p.media = "https://rd.example/d/AbC123xYz";   // a link that names no release
   CHECK_EQ(subpick(&p, NULL), 0);
-  failed = legsync_hash_url(add[0].url);
+}
+
+static void R18_failed_add_on_subtitle_gives_the_next(void) {
+  SubPick p = grandTour();
+  uint64_t failed = legsync_hash_url(p.add[0].url);
+  p.media = "https://rd.example/d/AbC123xYz";
   p.failed = &failed; p.nFailed = 1;
-  CHECK_EQ(subpick(&p, NULL), 1);   // R18
+  CHECK_EQ(subpick(&p, NULL), 1);
 }
 
 int main(void) {
   RUN(R12_app_lists_keep_their_places);
-  RUN(R10_same_file_name_wins_until_it_fails);
+  RUN(R10_same_file_name_is_probably_in_sync);
+  RUN(R18_failed_add_on_subtitle_gives_the_next);
   RUN(R10_levels_go_confirmed_probably_untested_main_before_second);
   RUN(R10_full_built_in_track_counts_as_confirmed);
   RUN(R10_probably_same_length_as_a_confirmed_stream);
