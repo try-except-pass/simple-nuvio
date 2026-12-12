@@ -115,7 +115,6 @@ int main(int argc, char **argv) {
   gfx_icones_dir("deploy/app/art");
   ajustes_dir(dados);
   ajustes_iniciar();
-  ling_local_audio("pt");   // the file's first track is English: the app must switch
   ponteiro_iniciar();
   { CatItem c;
     memset(&c, 0, sizeof c);
@@ -126,6 +125,7 @@ int main(int argc, char **argv) {
   puts("-- open, tracks, automatic audio choice");
   comUi = 1;
   player_abrir(0, filme);
+  ling_definir_original("pt");   // the file's first track is English: the app must switch (R6)
   ATE(video_pronto() && video_pos() > 1.0, 15000);
   CHECK(video_pronto() && !video_falhou(), "%s", video_erro_texto());
   CHECK(fabs(video_duracao() - 40.0) < 1.0, "duration %.2f", video_duracao());

@@ -271,24 +271,31 @@ static int mkvAplicarLegendas(const MkvFaixa *fx, int n) {
   return casou;
 }
 
-// A ordem de audio (audioescolha.h) sobre as faixas atuais. Chamada ao chegar o sourceInfo e de novo
-// quando o idioma original do titulo chega depois (dono, 2026-10-26: o audio nem sempre era o original).
+// The audio selector over the current tracks (select.h). Called when the track
+// list arrives and again when the title's original language arrives later.
+static int faixasVideoDv, faixasDvPerdeTrueHd;   // set by the TV backend
 void video_reaplicar_audio(void) {
-  AudioCand c[NV_FAIXA_MAX];
-  int i, o, k;
+  SelTrack t[NV_FAIXA_MAX];
+  SelAudioIn in = { t, nAudio, ling_original(), audioesc_lembrada(), audioesc_binge(),
+                    faixasVideoDv, faixasDvPerdeTrueHd };
+  SelAudioOut out;
+  int i;
   if (nAudio < 2) return;
+  memset(t, 0, sizeof t);
   for (i = 0; i < nAudio; i++) {
-    c[i].idioma = faixaAudio[i].idioma; c[i].codec = faixaAudio[i].codec;
-    c[i].rotulo = faixaAudio[i].rotulo; c[i].canais = faixaAudio[i].canais;
-    c[i].dts = audioesc_dts_truehd(faixaAudio[i].codec, faixaAudio[i].rotulo); c[i].pode = 1;
-    c[i].numero = faixaAudio[i].numero;
+    t[i].t.idioma = faixaAudio[i].idioma; t[i].t.codec = faixaAudio[i].codec;
+    t[i].t.rotulo = faixaAudio[i].rotulo; t[i].t.canais = faixaAudio[i].canais;
+    t[i].t.dts = audioesc_dts_truehd(faixaAudio[i].codec, faixaAudio[i].rotulo); t[i].t.pode = 1;
+    t[i].t.numero = faixaAudio[i].numero;
+    t[i].name = faixaAudio[i].nome;
   }
-  k = audioesc_escolher(c, nAudio, &o);
-  if (k >= 0 && k != audioAtual) {
-    printf("[video] audio pela ordem (%s): %s (faixa %d de %d)\n", audioesc_origem_nome(o),
-           faixaAudio[k].rotulo, k + 1, nAudio);
+  sel_audio(&in, &out);
+  if (out.index >= 0 && out.index != audioAtual) {
+    printf("[video] audio selector (%s): %s (track %d of %d)\n",
+           out.why == SEL_AUDIO_REMEMBERED ? "picked by hand" : "original", faixaAudio[out.index].rotulo,
+           out.index + 1, nAudio);
     fflush(stdout);
     // Direto, e nao por audioAoCarregar: aquele campo e da RECUPERACAO (pipeline morto).
-    if (audioAoCarregar < 0) video_escolher_audio(k);
+    if (audioAoCarregar < 0) video_escolher_audio(out.index);
   }
 }

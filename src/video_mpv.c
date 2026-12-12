@@ -36,6 +36,7 @@
 #include <strings.h>
 
 static int audioAoCarregar = -1, legAoCarregar = -1;
+#include "select.h"
 #include "video_faixas.inc"
 
 static mpv_handle *mpv;

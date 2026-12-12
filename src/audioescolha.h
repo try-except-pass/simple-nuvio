@@ -59,6 +59,9 @@ void audioesc_lembrar_faixa(const char *idioma, const char *codec, const char *r
                             int numero);
 // Ha escolha lembrada para o titulo atual?
 int  audioesc_tem_lembrada(void);
+// The hand-picked track in force (NULL = none) and the playing bingeGroup.
+const AudioLembrada *audioesc_lembrada(void);
+const char *audioesc_binge(void);
 // A escolha lembrada para o titulo atual, ou NULL.
 
 // O bingeGroup da fonte que esta tocando ("" = nao declarou; NULL = nenhuma).

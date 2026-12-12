@@ -611,6 +611,7 @@ static int       dvNaCarga, dvRecuado, viuVideo;
 // automatica nao pode devolver o Dolby Vision e a tela preta junto.
 static int       semDVForcado;
 
+#include "select.h"
 #include "video_faixas.inc"   // track storage and selection, shared with video_mpv.c
 
 // Afirmacao de DV da fonte escolhida. Setada por video_definir_dv ANTES do
@@ -3497,7 +3498,7 @@ void video_forcar_sdr(void) {
   fflush(stdout);
 }
 
-void video_definir_dv(int dv) { dvPedido = dv ? 1 : 0; }
+void video_definir_dv(int dv) { dvPedido = dv ? 1 : 0; faixasVideoDv = dvPedido; faixasDvPerdeTrueHd = 1; }
 
 void video_escolher_audio(int i) {
   char b[192];

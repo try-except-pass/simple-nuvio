@@ -120,7 +120,8 @@ void sel_subtitle(const SelSubIn *in, SelSubOut *out);
 
 typedef struct {
   AudioCand t;        // language, codec, label, channels, playable, dts, number
-  int commentary;     // the track says it is a commentary; the label is read too
+  const char *name;   // track name from the file, may be NULL
+  int commentary;     // the file flags it as a commentary; name and label are read too
 } SelTrack;
 
 typedef struct {

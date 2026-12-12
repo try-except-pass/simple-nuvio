@@ -6,12 +6,13 @@
 #include <strings.h>
 
 // The label says it is a commentary ("Commentary", "Commentaire", "Kommentar", "Comentario").
-static int commentary(const SelTrack *t) {
-  const char *s = t->t.rotulo;
-  if (t->commentary) return 1;
+static int saysCommentary(const char *s) {
   for (; s && *s; s++)
     if (!strncasecmp(s, "comment", 7) || !strncasecmp(s, "coment", 6) || !strncasecmp(s, "komment", 7)) return 1;
   return 0;
+}
+static int commentary(const SelTrack *t) {
+  return t->commentary || saysCommentary(t->t.rotulo) || saysCommentary(t->name);
 }
 
 static int quality(const AudioCand *t) {

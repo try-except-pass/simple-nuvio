@@ -99,6 +99,8 @@ void audioesc_lembrar(const char *idioma, const char *codec, const char *rotulo,
   audioesc_lembrar_faixa(idioma, codec, rotulo, canais, -1);
 }
 int audioesc_tem_lembrada(void) { return temLembrada; }
+const AudioLembrada *audioesc_lembrada(void) { return temLembrada ? &lembrada : NULL; }
+const char *audioesc_binge(void) { return bingeAtual(); }
 
 static int mesmoCodec(const char *a, const char *b) {
   const char *x = audioinfo_codec(a ? a : ""), *y = audioinfo_codec(b ? b : "");

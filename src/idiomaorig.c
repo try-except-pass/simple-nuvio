@@ -282,7 +282,7 @@ static void ioGuardar(const char *id, const char *lang, int final) {
   if ((s = ioSlot(id)) != NULL && s->estado < IDIOMA_ACHADO) {
     // Todas as fontes falharam: tentou-se, e fica o ingles (dono, 2026-10-27). So na memoria: o proximo
     // arranque tenta de novo (pode ter sido a rede).
-    snprintf(s->lang, sizeof s->lang, "%s", final && !lang[0] ? "en" : lang);
+    snprintf(s->lang, sizeof s->lang, "%s", lang);   // nothing found stays "" (R8)
     s->estado = final ? (lang[0] ? IDIOMA_ACHADO : IDIOMA_SEM) : IDIOMA_CORRENDO;
     if (final && lang[0] && ioArquivo[0]) {
       FILE *f = fopen(ioArquivo, "a");
@@ -335,7 +335,7 @@ static void ioEtapaFinal(const IoPedido *p, IdiomaOrig *r) {
     IoSlot *s;
     pthread_mutex_lock(&ioTrava);
     if ((s = ioSlot(p->id)) != NULL && s->estado < IDIOMA_ACHADO) {
-      if (!s->lang[0]) snprintf(s->lang, sizeof s->lang, "en");
+      // nothing answered: stays unknown (R8)
       s->estado = IDIOMA_NUNCA; s->urg = 0; s->tentarApos = SDL_GetTicks() + 2000;
     }
     pthread_mutex_unlock(&ioTrava);
@@ -480,14 +480,14 @@ int idiomaorig_de(const char *imdb, int serie, const char *chaveTmdb, char out[8
   IoSlot *s;
   int estado = IDIOMA_SEM;
   out[0] = 0;
-  if (!ioChave(imdb, 0, id)) { snprintf(out, 8, "en"); return estado; }   // sem id nao ha o que consultar
+  if (!ioChave(imdb, 0, id)) return estado;   // sem id nao ha o que consultar
   pthread_mutex_lock(&ioTrava);
   if (chaveTmdb && chaveTmdb[0]) snprintf(ioChaveTmdb, sizeof ioChaveTmdb, "%s", chaveTmdb);
   if ((s = ioSlot(id)) != NULL) {
     ioPedir(id, serie, 1);
     snprintf(out, 8, "%s", s->lang);
     estado = s->estado;
-  } else snprintf(out, 8, "en");   // tabela cheia (8192 titulos numa sessao): shortcut, nao consulta
+  }   // tabela cheia (8192 titulos numa sessao): shortcut, nao consulta, unknown
   pthread_mutex_unlock(&ioTrava);
   return estado;
 }
@@ -514,17 +514,8 @@ int idiomaorig_esperar(const char *imdb, int serie, const char *chaveTmdb, char 
          (int)(SDL_GetTicks() - t0) < prazoMs && (!seguir || seguir(u)))
     SDL_Delay(50);
   if (estado < IDIOMA_ACHADO) {
-    // Algo travou: decide com a do TMDB se ja veio, senao ingles — para todos (o player le o mesmo). A cadeia
-    // segue e a resposta final corrige depois (player_atualizar troca o audio).
-    if (!out[0]) snprintf(out, 8, "en");
-    if (ioChave(imdb, 0, id)) {
-      IoSlot *s;
-      pthread_mutex_lock(&ioTrava);
-      if ((s = ioSlot(id)) != NULL && !s->lang[0]) snprintf(s->lang, sizeof s->lang, "en");
-      pthread_mutex_unlock(&ioTrava);
-    }
-    printf("[idioma-orig] %s: sem resposta final em %d ms; vale '%s'\n", imdb, (int)(SDL_GetTicks() - t0), out);
+    // TMDB's answer if it came, else unknown (R8). The chain goes on and corrects it later.
+    printf("[idioma-orig] %s: no final answer in %d ms; using '%s'\n", imdb, (int)(SDL_GetTicks() - t0), out);
     fflush(stdout);
   }
-  return estado;
 }

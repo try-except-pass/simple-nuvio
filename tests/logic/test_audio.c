@@ -46,6 +46,15 @@ static void R7_best_original_the_device_can_play(void) {
   CHECK_EQ(out.index, 2);
 }
 
+static void R7_commentary_named_in_the_file(void) {
+  setup("en");
+  track("en", "truehd", "English", 8);
+  track("en", "ac3", "English", 2);
+  tr[0].name = "Director commentary";
+  go();
+  CHECK_EQ(out.index, 1);
+}
+
 static void R7_never_a_commentary(void) {
   setup("en");
   track("en", "truehd", "Director's Commentary", 8);
@@ -106,6 +115,7 @@ int main(void) {
   RUN(R6_plays_the_original_language);
   RUN(R6_original_covers_any_region_of_the_language);
   RUN(R7_best_original_the_device_can_play);
+  RUN(R7_commentary_named_in_the_file);
   RUN(R7_never_a_commentary);
   RUN(R7_video_beats_audio_keeps_dolby_vision);
   RUN(R8_unknown_original_leaves_the_default_and_says_so);
