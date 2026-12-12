@@ -775,8 +775,7 @@ static const char *V_LIVETV_ESPERA[] = { "Automática", "25 s", "45 s" };
 // Dinamica, onde a pilula da barra lateral ocupa o canto esquerdo). 1 e 2 sao
 // escolha explicita; Esquerda no layout Dinamica fica AO LADO da pilula.
 static const char *V_RELOGIO_POS[] = { "Automática", "Esquerda", "Direita" };
-// Indice gravado em fontePrazoLocal; ver ajustes_fonte_prazo_ms.
-// Indices gravados em fontePrioridadeLocal / fonteHdrLocal (ajustes_fonte_prioridade/_hdr).
+// Indices gravados em fontePrioridadeLocal / fonteHdrLocal (AJ_FONTE_PRIORIDADE/_HDR).
 static const char *V_FONTE_PRIORIDADE[] = { "Equilíbrio", "Qualidade máxima", "Começar rápido", "Do addon" };
 static const char *V_FONTE_HDR[] = { "Preferir", "Indiferente", "Evitar" };
 // 2.0: "ate 30 s" (dono, 05/10). Indices = esmaecer.h (ESM_ESCOLHAS); o
@@ -785,7 +784,6 @@ static const char *V_ESMAECER[] = { "Desligado", "30 s", "1 min", "2 min", "5 mi
 static const char *V_DESCANSO_ESTILO[] = { "Vitrine", "Relógio", "Só escurecer" };
 // Faixa de tamanho: o INDICE e o gravado; ajustes_tamanho_*_gb() devolve os GB.
 static const char *V_TAMANHO_GB[] = { "Sem limite", "1 GB", "2 GB", "4 GB", "8 GB", "15 GB", "30 GB" };
-static const int   TAMANHO_GB[]   = { 0, 1, 2, 4, 8, 15, 30 };
 static const char *V_RELOGIO_12H[] = { "24 horas", "12 horas (AM/PM)" };
 static const char *V_LAYOUT_AJUSTES[] = { "Painel", "Lista" };   // #339
 static const char *V_DESCANSO_FONTE[]  = { "Catálogo", "Minha lista e Continuar" };
@@ -806,7 +804,6 @@ static const char *V_ABERTURA[] = { "Padrão", "Só esmaece", "Direto" };
 // fonteEsperaLocal; o fontePrazoLocal de antes (3 s, 5 s, 8 s, Todos) migra na
 // leitura (ver prazoAntigo em ajustes_dir).
 static const char *V_FONTE_PRAZO[] = { "Instantâneo", "3 s", "5 s", "8 s", "15 s", "30 s", "Todos os add-ons" };
-static const int   FONTE_PRAZO_MS[] = { 0, 3000, 5000, 8000, 15000, 30000, -1 };
 // O que o automatico considera (stream_auto_play_source do oficial). Os
 // literais sao os do enum do oficial (W_FONTE_ESCOPO), que a conta guarda.
 static const char *V_FONTE_ESCOPO[] = { "Todas as fontes", "Só add-ons instalados", "Só plugins ligados" };
@@ -1012,9 +1009,8 @@ static const char *V_GPU_EF[]    = { "Automático", "Completos", "Leves", "Míni
 static const char *V_MIC_BUSCA[] = { "Automático", "Ligado", "Desligado" };
 static const char *V_TECLADO_AND[] = { "Automático", "Do app", "Do sistema" };   // LG / Samsung
 // "Validade do ultimo link": as opcoes do oficial (1 h a 7 dias). O indice e o
-// gravado em linkPrazoLocal; ajustes_link_prazo_s() devolve os segundos.
+// gravado em linkPrazoLocal.
 static const char *V_LINK_PRAZO[] = { "1 h", "2 h", "3 h", "6 h", "12 h", "24 h", "48 h", "72 h", "7 dias" };
-static const int   LINK_PRAZO_H[] = { 1, 2, 3, 6, 12, 24, 48, 72, 168 };
 // O que o toque curto de OK faz num card da retomada (issue #93): abre o
 // episodio direto no player, ou abre a pagina do titulo como sempre fez.
 // Local, como cwFonteLocal — o app oficial nao tem esta escolha.
@@ -1303,9 +1299,9 @@ static const Opcao OPCOES[AJ_N] = {
   // `playback_pause_overlay` (settingsScreen.js:6320). Liga o painel que
   // sobe quatro segundos depois de pausar; ver pausao.h.
   ESC("Painel ao pausar",           V_LIGA, 2),   // pauseOverlayEnabled
-  ESC("Escolher a fonte ao reproduzir", V_LIGA, 2), // local: ver ajustes_fonte_manual
+  ESC("Escolher a fonte ao reproduzir", V_LIGA, 2), // local
   ESC("Fonte automática",           V_FONTE_AUTO, 2),  // local
-  ESC("Outra fonte se falhar",      V_FONTE_REPOR, 5), // local: ver ajustes_fonte_repor
+  ESC("Outra fonte se falhar",      V_FONTE_REPOR, 5), // local
   ESC("Texto das fontes",           V_FONTE_TEXTO, 3), // local: ver ajustes_fonte_texto_addon
 
   ESC("Pôsteres horizontais",       V_LIGA, 2),   // modernLandscapePostersEnabled
@@ -2323,7 +2319,7 @@ static int valorPadrao[] = {
 // Nuvio_GO: os valores do dono viram o padrao de fabrica das opcoes que ficaram na tela (so vale para instalacao nova:
 // quem ja tem ajustes.txt continua com o que gravou). Aplicado uma vez, antes de ler o arquivo.
 static const struct { int op, v; } PADROES_TV[] = {
-  { AJ_FONTE_REPOR, 4 }, { AJ_CW_CONCLUIDO, 95 }, { AJ_CW_MINIMO, 10 }, { AJ_FONTE_CONFERIR_VARIAS, 0 }, { AJ_FONTE_PREPARAR, 0 },
+  { AJ_CW_CONCLUIDO, 95 }, { AJ_CW_MINIMO, 10 },
   { AJ_BUSCA_NUVIO, 2 }, { AJ_EPG_MEMORIA, 1 }, { AJ_LIVETV_SUGERIR, 1 }, { AJ_FUNDO_DIN, 2 }, { AJ_FUNDO_DIN_COR, 15 },
   { AJ_HERO_GENERO, 1 }, { AJ_HERO_SINOPSE, 1 }, { AJ_HERO_DETALHES_PCT, 150 }, { AJ_HERO_SOMBRA_PCT, 50 },
   { AJ_HERO_SINOPSE_TAM, 1 }, { AJ_ESPACO_FILEIRAS, 50 }, { AJ_OCULTAR_NLANC, 0 }, { AJ_NOTAS_HOME, 1 }, { AJ_CW_TAM_PCT, 140 },
@@ -2339,8 +2335,8 @@ static const struct { int op, v; } PADROES_TV[] = {
 // Nuvio_GO (dono): opcoes que SAIRAM da tela e valem FIXAS. Aplicado depois de ler o arquivo, a conta e o perfil,
 // entao um ajustes.txt antigo nao muda o comportamento. -1 = o padrao de fabrica de valor[].
 static const struct { int op, v; } FIXAS[] = {
-  { AJ_QUALIDADE, 0 }, { AJ_DV, 1 }, { AJ_ATMOS, 0 }, { AJ_AUD_LINGUA, -1 }, { AJ_PAUSA_OVERLAY, 0 },
-  { AJ_FONTE_MANUAL, 1 }, { AJ_FONTE_AUTO, 0 }, { AJ_FONTE_TEXTO, 0 }, { AJ_RAIL, 0 }, { AJ_RAIL_MODERNA, 0 },
+  { AJ_PAUSA_OVERLAY, 0 },
+  { AJ_FONTE_TEXTO, 0 }, { AJ_RAIL, 0 }, { AJ_RAIL_MODERNA, 0 },
   { AJ_PS_FUNDO, 0 }, { AJ_NOME_ADDON, 1 }, { AJ_SUFIXO_TIPO, 1 }, { AJ_CW_OK, 2 }, { AJ_CW_FONTE, 0 },
   { AJ_CW_FURTHEST, 0 }, { AJ_CW_NAO_EXIBIDOS, 0 }, { AJ_CW_ORDEM, 0 }, { AJ_DET_DATA_CHEIA, 0 }, { AJ_ANIM, 0 },
   { AJ_TEMA, -1 }, { AJ_COR_LOGO, 0 }, { AJ_TMDB_LIGADO, 0 }, { AJ_TMDB_BASICO, 0 },
@@ -2351,16 +2347,15 @@ static const struct { int op, v; } FIXAS[] = {
   { AJ_NT_METAUSER, 1 }, { AJ_NT_TRAKT, 1 }, { AJ_NT_TMDB, 1 }, { AJ_NT_LETTER, 1 }, { AJ_NT_MAL, 1 },
   { AJ_NT_EBERT, 1 }, { AJ_NT_SCORE, 1 }, { AJ_SELOS_CORES, 1 }, { AJ_RELOGIO, 0 },
   { AJ_FUNDO, 2 }, { AJ_CACHE_SEEK, 0 }, { AJ_JF_LIGADO, 1 }, { AJ_LEG2_POS, 0 },
-  { AJ_LEG2_TAMANHO, 0 }, { AJ_LEG2_COR, 0 }, { AJ_LEG2_FUNDO, 0 }, { AJ_LEG2_BORDA, 0 }, { AJ_FONTE_PRIORIDADE, 3 },
-  { AJ_FONTE_HDR, 2 }, { AJ_LOGO_APP, 0 }, { AJ_ABERTURA, 0 }, { AJ_ESMAECER, 3 },
-  { AJ_MANTER_VIDEO, 1 }, { AJ_DESCANSO_ESTILO, 0 }, { AJ_RELOGIO_12H, 0 }, { AJ_TAM_MAX, 0 }, { AJ_TAM_MIN, 0 },
-  { AJ_FONTE_ESCOPO, 1 }, { AJ_FONTE_OUTROS, 1 }, { AJ_FONTE_REGEX, 0 },
+  { AJ_LEG2_TAMANHO, 0 }, { AJ_LEG2_COR, 0 }, { AJ_LEG2_FUNDO, 0 }, { AJ_LEG2_BORDA, 0 },
+  { AJ_LOGO_APP, 0 }, { AJ_ABERTURA, 0 }, { AJ_ESMAECER, 3 },
+  { AJ_MANTER_VIDEO, 1 }, { AJ_DESCANSO_ESTILO, 0 }, { AJ_RELOGIO_12H, 0 },
   { AJ_CW_RETIDO_TAMBEM, 1 }, { AJ_PS_CONTINUAR, 0 }, { AJ_DTS_AC3, 0 }, { AJ_DV_MKV, 1 }, { AJ_HIST_CONTA, 0 },
-  { AJ_FONTE_ORDEM_USO, 2 }, { AJ_FONTE_TOCAR_CONFERINDO, 0 }, { AJ_CW_PROXIMO, 0 },
-  { AJ_BUSCA_ORIGEM, 1 }, { AJ_P2P_LIMITE, 0 }, { AJ_P2P_DESTINO, 0 }, { AJ_FONTE_ORDEM_ADDON, 1 },
+  { AJ_CW_PROXIMO, 0 },
+  { AJ_BUSCA_ORIGEM, 1 }, { AJ_P2P_LIMITE, 0 }, { AJ_P2P_DESTINO, 0 },
   { AJ_TELA_ABERTURA, 0 }, { AJ_BUFFER, 0 }, { AJ_ABAS_ESTILO, 1 }, { AJ_RETOMADA_MORNA, 0 }, { AJ_MANTER_PRAZO, 0 },
   { AJ_ABERTURA_ADDON, 1 }, { AJ_ABERTURA_FUNDO, 1 },
-  { AJ_FONTE_IDIOMA_AUDIO, 0 }, { AJ_AUD_LINGUA2, 0 }, { AJ_LEG2_FONTE, 0 },
+  { AJ_LEG2_FONTE, 0 },
   { AJ_LEG2_OPACIDADE, 0 }, { AJ_LEG2_POSICAO, 0 }, { AJ_LEG2_NEGRITO, 0 }, { AJ_LEG2_COR_BORDA, 0 },
   { AJ_ABERTURA_ESTILO, 0 }, { AJ_TITULO_FIL, 0 }, { AJ_FOCO_ACENTO, 0 }, { AJ_ARTE_TOM, 0 }, { AJ_NT_EP, 0 },
   { AJ_DV7, 1 }, { AJ_PLR_FORMATO, 4 }, { AJ_PAUSA_COMENTARIOS, 1 }, { AJ_PAUSA_NOTAS, 0 },
@@ -2399,6 +2394,14 @@ static const int SO_FORA[] = {
   // custom poster providers, retired
   AJ_POSTER_PROV, AJ_POSTER_INST, AJ_POSTER_TOKEN, AJ_POSTER_EXTRA, AJ_POSTER_CHAVE, AJ_POSTER_MODELO,
   AJ_POSTER_TESTAR, AJ_ADDON_POSTER,
+  // Source, audio and subtitle choice is made by the selectors (select*.c): no settings for it. The saved values
+  // change no behaviour; the slots stay because ajustes.txt is positional.
+  AJ_FONTE_ORDEM, AJ_FONTE_ADDONS_PERM, AJ_FALHA_ADDON_ORDEM, AJ_FONTE_PRAZO, AJ_FONTE_REPOR, AJ_FONTE_GRUPO,
+  AJ_FONTE_GRUPO_SESSOES, AJ_LINK_REUSAR, AJ_LINK_PRAZO, AJ_FONTE_AQUECER, AJ_FONTE_CONFERIR_VARIAS,
+  AJ_FONTE_PREPARAR, AJ_LEG_FORCADA, AJ_LEG_MOSTRAR, AJ_QUALIDADE, AJ_DV, AJ_ATMOS, AJ_AUD_LINGUA,
+  AJ_FONTE_MANUAL, AJ_FONTE_AUTO, AJ_FONTE_PRIORIDADE, AJ_FONTE_HDR, AJ_TAM_MAX, AJ_TAM_MIN, AJ_FONTE_ESCOPO,
+  AJ_FONTE_OUTROS, AJ_FONTE_REGEX, AJ_FONTE_ORDEM_USO, AJ_FONTE_TOCAR_CONFERINDO, AJ_FONTE_ORDEM_ADDON,
+  AJ_FONTE_IDIOMA_AUDIO, AJ_AUD_LINGUA2,
 };
 static int ehFixa(int op) {
   for (unsigned i = 0; i < sizeof FIXAS / sizeof *FIXAS; i++) if (FIXAS[i].op == op) return 1;
@@ -2744,8 +2747,6 @@ int ajustes_1080p(void)               { return valor[AJ_RESOLUCAO] == RES_1080 &
 int ajustes_4k(void)                  { return valor[AJ_RESOLUCAO] == RES_4K && !SEGURO; }
 int ajustes_res_auto(void)            { return valor[AJ_RESOLUCAO] == RES_AUTO && !SEGURO; }
 int ajustes_720p(void)                { return valor[AJ_RESOLUCAO] == RES_720 && !SEGURO; }
-int ajustes_dolby_vision(void)        { return lig(AJ_DV); }
-int ajustes_dolby_atmos(void)         { return lig(AJ_ATMOS); }
 int ajustes_pausa_overlay(void)       { return lig(AJ_PAUSA_OVERLAY); }
 int ajustes_pausa_notas(void)         { return lig(AJ_PAUSA_NOTAS); }
 int ajustes_pausa_elenco(void)        { return lig(AJ_PAUSA_ELENCO); }
@@ -2757,9 +2758,7 @@ int ajustes_pular_resumo(void)        { return lig(AJ_PULAR_RESUMO); }
 int ajustes_proximo_auto(void)        { return lig(AJ_PROXIMO_AUTO); }
 int ajustes_proximo_contagem(void)    { int n = valor[AJ_PROXIMO_CONTAGEM]; return n < 1 ? 1 : n > 60 ? 60 : n; }
 int ajustes_pular_creditos(void)      { return lig(AJ_PULAR_CREDITOS); }
-int ajustes_fonte_manual(void)        { return lig(AJ_FONTE_MANUAL); }
-int ajustes_fonte_primeira(void)      { return ajustes_fonte_prioridade() == 3 || valor[AJ_FONTE_AUTO] == 1; }
-int ajustes_fonte_prioridade(void) { int v = valor[AJ_FONTE_PRIORIDADE]; return v < 0 || v > 3 ? 0 : v; }
+int ajustes_fonte_primeira(void) { return 1; }
 int ajustes_busca_cinemeta(void)   { return lig(AJ_BUSCA_CINEMETA); }
 int ajustes_esmaecer(void)         { int v = valor[AJ_ESMAECER]; return v < 0 || v > 5 ? 3 : v; }
 int ajustes_descanso_estilo(void)  { int v = valor[AJ_DESCANSO_ESTILO]; return v < 0 || v > 2 ? 0 : v; }
@@ -2773,53 +2772,16 @@ int ajustes_tunneling(void) {
 }
 int ajustes_hdr_ui(void)            { return valor[AJ_HDR_UI] != 1; }   // 1 = Desligado
 int ajustes_brilho_player(void)    { int v = valor[AJ_BRILHO_PLAYER]; return v < 0 || v > 3 ? 1 : v; }
-int ajustes_fonte_hdr(void)        { int v = valor[AJ_FONTE_HDR]; return v < 0 || v > 2 ? 0 : v; }
-int ajustes_fonte_ordem_addon(void)   { return valor[AJ_FONTE_ORDEM_ADDON] == 1; }
 int ajustes_fonte_texto_addon(void)   { return valor[AJ_FONTE_TEXTO] == 1; }
 // "Logo do titulo" (dono, 03/10, em teste): o layout do Nuvio com a logo do
 // conteudo no lugar do nome escrito em cada linha. Indice 2: o 0 e o 1 ja
 // estavam gravados em fonteTextoLocal.
 int ajustes_fonte_texto_logo(void)    { return valor[AJ_FONTE_TEXTO] == 2; }
-// PRAZO DA ESCOLHA AUTOMATICA COM A LISTA AINDA ENCHENDO (#221), em ms; 0 =
-// esperar todos os addons (o comportamento ate a 1.7.0). 5 s de fabrica:
-// medido no D1 da 1.7.0 (.tpk), a primeira fonte chega em 0,85 s no p90 e o
-// ultimo addon em 12 s — o prazo cobre a cauda dos rapidos sem pagar a dos
-// mudos.
-//
-// #202: 0 = INSTANTANEO (a primeira fonte aceitavel do melhor grupo sai na
-// hora); -1 = esperar todos os addons.
-int ajustes_fonte_prazo_ms(void) {
-  int v = valor[AJ_FONTE_PRAZO];
-  return v < 0 || v >= (int)(sizeof FONTE_PRAZO_MS / sizeof *FONTE_PRAZO_MS) ? 5000 : FONTE_PRAZO_MS[v];
-}
-// #202 (fonteregra.h).
-int ajustes_fonte_tocar_conferindo(void) { return lig(AJ_FONTE_TOCAR_CONFERINDO); }
-int ajustes_fonte_aquecer(void) { return lig(AJ_FONTE_AQUECER); }
-int ajustes_fonte_conferir_varias(void) { return lig(AJ_FONTE_CONFERIR_VARIAS); }
-int ajustes_fonte_preparar(void) { return lig(AJ_FONTE_PREPARAR); }
-int ajustes_fonte_grupo(void) { return ajustes_fonte_prioridade() != 3 && lig(AJ_FONTE_GRUPO); }
-int ajustes_fonte_grupo_sessoes(void) { return lig(AJ_FONTE_GRUPO_SESSOES); }
-int ajustes_link_reusar(void) { return lig(AJ_LINK_REUSAR); }
 int ajustes_log_rede(void) { return lig(AJ_LOG_REDE); }
-unsigned ajustes_link_prazo_s(void) {
-  int v = valor[AJ_LINK_PRAZO], n = (int)(sizeof LINK_PRAZO_H / sizeof *LINK_PRAZO_H);
-  if (v < 0 || v >= n) v = 5;
-  return (unsigned)LINK_PRAZO_H[v] * 3600u;
-}
-int ajustes_fonte_precarregar(void) {
-  return 0;
-}
 int ajustes_cw_proximo(void) { return lig(AJ_CW_PROXIMO); }
 int ajustes_busca_nuvio(void) { int v = valor[AJ_BUSCA_NUVIO]; return v < 0 || v > 2 ? 0 : v; }
 int ajustes_busca_origem(void) { return lig(AJ_BUSCA_ORIGEM); }
-int ajustes_fonte_escopo(void)      { int v = valor[AJ_FONTE_ESCOPO]; return v < 0 || v > 2 ? 0 : v; }
-int ajustes_fonte_regex_modo(void)  { int v = valor[AJ_FONTE_REGEX]; return v < 0 || v > 2 ? 0 : v; }
-int ajustes_fonte_usar_outros(void) { return lig(AJ_FONTE_OUTROS); }
-int ajustes_fonte_ordem_uso(void)   { int v = valor[AJ_FONTE_ORDEM_USO]; return v < 0 || v > 2 || !fonteregra_ordem_n() ? 0 : v; }
-int ajustes_fonte_repor(void) {
-  int v = valor[AJ_FONTE_REPOR];
-  return v < 0 ? 0 : v > 4 ? 5 : v == 4 ? 5 : v;     // arquivo editado a mao: dentro da tabela; o indice 4 e "5 fontes"
-}
+int ajustes_fonte_usar_outros(void) { return 0; }
 // IDIOMA AUTOMATICO DA INTERFACE.
 //
 // ESTADO. valor[AJ_IDIOMA] e o INDICE DA LISTA da tela: 0 = "Automático", e
@@ -2925,8 +2887,8 @@ int ajustes_relogio_ligado(void) { return lig(AJ_RELOGIO); }
 int ajustes_relogio_pos(void) { return valor[AJ_RELOGIO_POS]; }
 int ajustes_relogio_12h(void) { return valor[AJ_RELOGIO_12H] == 1; }
 // GB da faixa de tamanho da escolha automatica; 0 = "Sem limite".
-int ajustes_tamanho_max_gb(void) { int v = valor[AJ_TAM_MAX]; return v < 0 || v >= (int)(sizeof TAMANHO_GB / sizeof *TAMANHO_GB) ? 0 : TAMANHO_GB[v]; }
-int ajustes_tamanho_min_gb(void) { int v = valor[AJ_TAM_MIN]; return v < 0 || v >= (int)(sizeof TAMANHO_GB / sizeof *TAMANHO_GB) ? 0 : TAMANHO_GB[v]; }
+int ajustes_tamanho_max_gb(void) { return 0; }
+int ajustes_tamanho_min_gb(void) { return 0; }
 static float tamanhoUiAutomatico(void) {
   static float factor;
   if (!factor) {
@@ -3040,13 +3002,11 @@ int ajustes_legenda_sync_auto(void) { return lig(AJ_LEG_SYNC_AUTO); }
 int ajustes_teclado_android(void) { int v = valor[AJ_TECLADO_ANDROID]; return v < 0 || v > 2 ? 0 : v; }   // 0 auto, 1 do app, 2 do Android
 int ajustes_mic_busca(void) { return valor[AJ_MIC_BUSCA]; }   // 0 auto, 1 ligado, 2 desligado
 int ajustes_legenda_sync_audio(void) { return 0; }   // escondida fora do Android
-int ajustes_legenda_forcada_auto(void) { return lig(AJ_LEG_FORCADA); }   // #287, padrao Ligado
 // #338: -1 = lembrar o ultimo tamanho; 0..2 = Completo, Compacto, Minimo.
 int ajustes_buffer_preset(void) {
   int v = valor[AJ_BUFFER];
   return v >= 0 && v < 4 ? v : 0;
 }
-int ajustes_fonte_idioma_audio(void) { return valor[AJ_FONTE_IDIOMA_AUDIO] == 0; }
 int ajustes_cache_seek_mb(void) {
   static const int MB[] = { 0, 256, 512, 1024 };
   int v = valor[AJ_CACHE_SEEK];
@@ -3054,8 +3014,6 @@ int ajustes_cache_seek_mb(void) {
 }
 int ajustes_logo_app(void) { int v = valor[AJ_LOGO_APP]; return v < 0 || v > 1 ? 0 : v; }
 int ajustes_abertura(void) { int v = valor[AJ_ABERTURA]; return v < 0 || v > 2 ? 0 : v; }
-// R4: estilo proprio da segunda legenda. -1 / 0 = segue a principal.
-int ajustes_legendas_todas(void) { return valor[AJ_LEG_MOSTRAR] == 1; }
 int ajustes_abertura_detalhada(void) { return valor[AJ_TELA_ABERTURA] == 1; }
 int ajustes_abertura_addon(void) { return lig(AJ_ABERTURA_ADDON); }
 int ajustes_abertura_fundo(void) {   // #508: 0 = off, 1 = sharp, 2 = blurred
@@ -3561,7 +3519,6 @@ void ajustes_area_conteudo(float padEsq, float padDir, float *x, float *w) {
   if (x) *x = x0;
   if (w) *w = NV_TELA_W - padDir - x0;
 }
-const char *ajustes_qualidade(void)   { return V_QUALIDADE[valor[AJ_QUALIDADE]]; }
 
 // --- Integracoes ------------------------------------------------------------
 //
@@ -5979,8 +5936,6 @@ static const char *textoLeitura(int op) {
 // ela continua no lugar, apagada e sem setas: a dependencia fica visivel em vez
 // de a linha sumir.
 static int inativa(int op) {
-  if (ajustes_fonte_prioridade() == 3 &&
-      (op == AJ_FONTE_AUTO || op == AJ_FONTE_GRUPO || op == AJ_FONTE_GRUPO_SESSOES || op == AJ_LINK_REUSAR || op == AJ_LINK_PRAZO)) return 1;
   switch (op) {
     // Nuvio_GO: o que depende de outro ajuste fica APAGADO (nao some) enquanto o pai nao o liga.
     case AJ_FUNDO_DIN: return ajustes_home_layout() != HOME_LAYOUT_DINAMICA;
@@ -6283,7 +6238,6 @@ static const char *ajudaOpcaoBase(int op) {
     case AJ_FONTE_MANUAL: return "Ao mandar reproduzir, abre a lista de fontes em vez de escolher sozinho. Canal ao vivo não pergunta.";
     case AJ_FONTE_AUTO: return "Melhor fonte: prefere 4K, Dolby Vision e MP4 e confere uma fonte por vez. Primeira da lista: toca a primeira que o addon mandou e não confere nenhuma outra — para quem já filtra e ordena no AIOStreams.";
     case AJ_FONTE_PRIORIDADE:
-      if (ajustes_fonte_prioridade() == 3) return "Do addon: toca a primeira fonte permitida, sem priorizar qualidade nem reutilizar escolhas anteriores.";
       return "Equilíbrio: HDR e Dolby Vision ganham de SDR na mesma resolução ou numa abaixo, e uma fonte que a sua conexão claramente não sustenta desce. Qualidade máxima: a maior resolução permitida, depois Dolby Vision, HDR10+, HDR10 e SDR, sem rebaixar por velocidade. Começar rápido: prefere fontes em cache e arquivos menores, que abrem mais depressa. Sempre rebaixa uma fonte que a conexão medida não sustenta.";
     case AJ_LOGO_APP: return "O símbolo que o Nuvio mostra na abertura e nas telas de entrada. Novo é o play em degradê; Clássico é a TV retrô de sempre. Vale só nesta TV.";
     case AJ_ABERTURA: return "Como o logo some quando o app abre. Padrão para um instante, aproxima e esmaece; Só esmaece não aproxima; Direto abre a Home sem parar. Vale só nesta TV.";
@@ -8298,7 +8252,9 @@ void ajustes_atualizar(float dt, Uint32 agora) {
 // Leva a escolha da linha para linguas.c. "Da conta" (indice 0) manda string
 // vazia, que e como linguas.c representa "sem escolha local, siga a conta".
 static void aplicarIdioma(int op) {
-  const char *c = ling_opcao_codigo(valor[op]);
+  // Audio has no setting any more: always the factory default (original), not the saved value.
+  int v = op == AJ_AUD_LINGUA ? valorPadrao[op] : op == AJ_AUD_LINGUA2 ? 0 : valor[op];
+  const char *c = ling_opcao_codigo(v);
   if (op == AJ_LEG_LINGUA || op == AJ_LEG_LINGUA2) {
     if (op == AJ_LEG_LINGUA) ling_local_legenda(c); else ling_local_legenda2(c);
     // A lista de legendas do titulo carregado foi montada com o idioma ANTERIOR
@@ -8340,7 +8296,6 @@ static int nValores(int op) {
 // por vez dentro de desenhaLinha.
 static const char *textoValor(int op) {
   if (ajFonte(op)) return ajFonteNome(op, ajFonteAtual(op));
-  if (op == AJ_FONTE_AUTO && ajustes_fonte_prioridade() == 3) return i18n("Primeira da lista");
   // Fora de 1080p/720p a linha mostra o valor EFETIVO, nao o gravado.
   if (op == AJ_AMPLIAR_UI && valor[op] != 2 && !ampliarUiVale()) return "Pela TV";
   static char buf[48];
@@ -8430,7 +8385,7 @@ static const char *textoValor(int op) {
 // MARCAS DE FORMATO NAS LINHAS (29/09/2026). O titulo de "Dolby Vision" e
 // "Dolby Atmos" ganha o logo ao lado; o valor "4K/1080p/720p" da qualidade
 // maxima vira a marca. Os valores continuam sendo as mesmas strings (o que
-// ajustes_qualidade() devolve e streams.c compara): so o DESENHO muda.
+// V_QUALIDADE guarda): so o DESENHO muda.
 #define AJ_MARCA_ROTULO_H 44.0f
 #define AJ_MARCA_VALOR_H  40.0f
 static int marcaDaOpcao(int op) {

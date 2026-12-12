@@ -25,7 +25,7 @@
 #include "anim.h"
 #include "layout.h"
 #include "ilha.h"
-#include "ajustes.h"   /* ajustes_qualidade: o teto de "Qualidade maxima" */
+#include "ajustes.h"
 #include <stdio.h>
 #include <string.h>
 #include <strings.h>

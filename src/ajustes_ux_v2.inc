@@ -239,16 +239,8 @@ static void aj2MenuValor(int sec, char *b, size_t n) {
     case AJS_APARENCIA:   // "Frost · Vidro ligado"
       snprintf(b, n, "%s · %s", i18n(textoValor(AJ_FUNDO)), i18n(lig(AJ_VIDRO) ? "Vidro ligado" : "Sem vidro"));
       return;
-    case AJS_REPRODUCAO:   // "4K · Fonte: o Nuvio escolhe"
-      snprintf(b, n, "%s · %s", i18n(textoValor(AJ_QUALIDADE)),
-               i18n(lig(AJ_FONTE_MANUAL) ? "Fonte: você escolhe" : "Fonte: o Nuvio escolhe"));
-      return;
     case AJS_FONTES: snprintf(b, n, "%s", ajEstadoAcao(AJ_ADDONS)); return;
-    case AJS_IDIOMAS: {   // "Portugues · Audio: Original do titulo"
-      char a[120];
-      snprintf(a, sizeof a, i18n("Áudio: %s"), i18n(textoValor(AJ_AUD_LINGUA)));
-      snprintf(b, n, "%s · %s", i18n(textoValor(AJ_IDIOMA)), a);
-      return; }
+    case AJS_IDIOMAS: snprintf(b, n, "%s", i18n(textoValor(AJ_IDIOMA))); return;
     case AJS_CONTAS:
       snprintf(b, n, "%s", textoLeitura(AJ_PERFIL_ATIVO));
       return;

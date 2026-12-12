@@ -106,8 +106,6 @@ int ajustes_hdr_ui(void);   // #205: 1 = Automatico (padrao), 0 = Desligado
 int ajustes_proporcao_padrao(void);
 int ajustes_descanso_estilo(void);   // ESM_ESTILO_* (esmaecer.h)
 int ajustes_descanso_fonte(void);    // DESC_FONTE_* (descanso.h)
-int ajustes_dolby_vision(void);
-int ajustes_dolby_atmos(void);
 // pauseOverlayEnabled: o painel de ficha que sobe alguns segundos depois de
 // pausar o video. Ver pausao.h.
 int ajustes_pausa_overlay(void);
@@ -136,69 +134,17 @@ int ajustes_proximo_auto(void);
 int ajustes_proximo_contagem(void);
 // Pula os creditos sozinho, so com inicio e fim reais do marcador (desligado de fabrica).
 int ajustes_pular_creditos(void);
-// 1 = ao mandar Reproduzir, ABRIR A FOLHA DE FONTES em vez de escolher
-// sozinho. Padrao 0: quem nunca entrou em Ajustes continua com a escolha
-// automatica de sempre.
-//
-// Pedido de um testador com o argumento certo: as fontes de um mesmo titulo
-// diferem em resolucao, codec de video e faixa de audio, e essa escolha e de
-// quem assiste. O automatico continua existindo porque tambem e verdade que
-// perguntar em TODA reproducao cansa — por isso e opcao, e nao troca de
-// comportamento.
-//
-// NAO VALE PARA CANAL AO VIVO: la a folha entraria entre um zap e outro, e o
-// proprio fluxo do guia ja escolhe pela playlist que responde (ver tocarCanal).
-int ajustes_fonte_manual(void);
 
-// "Fonte automatica" = "Primeira da lista" (issue #130): o automatico toca a
-// primeira fonte na ordem do addon e confere SO ela. 0 = "Melhor fonte", a
-// regra de pontuacao de streams.c. "Do addon" na prioridade tambem ativa
-// primeira, sem teto de qualidade nem memoria de fonte.
+// Constants now (no setting): the first stream in add-on order, no size limits, no "use the others" rule.
 int ajustes_fonte_primeira(void);
-// #400: ordem visual do addon, local; nao altera autoplay.
-int ajustes_fonte_ordem_addon(void);
 // 1 = a folha de Fontes mostra o nome e a descricao do addon como vieram.
 int ajustes_fonte_texto_addon(void);
 int ajustes_fonte_texto_logo(void);
-// "Outra fonte se falhar": quantas OUTRAS fontes o automatico tenta quando a
-// escolhida nao abre (0..3; 0 = nenhuma). Nao vale para escolha manual nem
-// para canal ao vivo, que tem o watchdog proprio em app.c.
-int ajustes_fonte_repor(void);
-// Prazo, em ms, da escolha automatica com a lista ainda enchendo (#221);
-// 0 = INSTANTANEO (#202), -1 = esperar todos os addons. "Espera pelos
-// add-ons" em Ajustes.
-int ajustes_fonte_prazo_ms(void);
-// Auto-play como no oficial (#202, fonteregra.h): FR_ESCOPO_*, FR_REGEX_* e
-// "Usar os outros se nao houver" (1 = ligado).
-int ajustes_fonte_tocar_conferindo(void);
-int ajustes_fonte_aquecer(void);
-int ajustes_fonte_conferir_varias(void);
-int ajustes_fonte_preparar(void);
-int ajustes_fonte_precarregar(void);
-// Memoria da fonte (fontepref.h, fontepref_configurar): Preferir o mesmo grupo
-// de fonte (a escolha a mao no titulo inteiro + a memoria do automatico) e
-// Reusar o grupo entre sessoes. Padrao: 1, 1 (o comportamento de antes).
-int ajustes_fonte_grupo(void);
-int ajustes_fonte_grupo_sessoes(void);
-// Reusar o ultimo link (fontevolta.h): 1 = ligado; e a validade em segundos.
-int ajustes_link_reusar(void);
 int ajustes_web_ajustes(void);   // pagina de ajustes na rede local (ajweb.h)
 char *ajustes_web_esquema(void);   // fio principal; malloc, quem chama libera
 int ajustes_web_aplicar(const char *chave, int valor);   // fio principal; 1 = gravou
 int ajustes_log_rede(void);   // pagina de registro na rede local (logrede.h)
-unsigned ajustes_link_prazo_s(void);
-int ajustes_fonte_escopo(void);
-int ajustes_fonte_regex_modo(void);
-// "Usar a ordem" dos add-ons (FR_ORDEM_*); 0 tambem quando nao ha ordem.
-int ajustes_fonte_ordem_uso(void);
 int ajustes_fonte_usar_outros(void);
-// 0 Equilibrio, 1 Qualidade maxima, 2 Começar rápido, 3 Do addon.
-// HDR: 0 Preferir, 1 Indiferente, 2 Evitar HDR e DV.
-int ajustes_fonte_prioridade(void);
-int ajustes_fonte_hdr(void);
-// 1 = a escolha automatica prefere fontes que anunciam o Idioma do audio
-// (ling_audio) ou audio duplo, na mesma resolucao; nunca filtra (fontenota.h).
-int ajustes_fonte_idioma_audio(void);
 
 // Idioma da interface: um IDIOMA_* de idiomacod.h (pt, en, ro, uk, ru, fr, de, es). Valor
 // gravado fora do intervalo (arquivo editado a mao) cai em portugues.
@@ -277,9 +223,6 @@ void  ajustes_textura_quadro(void);
 // A pasta de arte do pacote (main.c passa o dirArte): onde os materiais CC0
 // moram. Sem isto o recorte fraco apenas desliga a textura.
 void  ajustes_texturas_dir(const char *dirArte);
-// "Automática", "4K", "1080p" ou "720p" — o rotulo exibido, para quem seleciona
-// a fonte de video mostrar exatamente o que o usuario escolheu.
-const char *ajustes_qualidade(void);
 // Faixa de tamanho da escolha automatica, em GB (0 = sem limite).
 int ajustes_tamanho_max_gb(void);
 int ajustes_tamanho_min_gb(void);
@@ -502,7 +445,6 @@ int   ajustes_esconder_logo_trailer(void);   // 1 = hide the corner title logo w
 // R4: second subtitle placement and own style (local). junto: 1 = stacked right above the
 // primary at the bottom, 0 = top band. tamanho: percent (50..300), 0 = automatic (90% of the
 // primary). cor/fundo/borda: the same indices as the primary style (VideoLegendaEstilo), -1 = same as primary.
-int   ajustes_legendas_todas(void); // #425: abrir todas as faixas
 // #205: 1 = tela de abertura Detalhada (o cartao com fonte e passos); 0 = Cinema.
 int   ajustes_abertura_detalhada(void);
 // #205: 1 = mostra o nome do add-on na tela Cinema da abertura (padrao: 0).
@@ -536,7 +478,6 @@ void ajustes_leg2_estilo(const VideoLegendaEstilo *principal, VideoLegendaEstilo
 int ajustes_leg2_posicao(void); // -1 keeps the existing Top/Stacked placement
 int ajustes_leg2_atraso(void);
 int ajustes_leg2_definir_atraso(int ms);
-int   ajustes_legenda_forcada_auto(void);    // #287: 1 = audio in the subtitle language -> only the forced track (local, default on)
 int   ajustes_legenda_sync_auto(void);       // local, ligada por padrão
 int   ajustes_audio_offset_ms(void);        // Converted audio presentation, -500..500 ms; default 0.
 int   ajustes_legenda_sync_audio(void);      // 1 = offer "Por audio" in subtitle AutoSync (F06; local, default off)

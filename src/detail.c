@@ -2746,21 +2746,7 @@ static void detail_evento_(const SDL_Event *e) {
         // trocar de fonte tem dois caminhos; quem quer continuar vendo tem o
         // toque curto, que e o caso comum.
         //
-        // ISSUE #513. "Toca sempre" valia para o ajuste no automatico; com
-        // "Escolher a fonte ao reproduzir" ligado (o auto-play desligado) o
-        // toque num episodio de serie em "Continuar assistindo" ia DIRETO
-        // para a reproducao — a fonte lembrada (fontepref) e a da ultima
-        // sessao (fontevolta) entravam antes de a folha abrir, e o episodio
-        // escolhido a dedo tocava sem perguntar. Aqui a escolha e explicita,
-        // entao o ajuste manda a folha; o "Retomar" do Continuar assistindo
-        // e o botao primario seguem tocando como antes.
-        if (ajustes_fonte_manual() && ep) {
-          pedFontes = 1;
-          // O card e o alvo, mesmo com o foco ja fora da fileira quando a
-          // folha fechar — a escolha tem de tocar ESTE episodio (#513).
-          // Sem CatEp (foco alem da lista) nao ha episodio para travar.
-          pedFontesT = ep->temporada; pedFontesE = ep->episodio;
-        } else pedReproduzir = 1;
+        pedReproduzir = 1;
     }
     return;
   }

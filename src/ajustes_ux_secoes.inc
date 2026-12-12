@@ -220,15 +220,6 @@ static int ajCenaSecao(int op) {
       return AJC_TRL_SOM;
     case AJ_VIDRO: case AJ_VIDRO_CONTORNO: case AJ_FOCO_ACENTO: case AJ_VIDRO_OPAC: case AJ_VIDRO_FOSCO: case AJ_VIDRO_QUALIDADE: return AJC_APA_VIDRO;
     case AJ_ANIM: case AJ_RELOGIO: case AJ_RELOGIO_PCT: case AJ_PAUSA_ILHA_PCT: case AJ_RELOGIO_12H: return AJC_APA_MOVIMENTO;
-    case AJ_FONTE_MANUAL: case AJ_FONTE_AUTO: case AJ_FONTE_REPOR: case AJ_FONTE_PRIORIDADE: case AJ_FONTE_TOCAR_CONFERINDO: case AJ_FONTE_AQUECER: case AJ_FONTE_CONFERIR_VARIAS: case AJ_FONTE_PREPARAR: case AJ_FONTE_PRECARREGAR:
-    case AJ_FONTE_GRUPO: case AJ_FONTE_GRUPO_SESSOES:
-    case AJ_LINK_REUSAR: case AJ_LINK_PRAZO:
-    case AJ_FONTE_PRAZO: case AJ_FONTE_TEXTO: case AJ_FONTE_ORDEM_ADDON: case AJ_TAM_MAX: case AJ_TAM_MIN: case AJ_SELOS_CORES: case AJ_SELOS_PACOTE: case AJ_SELOS_PACOTE_ADD:
-    case AJ_FONTE_ESCOPO: case AJ_FONTE_ADDONS_PERM: case AJ_FONTE_PLUGINS_PERM: case AJ_FONTE_OUTROS:
-    case AJ_FONTE_REGEX: case AJ_FONTE_REGEX_PADRAO: case AJ_FONTE_REGEX_MODELO:
-    case AJ_FONTE_ORDEM: case AJ_FONTE_ORDEM_USO: case AJ_FONTE_IDIOMA_AUDIO:
-    case AJ_SELOS_PACOTE_REM:
-      return AJC_REP_FONTE;
     // 2.0.3: HDR e Dolby Vision mora em Imagem e som.
     case AJ_FONTE_HDR:
     case AJ_AUDIO_OFFSET: case AJ_QUALIDADE: case AJ_DV: case AJ_DV_MKV: case AJ_DV7: case AJ_ATMOS: case AJ_DTS_AC3: case AJ_CACHE_SEEK: case AJ_BUFFER: case AJ_PLAYER_EXTERNO: case AJ_PLAYER_ANIME: return AJC_REP_IMAGEM;
@@ -238,7 +229,7 @@ static int ajCenaSecao(int op) {
     case AJ_SEEKR_LIGADO: case AJ_SEEKR_CHAVE: case AJ_SEEKR_TESTAR: case AJ_SEEKR_FITA: case AJ_SEEKR_AJUSTE:
       return AJC_REP_SEEKR;
     case AJ_IDIOMA: case AJ_TMDB_IDIOMA: return AJC_IDI_INTERFACE;
-    case AJ_LEG_MOSTRAR: case AJ_AUD_LINGUA: case AJ_AUD_LINGUA2: case AJ_LEG_LINGUA: case AJ_LEG_SYNC_AUTO: case AJ_LEG_SYNC_AUDIO: case AJ_LEG_FORCADA: return AJC_IDI_FAIXAS;
+    case AJ_LEG_LINGUA: case AJ_LEG_SYNC_AUTO: case AJ_LEG_SYNC_AUDIO: return AJC_IDI_FAIXAS;
     case AJ_LEG_LINGUA2: case AJ_LEG2_POS: case AJ_LEG2_TAMANHO: case AJ_LEG2_COR: case AJ_LEG2_FUNDO: case AJ_LEG2_BORDA:
     case AJ_LEG_CONTORNO_COR:
       return AJC_IDI_LEGENDA2;
@@ -769,49 +760,6 @@ static void ajcApaMovimento(int A) {
 }
 
 // --- REPRODUCAO -----------------------------------------------------------------------
-// Escolha da fonte: a folha de Fontes, com os selos de verdade, a ordem, o
-// automatico e a espera pelos add-ons.
-static void ajcRepFonte(int A) {
-  static const char *const ADD[4] = { "Torrentio", "AIOStreams", "Comet", "MediaFusion" };
-  static const char *const SEL[4][4] = { { "r-4k", "v-dv", "a-atmos", "q-remux" }, { "r-4k", "v-hdr10", "a-ddp", "q-webdl" },
-                                         { "r-1080", "v-sdr", "a-dd", "q-bluray" }, { "r-720", "a-dd", NULL, NULL } };
-  int i, k, cores = lig(AJ_SELOS_CORES), auto_ = !ajustes_fonte_primeira();
-  ajCenaArte(ajArte(AJA_FUNDO, A), (GfxRect){ ajc.x, ajc.y, 640 * ajc.s, ajc.h }, 22, 0.3f);
-  gfx_veu_css((GfxRect){ ajc.x, ajc.y, 640 * 0.5f * ajc.s, ajc.h }, 2, 0, 1.0f, 0.8f);
-  if (ajLogo(ajArte(AJA_LOGO, A), CX(28), CY(40), 170 * ajc.s, 54 * ajc.s, 1) <= 0) ajcTxt(ajTituloN(A), 18, 1, 28, 54, 180, 1);
-  CVID(220, 20, 396, 320, 24);
-  ajcFoco(AJ_FONTE_MANUAL, 220, 20, 396, 320, 24);
-  { float w2 = ajcTxt(textoValor(AJ_FONTE_AUTO), 11, 1, 0, 0, 160, 0) + 40;
-    if (auto_) CACC(236, 34, w2, 26, 0.9f); else CVID(236, 34, w2, 26, 13);
-    CICON("aj_zap", 244, 39, 16, 0.9f);
-    { int ti = auto_ ? ajTinta() : 243; TxtLinha l = txt_linha_corta(ajEstiloPxS(11 * ajc.s, 1), textoValor(AJ_FONTE_AUTO), ti, ti, ti, 255, 160 * ajc.s);
-      txt_desenhar(l, CX(264), CY(47) - l.h * 0.5f); }
-    ajcFoco(AJ_FONTE_AUTO, 236, 34, w2, 26, 13); }
-  { float w2 = ajcTxt(textoValor(AJ_FONTE_PRAZO), 11, 1, 0, 0, 0, 0) + 40;
-    CVID(600 - w2, 34, w2, 26, 13); CICON("aj_clock", 608 - w2, 39, 16, 0.85f);
-    ajcTxt(textoValor(AJ_FONTE_PRAZO), 11, 1, 628 - w2, 41, 0, 0.85f);
-    ajcFoco(AJ_FONTE_PRAZO, 600 - w2, 34, w2, 26, 13); }
-  for (i = 0; i < 4; i++) {
-    float by = 74 + i * 64;
-    uint64_t m = 0;
-    for (k = 0; k < 4; k++) if (SEL[i][k]) m |= badges_bit(SEL[i][k]);
-    if (i == 0) gfx_cor(CR(230, by, 376, 58), 0.3f, 1, 1, 1, 0.12f);
-    { char n[4]; snprintf(n, sizeof n, "%d", i + 1); ajcTxt(n, 11, 1, 240, by + 8, 0, 0.45f); }
-    if (valor[AJ_FONTE_TEXTO] == 1) { CBAR(260, by + 12, 200, 0.7f); CBAR(260, by + 26, 150, 0.4f); }
-    else ajcTxt(ADD[i], 12, i == 0, 260, by + 6, 200, i == 0 ? 1.0f : 0.75f);
-    if (cores) badges_desenhar_selos(m, CX(260), CY(by + 32), 300 * ajc.s, 16 * ajc.s, 1);
-    else badges_desenhar(m, CX(260), CY(by + 32), 300 * ajc.s, 16 * ajc.s, 0.85f);
-    if (i == 1) CICON("aj_rotate-cw", 580, by + 20, 16, ON(AJ_FONTE_REPOR) * 0.85f);
-  }
-  ajcFoco(AJ_FONTE_PRIORIDADE, 232, 74, 20, 250, 8);
-  ajcFoco(AJ_FONTE_HDR, 258, 104, 64, 22, 6);
-  ajcFoco(AJ_FONTE_REPOR, 574, 152, 28, 28, 14);
-  ajcFoco(AJ_FONTE_TEXTO, 256, 76, 220, 20, 6);
-  ajcFoco(AJ_SELOS_CORES, 258, 104, 220, 22, 6);
-  ajcFoco(AJ_SELOS_PACOTE, 258, 104, 220, 22, 6);
-  ajcFoco(AJ_SELOS_PACOTE_ADD, 258, 104, 220, 22, 6);
-  ajcFoco(AJ_SELOS_PACOTE_REM, 258, 104, 220, 22, 6);
-}
 // Imagem e som: o painel de informacao do player (video, audio, as
 // resolucoes que o teto deixa passar) e o trecho guardado no disco.
 static void ajcRepImagem(int A) {
@@ -927,18 +875,17 @@ static void ajcIdiInterface(int A) {
 }
 // Audio e legendas: o player com a legenda e o painel de faixas.
 static void ajcIdiFaixas(int A) {
-  int OP[5] = { AJ_AUD_LINGUA, AJ_LEG_LINGUA, AJ_LEG_LINGUA2, AJ_LEG_SYNC_AUTO, AJ_LEG_SYNC_AUDIO };
-  static const char *const IC[5] = { "aj_audio-lines", "aj_captions", "aj_captions", "aj_activity", "aj_activity" };
-  int i, n = 4;
-  if (ajc.op == AJ_LEG_SYNC_AUDIO) n = 5;
-  if (ajc.op == AJ_AUD_LINGUA2) OP[0] = AJ_AUD_LINGUA2;   // a linha em foco no lugar da principal
+  int OP[4] = { AJ_LEG_LINGUA, AJ_LEG_LINGUA2, AJ_LEG_SYNC_AUTO, AJ_LEG_SYNC_AUDIO };
+  static const char *const IC[4] = { "aj_captions", "aj_captions", "aj_activity", "aj_activity" };
+  int i, n = 3;
+  if (ajc.op == AJ_LEG_SYNC_AUDIO) n = 4;
   CIMG(ajArte(AJA_FUNDO, A), 0, 0, 640, 360, 22, 1);
   gfx_veu_css(CR(0, 220, 640, 140), 0, 0, 1.0f, 0.6f);
   gfx_cor(CR(70, 296, 260, 20), 0.25f, 0, 0, 0, 0.55f); CBAR(80, 302, 240, 0.95f);
   gfx_cor(CR(100, 22, 200, 20), 0.25f, 0, 0, 0, 0.55f); CBAR(110, 28, 180, 0.85f);
   CVID(372, 30, 240, 300, 22);
   for (i = 0; i < n; i++) {
-    float by = 50 + i * (n == 5 ? 54 : 66);
+    float by = 50 + i * 66;
     if (OP[i] == ajc.op) gfx_cor(CR(382, by - 6, 220, 56), 0.3f, 1, 1, 1, 0.12f);
     CICON(IC[i], 394, by + 4, 18, 0.85f);
     ajcTxt(rotuloOpcao(OP[i]), 11, 0, 420, by + 4, 176, 0.6f);
@@ -1165,7 +1112,6 @@ static float ajSecaoDesenhar(int cena, int op, float x, float y, float w) {
     case AJC_TRL_SOM: ajcTrlSom(A); break;
     case AJC_APA_VIDRO: ajcApaVidro(A); break;
     case AJC_APA_MOVIMENTO: ajcApaMovimento(A); break;
-    case AJC_REP_FONTE: ajcRepFonte(A); break;
     case AJC_REP_IMAGEM: ajcRepImagem(A); break;
     case AJC_REP_DURANTE: ajcRepDurante(A); break;
     case AJC_REP_SEEKR: ajcRepSeekr(A); break;

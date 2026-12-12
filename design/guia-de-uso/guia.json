@@ -418,9 +418,7 @@
    "novo": 0,
    "txt": "As fontes vêm agrupadas por resolução, do maior arquivo para o menor, com HDR e SDR separados. Cada addon tem a sua aba, e ← → troca a aba.",
    "onde": "Página do título › Segurar OK em Reproduzir; Ajustes › Fontes e addons › Escolher a fonte ao reproduzir",
-   "acao": [
-    "Abrir em Ajustes"
-   ],
+   "acao": [],
    "fonte": "Glass UI 1.8.0 (commits e1a31298, 09fea71c, f56d468e)",
    "prova": "streams.c:1406 (grupos e ordem); ajustes.c:623 (AJ_FONTE_MANUAL)",
    "visual": "Folha de Fontes (glass-ilha tela 4)"
@@ -467,60 +465,13 @@
    "visual": "A mesma linha da folha nos dois modos"
   },
   {
-   "id": "f-auto",
-   "cap": "fontes",
-   "t": "Escolha automática",
-   "ic": "wand",
-   "txt": "O Nuvio escolhe a fonte pela qualidade e pelo que esta TV toca. Se a escolhida não abrir, tenta outra, e um addon lento não segura o play.",
-   "onde": "Ajustes › Reprodução › Escolha da fonte",
-   "acao": [
-    "Abrir em Ajustes"
-   ],
-   "fonte": "novidades132.c:143-145 (MP4 na frente, na LG)",
-   "prova": "ajustes.c:624-625, ajustes.c:880; ajustes.c:3716-3719",
-   "visual": "Linha Escolher a fonte ao reproduzir + folha enchendo por addon",
-   "novo": 1
-  },
-  {
-   "id": "f-regras",
-   "cap": "fontes",
-   "t": "Regras do automático",
-   "ic": "funnel",
-   "novo": 1,
-   "txt": "Como no Nuvio oficial: só os add-ons e plugins que você permitir, na ordem que quiser, e um filtro pelo nome da fonte (regex) que prefere ou exige.",
-   "onde": "Ajustes › Reprodução › Mais opções › Escolha da fonte",
-   "acao": [
-    "Abrir em Ajustes"
-   ],
-   "fonte": "docs/releases/2.0.x/NOTAS.md",
-   "prova": "fonteregra.c; ajustes_ux_tela.inc (MAIS de Reproducao)",
-   "visual": "previa gerada da opcao-alvo em Ajustes"
-  },
-  {
-   "id": "f-rapido",
-   "cap": "fontes",
-   "t": "Começar mais rápido",
-   "ic": "zap",
-   "novo": 1,
-   "txt": "Tocar enquanto confere a fonte, aquecer as conexões ao abrir o título e conferir até 3 fontes prontas no debrid ao mesmo tempo. Nada disso baixa a qualidade.",
-   "onde": "Ajustes › Reprodução › Mais opções › Escolha da fonte",
-   "acao": [
-    "Abrir em Ajustes"
-   ],
-   "fonte": "docs/releases/2.0.x/NOTAS.md",
-   "prova": "docs/releases/2.0.2/NOTAS.md (Faster start options)",
-   "visual": "previa gerada da opcao-alvo em Ajustes"
-  },
-  {
    "id": "f-imagem",
    "cap": "fontes",
    "t": "Qualidade, Dolby Vision e HDR",
    "ic": "monitor-play",
    "txt": "Defina o teto de resolução, se Dolby Vision e HDR passam na frente e se prefere Atmos. O que toca depende também do arquivo e da TV.",
    "onde": "Ajustes › Reprodução › Imagem e som",
-   "acao": [
-    "Abrir em Ajustes"
-   ],
+   "acao": [],
    "fonte": "novidades160.c:823-824 (marcas de formato)",
    "prova": "ajustes.c:613-615; ajustes.c:287 (V_QUALIDADE)",
    "visual": "Barras de resolução com as marcas 4K, 1080, 720",
@@ -641,21 +592,6 @@
    "prova": "ajustes.c:618-619; ajustes.c:3692-3693",
    "visual": "Legenda ligada no player",
    "novo": 0
-  },
-  {
-   "id": "l-forcada",
-   "cap": "legendas",
-   "t": "Só os letreiros",
-   "ic": "captions",
-   "novo": 1,
-   "txt": "Com o áudio já no seu idioma, liga só a legenda forçada: placas e falas em outra língua.",
-   "onde": "Ajustes › Idiomas e legendas › Idiomas",
-   "acao": [
-    "Abrir em Ajustes"
-   ],
-   "fonte": "docs/releases/2.0.x/NOTAS.md",
-   "prova": "docs/releases/2.0.2/NOTAS.md (#287)",
-   "visual": "previa gerada da opcao-alvo em Ajustes"
   },
   {
    "id": "l-segunda",

@@ -35,8 +35,8 @@ ALVO = {
     "h-card": "AJ_EXPANDIR", "h-barra": "AJ_RAIL", "h-amigos": "AJ_FIL_ORDEM", "h-perfis": "AJ_PS_FUNDO",
     "t-trailer": "AJ_DET_TRAILER_AUTO", "t-trailer-destaque": "AJ_HERO_TRAILER",
     "t-trailer-ajuste": "AJ_TRAILER_FONTE", "t-notas": "AJ_NT_IMDB", "t-dados": "AJ_TMDB_LIGADO",
-    "t-colecao": "AJ_COL_ARTE_CONTA", "f-folha": "AJ_FONTE_MANUAL", "f-texto": "AJ_FONTE_TEXTO",
-    "f-auto": "AJ_FONTE_PRIORIDADE", "f-imagem": "AJ_QUALIDADE", "f-pausa": "AJ_PAUSA_OVERLAY",
+    "t-colecao": "AJ_COL_ARTE_CONTA", "f-texto": "AJ_FONTE_TEXTO",
+    "f-pausa": "AJ_PAUSA_OVERLAY",
     "f-seekr": "AJ_SEEKR_LIGADO", "f-assistido": "AJ_CW_CONCLUIDO",
     "l-idiomas": "AJ_LEG_LINGUA",
     "l-app": "AJ_IDIOMA", "l-meta": "AJ_TMDB_IDIOMA", "i-saida": "AJ_SAIDA_PLAYER",
@@ -48,9 +48,9 @@ ALVO = {
     "d-mem": "AJ_TEX_MB", "d-img": "AJ_QUALIDADE_IMG",
     "d-leve": "AJ_RESOLUCAO",
     # 2.0.3: o guia passa a contar a 2.0 (docs/releases/2.0.x/NOTAS.md).
-    "f-regras": "AJ_FONTE_REGEX", "f-rapido": "AJ_FONTE_CONFERIR_VARIAS", "f-som": "AJ_DTS_AC3",
+    "f-som": "AJ_DTS_AC3",
     "f-proporcao": "AJ_PROPORCAO_PADRAO",
-    "l-forcada": "AJ_LEG_FORCADA", "l-segunda": "AJ_LEG_LINGUA2",
+    "l-segunda": "AJ_LEG_LINGUA2",
     "a-descanso": "AJ_ESMAECER", "a-abertura": "AJ_LOGO_APP", "p-som": "AJ_DTS_AC3",
 }
 TELA = {"Abrir a Biblioteca": "GT_BIBLIOTECA",
@@ -72,7 +72,7 @@ def main():
     caps = g["caps"]
     ids = [k["id"] for k in caps]
     ent = g["entradas"]
-    assert len(ent) == 72 and len(caps) == 11, (len(ent), len(caps))
+    assert len(ent) == 68 and len(caps) == 11, (len(ent), len(caps))
     for k in list(ALVO) + list(VISUAL):
         assert any(e["id"] == k for e in ent), k
     out = ["// GERADO por tools/guia_inc.py a partir de design/guia-de-uso/guia.json.",
