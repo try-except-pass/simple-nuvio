@@ -17,6 +17,9 @@ void size_get(SizeId id, float *w, float *h, float *row);
 
 // Canvas px per design px of the element's contents.
 float size_factor(SizeId id);
+// The one file per device: only what the user changed, keyed by name.
+void sizes_load(const char *dir);   // forgets what was chosen, then reads <dir>/sizes.txt
+int  sizes_save(void);              // 0 = not written (unreadable file, or no room)
 // What a draw call inside a layer scaled by gfx_escala_ui() multiplies by.
 float size_k(SizeId id);
 // The box in the element's own design px, never larger than the screen.

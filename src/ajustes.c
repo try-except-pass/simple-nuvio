@@ -3,6 +3,7 @@
 // cancela. A lista mostra valor e chevron, a ficha explica alcance e padrao.
 // IDs, chaves persistidas e indices de valores continuam os legados.
 #include "ajustes.h"
+#include "sizes.h"
 #include "ajweb.h"
 #include "legfontes.h"
 #include "logrede.h"
@@ -4010,7 +4011,7 @@ static void efeitos720Migrar(int legado) {
 }
 
 static void ajustesDirBase(const char *dir);
-void ajustes_dir(const char *dir) { padroesTvAplicar(); ajustesDirBase(dir); fixasAplicar(); }
+void ajustes_dir(const char *dir) { padroesTvAplicar(); ajustesDirBase(dir); fixasAplicar(); sizes_load(dir); }
 static void ajustesDirBase(const char *dir) {
   FILE *f;
   char caminho[600], linha[96];

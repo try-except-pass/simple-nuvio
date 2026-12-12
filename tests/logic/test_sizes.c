@@ -3,6 +3,8 @@
 #include "gfx.h"
 #include "layout.h"
 #include "t.h"
+#include <stdio.h>
+#include <string.h>
 
 static void a_box_is_never_larger_than_the_screen(void) {
   for (int i = SIZE_NONE + 1; i < SIZE_COUNT; i++) {
@@ -29,9 +31,49 @@ static void a_global_scale_does_not_change_a_size(void) {
   gfx_escala_ui_definir(1.0f);
 }
 
+static void put(const char *text) {
+  FILE *f = fopen("build/test/sizes.txt", "w");
+  fputs(text, f);
+  fclose(f);
+}
+
+static const char *got(void) {
+  static char b[256];
+  FILE *f = fopen("build/test/sizes.txt", "r");
+  size_t n = f ? fread(b, 1, sizeof b - 1, f) : 0;
+  if (f) fclose(f);
+  b[n] = 0;
+  return b;
+}
+
+static void a_saved_size_survives_a_restart_and_unknown_lines_are_kept(void) {
+  float w;
+  remove("build/test/sizes.txt");
+  sizes_load("build/test");
+  size_set(SIZE_SOURCES, 700.0f, 0.0f, 0.0f);
+  CHECK_EQ(sizes_save(), 1);
+  put("sources 700 0 0\nfrom-a-newer-build 1 2 3\n");
+  sizes_load("build/test");
+  size_get(SIZE_SOURCES, &w, 0, 0);
+  CHECK_EQ(w == 700.0f, 1);
+  CHECK_EQ(sizes_save(), 1);
+  CHECK_EQ(strstr(got(), "from-a-newer-build 1 2 3") != NULL, 1);
+}
+
+static void a_damaged_file_is_never_overwritten(void) {
+  put("sources seven hundred\n");
+  sizes_load("build/test");
+  CHECK_EQ(sizes_save(), 0);
+  CHECK_EQ(strcmp(got(), "sources seven hundred\n"), 0);
+  remove("build/test/sizes.txt");
+  sizes_load("build/test");
+}
+
 int main(void) {
   RUN(a_box_is_never_larger_than_the_screen);
   RUN(a_narrow_box_shrinks_its_contents);
   RUN(a_global_scale_does_not_change_a_size);
+  RUN(a_saved_size_survives_a_restart_and_unknown_lines_are_kept);
+  RUN(a_damaged_file_is_never_overwritten);
   return T_END("sizes");
 }

@@ -1,6 +1,9 @@
 #include "sizes.h"
 #include "gfx.h"
 #include "layout.h"
+#include <errno.h>
+#include <stdio.h>
+#include <string.h>
 
 typedef struct { float def, min, max; } Range;
 typedef struct {
@@ -14,9 +17,9 @@ static const Entry LIST[SIZE_COUNT] = {
   [SIZE_SOURCES]    = { "sources",      { 616, 480, 1200 }, { 1080, 540, 1080 }, {  84, 67, 140 }, 112,  820 },
   [SIZE_TRACKS]     = { "tracks",       { 540, 420, 1100 }, { 1080, 540, 1080 }, {  66, 53, 110 },  88,  720 },
   [SIZE_EPISODES]   = { "episodes",     { 616, 480, 1200 }, { 1080, 540, 1080 }, { 120, 96, 200 }, 160,  820 },
-  [SIZE_WINDOW]   = { "pill window",  { 1344, 896, 1792 }, { 0, 0, 0 },        { 500, 370, 660 }, 414, 1120 },
+  [SIZE_WINDOW]   = { "window",       { 1344, 896, 1792 }, { 0, 0, 0 },        { 500, 370, 660 }, 414, 1120 },
   [SIZE_CLOCK]      = { "clock",        { 0, 0, 0 }, { 0, 0, 0 },                {  64, 48, 112 },  56,    0 },
-  [SIZE_PAUSE_PILL] = { "pause bubble", { 0, 0, 0 }, { 0, 0, 0 },                {  84, 56, 168 },  56,    0 },
+  [SIZE_PAUSE_PILL] = { "pause",        { 0, 0, 0 }, { 0, 0, 0 },                {  84, 56, 168 },  56,    0 },
 };
 
 static struct { float w, h, row; } chosen[SIZE_COUNT];   // 0 = the default
@@ -66,4 +69,49 @@ float size_height(SizeId id) {
   float h;
   size_get(id, 0, &h, 0);
   return h / size_factor(id);
+}
+
+// Names are the file's keys: never rename one.
+static char file[600], other[4096];   // other: lines of a newer build, kept
+static int noSave;
+
+void sizes_load(const char *dir) {
+  char line[128], name[32];
+  float w, h, row;
+  FILE *f;
+  memset(chosen, 0, sizeof chosen);
+  other[0] = 0; noSave = 0;
+  snprintf(file, sizeof file, "%s/sizes.txt", dir);
+  f = fopen(file, "r");
+  if (!f) { noSave = errno != ENOENT; return; }
+  while (fgets(line, sizeof line, f)) {
+    int i;
+    if (line[0] == '\n' || line[0] == '\r') continue;
+    if (sscanf(line, "%31s %f %f %f", name, &w, &h, &row) != 4) { noSave = 1; break; }
+    for (i = 1; i < SIZE_COUNT && strcmp(name, LIST[i].name); i++) {}
+    if (i < SIZE_COUNT) size_set((SizeId)i, w, h, row);
+    else if (strlen(other) + strlen(line) < sizeof other) strcat(other, line);
+    else { noSave = 1; break; }
+  }
+  if (ferror(f)) noSave = 1;
+  fclose(f);
+}
+
+int sizes_save(void) {
+  char tmp[620];
+  FILE *f;
+  int ok;
+  if (noSave || !file[0]) return 0;
+  snprintf(tmp, sizeof tmp, "%s.tmp", file);
+  f = fopen(tmp, "w");
+  if (!f) return 0;
+  for (int i = 1; i < SIZE_COUNT; i++)
+    if (chosen[i].w > 0 || chosen[i].h > 0 || chosen[i].row > 0)
+      fprintf(f, "%s %.1f %.1f %.1f\n", LIST[i].name, chosen[i].w, chosen[i].h, chosen[i].row);
+  fputs(other, f);
+  ok = !ferror(f);
+  if (fclose(f)) ok = 0;
+  if (ok && rename(tmp, file)) ok = 0;
+  if (!ok) remove(tmp);
+  return ok;
 }
