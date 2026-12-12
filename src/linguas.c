@@ -190,10 +190,25 @@ int ling_casa(const char *codigo, const char *pref) {
   return ling_casa_forca(codigo, pref) >= 0;
 }
 
-// Stubs until the language rules are written.
-int ling_nivel(const char *tag, const char *pref) { (void)tag; (void)pref; return -1; }
-int ling_mesma(const char *a, const char *b) { (void)a; (void)b; return -1; }
-int ling_vaga(const char *tag) { (void)tag; return -1; }
+int ling_nivel(const char *tag, const char *pref) {
+  if (!pref || !*pref || !strcasecmp(pref, "none")) return 0;
+  return ling_casa_forca(tag, pref) + 1;
+}
+
+int ling_mesma(const char *a, const char *b) {
+  char x[8], y[8];
+  if (!a || !*a || !b || !*b) return 0;
+  return !strcasecmp(familia(a, x), familia(b, y));
+}
+
+// "xx" (no speech) and "cn" (Cantonese, tagged many ways) come from TMDB.
+int ling_vaga(const char *tag) {
+  static const char *const V[] = { "", "und", "mul", "mis", "zxx", "xx", "cn" };
+  size_t i;
+  if (!tag) return 1;
+  for (i = 0; i < sizeof V / sizeof *V; i++) if (!strcasecmp(tag, V[i])) return 1;
+  return 0;
+}
 
 // NORMALIZA a etiqueta de idioma que o addon manda. Um addon (AIOStreams)
 // manda "PORTUGUESE"/"Portuguese (Brazil)" em vez de codigo; Legenda.idioma
