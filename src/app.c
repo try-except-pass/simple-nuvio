@@ -2158,7 +2158,6 @@ void app_atualizar(float dt, Uint32 agora) {
   // tambem uma leitura por quadro: fontepref.h.
   // "Preferir o mesmo grupo de fonte" governa as duas memorias: a escolha a
   // mao (o titulo inteiro, 180 dias) e a do automatico.
-  fontepref_configurar(0, 0, 0, 1);   // the values the removed forced settings always gave
   // Pagina de registro na rede local (logrede.h): Ajustes > Sobre e ajuda > Registro.
   logrede_configurar(ajustes_log_rede(), registro_arquivo());
   // Ajustes pelo navegador (ajweb.h): Ajustes > Sobre e ajuda. Atende tambem o pedido da pagina.

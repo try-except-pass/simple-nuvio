@@ -52,9 +52,13 @@ static uint64_t hashStr(const char *s) {
   while (*s) h = (h ^ (unsigned char)*s++) * 1099511628211ull;
   return h ? h : 1;
 }
+// A stream is known by what it is, never by its link: debrid links change (R24).
 static uint64_t keyOf(const Stream *s) {
-  static char id[4096 + 512 + 2];
-  stream_falha_identidade(s, id, sizeof id);
+  static char id[4096 + 1024];
+  if (s->arquivo[0])
+    snprintf(id, sizeof id, "%s\n%s\n%s\n%s\n%s:%d\n%ld %d", s->addonChave, s->provedor, s->arquivo,
+             s->rotulo, s->infoHash, s->fileIdx, s->tamanhoMB, s->altura);
+  else stream_falha_identidade(s, id, sizeof id);   // no file name: only the link tells them apart
   return hashStr(id);
 }
 static uint64_t keyAt(int i) { const Stream *s = stream_item(i); return s ? keyOf(s) : 0; }

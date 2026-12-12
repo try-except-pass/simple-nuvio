@@ -37,17 +37,10 @@ typedef struct { FontePref p; int sessao; } AutoPref;
 static AutoPref tabAuto[FONTEPREF_MAX];
 static int nAuto;
 
-// OS QUATRO AJUSTES de Reproducao (fontepref_configurar). Os valores iniciais
-// sao o comportamento de antes deles existirem.
+// Memory is always on (R23, R24); these were settings.
 static int cfgReusar = 1, cfgBinge = 1, cfgBingeSessoes = 1;
 static long long cfgValidadeS = FONTEPREF_VALIDADE_S;
 
-void fontepref_configurar(int reusar, long long validadeS, int preferirGrupo, int grupoEntreSessoes) {
-  cfgReusar = reusar ? 1 : 0;
-  cfgValidadeS = validadeS > 0 ? validadeS : FONTEPREF_VALIDADE_S;
-  cfgBinge = preferirGrupo ? 1 : 0;
-  cfgBingeSessoes = grupoEntreSessoes ? 1 : 0;
-}
 
 // O QUE ESTE PROCESSO GRAVOU na memoria do automatico, para a marca `sessao`
 // sobreviver a uma troca de perfil (que rele o arquivo). Cheia, a mais antiga

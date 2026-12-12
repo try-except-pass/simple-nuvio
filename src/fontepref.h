@@ -223,7 +223,6 @@ int fontepref_escolher_manual(const char *id);
 //                    para o titulo que ESTE processo gravou ou confirmou; os
 //                    arquivos continuam sendo escritos.
 // app.c chama a cada quadro; sao so atribuicoes.
-void fontepref_configurar(int reusar, long long validadeS, int preferirGrupo, int grupoEntreSessoes);
 
 
 // Le o arquivo do perfil corrente. Chamar no arranque, depois de
