@@ -287,6 +287,8 @@ static uint64_t legFalhas[LEG_FALHAS_MAX];
 static int nLegFalhas;
 static uint64_t legQuebrada;   // loads, but the text is broken
 static int autoTroca(const char *idioma, const uint64_t *tent, int n, int voltar, char *nome, unsigned tamNome);
+static int memDoApp, memAtraso;   // R23, see lembrarEscolha
+static void lembrarAddon(const Legenda *l);
 static int legendaSeguinte(int quebrada) {
   char nome[96];
   if (!pilHash || !pilIdioma[0]) return 0;
@@ -422,6 +424,7 @@ static int autoTroca(const char *idioma, const uint64_t *tent, int n, int voltar
   snprintf(nome, tamNome, "%s", v[j].provedor[0] ? v[j].provedor : v[j].rotulo);
   pil.troca = 1;   // a pilula segue em "Sincronizando…" com a nova
   emTroca = 1; faixas_escolher_externa(&v[j]); emTroca = 0;
+  memDoApp = 1; lembrarAddon(&v[j]); memDoApp = 0;
   pilProvedorCurto(nome, pilProvedor, sizeof pilProvedor); pilHash = h;
   if (pil.espera) pilEsperaHash = h;
   if (pil.estado == PIL_APLICADA && !pil.espera) pilIr(PIL_SINCRONIZANDO, pilAgora());
@@ -903,9 +906,14 @@ static void idiomaLembravel(const char *raw, char *dst, unsigned tam) {
   for (c = dst; *c; c++)
     if (!((*c >= 'a' && *c <= 'z') || (*c >= 'A' && *c <= 'Z') || *c == '-')) { dst[0] = 0; return; }
 }
+static int memDoApp;     // the choice being saved is the app's own (R23)
+static int memAtraso;    // delay saved with the title
 static void lembrarEscolha(const LegMem *e) {
-  legmem_guardar(e);
-  printf("[legenda] escolha manual lembrada: '%s' (%s%s%s)\n", e->idioma[0] ? e->idioma : "?",
+  LegMem m = *e;
+  m.atrasoMs = memAtraso = player_leg_estilo()->atrasoMs;
+  m.doApp = memDoApp;
+  legmem_guardar(&m);
+  printf("[legenda] escolha %s lembrada: '%s' (%s%s%s)\n", memDoApp ? "automatica" : "manual", e->idioma[0] ? e->idioma : "?",
          e->tipo == 'e' ? "embutida" : e->tipo == 'a' ? "addon" : "nenhuma", e->tipo ? " " : "",
          e->tipo ? e->nome : "");
   fflush(stdout);
@@ -1050,7 +1058,7 @@ static void legendaAutomatica(Uint32 agora) {
   int lembrada = -1;
   if (mt && mt->tipo) {
     lembrada = legendaExata(mt, nEmb, nAdd);
-    if (lembrada < 0 && !(mt->tipo == 'e' ? embFechado : addFechado)) return;
+    if (lembrada < 0 && !mt->doApp && !(mt->tipo == 'e' ? embFechado : addFechado)) return;
   }
   // Turned off by hand on this title.
   if (mt && !strcmp(mt->idioma, "none")) {
@@ -1070,6 +1078,7 @@ static void legendaAutomatica(Uint32 agora) {
   pk.media = legauto_midia(video_url_atual());
   if (fontesincapp_legenda_da_fonte(stream_atual(), &sinc)) pk.synced = sinc;
   pk.remembered = lembrada;
+  pk.rememberedDelayMs = mt ? mt->atrasoMs : 0;
   pk.searches = legTentativas;
   pref = pk.sub1;
   r = subpick(&pk, &sel);
@@ -1102,12 +1111,17 @@ static void legendaAutomatica(Uint32 agora) {
          r < nEmb ? emb[r] : add[r - nEmb], sel.level, lembrada == r ? ", lembrada" : "", (unsigned)passou);
   fflush(stdout);
   if (sel.unconfirmed) player_toast(i18n("Subtitle sync not confirmed"), 4000);
+  // R23: the selector's delay goes with the pick, and both are remembered.
+  { VideoLegendaEstilo *e = player_leg_estilo();
+    if (e->atrasoMs != sel.delayMs) { e->atrasoMs = sel.delayMs; player_leg_estilo_mudou(); } }
   // Ja esta nela (o arquivo marcou a faixa como padrao): nao religa — a nao
   // ser que seja ASS com a TV desenhando: ai o overlay do app assume (#92).
-  if (r == legendaAtiva() &&
-      !(r < nEmb && legOverlay != r && vaiOverlay(video_legenda(r)) && video_legenda_ordinal_mkv(r) >= 0))
-    return;
-  escolherLegenda(r);
+  if (!(r == legendaAtiva() &&
+        !(r < nEmb && legOverlay != r && vaiOverlay(video_legenda(r)) && video_legenda_ordinal_mkv(r) >= 0)))
+    escolherLegenda(r);
+  memDoApp = !(lembrada == r && !mt->doApp);
+  lembrarManual(r);
+  memDoApp = 0;
 }
 
 // Os passos de ESQUERDA/DIREITA do volume, da velocidade e do atraso da barra
@@ -1261,6 +1275,8 @@ void faixas_atualizar(float dt, Uint32 agora) {
   if (aberta || anim < .01f) animTopo = anim_mola(animTopo, faixas_estilo_topo() ? 1.0f : 0.0f, dt, NV_MOLA_TELA);
   legendaPreDownload();
   legendaAutomatica(agora);
+  // R23: a delay changed after the pick goes with the title too.
+  if (!legAuto && legendaAtiva() >= 0 && player_leg_estilo()->atrasoMs != memAtraso) lembrarManual(legendaAtiva());
   if (!legAuto) legenda_pre_descartar("automatica encerrada");
   pilAtualizar(agora);
   // Recuo vencido: a MESMA faixa de novo. O overlay nao foi desligado — o que

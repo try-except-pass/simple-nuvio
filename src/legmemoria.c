@@ -36,7 +36,7 @@ static char *campo(char **p) {
 }
 
 // Formato: a primeira linha util e "*\t<ultima>"; depois uma por titulo,
-// "titulo\tquando\tidioma\ttipo\tnumero\tid\tnome" (nome por ultimo: e o
+// "titulo\tquando;atraso;app\tidioma\ttipo\tnumero\tid\tnome" (nome por ultimo: e o
 // unico texto livre). Tipo "-" = nenhuma.
 static void gravar(void) {
   size_t cap = (size_t)LEGMEM_MAX * 200u + 64u, k = 0;
@@ -46,7 +46,7 @@ static void gravar(void) {
   k += (size_t)snprintf(buf + k, cap - k, "# nuvio legendas v1\n*\t%s\n", ultima);
   for (i = 0; i < nTab && k + 1 < cap; i++) {
     const LegMem *m = &tabela[i];
-    k += (size_t)snprintf(buf + k, cap - k, "%s\t%lld\t%s\t%c\t%d\t%s\t%s\n", m->titulo, m->quandoS,
+    k += (size_t)snprintf(buf + k, cap - k, "%s\t%lld;%d;%d\t%s\t%c\t%d\t%s\t%s\n", m->titulo, m->quandoS, m->atrasoMs, m->doApp,
                           m->idioma, m->tipo ? m->tipo : '-', m->numero, m->id, m->nome);
   }
   dados_gravar(arquivoDoPerfil(), buf);
@@ -79,7 +79,9 @@ static void carregar(void) {
       m->numero = atoi(num);
       snprintf(m->id, sizeof m->id, "%s", id);
       snprintf(m->nome, sizeof m->nome, "%s", p ? p : "");
-      m->quandoS = atoll(quando); }
+      m->quandoS = atoll(quando);
+      { const char *a = strchr(quando, ';');   // older files have only the time
+        if (a) { m->atrasoMs = atoi(a + 1); a = strchr(a + 1, ';'); m->doApp = a ? atoi(a + 1) : 0; } } }
   }
   free(b);
   printf("[legenda] %d escolha(s) lembrada(s) no perfil %d, ultima '%s'\n", nTab, perfil, ultima);

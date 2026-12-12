@@ -18,6 +18,7 @@ typedef struct {
   int nFailed;
   uint64_t damaged;             // loads, but the text is broken
   int remembered;               // index of the title's remembered subtitle, -1 = none (R23)
+  int rememberedDelayMs;        // and its delay
   int searches, searching;
 } SubPick;
 

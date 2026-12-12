@@ -48,6 +48,7 @@ int subpick(const SubPick *p, SelSubOut *out) {
   in.c.sub1 = p->sub1;
   in.c.sub2 = p->sub2;
   in.rememberedId = p->remembered >= 0 && p->remembered < n ? id[p->remembered] : NULL;
+  in.rememberedDelayMs = p->rememberedDelayMs;
   in.searches = p->searches;
   in.searching = p->searching;
   sel_subtitle(&in, out);
