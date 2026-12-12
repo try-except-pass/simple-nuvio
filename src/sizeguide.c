@@ -22,48 +22,62 @@
 #include <stdlib.h>
 
 enum { SHOW_PILL, SHOW_SOURCES, SHOW_BOX, SHOW_SEARCH, SHOW_HOME, SHOW_GALLERY, SHOW_TITLE, SHOW_LIBRARY };
-typedef struct { SizeId id; int screen, box; const char *name; } Item;   // box: 0 size only, 1 width+row, 2 width+height+row
+enum { G_ALL, G_PANELS, G_FLOAT, G_SEARCH, G_HOME, G_GALLERY, G_TITLE, G_LIBRARY, G_PLAYER, G_MENU, G_COUNT };
+// on: the step is offered only while the element is switched on (NULL = always).
+typedef struct { SizeId id; int screen, box, group; const char *name; int (*on)(void); } Item;   // box: 0 size only, 1 width+row, 2 width+height+row
+static int heroOn(void)    { return ajustes_hero_ligado(); }
+static int detailsOn(void) { return heroOn() && (ajustes_hero_genero() || ajustes_hero_ano() || ajustes_hero_duracao() || ajustes_hero_notas()); }
 static const Item ITEMS[] = {
-  { SIZE_SOURCES,        SHOW_SOURCES, 2, "Painel de fontes" },
-  { SIZE_TRACKS,         SHOW_BOX,     2, "Painel de áudio e legendas" },
-  { SIZE_EPISODES,       SHOW_BOX,     2, "Painel de episódios" },
-  { SIZE_WINDOW,         SHOW_BOX,     1, "Janelas que abrem da pílula" },
-  { SIZE_CLOCK,          SHOW_PILL,    0, "Pílula do relógio" },
-  { SIZE_PAUSE_PILL,     SHOW_BOX,     0, "Pílula de pausa" },
-  { SIZE_SEARCH,         SHOW_SEARCH,  0, "Busca: texto" },
-  { SIZE_SEARCH_KEYS,    SHOW_SEARCH,  0, "Busca: teclado" },
-  { SIZE_SEARCH_POSTERS, SHOW_SEARCH,  0, "Busca: cartazes" },
-  { SIZE_SEARCH_GAP,     SHOW_SEARCH,  0, "Busca: espaçamento" },
-  { SIZE_HOME,             SHOW_HOME,    0, "Início: texto" },
-  { SIZE_HOME_POSTERS,     SHOW_HOME,    0, "Início: cartazes" },
-  { SIZE_HOME_ROWS,        SHOW_HOME,    0, "Início: espaço entre fileiras" },
-  { SIZE_HOME_TITLES,      SHOW_HOME,    0, "Início: espaço entre cartazes" },
-  { SIZE_HOME_CONTINUE,    SHOW_HOME,    0, "Início: continuar assistindo" },
-  { SIZE_HOME_LOGO,        SHOW_HOME,    0, "Início: logo do destaque" },
-  { SIZE_HOME_DETAILS,     SHOW_HOME,    0, "Início: detalhes do destaque" },
-  { SIZE_GALLERY,          SHOW_GALLERY, 0, "Galeria: texto" },
-  { SIZE_GALLERY_POSTERS,  SHOW_GALLERY, 0, "Galeria: cartazes" },
-  { SIZE_GALLERY_ROWS,     SHOW_GALLERY, 0, "Galeria: espaço entre fileiras" },
-  { SIZE_GALLERY_TITLES,   SHOW_GALLERY, 0, "Galeria: espaço entre cartazes" },
-  { SIZE_TITLE,            SHOW_TITLE,   0, "Página do título: texto" },
-  { SIZE_TITLE_EPISODES,   SHOW_BOX,     0, "Página do título: episódios" },
-  { SIZE_LIBRARY,          SHOW_LIBRARY, 0, "Biblioteca: texto" },
-  { SIZE_LIBRARY_POSTERS,  SHOW_LIBRARY, 0, "Biblioteca: cartazes" },
-  { SIZE_PLAYER,           SHOW_BOX,     0, "Controles do player" },
-  { SIZE_NEXT_EPISODE,     SHOW_BOX,     0, "Próximo episódio" },
-  { SIZE_PAUSE_SCREEN,     SHOW_BOX,     0, "Tela de pausa" },
-  { SIZE_POPUPS,           SHOW_BOX,     0, "Menus de opções" },
-  { SIZE_SIDE_PANELS,      SHOW_BOX,     0, "Painéis laterais" },
-  { SIZE_MENU,             SHOW_HOME,    0, "Menu lateral" },
-  { SIZE_MENU_ICONS,       SHOW_HOME,    0, "Menu lateral: ícones" },
+  { SIZE_SOURCES,         SHOW_SOURCES, 2, G_PANELS,  "Painel de fontes", 0 },
+  { SIZE_TRACKS,          SHOW_BOX,     2, G_PANELS,  "Painel de áudio e legendas", 0 },
+  { SIZE_EPISODES,        SHOW_BOX,     2, G_PANELS,  "Painel de episódios", 0 },
+  { SIZE_WINDOW,          SHOW_BOX,     1, G_PANELS,  "Janelas que abrem da pílula", 0 },
+  { SIZE_CLOCK,           SHOW_PILL,    0, G_FLOAT,   "Pílula do relógio", ajustes_relogio_ligado },
+  { SIZE_PAUSE_PILL,      SHOW_BOX,     0, G_FLOAT,   "Pílula de pausa", 0 },
+  { SIZE_SEARCH,          SHOW_SEARCH,  0, G_SEARCH,  "Busca: texto", 0 },
+  { SIZE_SEARCH_KEYS,     SHOW_SEARCH,  0, G_SEARCH,  "Busca: teclado", 0 },
+  { SIZE_SEARCH_POSTERS,  SHOW_SEARCH,  0, G_SEARCH,  "Busca: cartazes", 0 },
+  { SIZE_SEARCH_GAP,      SHOW_SEARCH,  0, G_SEARCH,  "Busca: espaçamento", 0 },
+  { SIZE_HOME_POSTERS,    SHOW_HOME,    0, G_HOME,    "Início: cartazes", 0 },
+  { SIZE_HOME_ROWS,       SHOW_HOME,    0, G_HOME,    "Início: espaço entre fileiras", 0 },
+  { SIZE_HOME_TITLES,     SHOW_HOME,    0, G_HOME,    "Início: espaço entre cartazes", 0 },
+  { SIZE_HOME_CONTINUE,   SHOW_HOME,    0, G_HOME,    "Início: continuar assistindo", ajustes_cw_ligado },
+  { SIZE_HOME_LOGO,       SHOW_HOME,    0, G_HOME,    "Início: logo do destaque", heroOn },
+  { SIZE_HOME_DETAILS,    SHOW_HOME,    0, G_HOME,    "Início: detalhes do destaque", detailsOn },
+  { SIZE_GALLERY,         SHOW_GALLERY, 0, G_GALLERY, "Galeria: texto", ajustes_menu_galeria },
+  { SIZE_GALLERY_POSTERS, SHOW_GALLERY, 0, G_GALLERY, "Galeria: cartazes", ajustes_menu_galeria },
+  { SIZE_GALLERY_ROWS,    SHOW_GALLERY, 0, G_GALLERY, "Galeria: espaço entre fileiras", ajustes_menu_galeria },
+  { SIZE_GALLERY_TITLES,  SHOW_GALLERY, 0, G_GALLERY, "Galeria: espaço entre cartazes", ajustes_menu_galeria },
+  { SIZE_TITLE_EPISODES,  SHOW_BOX,     0, G_TITLE,   "Página do título: episódios", 0 },
+  { SIZE_LIBRARY,         SHOW_LIBRARY, 0, G_LIBRARY, "Biblioteca: texto", 0 },
+  { SIZE_LIBRARY_POSTERS, SHOW_LIBRARY, 0, G_LIBRARY, "Biblioteca: cartazes", 0 },
+  { SIZE_PLAYER,          SHOW_BOX,     0, G_PLAYER,  "Controles do player", 0 },
+  { SIZE_NEXT_EPISODE,    SHOW_BOX,     0, G_PLAYER,  "Próximo episódio", 0 },
+  { SIZE_PAUSE_SCREEN,    SHOW_BOX,     0, G_PLAYER,  "Tela de pausa", ajustes_pausa_overlay },
+  { SIZE_POPUPS,          SHOW_BOX,     0, G_PLAYER,  "Menus de opções", 0 },
+  { SIZE_SIDE_PANELS,     SHOW_BOX,     0, G_PLAYER,  "Painéis laterais", 0 },
+  { SIZE_MENU,            SHOW_HOME,    0, G_MENU,    "Menu lateral", 0 },
+  { SIZE_MENU_ICONS,      SHOW_HOME,    0, G_MENU,    "Menu lateral: ícones", 0 },
 };
 #define N (int)(sizeof ITEMS / sizeof *ITEMS)
 
 // The first screen of the guide: what to size.
-static const struct { const char *name; int from, to; } SCOPES[] = {
-  { "Tudo", 0, N }, { "Painéis de reprodução", 0, 4 }, { "Elementos flutuantes", 4, 6 }, { "Busca", 6, 10 }, { "Início", 10, 17 }, { "Galeria", 17, 21 }, { "Página do título", 21, 23 }, { "Biblioteca", 23, 25 }, { "Player", 25, 30 }, { "Menu lateral", 30, N },
+static const char *const GROUPS[G_COUNT] = {
+  "Tudo", "Painéis de reprodução", "Elementos flutuantes", "Busca", "Início", "Galeria", "Página do título", "Biblioteca", "Player", "Menu lateral",
 };
-#define NS (int)(sizeof SCOPES / sizeof *SCOPES)
+
+static int offered(int i, int g) { return (g == G_ALL || ITEMS[i].group == g) && (!ITEMS[i].on || ITEMS[i].on()); }
+// The next offered step of group g after `from` in direction d, or -1.
+static int step(int from, int d, int g) {
+  for (int i = from + d; i >= 0 && i < N; i += d) if (offered(i, g)) return i;
+  return -1;
+}
+// The groups with something to size; returns how many.
+static int menu(int g[G_COUNT]) {
+  int n = 0;
+  for (int i = 0; i < G_COUNT; i++) if (step(-1, 1, i) >= 0) g[n++] = i;
+  return n;
+}
 
 static int aberto, escolha, item, passo;   // item -1 = the first screen
 static int escopo;
@@ -135,7 +149,7 @@ static void ajustar(int dx, int dy) {
   if (it->box && passo == 0) {   // the panel
     if (dx) w += dx * 16.0f;
     if (dy && it->box == 2) h += dy * 24.0f;
-  } else row *= 1.0f + 0.04f * (dx ? dx : dy);
+  } else row *= 1.0f + 0.04f * dy;   // one size: up and down only
   size_set(it->id, w, h, row);
   size_get(it->id, &w, &h, &row);   // keep only what the limits allow
   size_set(it->id, w, h, row);
@@ -143,21 +157,21 @@ static void ajustar(int dx, int dy) {
 
 static void avancar(void) {
   if (item < 0) {
-    if (escolha == NS) {   // the last line of the first screen
-      for (int i = 0; i < N; i++) size_set(ITEMS[i].id, 0, 0, 0);
+    int g[G_COUNT], n = menu(g);
+    if (escolha == n) {   // the last line of the first screen: everything, hidden and retired too
+      for (int i = 1; i < SIZE_COUNT; i++) size_set((SizeId)i, 0, 0, 0);
       return;
     }
-    escopo = escolha; item = SCOPES[escopo].from; passo = 0;
+    escopo = g[escolha]; item = step(-1, 1, escopo); passo = 0;
   } else if (ITEMS[item].box && passo == 0) passo = 1;
-  else if (item + 1 < SCOPES[escopo].to) { item++; passo = 0; }
-  else item = -1;
+  else { item = step(item, 1, escopo); passo = 0; }
 }
 
 static void voltar(void) {
   if (item < 0) { fechar(); return; }
-  if (passo) passo = 0;
-  else if (item > SCOPES[escopo].from) { item--; passo = ITEMS[item].box ? 1 : 0; }
-  else item = -1;
+  if (passo) { passo = 0; return; }
+  item = step(item, -1, escopo);
+  if (item >= 0) passo = ITEMS[item].box ? 1 : 0;
 }
 
 void sizeguide_event(const SDL_Event *e) {
@@ -176,7 +190,8 @@ void sizeguide_event(const SDL_Event *e) {
   if (k == SDLK_ESCAPE || k == SDLK_AC_BACK || k == SDLK_BACKSPACE || k == SDLK_DELETE) voltar();
   else if (item < 0) {
     if (k == SDLK_UP && escolha > 0) escolha--;
-    if (k == SDLK_DOWN && escolha < NS) escolha++;
+    int g[G_COUNT];
+    if (k == SDLK_DOWN && escolha < menu(g)) escolha++;
   }
   else if (k == SDLK_LEFT) ajustar(-1, 0);
   else if (k == SDLK_RIGHT) ajustar(1, 0);
@@ -225,16 +240,17 @@ static void caixa(const Item *it) {
 }
 
 static void cartao(void) {
-  float w = 680.0f, h = item < 0 ? 140.0f + (NS + 1) * 52.0f : 190.0f;
+  int g[G_COUNT], n = menu(g);
+  float w = 680.0f, h = item < 0 ? 140.0f + (n + 1) * 52.0f : 190.0f;
   float x = 430.0f, y = NV_TELA_BASE_H - h - 32.0f, ty = y + 24.0f;
   char b[200];
   ajustes_ui_ilha((GfxRect){ x, y, w, h }, 28.0f, 1);
   if (item < 0) {
     linha(TXT_PAINEL_TITULO, i18n("Ajustar tamanhos"), 245, x + 32, ty, w - 64);
-    for (int i = 0; i <= NS; i++) {
+    for (int i = 0; i <= n; i++) {
       float ry = y + 92.0f + i * 52.0f;
       if (i == escolha) plrui_linha_foco((GfxRect){ x + 16, ry, w - 32, 48 }, 16.0f, 1.0f);
-      linha(TXT_PAINEL_ITEM, i18n(i < NS ? SCOPES[i].name : "Voltar ao padrão"), 235, x + 32, ry + 10, w - 64);
+      linha(TXT_PAINEL_ITEM, i18n(i < n ? GROUPS[g[i]] : "Voltar ao padrão"), 235, x + 32, ry + 10, w - 64);
     }
     linha(TXT_PG_FIM, i18n("↑ ↓ escolhe · OK começa · Voltar sai"), 140, x + 32, y + h - 34, w - 64);
     return;
@@ -243,20 +259,25 @@ static void cartao(void) {
     float bw, bh, row;
     const char *que = it->box && passo == 0 ? "Tamanho do painel" : it->box ? "Tamanho das linhas e do texto" : "Tamanho";
     size_get(it->id, &bw, &bh, &row);
-    snprintf(b, sizeof b, "%d / %d · %s", item - SCOPES[escopo].from + 1, SCOPES[escopo].to - SCOPES[escopo].from, i18n(it->name));
+    int pos = 0, total = 0;
+    for (int i = 0; i < N; i++) if (offered(i, escopo)) { total++; pos += i <= item; }
+    snprintf(b, sizeof b, "%d / %d · %s", pos, total, i18n(it->name));
     linha(TXT_PAINEL_TITULO, b, 245, x + 32, ty, w - 64);
     if (it->box == 2 && passo == 0) snprintf(b, sizeof b, "%s: %.0f x %.0f", i18n(que), bw, bh);
     else snprintf(b, sizeof b, "%s: %.0f", i18n(que), it->box && passo == 0 ? bw : row);
     linha(TXT_PAINEL_ITEM, b, 235, x + 32, ty + 56, w - 64);
-    linha(TXT_PG_FIM, i18n(it->box == 2 && passo == 0 ? "← → largura · ↑ ↓ altura" : "← → ↑ ↓ muda o tamanho"),
+    linha(TXT_PG_FIM, i18n(it->box && passo == 0 ? (it->box == 2 ? "← → largura · ↑ ↓ altura" : "← → largura") : "↑ ↓ muda o tamanho"),
           150, x + 32, ty + 96, w - 64);
     linha(TXT_PG_FIM, i18n("OK continua · Voltar volta · OK longo termina"), 150, x + 32, ty + 128, w - 64);
   }
 }
 
 void sizeguide_draw(Uint32 now) {
-  gfx_cor((GfxRect){ 0, 0, NV_TELA_BASE_W, NV_TELA_BASE_H }, 0, .05f, .05f, .06f, 1);
-  if (item >= 0) {
+  if (item < 0) {
+    ajustes_desenhar(now);
+    gfx_cor((GfxRect){ 0, 0, NV_TELA_BASE_W, NV_TELA_BASE_H }, 0, 0, 0, 0, .35f);
+  } else {
+    gfx_cor((GfxRect){ 0, 0, NV_TELA_BASE_W, NV_TELA_BASE_H }, 0, .05f, .05f, .06f, 1);
     const Item *it = &ITEMS[item];
     if (amostra == SHOW_SEARCH) busca_desenhar(now);
     else if (daHome(amostra)) { home_desenhar(now); menu_desenhar(now); }

@@ -14,39 +14,39 @@ typedef struct {
 
 // Defaults: NuvioDesktop's sizes where it has the element (redesign-prep/sizes.md).
 static const Entry LIST[SIZE_COUNT] = {
-  [SIZE_SOURCES]    = { "sources",      { 616, 480, 1200 }, { 1080, 540, 1080 }, {  84, 67, 140 }, 112,  820 },
-  [SIZE_TRACKS]     = { "tracks",       { 540, 420, 1100 }, { 1080, 540, 1080 }, {  66, 53, 110 },  88,  720 },
-  [SIZE_EPISODES]   = { "episodes",     { 616, 480, 1200 }, { 1080, 540, 1080 }, { 120, 96, 200 }, 160,  820 },
-  [SIZE_WINDOW]   = { "window",       { 1344, 896, 1792 }, { 0, 0, 0 },        { 500, 370, 660 }, 414, 1120 },
-  [SIZE_CLOCK]      = { "clock",        { 0, 0, 0 }, { 0, 0, 0 },                {  64, 48, 112 },  56,    0 },
-  [SIZE_PAUSE_PILL] = { "pause",        { 0, 0, 0 }, { 0, 0, 0 },                {  84, 56, 168 },  56,    0 },
+  [SIZE_SOURCES]    = { "sources",      { 616, 360, 1200 }, { 1080, 360, 1080 }, { 84, 48, 140 }, 112,  820 },
+  [SIZE_TRACKS]     = { "tracks",       { 540, 320, 1100 }, { 1080, 360, 1080 }, { 66, 40, 110 },  88,  720 },
+  [SIZE_EPISODES]   = { "episodes",     { 616, 360, 1200 }, { 1080, 360, 1080 }, { 120, 68, 200 }, 160,  820 },
+  [SIZE_WINDOW]   = { "window",       { 1344, 640, 1792 }, { 0, 0, 0 },        { 500, 280, 660 }, 414, 1120 },
+  [SIZE_CLOCK]      = { "clock",        { 0, 0, 0 }, { 0, 0, 0 },                { 64, 32, 112 },  56,    0 },
+  [SIZE_PAUSE_PILL] = { "pause",        { 0, 0, 0 }, { 0, 0, 0 },                { 84, 34, 168 },  56,    0 },
   // Pages: the defaults are what a fresh install showed before (text 120%).
-  [SIZE_SEARCH]         = { "search",         { 0, 0, 0 }, { 0, 0, 0 }, {  30,  22,  32 },  25, 0 },
-  [SIZE_SEARCH_KEYS]    = { "search_keys",    { 0, 0, 0 }, { 0, 0, 0 }, { 80.64f, 56, 130 },  56, 0 },
-  [SIZE_SEARCH_POSTERS] = { "search_posters", { 0, 0, 0 }, { 0, 0, 0 }, { 252, 180, 360 }, 180, 0 },
-  [SIZE_SEARCH_GAP]     = { "search_gap",     { 0, 0, 0 }, { 0, 0, 0 }, { 33.6f, 22, 100 },  56, 0 },
+  [SIZE_SEARCH]         = { "search",         { 0, 0, 0 }, { 0, 0, 0 }, { 30, 16, 32 },  25, 0 },
+  [SIZE_SEARCH_KEYS]    = { "search_keys",    { 0, 0, 0 }, { 0, 0, 0 }, { 80.64f, 36, 130 },  56, 0 },
+  [SIZE_SEARCH_POSTERS] = { "search_posters", { 0, 0, 0 }, { 0, 0, 0 }, { 252, 120, 360 }, 180, 0 },
+  [SIZE_SEARCH_GAP]     = { "search_gap",     { 0, 0, 0 }, { 0, 0, 0 }, { 33.6f, 8, 100 },  56, 0 },
   [SIZE_HOME]           = { "home",           { 0, 0, 0 }, { 0, 0, 0 }, {  30,  22,  37 },  25, 0 },
-  [SIZE_HOME_POSTERS]   = { "home_posters",   { 0, 0, 0 }, { 0, 0, 0 }, { 154.8f, 122, 320 }, 212, 0 },
-  [SIZE_HOME_ROWS]      = { "home_rows",      { 0, 0, 0 }, { 0, 0, 0 }, {  40,  24, 160 },  80, 0 },
-  [SIZE_HOME_TITLES]    = { "home_titles",    { 0, 0, 0 }, { 0, 0, 0 }, {  24,  12,  72 },  24, 0 },
-  [SIZE_HOME_CONTINUE]  = { "home_continue",  { 0, 0, 0 }, { 0, 0, 0 }, { 445.2f, 254, 508 }, 318, 0 },
-  [SIZE_HOME_LOGO]      = { "home_logo",      { 0, 0, 0 }, { 0, 0, 0 }, { 380, 266, 570 }, 380, 0 },
-  [SIZE_HOME_DETAILS]   = { "home_details",   { 0, 0, 0 }, { 0, 0, 0 }, { 34.5f, 20, 46 },  23, 0 },
-  [SIZE_GALLERY]        = { "gallery",        { 0, 0, 0 }, { 0, 0, 0 }, {  30,  22,  37 },  25, 0 },
-  [SIZE_GALLERY_POSTERS]= { "gallery_posters",{ 0, 0, 0 }, { 0, 0, 0 }, { 154.8f, 122, 320 }, 212, 0 },
-  [SIZE_GALLERY_ROWS]   = { "gallery_rows",   { 0, 0, 0 }, { 0, 0, 0 }, {  40,  24, 160 },  80, 0 },
-  [SIZE_GALLERY_TITLES] = { "gallery_titles", { 0, 0, 0 }, { 0, 0, 0 }, {  12,  12,  72 },  24, 0 },
+  [SIZE_HOME_POSTERS]   = { "home_posters",   { 0, 0, 0 }, { 0, 0, 0 }, { 154.8f, 80, 320 }, 212, 0 },
+  [SIZE_HOME_ROWS]      = { "home_rows",      { 0, 0, 0 }, { 0, 0, 0 }, { 40, 8, 160 },  80, 0 },
+  [SIZE_HOME_TITLES]    = { "home_titles",    { 0, 0, 0 }, { 0, 0, 0 }, { 24, 4, 72 },  24, 0 },
+  [SIZE_HOME_CONTINUE]  = { "home_continue",  { 0, 0, 0 }, { 0, 0, 0 }, { 445.2f, 170, 508 }, 318, 0 },
+  [SIZE_HOME_LOGO]      = { "home_logo",      { 0, 0, 0 }, { 0, 0, 0 }, { 380, 180, 570 }, 380, 0 },
+  [SIZE_HOME_DETAILS]   = { "home_details",   { 0, 0, 0 }, { 0, 0, 0 }, { 34.5f, 14, 46 },  23, 0 },
+  [SIZE_GALLERY]        = { "gallery",        { 0, 0, 0 }, { 0, 0, 0 }, { 30, 16, 37 },  25, 0 },
+  [SIZE_GALLERY_POSTERS]= { "gallery_posters",{ 0, 0, 0 }, { 0, 0, 0 }, { 154.8f, 80, 320 }, 212, 0 },
+  [SIZE_GALLERY_ROWS]   = { "gallery_rows",   { 0, 0, 0 }, { 0, 0, 0 }, { 40, 8, 160 },  80, 0 },
+  [SIZE_GALLERY_TITLES] = { "gallery_titles", { 0, 0, 0 }, { 0, 0, 0 }, { 12, 4, 72 },  24, 0 },
   [SIZE_TITLE]          = { "title",          { 0, 0, 0 }, { 0, 0, 0 }, {  30,  22,  37 },  25, 0 },
-  [SIZE_TITLE_EPISODES] = { "title_episodes", { 0, 0, 0 }, { 0, 0, 0 }, { 512, 448, 800 }, 640, 0 },
-  [SIZE_LIBRARY]        = { "library",        { 0, 0, 0 }, { 0, 0, 0 }, {  30,  22,  37 },  25, 0 },
-  [SIZE_LIBRARY_POSTERS]= { "library_posters",{ 0, 0, 0 }, { 0, 0, 0 }, { 220, 176, 330 }, 220, 0 },
-  [SIZE_PLAYER]         = { "player",         { 0, 0, 0 }, { 0, 0, 0 }, {  30,  22,  36 },  25, 0 },
-  [SIZE_NEXT_EPISODE]   = { "next_episode",   { 0, 0, 0 }, { 0, 0, 0 }, {  30,  22,  36 },  25, 0 },
-  [SIZE_PAUSE_SCREEN]   = { "pause_screen",   { 0, 0, 0 }, { 0, 0, 0 }, {  30,  22,  36 },  25, 0 },
-  [SIZE_POPUPS]         = { "popups",         { 0, 0, 0 }, { 0, 0, 0 }, {  30,  22,  36 },  25, 0 },
-  [SIZE_SIDE_PANELS]    = { "side_panels",    { 0, 0, 0 }, { 0, 0, 0 }, {  30,  22,  36 },  25, 0 },
-  [SIZE_MENU]           = { "menu",           { 0, 0, 0 }, { 0, 0, 0 }, { 33.75f, 22, 45 }, 25, 0 },
-  [SIZE_MENU_ICONS]     = { "menu_icons",     { 0, 0, 0 }, { 0, 0, 0 }, { 28.8f, 20,  40 },  24, 0 },
+  [SIZE_TITLE_EPISODES] = { "title_episodes", { 0, 0, 0 }, { 0, 0, 0 }, { 512, 300, 800 }, 640, 0 },
+  [SIZE_LIBRARY]        = { "library",        { 0, 0, 0 }, { 0, 0, 0 }, { 30, 16, 37 },  25, 0 },
+  [SIZE_LIBRARY_POSTERS]= { "library_posters",{ 0, 0, 0 }, { 0, 0, 0 }, { 220, 110, 330 }, 220, 0 },
+  [SIZE_PLAYER]         = { "player",         { 0, 0, 0 }, { 0, 0, 0 }, { 30, 16, 36 },  25, 0 },
+  [SIZE_NEXT_EPISODE]   = { "next_episode",   { 0, 0, 0 }, { 0, 0, 0 }, { 30, 16, 36 },  25, 0 },
+  [SIZE_PAUSE_SCREEN]   = { "pause_screen",   { 0, 0, 0 }, { 0, 0, 0 }, { 30, 16, 36 },  25, 0 },
+  [SIZE_POPUPS]         = { "popups",         { 0, 0, 0 }, { 0, 0, 0 }, { 30, 16, 36 },  25, 0 },
+  [SIZE_SIDE_PANELS]    = { "side_panels",    { 0, 0, 0 }, { 0, 0, 0 }, { 30, 16, 36 },  25, 0 },
+  [SIZE_MENU]           = { "menu",           { 0, 0, 0 }, { 0, 0, 0 }, { 33.75f, 16, 45 }, 25, 0 },
+  [SIZE_MENU_ICONS]     = { "menu_icons",     { 0, 0, 0 }, { 0, 0, 0 }, { 28.8f, 14, 40 },  24, 0 },
 };
 
 static struct { float w, h, row; } chosen[SIZE_COUNT];   // 0 = the default
@@ -122,6 +122,9 @@ void sizes_load(const char *dir) {
   }
   if (ferror(f)) noSave = 1;
   fclose(f);
+  // Whole-screen text sizes are no longer offered: an old choice must not stick.
+  size_set(SIZE_HOME, 0, 0, 0);
+  size_set(SIZE_TITLE, 0, 0, 0);
 }
 
 int sizes_save(void) {
