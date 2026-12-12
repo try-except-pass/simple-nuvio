@@ -1,0 +1,343 @@
+#include "world.h"
+
+static World w;
+static SelSourceIn in;
+static SelSourceOut out;
+
+static void setup(int n) {
+  world(&w, n, "en", "pt-PT", "fr");
+  memset(&in, 0, sizeof in);
+  in.current = in.picked = in.preferred = in.remembered = -1;
+  in.runtimeSec = 6000;
+}
+static void go(void) { in.c = w.c; sel_source(&in, &out); }
+static int checks(int i) { int k; for (k = 0; k < out.nCheck; k++) if (out.check[k] == i) return 1; return 0; }
+
+static void R1_skips_notices_uncached_torrent_and_filtered(void) {
+  setup(5);
+  w.s[0].notice = 1; w.s[1].uncached = 1; w.s[2].torrentOnly = 1; w.s[3].filtered = 1;
+  go();
+  CHECK_EQ(out.action, SEL_PLAY); CHECK_EQ(out.index, 4);
+}
+
+static void R2_plays_first_stream_while_checking_it(void) {
+  setup(3);
+  go();
+  CHECK_EQ(out.action, SEL_PLAY); CHECK_EQ(out.index, 0);
+  CHECK(checks(0));
+}
+
+static void R2_plays_first_even_if_it_lacks_original_and_others_unknown(void) {
+  setup(3);
+  w.s[1].addonAudio = w.s[2].addonAudio = "";
+  w.s[0].addonAudio = "it";
+  go();
+  CHECK_EQ(out.action, SEL_PLAY); CHECK_EQ(out.index, 0);
+}
+
+static void R3_broken_link_moves_to_next_at_once(void) {
+  setup(3);
+  in.current = 0; w.s[0].link = SEL_LINK_BROKEN;
+  go();
+  CHECK_EQ(out.action, SEL_PLAY); CHECK_EQ(out.index, 1);
+}
+
+static void R3_partial_video_under_a_third_of_runtime_moves_on(void) {
+  setup(3);
+  in.current = 0; w.s[0].durationMs = 1999000;
+  go();
+  CHECK_EQ(out.action, SEL_PLAY); CHECK_EQ(out.index, 1);
+  setup(3);
+  in.current = 0; w.s[0].durationMs = 2000000;
+  go();
+  CHECK_EQ(out.action, SEL_KEEP);
+}
+
+static void R3_link_that_had_played_is_retried_once(void) {
+  setup(3);
+  in.current = 0; w.s[0].link = SEL_LINK_BROKEN; w.s[0].played = 1;
+  go();
+  CHECK_EQ(out.action, SEL_RETRY); CHECK_EQ(out.index, 0);
+  w.s[0].retried = 1;
+  go();
+  CHECK_EQ(out.action, SEL_PLAY); CHECK_EQ(out.index, 1);
+}
+
+static void R4_gives_up_after_6_broken_links(void) {
+  int i;
+  setup(8);
+  for (i = 0; i < 5; i++) w.s[i].link = SEL_LINK_BROKEN;
+  in.current = 4;
+  go();
+  CHECK_EQ(out.action, SEL_PLAY); CHECK_EQ(out.index, 5);
+  w.s[5].link = SEL_LINK_BROKEN; in.current = 5;
+  go();
+  CHECK_EQ(out.action, SEL_GIVE_UP);
+}
+
+static void R5_hand_pick_starts_there_and_only_goes_down(void) {
+  setup(6);
+  in.picked = 2;
+  checkedSub(&w, 0, "pt-PT", SEL_SUB_SYNCED);
+  go();
+  CHECK_EQ(out.action, SEL_PLAY); CHECK_EQ(out.index, 2);
+  CHECK(!checks(0) && !checks(1));
+  in.current = 2; checkedSub(&w, 2, "pt-PT", SEL_SUB_UNTESTED);
+  in.elapsedMs = 200000;
+  go();
+  CHECK_EQ(out.action, SEL_KEEP);
+  w.s[2].link = SEL_LINK_BROKEN;
+  go();
+  CHECK_EQ(out.action, SEL_PLAY); CHECK_EQ(out.index, 3);
+}
+
+static void R6_addon_audio_language_wins_over_file_tracks(void) {
+  setup(2);
+  w.s[0].addonAudio = "it"; w.s[0].fileAudio = "en";
+  w.s[1].addonAudio = "";   w.s[1].fileAudio = "it,eng";
+  in.c = w.c;
+  CHECK_EQ(sel_stream_audio(&in.c, 0), 0);
+  CHECK_EQ(sel_stream_audio(&in.c, 1), 1);
+  w.s[1].fileAudio = NULL;
+  CHECK_EQ(sel_stream_audio(&in.c, 1), -1);
+}
+
+static void R8_unknown_original_skips_audio_rule_and_says_so(void) {
+  setup(3);
+  w.c.originalLang = "";
+  w.s[0].addonAudio = "it";
+  go();
+  CHECK_EQ(out.action, SEL_PLAY); CHECK_EQ(out.index, 0); CHECK(out.originalUnknown);
+  in.current = 0;
+  checkedSub(&w, 0, "pt-PT", SEL_SUB_UNTESTED);
+  checkedSub(&w, 1, "pt-PT", SEL_SUB_SYNCED);
+  checkedSub(&w, 2, "pt-PT", SEL_SUB_UNTESTED);
+  go();
+  CHECK_EQ(out.action, SEL_SWITCH); CHECK_EQ(out.index, 1);
+}
+
+static void R9_stops_when_no_stream_has_original_audio(void) {
+  setup(3);
+  w.s[0].addonAudio = w.s[1].addonAudio = w.s[2].addonAudio = "it";
+  go();
+  CHECK_EQ(out.action, SEL_NO_ORIGINAL);
+  in.current = 0;
+  go();
+  CHECK_EQ(out.action, SEL_NO_ORIGINAL);
+}
+
+static void R9_only_counts_from_the_starting_stream_down(void) {
+  setup(3);
+  w.s[1].addonAudio = w.s[2].addonAudio = "it";
+  in.picked = 1;
+  go();
+  CHECK_EQ(out.action, SEL_NO_ORIGINAL);
+}
+
+static void R9_waits_while_some_audio_is_unknown(void) {
+  setup(3);
+  w.s[0].addonAudio = w.s[1].addonAudio = "it";
+  w.s[2].addonAudio = "";
+  in.current = 0;
+  go();
+  CHECK_EQ(out.action, SEL_KEEP);
+  CHECK(checks(2));
+}
+
+static void R12_streams_tie_goes_to_add_on_order(void) {
+  int i;
+  setup(4);
+  in.current = 0;
+  checkedSub(&w, 0, "pt-PT", SEL_SUB_UNTESTED);
+  for (i = 1; i < 4; i++) checkedSub(&w, i, "pt-PT", i == 1 ? SEL_SUB_UNTESTED : SEL_SUB_SYNCED);
+  go();
+  CHECK_EQ(out.action, SEL_SWITCH); CHECK_EQ(out.index, 2);
+}
+
+static void R13_checks_playing_stream_plus_next_3_with_original(void) {
+  setup(8);
+  w.s[1].addonAudio = "it";
+  in.current = 0;
+  go();
+  CHECK_EQ(out.nCheck, 4);
+  CHECK(checks(0) && checks(2) && checks(3) && checks(4));
+}
+
+static void R13_checks_3_more_while_best_is_level_5_6_or_none(void) {
+  int i;
+  setup(10);
+  in.current = 0;
+  checkedSub(&w, 0, "pt-PT", SEL_SUB_UNTESTED);
+  checkedSub(&w, 1, "fr", SEL_SUB_UNTESTED);
+  checkedSub(&w, 2, "pt-PT", SEL_SUB_UNTESTED);
+  checkedSub(&w, 3, "de", SEL_SUB_UNTESTED);
+  go();
+  CHECK_EQ(out.action, SEL_KEEP);
+  CHECK(checks(4) && checks(5) && checks(6) && !checks(7));
+  for (i = 4; i < 10; i++) checkedSub(&w, i, "pt-PT", SEL_SUB_UNTESTED);
+  go();
+  CHECK_EQ(out.nCheck, 0); CHECK_EQ(out.searching, 0);
+}
+
+static void R13_stops_searching_at_level_4_or_better(void) {
+  int i;
+  setup(8);
+  in.current = 0;
+  for (i = 0; i < 4; i++) checkedSub(&w, i, "pt-PT", SEL_SUB_UNTESTED);
+  checkedSub(&w, 0, "pt-PT", SEL_SUB_SYNCED);
+  go();
+  CHECK_EQ(out.action, SEL_KEEP); CHECK_EQ(out.nCheck, 0); CHECK_EQ(out.searching, 0);
+}
+
+static void R14_switches_only_to_a_strictly_better_level_1_to_4(void) {
+  int i;
+  setup(4);
+  in.current = 0;
+  for (i = 0; i < 4; i++) checkedSub(&w, i, "pt-PT", SEL_SUB_UNTESTED);
+  go();
+  CHECK_EQ(out.action, SEL_KEEP);   // only level 5 around: same level, and not 1-4
+  w.subs[0][0].lang = "fr";         // playing: level 6; a level 5 is better but not guaranteed
+  go();
+  CHECK_EQ(out.action, SEL_KEEP);
+  w.subs[3][0].check = SEL_SUB_SYNCED;
+  go();
+  CHECK_EQ(out.action, SEL_SWITCH); CHECK_EQ(out.index, 3); CHECK_EQ(out.level, SEL_L_MAIN_SYNCED);
+}
+
+static void R14_only_one_switch(void) {
+  setup(4);
+  in.current = 0; in.switched = 1;
+  checkedSub(&w, 0, "pt-PT", SEL_SUB_UNTESTED);
+  checkedSub(&w, 1, "pt-PT", SEL_SUB_SYNCED);
+  go();
+  CHECK_EQ(out.action, SEL_KEEP);
+}
+
+static void R14_without_original_switches_to_best_that_has_it(void) {
+  setup(3);
+  in.current = 0;
+  w.s[0].addonAudio = "it";
+  checkedSub(&w, 0, "pt-PT", SEL_SUB_SYNCED);
+  checkedSub(&w, 1, "fr", SEL_SUB_UNTESTED);
+  checkedSub(&w, 2, "pt-PT", SEL_SUB_UNTESTED);
+  go();
+  CHECK_EQ(out.action, SEL_SWITCH); CHECK_EQ(out.index, 2);
+}
+
+static void R15_waits_for_checks_before_the_limit(void) {
+  setup(4);
+  in.current = 0;
+  checkedSub(&w, 0, "pt-PT", SEL_SUB_UNTESTED);
+  checkedSub(&w, 2, "fr", SEL_SUB_SYNCED);   // level 2; a level 1 may still come
+  in.elapsedMs = 119000;
+  go();
+  CHECK_EQ(out.action, SEL_KEEP);
+  CHECK(checks(1) && checks(3));
+}
+
+static void R15_at_the_limit_switches_to_the_best_found(void) {
+  setup(4);
+  in.current = 0;
+  checkedSub(&w, 0, "pt-PT", SEL_SUB_UNTESTED);
+  checkedSub(&w, 2, "fr", SEL_SUB_SYNCED);
+  in.elapsedMs = 120000;
+  go();
+  CHECK_EQ(out.action, SEL_SWITCH); CHECK_EQ(out.index, 2);
+}
+
+static void R15_allows_2_more_minutes_while_no_original_found(void) {
+  setup(3);
+  in.current = 0;
+  w.s[0].addonAudio = "it";
+  w.s[1].addonAudio = w.s[2].addonAudio = "";
+  in.elapsedMs = 121000;
+  go();
+  CHECK_EQ(out.action, SEL_KEEP); CHECK_EQ(out.deadlineMs, 240000);
+  CHECK(out.nCheck > 0);
+}
+
+static void R19_switches_again_when_level_cannot_be_delivered(void) {
+  setup(3);
+  in.current = 1; in.switched = 1; in.chosenLevel = SEL_L_MAIN_SYNCED; in.elapsedMs = 500000;
+  checkedSub(&w, 0, "pt-PT", SEL_SUB_UNTESTED);
+  checkedSub(&w, 1, "pt-PT", SEL_SUB_NOFIT);
+  checkedSub(&w, 2, "pt-PT", SEL_SUB_SYNCED);
+  go();
+  CHECK_EQ(out.action, SEL_SWITCH); CHECK_EQ(out.index, 2); CHECK(out.regain);
+}
+
+static void R20_original_is_main_language_takes_list_order(void) {
+  setup(4);
+  w.c.originalLang = "pt"; w.c.sub1 = "pt-BR"; w.c.sub2 = "en";
+  w.s[0].addonAudio = "en"; w.s[1].addonAudio = "pt"; w.s[2].addonAudio = "pt"; w.s[3].addonAudio = "pt";
+  checkedSub(&w, 2, "pt-BR", SEL_SUB_SYNCED);
+  in.current = 0;
+  go();
+  CHECK_EQ(out.action, SEL_SWITCH); CHECK_EQ(out.index, 1);
+  in.current = 1; in.switched = 1;
+  go();
+  CHECK_EQ(out.action, SEL_KEEP); CHECK_EQ(out.nCheck, 0);
+}
+
+static void R23_remembered_stream_is_reused_without_ranking(void) {
+  setup(5);
+  in.remembered = 3;
+  w.s[3].addonAudio = "it";
+  go();
+  CHECK_EQ(out.action, SEL_PLAY); CHECK_EQ(out.index, 3);
+  in.current = 3;
+  checkedSub(&w, 0, "pt-PT", SEL_SUB_SYNCED);
+  go();
+  CHECK_EQ(out.action, SEL_KEEP); CHECK_EQ(out.searching, 0);
+}
+
+static void R23_remembered_broken_stream_is_ranked_again(void) {
+  setup(5);
+  in.remembered = 3; w.s[3].link = SEL_LINK_BROKEN;
+  go();
+  CHECK_EQ(out.action, SEL_PLAY); CHECK_EQ(out.index, 0);
+}
+
+static void R24_next_episode_starts_with_same_addon_and_group(void) {
+  setup(6);
+  in.preferred = 4;
+  go();
+  CHECK_EQ(out.action, SEL_PLAY); CHECK_EQ(out.index, 4);
+  in.current = 4;
+  checkedSub(&w, 4, "pt-PT", SEL_SUB_UNTESTED);
+  checkedSub(&w, 0, "pt-PT", SEL_SUB_SYNCED);
+  go();
+  CHECK_EQ(out.action, SEL_SWITCH); CHECK_EQ(out.index, 0);
+}
+
+int main(void) {
+  RUN(R1_skips_notices_uncached_torrent_and_filtered);
+  RUN(R2_plays_first_stream_while_checking_it);
+  RUN(R2_plays_first_even_if_it_lacks_original_and_others_unknown);
+  RUN(R3_broken_link_moves_to_next_at_once);
+  RUN(R3_partial_video_under_a_third_of_runtime_moves_on);
+  RUN(R3_link_that_had_played_is_retried_once);
+  RUN(R4_gives_up_after_6_broken_links);
+  RUN(R5_hand_pick_starts_there_and_only_goes_down);
+  RUN(R6_addon_audio_language_wins_over_file_tracks);
+  RUN(R8_unknown_original_skips_audio_rule_and_says_so);
+  RUN(R9_stops_when_no_stream_has_original_audio);
+  RUN(R9_only_counts_from_the_starting_stream_down);
+  RUN(R9_waits_while_some_audio_is_unknown);
+  RUN(R12_streams_tie_goes_to_add_on_order);
+  RUN(R13_checks_playing_stream_plus_next_3_with_original);
+  RUN(R13_checks_3_more_while_best_is_level_5_6_or_none);
+  RUN(R13_stops_searching_at_level_4_or_better);
+  RUN(R14_switches_only_to_a_strictly_better_level_1_to_4);
+  RUN(R14_only_one_switch);
+  RUN(R14_without_original_switches_to_best_that_has_it);
+  RUN(R15_waits_for_checks_before_the_limit);
+  RUN(R15_at_the_limit_switches_to_the_best_found);
+  RUN(R15_allows_2_more_minutes_while_no_original_found);
+  RUN(R19_switches_again_when_level_cannot_be_delivered);
+  RUN(R20_original_is_main_language_takes_list_order);
+  RUN(R23_remembered_stream_is_reused_without_ranking);
+  RUN(R23_remembered_broken_stream_is_ranked_again);
+  RUN(R24_next_episode_starts_with_same_addon_and_group);
+  return T_END("source");
+}

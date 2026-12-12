@@ -62,6 +62,13 @@ const char *ling_do_nome(const char *nome);
 // TUDO — e o modo sem filtro.
 int ling_casa(const char *codigo, const char *pref);
 void ling_normalizar(const char *raw, char *out, unsigned tam);
+// Match of a media tag against a chosen language: 2 exact, 1 general (same
+// language, region not stated), 0 no match.
+int ling_nivel(const char *tag, const char *pref);
+// Same spoken language, whatever the region (audio against the original).
+int ling_mesma(const char *a, const char *b);
+// The tag names no single language (empty, und, mul, zxx...).
+int ling_vaga(const char *tag);
 const char *ling_selo(const char *cod);
 int ling_afinidade(const char *cod, const char *pref);
 

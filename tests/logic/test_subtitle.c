@@ -1,0 +1,228 @@
+#include "world.h"
+
+static World w;
+static SelSubIn in;
+static SelSubOut out;
+
+static void setup(const char *original, const char *sub1, const char *sub2) {
+  world(&w, 2, original, sub1, sub2);
+  memset(&in, 0, sizeof in);
+  w.s[0].checked = 1;
+}
+static void go(void) { in.c = w.c; sel_subtitle(&in, &out); }
+
+static void R10_levels_go_confirmed_probably_untested_main_before_second(void) {
+  // add-on order is the reverse of the wanted order
+  static const char *lang[6] = { "fr", "de", "fr", "de", "fr", "de" };
+  int want[6] = { SEL_L_MAIN_SYNCED, SEL_L_SECOND_SYNCED, SEL_L_MAIN_PROBABLY,
+                  SEL_L_SECOND_PROBABLY, SEL_L_MAIN_UNTESTED, SEL_L_SECOND_UNTESTED };
+  SelSub *u[6];
+  setup("en", "de", "fr");
+  w.s[0].filename = "Show.S01.WEB.mkv";
+  u[5] = addSub(&w, 0, "u2", lang[0], SEL_SUB_UNTESTED);
+  u[4] = addSub(&w, 0, "u1", lang[1], SEL_SUB_UNTESTED);
+  u[3] = addSub(&w, 0, "p2", lang[2], SEL_SUB_UNTESTED); u[3]->name = "Show.S01.WEB.srt";
+  u[2] = addSub(&w, 0, "p1", lang[3], SEL_SUB_UNTESTED); u[2]->name = "Show.S01.WEB.srt";
+  u[1] = addSub(&w, 0, "c2", lang[4], SEL_SUB_SYNCED);
+  u[0] = addSub(&w, 0, "c1", lang[5], SEL_SUB_SYNCED);
+  for (int k = 0; k < 6; k++) {
+    go();
+    CHECK(out.index >= 0 && &w.subs[0][out.index] == u[k]);
+    CHECK_EQ(out.level, want[k]);
+    u[k]->check = SEL_SUB_NOFIT;
+  }
+}
+
+static void R10_full_built_in_track_counts_as_confirmed(void) {
+  setup("en", "es", "pt-BR");
+  addSub(&w, 0, "a", "es", SEL_SUB_UNTESTED);
+  addSub(&w, 0, "e", "spa", SEL_SUB_UNTESTED)->embedded = 1;
+  go();
+  CHECK_EQ(out.index, 1); CHECK_EQ(out.level, SEL_L_MAIN_SYNCED);
+}
+
+static void R10_probably_same_length_as_a_confirmed_stream(void) {
+  setup("en", "fr", "de");
+  w.s[0].durationMs = 5400000; w.s[1].durationMs = 5400050;
+  addSub(&w, 0, "a", "fr", SEL_SUB_UNTESTED);
+  addSub(&w, 1, "a", "fr", SEL_SUB_SYNCED);
+  go();
+  CHECK_EQ(out.level, SEL_L_MAIN_PROBABLY);
+  w.s[1].durationMs = 5401000;
+  go();
+  CHECK_EQ(out.level, SEL_L_MAIN_UNTESTED);
+}
+
+static void R11_subtitle_that_did_not_fit_is_discarded(void) {
+  setup("en", "pt-PT", "en");
+  addSub(&w, 0, "a", "pt-PT", SEL_SUB_NOFIT);
+  addSub(&w, 0, "b", "en", SEL_SUB_UNTESTED);
+  go();
+  CHECK_EQ(out.index, 1);
+}
+
+static void R12_tie_built_in_first_then_add_on_order(void) {
+  setup("en", "fr", "de");
+  addSub(&w, 0, "a", "fr", SEL_SUB_SYNCED);
+  addSub(&w, 0, "b", "fr", SEL_SUB_SYNCED);
+  go();
+  CHECK_EQ(out.index, 0);
+  addSub(&w, 0, "e", "fr", SEL_SUB_UNTESTED)->embedded = 1;
+  go();
+  CHECK_EQ(out.index, 2);
+}
+
+static void R12_signs_only_is_not_a_full_subtitle(void) {
+  SelSub *s;
+  setup("ja", "en", "es");
+  s = addSub(&w, 0, "e", "en", SEL_SUB_UNTESTED); s->embedded = 1; s->signsOnly = 1;
+  addSub(&w, 0, "a", "en", SEL_SUB_UNTESTED);
+  go();
+  CHECK_EQ(out.index, 1); CHECK_EQ(out.level, SEL_L_MAIN_UNTESTED);
+}
+
+static void R16_unconfirmed_notice_when_nothing_reaches_1_to_4(void) {
+  setup("en", "fr", "de");
+  addSub(&w, 0, "a", "fr", SEL_SUB_UNTESTED);
+  in.searching = 1;
+  go();
+  CHECK(!out.unconfirmed);
+  in.searching = 0;
+  go();
+  CHECK_EQ(out.index, 0); CHECK(out.unconfirmed);
+  w.subs[0][0].check = SEL_SUB_SYNCED;
+  go();
+  CHECK(!out.unconfirmed);
+}
+
+static void R17_best_guess_is_shown_at_once(void) {
+  setup("en", "pt-PT", "en");
+  w.s[0].checked = 0;
+  addSub(&w, 0, "a", "en", SEL_SUB_UNTESTED);
+  addSub(&w, 0, "b", "pt-PT", SEL_SUB_UNTESTED);
+  in.searching = 1;
+  go();
+  CHECK_EQ(out.index, 1);
+}
+
+static void R18_failed_download_goes_to_the_next(void) {
+  setup("en", "fr", "de");
+  addSub(&w, 0, "a", "fr", SEL_SUB_FAILED);
+  addSub(&w, 0, "b", "fr", SEL_SUB_UNTESTED);
+  go();
+  CHECK_EQ(out.index, 1);
+}
+
+static void R18_damaged_main_beats_second_language_and_none(void) {
+  setup("en", "fr", "de");
+  addSub(&w, 0, "a", "de", SEL_SUB_SYNCED);
+  addSub(&w, 0, "b", "fr", SEL_SUB_DAMAGED);
+  go();
+  CHECK_EQ(out.index, 1);
+  w.s[0].nSubs = 1; w.subs[0][0].lang = "fr"; w.subs[0][0].check = SEL_SUB_DAMAGED;
+  go();
+  CHECK_EQ(out.index, 0);
+  addSub(&w, 0, "c", "fr", SEL_SUB_UNTESTED);
+  go();
+  CHECK_EQ(out.index, 1);   // a sound one of the same language comes first
+}
+
+static void R18_nothing_found_searches_again_up_to_6_times(void) {
+  setup("en", "fr", "de");
+  addSub(&w, 0, "a", "it", SEL_SUB_UNTESTED);
+  go();
+  CHECK_EQ(out.index, -1); CHECK(out.searchAgain);
+  in.searches = 5; go(); CHECK(out.searchAgain);
+  in.searches = 6; go(); CHECK(!out.searchAgain);
+}
+
+static void R18_every_subtitle_failing_sync_plays_without_and_says_so(void) {
+  setup("en", "fr", "de");
+  addSub(&w, 0, "a", "fr", SEL_SUB_NOFIT);
+  addSub(&w, 0, "b", "de", SEL_SUB_NOFIT);
+  addSub(&w, 1, "a", "fr", SEL_SUB_UNTESTED);
+  w.s[1].addonAudio = "en";
+  go();
+  CHECK_EQ(out.index, -1); CHECK(!out.allFailed);
+  w.subs[1][0].check = SEL_SUB_NOFIT;
+  go();
+  CHECK_EQ(out.index, -1); CHECK(out.allFailed); CHECK(!out.searchAgain);
+}
+
+static void R20_original_is_main_language_gives_forced_only(void) {
+  SelSub *f;
+  setup("pt", "pt-PT", "en");
+  w.s[0].addonAudio = "pt";
+  addSub(&w, 0, "a", "pt-PT", SEL_SUB_SYNCED);
+  go();
+  CHECK_EQ(out.index, -1); CHECK(!out.searchAgain); CHECK(!out.unconfirmed);
+  f = addSub(&w, 0, "f", "por", SEL_SUB_UNTESTED); f->embedded = 1; f->forced = 1;
+  go();
+  CHECK_EQ(out.index, 1);
+}
+
+static void R21_exact_beats_general_at_the_same_level(void) {
+  setup("en", "pt-PT", "en");
+  addSub(&w, 0, "a", "por", SEL_SUB_UNTESTED);
+  addSub(&w, 0, "b", "pt-PT", SEL_SUB_UNTESTED);
+  go();
+  CHECK_EQ(out.index, 1);
+  w.subs[0][0].check = SEL_SUB_SYNCED;   // but a better level beats exactness
+  go();
+  CHECK_EQ(out.index, 0);
+}
+
+static void R21_brazilian_is_no_match_for_european_and_the_reverse(void) {
+  setup("en", "pt-PT", "es");
+  addSub(&w, 0, "a", "pob", SEL_SUB_SYNCED);
+  addSub(&w, 0, "b", "es", SEL_SUB_UNTESTED);
+  go();
+  CHECK_EQ(out.index, 1);
+  w.c.sub1 = "pt-BR";
+  go();
+  CHECK_EQ(out.index, 0);
+}
+
+static void R22_a_hand_pick_does_not_stop_later_results(void) {
+  setup("en", "fr", "de");
+  addSub(&w, 0, "a", "fr", SEL_SUB_UNTESTED);
+  addSub(&w, 0, "b", "fr", SEL_SUB_UNTESTED);
+  go();
+  CHECK_EQ(out.index, 0);
+  w.subs[0][1].check = SEL_SUB_SYNCED;
+  go();
+  CHECK_EQ(out.index, 1);
+}
+
+static void R23_remembered_subtitle_and_delay_reused_without_ranking(void) {
+  setup("en", "fr", "de");
+  addSub(&w, 0, "a", "fr", SEL_SUB_SYNCED);
+  addSub(&w, 0, "b", "de", SEL_SUB_UNTESTED);
+  in.rememberedId = "b"; in.rememberedDelayMs = -1500;
+  go();
+  CHECK_EQ(out.index, 1); CHECK_EQ(out.delayMs, -1500); CHECK(!out.unconfirmed);
+  w.subs[0][1].check = SEL_SUB_FAILED;
+  go();
+  CHECK_EQ(out.index, 0); CHECK_EQ(out.delayMs, 0);
+}
+
+int main(void) {
+  RUN(R10_levels_go_confirmed_probably_untested_main_before_second);
+  RUN(R10_full_built_in_track_counts_as_confirmed);
+  RUN(R10_probably_same_length_as_a_confirmed_stream);
+  RUN(R11_subtitle_that_did_not_fit_is_discarded);
+  RUN(R12_tie_built_in_first_then_add_on_order);
+  RUN(R12_signs_only_is_not_a_full_subtitle);
+  RUN(R16_unconfirmed_notice_when_nothing_reaches_1_to_4);
+  RUN(R17_best_guess_is_shown_at_once);
+  RUN(R18_failed_download_goes_to_the_next);
+  RUN(R18_damaged_main_beats_second_language_and_none);
+  RUN(R18_nothing_found_searches_again_up_to_6_times);
+  RUN(R18_every_subtitle_failing_sync_plays_without_and_says_so);
+  RUN(R20_original_is_main_language_gives_forced_only);
+  RUN(R21_exact_beats_general_at_the_same_level);
+  RUN(R21_brazilian_is_no_match_for_european_and_the_reverse);
+  RUN(R22_a_hand_pick_does_not_stop_later_results);
+  RUN(R23_remembered_subtitle_and_delay_reused_without_ranking);
+  return T_END("subtitle");
+}
