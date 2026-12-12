@@ -18,11 +18,11 @@ static void R10_levels_go_confirmed_probably_untested_main_before_second(void) {
                   SEL_L_SECOND_PROBABLY, SEL_L_MAIN_UNTESTED, SEL_L_SECOND_UNTESTED };
   SelSub *u[6];
   setup("en", "de", "fr");
-  w.s[0].filename = "Show.S01.WEB.mkv";
+  w.s[0].filename = "Show.S01E01.WEB.mkv";
   u[5] = addSub(&w, 0, "u2", lang[0], SEL_SUB_UNTESTED);
   u[4] = addSub(&w, 0, "u1", lang[1], SEL_SUB_UNTESTED);
-  u[3] = addSub(&w, 0, "p2", lang[2], SEL_SUB_UNTESTED); u[3]->name = "Show.S01.WEB.srt";
-  u[2] = addSub(&w, 0, "p1", lang[3], SEL_SUB_UNTESTED); u[2]->name = "Show.S01.WEB.srt";
+  u[3] = addSub(&w, 0, "p2", lang[2], SEL_SUB_UNTESTED); u[3]->name = "show s01e01 web.srt";
+  u[2] = addSub(&w, 0, "p1", lang[3], SEL_SUB_UNTESTED); u[2]->name = "show s01e01 web.srt";
   u[1] = addSub(&w, 0, "c2", lang[4], SEL_SUB_SYNCED);
   u[0] = addSub(&w, 0, "c1", lang[5], SEL_SUB_SYNCED);
   for (int k = 0; k < 6; k++) {

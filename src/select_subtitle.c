@@ -2,7 +2,7 @@
 #include "select.h"
 #include "linguas.h"
 #include <string.h>
-#include <strings.h>
+#include <ctype.h>
 
 int sel_forced_only(const SelContext *c) {
   return c->originalLang && !ling_vaga(c->originalLang) && c->sub1 && ling_nivel(c->sub1, c->sub1) &&
@@ -17,10 +17,14 @@ static int language(const SelContext *c, const SelSub *s, int *exact) {
   return n ? second : -1;
 }
 
-// Length of the name without its extension.
-static size_t stem(const char *name) {
+// Letters and digits of a file name, without its extension.
+static size_t key(const char *name, char *out, size_t tam) {
   const char *dot = strrchr(name, '.');
-  return dot ? (size_t)(dot - name) : strlen(name);
+  size_t n = dot && strlen(dot) <= 5 ? (size_t)(dot - name) : strlen(name), k = 0;
+  for (size_t j = 0; j < n && k + 1 < tam; j++)
+    if (isalnum((unsigned char)name[j])) out[k++] = (char)tolower((unsigned char)name[j]);
+  out[k] = 0;
+  return k;
 }
 
 // "Probably in sync" (R10): same file name as the release, or confirmed on a
@@ -28,9 +32,9 @@ static size_t stem(const char *name) {
 static int probably(const SelContext *c, int i, const SelSub *s) {
   const SelStream *st = &c->streams[i];
   int k, u;
-  if (s->name && s->name[0] && st->filename && st->filename[0]) {
-    size_t a = stem(s->name), b = stem(st->filename);
-    if (a == b && !strncasecmp(s->name, st->filename, a)) return 1;
+  if (s->name && st->filename) {   // under 12 characters a name proves nothing
+    char a[512], b[512];
+    if (key(s->name, a, sizeof a) >= 12 && (key(st->filename, b, sizeof b), !strcmp(a, b))) return 1;
   }
   if (st->durationMs <= 0 || !s->id || !s->id[0]) return 0;
   for (k = 0; k < c->n; k++) {

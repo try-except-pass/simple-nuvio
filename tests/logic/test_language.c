@@ -22,6 +22,13 @@ static void R21_other_languages(void) {
   CHECK_EQ(ling_nivel("en", ""), 0);
   CHECK_EQ(ling_nivel("en", "none"), 0);
 }
+static void R21_language_names(void) {
+  CHECK_EQ(ling_nivel("English", "en"), 2);
+  CHECK_EQ(ling_nivel("Portuguese (Brazil)", "pt-BR"), 2);
+  CHECK_EQ(ling_nivel("Portuguese", "pt-PT"), 1);
+  CHECK(ling_mesma("Latino", "es") == 1);
+  CHECK(ling_vaga("Multi") == 1);
+}
 static void R6_same_spoken_language_ignores_region(void) {
   CHECK(ling_mesma("por", "pt-BR") == 1);
   CHECK(ling_mesma("pt-PT", "pt-BR") == 1);
@@ -39,6 +46,7 @@ int main(void) {
   RUN(R21_european_portuguese);
   RUN(R21_brazilian_portuguese);
   RUN(R21_other_languages);
+  RUN(R21_language_names);
   RUN(R6_same_spoken_language_ignores_region);
   RUN(R8_tags_that_name_no_language);
   return T_END("language");

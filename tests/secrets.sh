@@ -15,7 +15,7 @@ if [ -n "$DATA" ] && [ -d "$DATA" ]; then
   {
     [ -f "$DATA/sessao.txt" ] && tr -d '\r' < "$DATA/sessao.txt"
     cat "$DATA"/conta-addons*.json 2>/dev/null | grep -oE '"url":"[^"]+"' | cut -d'"' -f4 |
-      grep -E '/[^/]{24,}/|://[^/]+@' | sed 's#/manifest\.json.*##'
+      grep -E '^https?://[^/]+/([^?]*/)?[^/?]{24,}(/|\?|$)|://[^/]+@' | sed 's#/manifest\.json.*##'
     cat "$DATA"/sessao.txt "$DATA"/perfis.txt 2>/dev/null |
       grep -oE '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}'
   } 2>/dev/null | awk 'length($0) >= 12' | sort -u > "$tmp/values"

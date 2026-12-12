@@ -190,20 +190,27 @@ int ling_casa(const char *codigo, const char *pref) {
   return ling_casa_forca(codigo, pref) >= 0;
 }
 
+// A tag as a code: add-ons send names too ("Portuguese (Brazil)").
+static const char *codigoDe(const char *tag, char *buf, unsigned tam) {
+  ling_normalizar(tag, buf, tam);
+  return buf;
+}
+
 int ling_nivel(const char *tag, const char *pref) {
+  char t[16];
   if (!pref || !*pref || !strcasecmp(pref, "none")) return 0;
-  return ling_casa_forca(tag, pref) + 1;
+  return ling_casa_forca(codigoDe(tag, t, sizeof t), pref) + 1;
 }
 
 int ling_mesma(const char *a, const char *b) {
-  char x[8], y[8];
+  char x[8], y[8], s[16], t[16];
   if (!a || !*a || !b || !*b) return 0;
-  return !strcasecmp(familia(a, x), familia(b, y));
+  return !strcasecmp(familia(codigoDe(a, s, sizeof s), x), familia(codigoDe(b, t, sizeof t), y));
 }
 
-// "xx" (no speech) and "cn" (Cantonese, tagged many ways) come from TMDB.
 int ling_vaga(const char *tag) {
-  static const char *const V[] = { "", "und", "mul", "mis", "zxx", "xx", "cn" };
+  static const char *const V[] = { "", "und", "mul", "mis", "zxx", "xx", "cn", "multi", "dual", "multilingual",
+                                   "multi audio", "dual audio", "original", "unknown" };
   size_t i;
   if (!tag) return 1;
   for (i = 0; i < sizeof V / sizeof *V; i++) if (!strcasecmp(tag, V[i])) return 1;
@@ -525,7 +532,7 @@ static const struct { const char *radical, *cod; } NOME_IDIOMA[] = {
   { "brazil", "pob" }, { "brasil", "pob" }, { "portugu", "por" }, { "portugal", "pt-pt" },
   { "english", "eng" }, { "ingl", "eng" },
   { "spanish", "spa" }, { "espa\xc3\xb1ol", "spa" }, { "espanol", "spa" }, { "espanhol", "spa" },
-  { "castellano", "spa" }, { "castilian", "spa" },
+  { "castellano", "spa" }, { "castilian", "spa" }, { "latino", "spa" },
   { "french", "fre" }, { "fran", "fre" },      // Français, Francês
   { "german", "ger" }, { "deutsch", "ger" }, { "alem", "ger" },   // Alemão
   { "italian", "ita" }, { "japanese", "jpn" }, { "japon", "jpn" },

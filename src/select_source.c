@@ -5,12 +5,15 @@
 
 // 1 = one of the comma-separated tags is the original language, or names none.
 static int hasOriginal(const char *tags, const char *original) {
-  char tag[24];
+  char tag[64];
   while (*tags) {
-    size_t n = strcspn(tags, ",+/|; ");
+    size_t n;
+    while (*tags == ' ') tags++;
+    n = strcspn(tags, ",+/|;");
     if (n && n < sizeof tag) {
       memcpy(tag, tags, n);
       tag[n] = 0;
+      for (size_t k = n; k && tag[k - 1] == ' '; k--) tag[k - 1] = 0;
       if (ling_vaga(tag) || ling_mesma(tag, original)) return 1;
     }
     tags += n;
@@ -143,7 +146,7 @@ void sel_source(const SelSourceIn *in, SelSourceOut *out) {
   }
 
   // R23: the remembered stream, without ranking, while it works
-  if (usable(in, in->remembered)) {
+  if (in->picked < 0 && usable(in, in->remembered)) {
     if (current < 0) { play(in, out, SEL_PLAY, in->remembered); return; }
     if (current == in->remembered) { play(in, out, SEL_KEEP, current); return; }
   }
@@ -153,7 +156,7 @@ void sel_source(const SelSourceIn *in, SelSourceOut *out) {
     if (nBroken >= SEL_BROKEN_MAX || !anyUsable) { out->action = SEL_GIVE_UP; return; }
     if (!anyOriginal) { out->action = SEL_NO_ORIGINAL; return; }   // R9
     if (current < 0) {
-      if (usable(in, in->preferred)) next = in->preferred;           // R24
+      if (in->picked < 0 && usable(in, in->preferred)) next = in->preferred;   // R24
       else for (i = 0; i < in->c.n && next < 0; i++) if (usable(in, i)) next = i;   // R2
     } else {
       for (i = current + 1; i < in->c.n && next < 0; i++) if (candidate(in, i)) next = i;

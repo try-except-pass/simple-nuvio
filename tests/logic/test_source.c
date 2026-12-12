@@ -310,6 +310,25 @@ static void R24_next_episode_starts_with_same_addon_and_group(void) {
   CHECK_EQ(out.action, SEL_SWITCH); CHECK_EQ(out.index, 0);
 }
 
+static void R5_hand_pick_beats_memory_and_next_episode(void) {
+  setup(6);
+  in.picked = 2; in.remembered = 4; in.preferred = 5;
+  go();
+  CHECK_EQ(out.action, SEL_PLAY); CHECK_EQ(out.index, 2);
+}
+
+static void R6_addon_language_names_are_understood(void) {
+  setup(3);
+  w.c.originalLang = "pt";
+  w.s[0].addonAudio = "English, Portuguese (Brazil)";
+  w.s[1].addonAudio = "English";
+  w.s[2].addonAudio = "Multi";
+  in.c = w.c;
+  CHECK_EQ(sel_stream_audio(&in.c, 0), 1);
+  CHECK_EQ(sel_stream_audio(&in.c, 1), 0);
+  CHECK_EQ(sel_stream_audio(&in.c, 2), 1);
+}
+
 int main(void) {
   RUN(R1_skips_notices_uncached_torrent_and_filtered);
   RUN(R2_plays_first_stream_while_checking_it);
@@ -319,6 +338,8 @@ int main(void) {
   RUN(R3_link_that_had_played_is_retried_once);
   RUN(R4_gives_up_after_6_broken_links);
   RUN(R5_hand_pick_starts_there_and_only_goes_down);
+  RUN(R5_hand_pick_beats_memory_and_next_episode);
+  RUN(R6_addon_language_names_are_understood);
   RUN(R6_addon_audio_language_wins_over_file_tracks);
   RUN(R8_unknown_original_skips_audio_rule_and_says_so);
   RUN(R9_stops_when_no_stream_has_original_audio);
