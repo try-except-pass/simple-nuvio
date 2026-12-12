@@ -1,6 +1,5 @@
 #!/bin/bash
-# Builds tests/windows_video.c, generates its media and runs it. Not *.sh on
-# purpose: tools/testes.sh runs those on Linux. Called by:
+# Builds tests/windows_video.c, generates its media and runs it. Called by:
 #   bash tools/windows.sh --video-test
 set -euo pipefail
 CC=$1 OUT=$2; shift 2

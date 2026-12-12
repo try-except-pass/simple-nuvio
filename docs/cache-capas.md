@@ -72,7 +72,7 @@ Prefetch: at rest after two stable frames, at most one new request/frame in row 
 
 ## Contract and acceptance
 
-`bash tests/cache_contrato.sh` is discovered by `tools/testa-tudo.sh` and uses real `tex_cache.c`, profile table and host GL. It walks down 20 rows and back for every table example, six posters/row, forces cache-slot churn, checks overlapping-window misses (network/decode would be required), stable returned texture IDs, GPU-byte admission, no hot eviction and wrong-thread upload refusal. Network/codec boundary uses generated decoded fixtures: this is deterministic cache-policy proof, not an HTTP/JNI/TV benchmark. Existing tex_memory/texdisco tests cover scaled JPEG allocation and actual compressed-disk behavior.
+No host test covers this contract at the moment; the old host fixture was removed with the old test suite.
 
 Good on target: after warming, zero network refetch and zero disk re-decode for unchanged rows continuously within N of focus; no frame >250 ms; resident GPU and decoded bytes under their independent budgets, total process RSS/PSS leaves video/OS headroom. Measure cold/warm down20/up20, hero/detail transitions, GIF rows and trim on 650 MB LG, 1.5 GB, 2.4 GB TCL and 4 GB. Host timing cannot prove TV frame deadlines or driver memory. No device deployment performed by this task.
 

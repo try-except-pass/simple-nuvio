@@ -17,6 +17,5 @@ fail while retaining bytes through destruction. Ownership follows
 [Kodi's reference](https://github.com/xbmc/xbmc/blob/c94ca95c20ce273cc76bda6e2ab9cadaa8504b20/xbmc/cores/VideoPlayer/MediaPipelineWebOS.cpp)
 and requires physical-firmware verification.
 
-`bash tests/dts_pipeline.sh` tests both ABIs against a fake native library.
 See the [DTS guide](../../docs/features/dts/README.md) for limits and licenses,
 and [DTS Debug builds](DEBUG.md) for a separate test app.

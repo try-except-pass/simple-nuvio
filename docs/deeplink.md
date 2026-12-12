@@ -1,7 +1,7 @@
 # Deep links
 
 Other apps, launchers, Google TV and `adb` can open content in Nuvio Legacy.
-Parser: `src/deeplink.c` (test: `bash tests/deeplink.sh`).
+Parser: `src/deeplink.c`.
 
 | URL | Opens |
 |---|---|

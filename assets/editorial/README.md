@@ -12,7 +12,6 @@ Generate with Node and `sharp` installed (or available through `NODE_PATH`):
 
 ```sh
 node tools/build-editorial-art.mjs
-node tests/editorial-art.mjs
 ```
 
 The manifest contains public identities only. The generator reads collection
