@@ -6,6 +6,7 @@
 #include "faixas.h"
 #include "idioma.h"
 #include "linguas.h"
+#include "subpick.h"
 #include "player.h"
 #include "plrui.h"
 #include "plrilha.h"
@@ -246,20 +247,21 @@ static int recomendada(const char *pref, int secundaria) {
   Legenda *add;
   int na = 0;
   if (!pref || !*pref || !strcasecmp(pref, "none") || !strcmp(pref, "forced")) return -1;
-  if (!secundaria) {
+  if (!secundaria)
     for (i = 0; i < nCand; i++) if (cand[i].embutida) {
       emb[ne] = cand[i].idioma; tipos[ne] = cand[i].tipo; mapa[ne++] = i;
     }
-    r = ling_legenda_auto_tipo(pref, "", 0, emb, tipos, ne, 1, NULL, 0, 1);
-    if (r >= 0) return mapa[r];
-  }
   add = malloc(sizeof *add * LEG_MAX);
   if (!add) return -1;
   for (i = 0; i < nCand && na < LEG_MAX; i++)
     if (!cand[i].embutida && (!secundaria || legendasui_cand_secundaria_ok(&cand[i]))) {
-      add[na] = cand[i].leg; mapa[na++] = i;
+      mapa[ne + na] = i; add[na++] = cand[i].leg;
     }
-  r = legauto_escolher(add, na, pref, legauto_midia(video_url_atual()), NULL, 0, 0);
+  {
+    SubPick p = { .original = "", .sub1 = pref, .sub2 = "", .embLang = emb, .embType = tipos, .nEmb = ne,
+                  .add = add, .nAdd = na, .media = legauto_midia(video_url_atual()), .remembered = -1 };
+    r = subpick(&p, NULL);
+  }
   free(add);
   return r >= 0 ? mapa[r] : -1;
 }

@@ -35,6 +35,7 @@
 #include "dados.h"
 #include "trailer.h"
 #include "linguas.h"
+#include "subpick.h"
 #include "audioescolha.h"
 #include "idioma.h"
 #include "fontesonda.h"
@@ -1647,14 +1648,12 @@ static int temMkv(const char *t) {
   return 0;
 }
 
-// O ordinal da legenda que a legenda AUTOMATICA vai ligar, pela mesma regra
-// (ling_legenda_auto, embutida primeiro). Os idiomas vem do cabecalho do
-// arquivo, na ordem das TrackEntry — a mesma ordem da lista da TV.
+// The built-in subtitle the automatic choice will turn on (subtitle selector).
+// Languages come from the file header, in TrackEntry order.
 static int escolherLegendaPrebusca(const char *const *idiomas, int n) {
-  int r = ling_legenda_auto(ling_legenda(), idiomas, n, 1, NULL, 0, 1);
-  if (r < 0 && ling_legenda2()[0] && strcasecmp(ling_legenda2(), "none"))   // 2o idioma, como legendaAutomatica
-    r = ling_legenda_auto(ling_legenda2(), idiomas, n, 1, NULL, 0, 1);
-  return r >= 0 && r < n ? r : -1;
+  SubPick p = { .original = ling_original(), .sub1 = ling_legenda(), .sub2 = ling_legenda2(),
+                .embLang = idiomas, .nEmb = n, .media = "", .remembered = -1 };
+  return subpick(&p, NULL);
 }
 
 static int prebuscaCabe(const char *url) {
