@@ -20,6 +20,11 @@ static const Entry LIST[SIZE_COUNT] = {
   [SIZE_WINDOW]   = { "window",       { 1344, 896, 1792 }, { 0, 0, 0 },        { 500, 370, 660 }, 414, 1120 },
   [SIZE_CLOCK]      = { "clock",        { 0, 0, 0 }, { 0, 0, 0 },                {  64, 48, 112 },  56,    0 },
   [SIZE_PAUSE_PILL] = { "pause",        { 0, 0, 0 }, { 0, 0, 0 },                {  84, 56, 168 },  56,    0 },
+  // Pages: the defaults are what a fresh install showed before (text 120%).
+  [SIZE_SEARCH]         = { "search",         { 0, 0, 0 }, { 0, 0, 0 }, {  30,  22,  32 },  25, 0 },
+  [SIZE_SEARCH_KEYS]    = { "search_keys",    { 0, 0, 0 }, { 0, 0, 0 }, { 80.64f, 56, 130 },  56, 0 },
+  [SIZE_SEARCH_POSTERS] = { "search_posters", { 0, 0, 0 }, { 0, 0, 0 }, { 252, 180, 360 }, 180, 0 },
+  [SIZE_SEARCH_GAP]     = { "search_gap",     { 0, 0, 0 }, { 0, 0, 0 }, { 33.6f, 22, 100 },  56, 0 },
 };
 
 static struct { float w, h, row; } chosen[SIZE_COUNT];   // 0 = the default

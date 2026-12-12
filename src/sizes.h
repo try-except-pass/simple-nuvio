@@ -8,6 +8,8 @@ typedef enum {
   SIZE_NONE,
   SIZE_SOURCES, SIZE_TRACKS, SIZE_EPISODES, SIZE_WINDOW,
   SIZE_CLOCK, SIZE_PAUSE_PILL,
+  // Pages and their parts: factor only (row / design), no box.
+  SIZE_SEARCH, SIZE_SEARCH_KEYS, SIZE_SEARCH_POSTERS, SIZE_SEARCH_GAP,
   SIZE_COUNT
 } SizeId;
 

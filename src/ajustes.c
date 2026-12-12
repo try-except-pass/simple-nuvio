@@ -2944,13 +2944,14 @@ float ajustes_menu_icone(void) { return pctEntre(AJ_MENU_ICONE_PCT, 70, 200); }
 float ajustes_menu_espaco(void) { return pctEntre(AJ_MENU_ESPACO_PCT, 0, 400); }
 int ajustes_menu_so_icones(void) { return lig(AJ_MENU_SO_ICONES); }
 float ajustes_busca_cartaz_gap(void) { return pctEntre(AJ_BUSCA_CARTAZ_GAP_PCT, 0, 300); }
-float ajustes_busca_espaco(void) { return pctEntre(AJ_BUSCA_ESPACO_PCT, 40, 150); }
+// Search reads the size list, relative to the page's own factor where the layer scales it.
+float ajustes_busca_espaco(void) { return size_factor(SIZE_SEARCH_GAP) / size_factor(SIZE_SEARCH); }
 int ajustes_fil_titulos(void) { return lig(AJ_FIL_TITULOS); }
 int ajustes_menu_galeria(void) { return lig(AJ_MENU_GALERIA); }
 // A busca nao entra na camada de escala da interface (so Explorar e o teclado a
 // usam), entao o "Tamanho da interface" entra aqui, multiplicando o ajuste proprio.
-float ajustes_busca_teclado(void) { return pctValido(AJ_BUSCA_TECLADO_PCT) / 100.0f * ajustes_tamanho_ui(); }
-float ajustes_busca_cartaz(void)  { return pctValido(AJ_BUSCA_CARTAZ_PCT) / 100.0f * ajustes_tamanho_ui(); }
+float ajustes_busca_teclado(void) { return size_factor(SIZE_SEARCH_KEYS) / size_factor(SIZE_SEARCH); }
+float ajustes_busca_cartaz(void)  { return size_factor(SIZE_SEARCH_POSTERS); }   // posters are not scaled by the layer
 #ifdef AJUSTES_TESTE
 void ajustes_teste_busca(int tecladoPct, int cartazPct) { valor[AJ_BUSCA_TECLADO_PCT] = tecladoPct; valor[AJ_BUSCA_CARTAZ_PCT] = cartazPct; }
 #endif

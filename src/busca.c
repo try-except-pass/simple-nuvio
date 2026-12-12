@@ -42,6 +42,7 @@
 #include "escala.h"
 #include "segurar.h"
 #include "ajustes.h"
+#include "sizes.h"
 #include "focoprof.h"
 #include "catalogo.h"
 #include "descoberta.h"
@@ -283,7 +284,7 @@ static int  KB_COLUNAS[BU_KB_MAX_FIL + 1] = { 6, 6, 6, 6, 6, 6, 3 };
 // Menor que 100% sempre cabe. Telefone/retrato (uma coluna) nao muda.
 static float buKbK(void) {
   float k = ajustes_busca_teclado(), alt, larg;
-  if (k <= 1.0f || buUmaColuna()) return buUmaColuna() ? 1.0f : k;
+  if (k <= 1.0f || buUmaColuna()) return 1.0f;   // smaller than the page's text would squash the labels
   alt = (kbFil + 1) * 56.0f + kbFil * 8.0f + 40.0f + 16.0f + 2.0f * 20.0f + 36.0f;   // ilha + dicas
   alt = (NV_TELA_H - 24.0f - (buTopoEsq() + buCampoH() + BU_ILHA_GAP)) / alt;
   larg = (0.55f * NV_TELA_W - buX()) / fminf(BU_COL_BASE, ANC(BU_COL_BASE));
@@ -1885,9 +1886,9 @@ static void busca_desenhar_(Uint32 agora) {
   desenhaTituloFoco();
 }
 
-void busca_evento(const SDL_Event *e) { TXT_INI(); busca_evento_(e); TXT_FIM(); }
-void busca_atualizar(float dt, Uint32 agora) { TXT_INI(); busca_atualizar_(dt, agora); TXT_FIM(); }
-void busca_desenhar(Uint32 agora) { TXT_INI(); busca_desenhar_(agora); TXT_FIM(); }
+void busca_evento(const SDL_Event *e) { ELEM_INI(SIZE_SEARCH); busca_evento_(e); ELEM_FIM(); }
+void busca_atualizar(float dt, Uint32 agora) { ELEM_INI(SIZE_SEARCH); busca_atualizar_(dt, agora); ELEM_FIM(); }
+void busca_desenhar(Uint32 agora) { ELEM_INI(SIZE_SEARCH); busca_desenhar_(agora); ELEM_FIM(); }
 
 #ifdef NV_BUSCA_TESTE
 // Gancho de teste (tests/busca_debounce.sh): soma dos itens das fileiras de titulos.
