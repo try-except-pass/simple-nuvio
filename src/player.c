@@ -1963,15 +1963,14 @@ static void lembrarFonte(void) {
   if (!comVideo) return;
   alvoStream(alvo, sizeof alvo);
   if (erroFonte || video_falhou()) {
-    fontevolta_esquecer_alvo(alvo, sessao_usuario(), perfis_ativo(), "sessao falhou"); return;
+    fontevolta_esquecer("sessao falhou"); return;
   }
   if (!video_pronto() || duracaoSeg < 120.0f) return;
   cred = credEfetivo();
   if (concluiuAgora(cred)) {
-    fontevolta_esquecer_alvo(alvo, sessao_usuario(), perfis_ativo(), "titulo concluido"); return;
+    fontevolta_esquecer("titulo concluido"); return;
   }
-  // A lista pode ter sido trocada por baixo (a busca de fundo do Retomar que
-  // abriu pela fonte guardada): quem toca e a entrada que ja existe.
+  // A lista pode ter sido trocada por baixo: so guarda se e a fonte que toca.
   if (!s || strcmp(s->url, url)) return;
   fontevolta_guardar(alvo, sessao_usuario(), perfis_ativo(), s, stream_idade_ms(), SDL_GetTicks());
 }

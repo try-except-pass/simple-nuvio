@@ -340,9 +340,6 @@ IGNORAR = {
     'com.netflix.ninja',
     'com.wbd.stream',
 
-    # Motivos do vigia da fonte guardada (fontevolta.c, fontevolta_decidir):
-    # vao so para o log "[voltafonte] recuo para a busca: <motivo>".
-    "erro do player", "clipe curto", "conferencia falhou",
     # Vereditos de fontesonda_linha (#364): so printf no fio de sonda,
     # nunca rotulos de interface nem mensagens do player.
     "o player recusou um link que responde (apontar para player/TLS/formato)",
