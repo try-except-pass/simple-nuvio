@@ -38,6 +38,7 @@
 #define PLR_TEXTO_MAX 1300.0f
 #include "sizes.h"
 static float pillLimit = 1.0e9f;   // widest pill that stays on screen, design px
+static float escAlvo = 1.0f;       // the scale this frame is heading to
 
 static PlrIlhaPedido ped, ult;      // o deste quadro e o ultimo com corpo
 static int temPed, temUlt, escondida;
@@ -309,8 +310,10 @@ void plrilha_desenhar(Uint32 agora) {
   { static float k = 1.0f;
     const PlrIlhaPedido *b = temPed && ped.w > 0.0f ? &ped : temUlt && corpoA > 0.02f ? &ult : NULL;
     SizeId pill = pausao_visivel() ? SIZE_PAUSE_PILL : SIZE_CLOCK;
-    float alvo = b ? (b->tam ? size_k(b->tam) : 1.0f) : size_k(pill);
+    float alvo = !b ? size_k(pill) : b->tam ? size_k(b->tam)
+               : pausao_visivel() ? ajustes_pausa_ilha_escala() : ajustes_relogio_escala();
     float ox = plrilha_direita() ? NV_TELA_W - X_ESQ : X_ESQ;
+    escAlvo = alvo;
     pillLimit = (NV_TELA_BASE_W - 2.0f * X_ESQ * gfx_escala()) / (gfx_escala() * alvo);
     k += (alvo - k) * (ajustes_animacoes_reduzidas() ? 1.0f : 0.25f);
     if (fabsf(k - alvo) < 0.005f) k = alvo;
@@ -360,7 +363,7 @@ static void plrilha_desenharCorpo_(Uint32 agora) {
   alvoW = corpo ? ped.w : conteudoW + pad * 2.0f;
   alvoH = corpo ? CAB_H + ped.h : pilH;
   if (corpo) {   // never past the screen, whatever the caller asked for
-    float s = gfx_escala() * (ped.tam ? size_k(ped.tam) : 1.0f);
+    float s = gfx_escala() * escAlvo;
     float mw = (NV_TELA_BASE_W - 2.0f * X_ESQ * gfx_escala()) / s;
     float mh = (NV_TELA_BASE_H - 2.0f * Y_TOPO * gfx_escala()) / s;
     if (alvoW > mw) alvoW = mw;

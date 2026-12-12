@@ -424,9 +424,11 @@ int ilha_cartao_na_tela(void) { return relogioQuer && cartaoVez >= 0; }
 
 void ilha_coberta(int c) { coberta = c; }
 
+static float desK = 1.0f, desOx, desOy;   // the transform of the last draw
 int ilha_rect(float *x, float *y, float *w, float *h) {
   if (!ultRectOk) return 0;
-  *x = ultRect.x; *y = ultRect.y; *w = ultRect.w; *h = ultRect.h;
+  *x = desOx + (ultRect.x - desOx) * desK; *y = desOy + (ultRect.y - desOy) * desK;
+  *w = ultRect.w * desK; *h = ultRect.h * desK;
   return 1;
 }
 
@@ -1781,14 +1783,15 @@ void ilha_desenhar(Uint32 agora) {
     // grandes, a escala do modal encolhe o quanto for preciso ate ele caber (40 px de folga); a pilula mantem o tamanho.
     if (corpoT > 0.0f) {
       float t = corpoT > 1.0f ? 1.0f : corpoT;
-      k += ((corpoTam ? size_k(corpoTam) : 1.0f) - k) * t;
+      k += ((corpoTam ? size_k(corpoTam) : ajustes_relogio_escala()) - k) * t;
     }
     if (modalT > 0.0f) {
-      k += (size_k(SIZE_CONTINUE) - k) * (modalT > 1.0f ? 1.0f : modalT);
+      k += (size_k(SIZE_WINDOW) - k) * (modalT > 1.0f ? 1.0f : modalT);
       float Mh = fmaxf(MD_H, modalAvisoH) + modalSinopseExtra();
       float fit = fminf((ox - 40.0f) / MD_W, (NV_TELA_H - 40.0f - oy) / Mh);
       if (fit > 0.2f && fit < k) k += (fit - k) * (modalT > 1.0f ? 1.0f : modalT);
     }
+    desK = k; desOx = ox; desOy = oy;
     if (k != 1.0f) gfx_transformar(ox, oy, k, 0.0f, 0.0f);
     ilha_desenharCorpo_(agora);
     if (k != 1.0f) gfx_sem_transformar(); }

@@ -2803,10 +2803,12 @@ static void desenhaDetalhe(float x, float w, int ptr) {
   if(a<.01f) return;
   float ar,ag,ab; ajustes_acento(&ar,&ag,&ab);
   float cw=w-96.0f, ch=DET_JAN_H+150.0f;
-  float cx=x+(w-cw)*.5f, cy=(NV_TELA_H-ch)*.5f+(1.0f-a)*16.0f;
+  float py=NV_ILHA_Y, ph=folhaBase+16.0f-NV_ILHA_Y;   // the panel
+  if(ch>ph-32.0f) ch=ph-32.0f;
+  float cx=x+(w-cw)*.5f, cy=py+(ph-ch)*.5f+(1.0f-a)*16.0f;
   float pad=40.0f, ix=cx+pad, iw=cw-2*pad;
   // Veu so sobre a folha (a modal e dela): escurece a lista sem esconde-la.
-  gfx_cor((GfxRect){x,0,w,NV_TELA_H},0,0,0,0,.55f*a);
+  gfx_cor((GfxRect){x,py,w,ph},FOLHA_RAIO_IL/ph,0,0,0,.55f*a);
   // The card fades WITH its contents (ajustes_ui_ilha_a). It used to stay at
   // full opacity while the veil and the text faded: on Back the list rows
   // showed through the glass under the fading text (ghosting, owner 20/10),
@@ -2823,7 +2825,7 @@ static void desenhaDetalhe(float x, float w, int ptr) {
   if(detProv[0]) txt_desenhar_alpha(txt_linha_corta(TXT_PAINEL_ITEM,detProv,(int)(ar*255),(int)(ag*255),(int)(ab*255),255,iw),ix,y,a);
   y+=48.0f;
   // CORPO ROLAVEL
-  float jy=y, jh=DET_JAN_H-60.0f;
+  float jy=y, jh=ch-210.0f;   // the footer keeps its room when the card is clamped
   gfx_recorte(ix-4,jy,iw+8,jh);
   float by=jy-detRol;
   if(detTit[0]) {
