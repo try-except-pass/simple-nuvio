@@ -9,7 +9,6 @@
 #define FONTEFALHA_LINKS_ADDON 5   // Nuvio_GO: links por add-on, fixo (nao ha mais ajuste)
 #define FONTEFALHA_MAX_ADDONS 128
 #define FONTEFALHA_CHAVE 40
-#define FONTEFALHA_DIRETA (-1)
 
 typedef struct {
   char chave[FONTEFALHA_CHAVE];
@@ -33,7 +32,6 @@ int fontefalha_preparar_privado(const char *arquivo);
 int fontefalha_arquivo(const char *arquivo);
 void fontefalha_config_ler(void);
 void fontefalha_config(FonteFalhaConfig *saida);
-int fontefalha_ativa(void);
 int fontefalha_provedores(void);
 int fontefalha_addons(void);
 void fontefalha_filtro(FonteFiltroConfig *saida);
@@ -54,41 +52,5 @@ int fontefalha_addon_posicao(const char *chave);
 int fontefalha_addon_limite(const char *chave);
 int fontefalha_addon_mover(const char *chave, int delta);
 int fontefalha_addon_definir_limite(const char *chave, int limite);
-
-typedef struct FonteFalhaSessao FonteFalhaSessao;
-typedef struct {
-  int indice, nativa, ordemAddon;
-  int classe;   // classe do audio (streams.c): 2 diz ter o idioma, 1 nao diz nada, 0 diz outro; a maior vence ANTES da ordem do add-on
-  char addon[FONTEFALHA_CHAVE];
-  // Hash + arquivo para native; URL + cabecalhos para URL direta. O chamador
-  // mantem a string durante a chamada; tentar() guarda uma copia propria.
-  const char *identidade;
-  FonteFiltroDados filtro;
-} FonteFalhaCandidata;
-typedef struct { int indice, servico, candidata; } FonteFalhaRota;
-enum { FONTEFALHA_FIM = 0, FONTEFALHA_PROXIMA = 1, FONTEFALHA_ESPERAR = 2 };
-
-// Snapshot imutavel por reproducao. Uma sessao pertence a UM fio; o worker
-// recebe clone e sua resposta so e aceita pela geracao que o iniciou.
-FonteFalhaSessao *fontefalha_sessao_nova(const FonteFalhaConfig *cfg,
-                                      unsigned servicosDisponiveis, int preferido);
-FonteFalhaSessao *fontefalha_sessao_clonar(const FonteFalhaSessao *sessao);
-void fontefalha_sessao_liberar(FonteFalhaSessao *sessao);
-void fontefalha_sessao_filtro(const FonteFalhaSessao *sessao, FonteFiltroConfig *saida);
-int fontefalha_proxima(FonteFalhaSessao *sessao, const FonteFalhaCandidata *c,
-                      int n, int listaCompleta, FonteFalhaRota *rota);
-// Reserva um candidato distinto antes de resolver. Falha real consome a
-// vaga; URL final duplicada devolve a vaga mas conserva o par como tentado.
-int fontefalha_tentar(FonteFalhaSessao *sessao, const FonteFalhaCandidata *c,
-                     int servico);
-int fontefalha_url_registrar(FonteFalhaSessao *sessao, const char *url);
-// Registra a primeira fonte manual ja resolvida; permite continuar sem
-// repetir sua URL e conta esse primeiro link no servico que a resolveu.
-int fontefalha_semear(FonteFalhaSessao *sessao, const FonteFalhaCandidata *c,
-                     int servico, const char *url);
-void fontefalha_provedor_recusado(FonteFalhaSessao *sessao, int servico);
-void fontefalha_marcar_aberta(FonteFalhaSessao *sessao);
-int fontefalha_tentativas(const FonteFalhaSessao *sessao);
-int fontefalha_teto(const FonteFalhaSessao *sessao);
 
 #endif

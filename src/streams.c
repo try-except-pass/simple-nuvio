@@ -1084,31 +1084,6 @@ int stream_vod_renovada_aplicar(int indice, unsigned geracao, const Stream *font
   return ok;
 }
 
-// Snapshot de uma lista que pertence ao proximo episodio. A UI avalia as
-// regras antes de despachar; o worker le somente essa copia e a sua politica.
-struct StreamPreparo {
-  Stream *fontes;
-  FonteFalhaCandidata *candidatas;
-  int n, nc, teto, falhaAtiva;
-  FonteFalhaSessao *politica;
-  FonteFiltroConfig filtro;
-  uint64_t configuracao;
-  uint64_t sessaoPerfil;
-};
-typedef struct {
-  const Stream *fontes;
-  const int *ordem;
-  const signed char *grupo;
-  const unsigned char *excl;
-  int n, melhor, lg;
-} PreparoQualidade;
-
-
-
-// O RETRATO DA FILA FINAL (HANDOFF §4 item 2): a fila inteira, ja com o audio original na frente, do jeito que a escolha a
-// usou, para a conferencia de sincronia (fontesincapp.c, outro fio) percorrer as MESMAS candidatas na MESMA ordem.
-// `lembrada` = a fonte que a memoria do titulo (reusar o ultimo link) pos na frente, -1 = nenhuma.
-static pthread_mutex_t retratoTrava = PTHREAD_MUTEX_INITIALIZER;
 // O link tocavel de uma candidata para a conferencia de sincronia: so link direto ja pronto (nada de torrent a resolver
 // no debrid), de lista ainda vigente, sem cabecalhos especiais, que nao seja P2P, fora do cache nem de conta limitada.
 int stream_sinc_link(unsigned geracao, int i, char *url, size_t tam) {
