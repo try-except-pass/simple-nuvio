@@ -4,21 +4,24 @@
 #include "sizeguide.h"
 #include "sizes.h"
 #include "ajustes.h"
+#include "biblioteca.h"
 #include "busca.h"
 #include "catalogo.h"
+#include "detail.h"
 #include "escala.h"
 #include "home.h"
 #include "gfx.h"
 #include "idioma.h"
 #include "ilha.h"
 #include "layout.h"
+#include "menu.h"
 #include "plrui.h"
 #include "streams.h"
 #include "text.h"
 #include <stdio.h>
 #include <stdlib.h>
 
-enum { SHOW_PILL, SHOW_SOURCES, SHOW_BOX, SHOW_SEARCH, SHOW_HOME, SHOW_GALLERY };
+enum { SHOW_PILL, SHOW_SOURCES, SHOW_BOX, SHOW_SEARCH, SHOW_HOME, SHOW_GALLERY, SHOW_TITLE, SHOW_LIBRARY };
 typedef struct { SizeId id; int screen, box; const char *name; } Item;   // box: 0 size only, 1 width+row, 2 width+height+row
 static const Item ITEMS[] = {
   { SIZE_SOURCES,        SHOW_SOURCES, 2, "Painel de fontes" },
@@ -42,12 +45,23 @@ static const Item ITEMS[] = {
   { SIZE_GALLERY_POSTERS,  SHOW_GALLERY, 0, "Galeria: cartazes" },
   { SIZE_GALLERY_ROWS,     SHOW_GALLERY, 0, "Galeria: espaço entre fileiras" },
   { SIZE_GALLERY_TITLES,   SHOW_GALLERY, 0, "Galeria: espaço entre cartazes" },
+  { SIZE_TITLE,            SHOW_TITLE,   0, "Página do título: texto" },
+  { SIZE_TITLE_EPISODES,   SHOW_TITLE,   0, "Página do título: episódios" },
+  { SIZE_LIBRARY,          SHOW_LIBRARY, 0, "Biblioteca: texto" },
+  { SIZE_LIBRARY_POSTERS,  SHOW_LIBRARY, 0, "Biblioteca: cartazes" },
+  { SIZE_PLAYER,           SHOW_BOX,     0, "Controles do player" },
+  { SIZE_NEXT_EPISODE,     SHOW_BOX,     0, "Próximo episódio" },
+  { SIZE_PAUSE_SCREEN,     SHOW_BOX,     0, "Tela de pausa" },
+  { SIZE_POPUPS,           SHOW_BOX,     0, "Menus de opções" },
+  { SIZE_SIDE_PANELS,      SHOW_BOX,     0, "Painéis laterais" },
+  { SIZE_MENU,             SHOW_HOME,    0, "Menu lateral" },
+  { SIZE_MENU_ICONS,       SHOW_HOME,    0, "Menu lateral: ícones" },
 };
 #define N (int)(sizeof ITEMS / sizeof *ITEMS)
 
 // The first screen of the guide: what to size.
 static const struct { const char *name; int from, to; } SCOPES[] = {
-  { "Tudo", 0, N }, { "Painéis de reprodução", 0, 4 }, { "Elementos flutuantes", 4, 6 }, { "Busca", 6, 10 }, { "Início", 10, 17 }, { "Galeria", 17, N },
+  { "Tudo", 0, N }, { "Painéis de reprodução", 0, 4 }, { "Elementos flutuantes", 4, 6 }, { "Busca", 6, 10 }, { "Início", 10, 17 }, { "Galeria", 17, 21 }, { "Página do título", 21, 23 }, { "Biblioteca", 23, 25 }, { "Player", 25, 30 }, { "Menu lateral", 30, N },
 };
 #define NS (int)(sizeof SCOPES / sizeof *SCOPES)
 
@@ -62,6 +76,8 @@ static int daHome(int tela) { return tela == SHOW_HOME || tela == SHOW_GALLERY; 
 
 static void desmontar(void) {
   if (daHome(amostra)) home_definir_vista(vistaAntes);
+  if (amostra == SHOW_TITLE) detail_fechar_seco();
+  menu_fechar();
   if (amostra == SHOW_SOURCES) {
     SDL_Event e = {0};
     e.type = SDL_KEYDOWN; e.key.keysym.sym = SDLK_ESCAPE;
@@ -78,6 +94,13 @@ static void montar(int tela) {
   amostra = tela;
   if (daHome(tela)) { vistaAntes = home_vista(); home_definir_vista(tela == SHOW_GALLERY); }
   if (tela == SHOW_SEARCH) busca_iniciar();
+  if (tela == SHOW_LIBRARY) biblioteca_iniciar();
+  if (tela == SHOW_TITLE && cat_n() > 0) {   // the first title of the real catalogue, only looked at
+    const CatItem *c = cat_item(0);
+    HomeItem hi = { .indice = 0, .rect = { 0, 0, NV_TELA_BASE_W, NV_TELA_BASE_H },
+                    .titulo = c->titulo, .genero = c->genero, .meta = c->meta };
+    detail_abrir(&hi);
+  }
   if (tela == SHOW_SOURCES) {
     static const char *JSON = "{\"streams\":["
       "{\"url\":\"https://x.invalid/1.mkv\",\"name\":\"[RD+] Sample 4K DV HDR10+ Atmos REMUX with a very long add-on name\",\"description\":\"Sample.Show.S02E05.The.Longest.Episode.Name.2160p.WEB-DL.DDP5.1.Atmos.DV.H.265.MULTI.SUBS.mkv\\n12.3 GB English French German Spanish\"},"
@@ -165,7 +188,12 @@ void sizeguide_update(float dt, Uint32 now) {
   if (item >= 0) montar(ITEMS[item].screen);
   else desmontar();
   if (amostra == SHOW_SEARCH) busca_atualizar(dt, now);
-  if (daHome(amostra)) home_atualizar(dt, now);
+  if (daHome(amostra)) {
+    if (ITEMS[item].id == SIZE_MENU || ITEMS[item].id == SIZE_MENU_ICONS) menu_abrir(); else menu_fechar();
+    home_atualizar(dt, now); menu_atualizar(dt, now);
+  }
+  if (amostra == SHOW_TITLE && detail_aberto()) detail_atualizar(dt, now);
+  if (amostra == SHOW_LIBRARY) biblioteca_atualizar(dt, now);
   if (amostra == SHOW_SOURCES) stream_folha_atualizar(dt, now);
 }
 
@@ -178,10 +206,10 @@ static void caixa(const Item *it) {
   float w, h, row, f = size_factor(it->id);
   size_get(it->id, &w, &h, &row);
   { GfxElemento ant = gfx_elemento_entrar(f);
-    float pill = !it->box;
-    float cw = pill ? 420.0f : w / f, ch = pill ? 56.0f : it->box == 2 ? h / f : 360.0f;
+    int pill = it->id == SIZE_PAUSE_PILL, card = !it->box && !pill;   // no real preview: a sample card
+    float cw = pill ? 420.0f : card ? 620.0f : w / f, ch = pill ? 56.0f : card ? 420.0f : it->box == 2 ? h / f : 360.0f;
     float x = NV_TELA_BASE_W / f - NV_ILHA_MARGEM_D - cw, y = NV_ILHA_Y;
-    float passoL = pill ? ch : row / f;
+    float passoL = pill ? ch : card ? 64.0f : row / f;
     ajustes_ui_ilha((GfxRect){ x, y, cw, ch }, pill ? ch * .5f : 28.0f, 0);
     if (pill) linha(TXT_PAINEL_ITEM, i18n("Pausado"), 240, x + 32, y + 14, cw - 64);
     else {
@@ -231,9 +259,11 @@ void sizeguide_draw(Uint32 now) {
   if (item >= 0) {
     const Item *it = &ITEMS[item];
     if (amostra == SHOW_SEARCH) busca_desenhar(now);
-    else if (daHome(amostra)) home_desenhar(now);
+    else if (daHome(amostra)) { home_desenhar(now); menu_desenhar(now); }
+    else if (amostra == SHOW_TITLE && detail_aberto()) detail_desenhar(now);
+    else if (amostra == SHOW_LIBRARY) biblioteca_desenhar(now);
     else if (amostra == SHOW_SOURCES) stream_folha_desenhar(now);
-    else if (it->screen == SHOW_BOX) caixa(it);
+    else if (it->screen == SHOW_BOX || it->screen == SHOW_TITLE) caixa(it);   // no title in the catalogue yet
     if (amostra == SHOW_SOURCES || it->screen == SHOW_PILL) {
       ilha_relogio_visivel(1);
       ilha_posicionar(1);
