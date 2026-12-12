@@ -21,9 +21,9 @@ decide, so these tests give them a made-up list of streams and check the answer.
 | R5 | A hand-picked stream follows all rules, from its place downwards | source: `R5_hand_pick_...` |
 | R6 | Audio is the original language; the add-on's word beats the file's tracks | audio: `R6_...` (2); source: `R6_addon_audio_...`; language: `R6_same_spoken_language_...` |
 | R7 | Best original track the device can play, never commentary, Dolby Vision before TrueHD | audio: `R7_...` (3) |
-| R8 | Original language unknown: default audio and say so; subtitles still ranked | source: `R8_...`; audio: `R8_...`; language: `R8_tags_...` |
-| R9 | No stream from the start down has original audio: stop and say so | source: `R9_...` (3); audio: `R9_no_original_track_...` |
-| R10 | Six levels: confirmed, probably, untested; main before second at each step | subtitle: `R10_...` (3) |
+| R8 | Original language unknown: default audio and say so; subtitles still ranked | source: `R8_...`; audio: `R8_...`; language: `R8_tags_...`; audio: `R8_placeholder_original_...` |
+| R9 | No stream from the start down has original audio: stop and say so | source: `R9_...` (3); audio: `R9_no_original_track_...`, `R9_only_dubs_...`, `R9_untagged_track_...` |
+| R10 | Six levels: confirmed, probably, untested; main before second at each step | subtitle: `R10_...` (4) |
 | R11 | A subtitle that did not fit is discarded | subtitle: `R11_...` |
 | R12 | Best level wins, then the first in the list; signs-only is not full | source: `R12_...`; subtitle: `R12_...` (2) |
 | R13 | Check the playing stream and the next 3, then 3 more while nothing is level 1-4 | source: `R13_...` (3) |
@@ -31,12 +31,12 @@ decide, so these tests give them a made-up list of streams and check the answer.
 | R15 | 2 minute limit; keeps going while no original audio is found | source: `R15_...` (3) |
 | R16 | Nothing reaches 1-4: best subtitle with "unconfirmed" | subtitle: `R16_...` |
 | R17 | Best guess shown at once, then corrected | subtitle: `R17_...` |
-| R18 | Failed or damaged subtitles, search again 6 times, all fail sync | subtitle: `R18_...` (4) |
+| R18 | Failed or damaged subtitles, search again 6 times, all fail sync | subtitle: `R18_...` (5) |
 | R19 | Stream cannot deliver its level: rank and switch again | source: `R19_...` |
 | R20 | Original = main language: forced only, streams in list order | source: `R20_...`; subtitle: `R20_...` |
 | R21 | Languages come from settings; exact beats general at the same level | subtitle: `R21_...` (2); language: `R21_...` (3) |
 | R22 | A hand-picked subtitle does not stop the checks | subtitle: `R22_...` |
-| R23 | Remembered stream, subtitle, delay and hand-picked audio are reused | source: `R23_...` (2); subtitle: `R23_...`; audio: `R23_...` |
+| R23 | Remembered stream, subtitle, delay and hand-picked audio are reused | source: `R23_...` (2); subtitle: `R23_...`; audio: `R23_...` (2) |
 | R24 | Next episode starts with the same add-on and release group | source: `R24_...` |
 | - | No secrets in logs or packages | redaction: 2; `tests/secrets.sh` |
 

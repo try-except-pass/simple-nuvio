@@ -216,8 +216,8 @@ Backspace goes back. Video playback is unavailable in this desktop preview.
 Builds read `local.properties` from the repository root or the legacy neighboring
 web project; `NUVIO_PROPERTIES` selects another file.
 
-Tests are shell scripts in `tests/` (`bash tests/<name>.sh`); most of them build
-a piece of `src/` on the host with the network or the TV faked.
+The logic tests run with `bash tests/run.sh`; [tests/README.md](tests/README.md)
+lists what they cover.
 
 Server URLs and client ids are **not in the source**. They come from a
 `local.properties` file through `tools/env.sh`. The build refuses to package any

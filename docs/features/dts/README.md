@@ -46,23 +46,13 @@ and [isolated DTS Debug builds](../../../tools/dts-pipeline/DEBUG.md).
 
 ## Verification and troubleshooting
 
-Build host libraries and run the focused fixtures:
+Build the host libraries:
 
 ```sh
 CC=gcc NUVIO_DTS_HOST=1 NUVIO_DTS_ROOT=/tmp/nuvio-dts-host \
   NUVIO_DTS_BUILD=/tmp/nuvio-dts-host-build sh tools/build-dts-ffmpeg.sh
-bash tests/dts_range.sh
-bash tests/dts_engine.sh
-bash tests/dts_pipeline.sh
-bash tests/dts_playback.sh
-bash tests/dts_subtitles.sh
-bash tests/dts_debug.sh
-python3 tests/dts_debug_build.py
 ```
 
-Fixtures require C/C++ compilers, make, curl, tar/xz, sha256sum, Python 3,
-OpenSSL, runtime libcurl and an FFmpeg CLI with `libopenh264`, `libvpx-vp9`,
-`libaom-av1` and `dca` encoders. These fixture video encoders are not shipped.
 For TV reports include model, firmware, revision, selected track and output;
 check native DTS, conversion, seeks, track changes and A/V sync using the
 [DTS Debug app](../../../tools/dts-pipeline/DEBUG.md).

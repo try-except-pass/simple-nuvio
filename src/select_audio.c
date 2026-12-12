@@ -46,7 +46,17 @@ void sel_audio(const SelAudioIn *in, SelAudioOut *out) {
     key = keepsVideo * 10000 + t->t.canais * 100 + quality(&t->t);
     if (key > bestKey) { best = i; bestKey = key; }
   }
-  if (best < 0) { out->why = SEL_AUDIO_MISSING; return; }
+  if (best < 0) {
+    // R9: a track with no language tag gets the benefit of the doubt, as in the source selector
+    for (i = 0; i < in->n; i++) {
+      const SelTrack *t = &in->tracks[i];
+      if (t->t.pode && !commentary(t) && ling_vaga(t->t.idioma)) {
+        out->index = i; out->why = SEL_AUDIO_UNKNOWN; return;
+      }
+    }
+    out->why = SEL_AUDIO_MISSING;
+    return;
+  }
   out->index = best;
   out->why = SEL_AUDIO_ORIGINAL;
 }

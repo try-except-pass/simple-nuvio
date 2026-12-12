@@ -16,10 +16,7 @@ Verified input sources:
 Checks from the worktree root:
 
 ```sh
-bash tests/dicascontrole.sh shot /Volumes/ExternalSSD/tmp/rev/dicascontrole
-bash tests/novidades_cartao.sh
-bash tests/i18n.sh
 python3 tools/varredura-i18n.py
 ```
 
-The tips harness compiles the app modules and syntax-checks `main.c`, exercises first/repeat in separate processes, uses the actual Settings action and app input router, measures all four pages in all 30 languages, and captures Portuguese/German/Japanese in four device modes plus reduced motion in touch landscape. It uses the existing hidden SDL/GL FBO screenshot pattern. Physical devices and deployment are outside this job.
+Physical devices and deployment are outside this job.

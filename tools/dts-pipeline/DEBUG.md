@@ -29,6 +29,5 @@ a same-named package with different bytes is refused.
 Install the IPK with the usual webOS tooling and launch its separate app entry.
 Reproduce playback and collect the app log with model, firmware, chosen track
 and audio output. `worker-rate` and `[dts-transport]` report conversion/buffering
-and network timing. Host checks: `bash tests/dts_debug.sh` and
-`python3 tests/dts_debug_build.py`. See the [DTS guide](../../docs/features/dts/README.md)
+and network timing. See the [DTS guide](../../docs/features/dts/README.md)
 for limits and licenses.

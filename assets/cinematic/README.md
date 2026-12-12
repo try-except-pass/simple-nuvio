@@ -18,12 +18,6 @@ renderer fits the original aspect, anchored right, within a 500px home header
 or 320px detail header. Edge fading is performed in one GPU pass. Artwork must
 never extend behind shelves, title text, posters or the item information panel.
 
-```sh
-node tests/cinematic-images.mjs --partial # reports actual progress, not completion
-node tests/cinematic-images.mjs           # requires every requested image
-bash tests/cinematic.sh                  # also tests real loader pair selection
-```
-
 Generation is through the built-in image tool. `plan-cinematic-heroes.mjs` plans
 prompts only; `record-cinematic-output.mjs` copies verified generator outputs.
 Neither script fabricates replacement artwork.
