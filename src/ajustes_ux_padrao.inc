@@ -380,3 +380,4 @@
   1, /* Galeria copy: HOME_LAYOUT (Padrao) */
   150, /* paused player bubble size, percent */
   75, /* hero corner shadow strength, percent */
+  0, /* size guide (action) */
