@@ -907,12 +907,25 @@ static void medidaColecao(int forma, float *w, float *h) {
         float e = escalaDoAjuste() * escalaPosterTelefone();
         *w = e * (NV_CARD_LAND_W * gfx_poster_k());
         *h = e * (NV_CARD_LAND_H * gfx_poster_k());
-      } else { *w = 360.0f * gfx_poster_k(); *h = 203.0f * gfx_poster_k(); }
+      } else { float e = escalaDoAjuste(); *w = 360.0f * e * gfx_poster_k(); *h = 203.0f * e * gfx_poster_k(); }
       break;
   }
 }
 
-static float larguraDe(TipoFileira t) {
+// The poster size reaches every card style. Plain poster rows and the folder
+// shapes already carry it; Continue watching and full-width rows have their own.
+static float cartazExtra(TipoFileira t) {
+  switch (t) {
+    case FILEIRA_DESTAQUE: case FILEIRA_DESTAQUE_QUADRADO: case FILEIRA_TOP10_NUM:
+    case FILEIRA_LINHA_TEMPO: case FILEIRA_FICHA: case FILEIRA_PALCO: case FILEIRA_POSTER_GRANDE:
+    case FILEIRA_REDONDA: case FILEIRA_LARGA: case FILEIRA_COLECAO: case FILEIRA_SERVICO:
+    case FILEIRA_TOP10: return escalaDoAjuste();
+    default: return 1.0f;
+  }
+}
+static float larguraBase(TipoFileira t);
+static float larguraDe(TipoFileira t) { return larguraBase(t) * cartazExtra(t); }
+static float larguraBase(TipoFileira t) {
   switch (t) {
     case FILEIRA_POSTER:
       return layoutHome() == HOME_LAYOUT_PADRAO
@@ -1613,7 +1626,9 @@ static int foco_pode_pressao_longa(void) {
 }
 
 
-static float alturaDe(TipoFileira t) {
+static float alturaBase(TipoFileira t);
+static float alturaDe(TipoFileira t) { return alturaBase(t) * cartazExtra(t); }
+static float alturaBase(TipoFileira t) {
   switch (t) {
     case FILEIRA_POSTER:
       return layoutHome() == HOME_LAYOUT_PADRAO
@@ -1861,7 +1876,7 @@ static float limita43(float fator, float e) {
   // O foco cresce para BAIXO no 4:3 (cardY), e o anel fica por fora.
   hMax = hMax / (1.0f + escalaDe(FILEIRA_DESTAQUE_QUADRADO))
        - (ajustes_borda_foco() ? NV_ANEL_FOCO : 0.0f);
-  eMax = hMax / (NV_DESTAQUE_QUADRADO_H * gfx_poster_k());
+  eMax = hMax / (NV_DESTAQUE_QUADRADO_H * gfx_poster_k() * cartazExtra(FILEIRA_DESTAQUE_QUADRADO));
   if (eMax < 1.0f) eMax = 1.0f;
   teto = fator >= fil_tipo_fator(FIL_TIPO_DESTAQUE_QUADRADO_G)
        ? eMax : 1.0f + (eMax - 1.0f) * 0.5f;
@@ -1886,7 +1901,8 @@ static float limitaPosterG(float e) {
   hMax = NV_TELA_H - (topoFileiras() + NV_LEGACY_ROW_HEAD_H) - NV_43_FOLGA_BASE;
   hMax = hMax / (1.0f + escalaDe(FILEIRA_POSTER_GRANDE))
        - (ajustes_borda_foco() ? NV_ANEL_FOCO : 0.0f);
-  return e * (NV_POSTER_G_H * gfx_poster_k()) > hMax ? hMax / (NV_POSTER_G_H * gfx_poster_k()) : e;
+  float alt = NV_POSTER_G_H * gfx_poster_k() * cartazExtra(FILEIRA_POSTER_GRANDE);
+  return e * alt > hMax ? hMax / alt : e;
 }
 // A fileira do Pôster grande, ou a pasta vestida dele. A pasta so entra nos
 // tamanhos novos (fator > 1): o M de sempre nao muda de medida.
