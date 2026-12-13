@@ -13,6 +13,7 @@ the titles land in the account's history. The raw log holds add-on links, so it
 is only ever printed through redact() and is deleted after the secrets scan.
 Reports: build/longtest/<case>.log (redacted) and the summary on stdout.
 """
+import glob
 import os
 import re
 import subprocess
@@ -358,8 +359,12 @@ def main(names):
     finally:
         if os.path.exists(KEY):
             os.remove(KEY)
-        if not had_tmp and os.path.isdir(os.path.dirname(KEY)) and not os.listdir(os.path.dirname(KEY)):
-            os.rmdir(os.path.dirname(KEY))
+        tmp = os.path.dirname(KEY)
+        if not had_tmp and os.path.isdir(tmp):
+            for f in glob.glob(os.path.join(tmp, "nuvio-*")):   # the app's own /tmp files
+                os.remove(f)
+            if not os.listdir(tmp):
+                os.rmdir(tmp)
     print("long run: %d case(s) failed" % failed)
     return 1 if failed else 0
 
