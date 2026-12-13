@@ -40,6 +40,18 @@ decide, so these tests give them a made-up list of streams and check the answer.
 | R24 | Next episode starts with the same add-on and release group | source: `R24_...` |
 | - | No secrets in logs or packages | redaction: 2; `tests/secrets.sh` |
 
+## The long run (Windows)
+
+    bash tests/long.sh                  # quick suite, build, real playback
+    bash tests/long.sh film-english     # one case
+
+`tests/long.py` starts the built app muted, with the signed-in account and live
+add-ons, opens titles through the app's key door and reads its log. Plays land
+in the history. Each failure is retried once and labelled `provider`, `app` or
+`?` (read the log). Logs, redacted: `build/longtest/`. It needs no setting
+changed: `NUVIO_SUBS` (default `pt-PT,en`) stands in for the subtitle
+languages. Not covered: a stream picked by hand (R5), sound and picture.
+
 ## What these tests cannot show
 
 They check decisions, not the player. These need the long run or your eyes:

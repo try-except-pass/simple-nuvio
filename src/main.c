@@ -363,6 +363,8 @@ static void teclasInjetadas(void (*entregar)(const SDL_Event *)) {
     // do limiar, em vez de vir junto. Sem isso nao da para exercitar por aqui
     // nada que dependa de segurar o botao.
     int segurar = 0;
+    // "sair" closes the app as closing its window does (tests/long.py).
+    if (!strcmp(linha, "sair")) { SDL_Event q; SDL_zero(q); q.type = SDL_QUIT; entregar(&q); continue; }
     char *dp = strchr(linha, ':');
     if (dp && !strcmp(dp + 1, "hold")) { *dp = 0; segurar = 1; }
     // "abrir:tt0121955" abre o titulo direto (app.c). Porta de teste, como

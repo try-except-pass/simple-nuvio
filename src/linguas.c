@@ -352,12 +352,25 @@ static const char *emVigor(const char *local, const char *conta) {
   if (local[0] == '~') return origAtual;
   return local;
 }
-const char *ling_legenda(void)  { return emVigor(localLeg, contaLeg); }
+// Test door (tests/long.py): NUVIO_SUBS="pt-PT,en" stands in for the two
+// subtitle settings, in memory only. NULL = not set.
+static const char *deTeste(int slot) {
+  static char v[2][16];
+  static int lido;
+  if (!lido) {
+    const char *e = getenv("NUVIO_SUBS");
+    if (e) sscanf(e, "%15[^,],%15s", v[0], v[1]);
+    lido = 1;
+  }
+  return v[0][0] ? v[slot] : NULL;
+}
+const char *ling_legenda(void)  { return deTeste(0) ? deTeste(0) : emVigor(localLeg, contaLeg); }
 // A SECUNDARIA (F04): Ajustes desta TV agora tem a linha dela. Escolhida
 // aqui, vale a regra da principal (emVigor). Em "Da conta" fica o
 // comportamento de antes: a da conta, a nao ser que a PRINCIPAL tenha sido
 // escolhida nesta TV (ai a conta nao manda em nenhuma das duas).
 const char *ling_legenda2(void) {
+  if (deTeste(1)) return deTeste(1);
   if (localLeg2[0]) return emVigor(localLeg2, contaLeg2);
   return localLeg[0] ? "" : contaLeg2;
 }

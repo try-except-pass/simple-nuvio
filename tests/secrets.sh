@@ -44,7 +44,7 @@ for p in build/ipk/*.ipk; do
   scan "inside $p" "$u"
   rm -rf "$u"
 done
-for log in "$DATA/nuvio.log" "$DATA/nuvio.log.old"; do
+for log in "${NUVIO_LOG:-$DATA/nuvio.log}" "$DATA/nuvio.log.old"; do
   [ -f "$log" ] && [ -s "$tmp/values" ] || continue
   # line numbers only: cut drops the matching text before anything is printed
   lines=$(grep -naF -f "$tmp/values" "$log" | cut -d: -f1 | head -5 | tr '\n' ' ')

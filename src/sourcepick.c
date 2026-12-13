@@ -343,9 +343,10 @@ static void compareLanguage(Worker *w, uint64_t key, int index, const char *lang
                   : c[j].result == FSINC_NAO ? SEL_SUB_NOFIT : SEL_SUB_UNTESTED;
       subResult(k, legsync_hash_url(l->url), check);
       if (check == SEL_SUB_SYNCED) done = 1;
-      printf("[check] stream %d, %s subtitle %d: %s\n", index, lang, c[j].u,
+      printf("[check] stream %d, %s subtitle %d: %s, at %u ms\n", index, lang, c[j].u,
              check == SEL_SUB_SYNCED ? "in sync" : check == SEL_SUB_NOFIT ? "does not fit"
-             : check == SEL_SUB_FAILED ? "not downloaded" : "not judged");
+             : check == SEL_SUB_FAILED ? "not downloaded" : "not judged", (unsigned)(SDL_GetTicks() - play.start));
+      fflush(stdout);
     }
     pthread_mutex_unlock(&lock);
     atomic_fetch_add(&serial, 1);
@@ -357,7 +358,11 @@ static void checkStream(Worker *w, uint64_t key, unsigned gen, int i) {
   char audio[64] = "", lang[24] = "";
   int dialogue = 0, hasAudio = 0, ref = 0;
   long ms = 0;
-  if (!stream_sinc_link(gen, i, url, sizeof w->url)) return;   // no direct link to read
+  if (!stream_sinc_link(gen, i, url, sizeof w->url)) {   // no direct link to read
+    printf("[check] stream %d: not checkable, at %u ms\n", i, (unsigned)(SDL_GetTicks() - play.start));
+    fflush(stdout);
+    return;
+  }
   int alive = stream_url_serve(url, "");   // such a link needs no headers
   if (cancelled(w)) return;
   if (alive) {
@@ -377,7 +382,9 @@ static void checkStream(Worker *w, uint64_t key, unsigned gen, int i) {
   }
   pthread_mutex_unlock(&lock);
   atomic_fetch_add(&serial, 1);
-  printf("[check] stream %d: %s, audio [%s], built-in subtitle [%s]\n", i, alive ? "answers" : "dead link", audio, lang);
+  printf("[check] stream %d: %s, audio [%s], built-in subtitle [%s], at %u ms\n", i, alive ? "answers" : "dead link",
+         audio, lang, (unsigned)(SDL_GetTicks() - play.start));
+  fflush(stdout);
   if (!ref) return;
   compareLanguage(w, key, i, w->sub1);
   compareLanguage(w, key, i, w->sub2);
@@ -391,6 +398,9 @@ static void *workerThread(void *arg) {
     if (ready || waited >= SUB_WAIT_MS) break;
     SDL_Delay(250);
   }
+  printf("[check] %d add-on subtitles (%s), languages '%s' '%s', at %u ms\n", w->nSubs,
+         ready ? "all answered" : "stopped waiting", w->sub1, w->sub2, (unsigned)(SDL_GetTicks() - play.start));
+  fflush(stdout);
   w->reader = fontesinc_leitor_criar(NULL, NULL);
   while (w->reader && !cancelled(w)) {
     uint64_t key = 0;
