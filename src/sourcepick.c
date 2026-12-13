@@ -171,7 +171,7 @@ void sourcepick_decide(int current, int runtimeSec, SelSourceOut *out) {
       if (known[e].key == keys[i]) { k = &known[e]; break; }
     if (k) {
       // one that broke while playing keeps its place, so it can be retried
-      if (k->link == SEL_LINK_BROKEN) t->filtered = 0;
+      if (k->link == SEL_LINK_BROKEN || k->link == SEL_LINK_NO_ANSWER) t->filtered = 0;
       t->link = k->link;
       t->played = k->played;
       t->retried = k->retried;
@@ -375,14 +375,14 @@ static void checkStream(Worker *w, uint64_t key, unsigned gen, int i) {
   Known *k = entry(key);
   if (k) {
     // a stream that is playing answered already; the probe cannot overrule that
-    if (!k->played && k->link != SEL_LINK_BROKEN) k->link = alive ? SEL_LINK_OK : SEL_LINK_BROKEN;
+    if (!k->played && k->link != SEL_LINK_BROKEN) k->link = alive ? SEL_LINK_OK : SEL_LINK_NO_ANSWER;
     if (hasAudio) { k->audioRead = 1; snprintf(k->audio, sizeof k->audio, "%s", audio); }
     if (ref) { snprintf(k->embLang, sizeof k->embLang, "%s", lang); k->embForced = !dialogue; }
     if (ms > 0 && !k->durationMs) k->durationMs = ms;
   }
   pthread_mutex_unlock(&lock);
   atomic_fetch_add(&serial, 1);
-  printf("[check] stream %d: %s, audio [%s], built-in subtitle [%s], at %u ms\n", i, alive ? "answers" : "dead link",
+  printf("[check] stream %d: %s, audio [%s], built-in subtitle [%s], at %u ms\n", i, alive ? "answers" : "no answer",
          audio, lang, (unsigned)(SDL_GetTicks() - play.start));
   fflush(stdout);
   if (!ref) return;

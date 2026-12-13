@@ -40,7 +40,8 @@ static int listed(const SelSourceIn *in, int i) {
 
 static int broken(const SelSourceIn *in, int i) {
   const SelStream *s = &in->c.streams[i];
-  return s->link == SEL_LINK_BROKEN ||
+  // the playing stream is judged by the player, never by the probe (R3)
+  return s->link == SEL_LINK_BROKEN || (s->link == SEL_LINK_NO_ANSWER && i != in->current) ||
          (s->durationMs > 0 && in->runtimeSec > 0 && s->durationMs / 1000 < in->runtimeSec / 3);
 }
 

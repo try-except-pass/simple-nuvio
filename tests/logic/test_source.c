@@ -22,6 +22,17 @@ static void R3_a_stream_just_started_is_not_overdue(void) {
   for (t = 1000; t < 1002; t++) CHECK_EQ(t - inicio_carimbo(t), 0);   // even and odd ticks
 }
 
+// A debrid link can take longer to answer the probe than to play.
+static void R3_probe_silence_does_not_drop_the_playing_stream(void) {
+  setup(3);
+  in.current = 0; w.s[0].link = SEL_LINK_NO_ANSWER; w.s[1].link = SEL_LINK_NO_ANSWER;
+  go();
+  CHECK(out.action != SEL_PLAY); CHECK(out.action != SEL_GIVE_UP);
+  w.s[0].link = SEL_LINK_BROKEN;   // the player's verdict: move on, past the silent one
+  go();
+  CHECK_EQ(out.action, SEL_PLAY); CHECK_EQ(out.index, 2);
+}
+
 static void R1_skips_notices_uncached_torrent_and_filtered(void) {
   setup(5);
   w.s[0].notice = 1; w.s[1].uncached = 1; w.s[2].torrentOnly = 1; w.s[3].filtered = 1;
@@ -393,6 +404,7 @@ int main(void) {
   RUN(R15_at_the_limit_switches_to_the_best_found);
   RUN(R15_allows_2_more_minutes_while_no_original_found);
   RUN(R3_a_stream_just_started_is_not_overdue);
+  RUN(R3_probe_silence_does_not_drop_the_playing_stream);
   RUN(R19_switches_again_when_level_cannot_be_delivered);
   RUN(R20_original_is_main_language_takes_list_order);
   RUN(R23_remembered_stream_is_reused_without_ranking);

@@ -16,7 +16,7 @@ decide, so these tests give them a made-up list of streams and check the answer.
 |---|---|---|
 | R1 | Take the add-on's list in order; skip filtered, notice, uncached and torrent entries | source: `R1_skips_...` |
 | R2 | Play the first stream at once, check while it plays | source: `R2_plays_first_...` (2) |
-| R3 | Broken or partial link: next at once; one that had played is retried once | source: `R3_...` (3) |
+| R3 | Broken or partial link: next at once; one that had played is retried once | source: `R3_...` (5) |
 | R4 | Give up after 6 broken links | source: `R4_gives_up_...` |
 | R5 | A hand-picked stream follows all rules, from its place downwards | source: `R5_hand_pick_...` |
 | R6 | Audio is the original language; the add-on's word beats the file's tracks | audio: `R6_...` (2); source: `R6_addon_audio_...`; language: `R6_same_spoken_language_...` |

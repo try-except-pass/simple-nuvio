@@ -7,7 +7,9 @@
 
 // ------------------------------------------------------------ inputs
 
-enum { SEL_LINK_UNKNOWN = 0, SEL_LINK_OK, SEL_LINK_BROKEN };   // BROKEN: dead link or provider failure
+// BROKEN: the player found it dead. NO_ANSWER: the background probe got nothing
+// in its few seconds, which a slow debrid link also does.
+enum { SEL_LINK_UNKNOWN = 0, SEL_LINK_OK, SEL_LINK_BROKEN, SEL_LINK_NO_ANSWER };
 enum { SEL_SUB_UNTESTED = 0, SEL_SUB_SYNCED, SEL_SUB_NOFIT, SEL_SUB_FAILED, SEL_SUB_DAMAGED };
 // NOFIT = compared and did not fit. FAILED = download or sync run failed.
 // DAMAGED = it loads but the text is broken (R18).
