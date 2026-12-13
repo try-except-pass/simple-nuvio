@@ -261,6 +261,14 @@ def judge(app, result):
     moved = app.find(r"\[fonte\] selector: \d+ -> \d+, level \d+$")
     if moved and not app.find(r"\[legenda\] automatica", moved[-1][0]):
         result.append(("app", "R17: no subtitle chosen again after the switch to a better stream"))
+    # R17: a second-language pick must give way to a main one confirmed later
+    picks, first = app.find(r"\[legenda\] automatica: \w+ \d+"), app.find(r"\[check\] stream \d+: ")
+    if picks and first and not moved and re.search(r"nivel [246]\b", picks[-1][1]):
+        stream = re.search(r"stream (\d+)", first[0][1]).group(1)
+        main = os.environ.get("NUVIO_SUBS", "pt-PT,en").split(",")[0]
+        if app.find(r"\[check\] stream %s, %s subtitle \d+: in sync" % (stream, main), picks[-1][0]):
+            result.append(("app", "R17: a %s subtitle was confirmed in sync after a second-language one "
+                                  "was picked, and did not replace it" % main))
     for _, line in app.find(r"No stream with original language|\[mem\] fonte falhou|\[video\] libmpv failed"):
         result.append(("?", redact(line)))
 
@@ -372,7 +380,10 @@ def main(names):
         for name, case in CASES:
             if names and name not in names:
                 continue
+            start = memory()
             for attempt in (1, 2):
+                if attempt == 2:
+                    restore(start)   # or the retry replays try 1's pick without ranking
                 result, path = run_case(name, case)
                 bad = [r for r in result if r[0] != "note"]
                 print("%s %s (try %d)  log: %s" % ("FAIL" if bad else "ok  ", name, attempt, path), flush=True)
