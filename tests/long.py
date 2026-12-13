@@ -170,8 +170,8 @@ def secrets_scan():
     return redact(r.stdout.strip())
 
 
-def play(app, title, result):
-    """Open the title, press Play, wait for picture, then for the checks to end."""
+def open_title(app, title, result):
+    """Past the profile screen to the title's page. True = it is on screen."""
     # "Who is watching" comes first: OK takes the profile already active.
     time.sleep(6)
     app.key("ok")
@@ -180,7 +180,19 @@ def play(app, title, result):
         return False
     app.wait(r"manifestos lidos", 30)
     time.sleep(3)
-    app.key("abrir:" + title, pause=2)
+    app.key("abrir:" + title)
+    # a title not in the catalogue is fetched first: OK before that lands on Home
+    if not app.wait(r"detalhe: foco/abertura id=" + title, 30):
+        result.append(("?", "the title page did not open"))
+        return False
+    time.sleep(1)
+    return True
+
+
+def play(app, title, result):
+    """Open the title, press Play, wait for picture, then for the checks to end."""
+    if not open_title(app, title, result):
+        return False
     asked = app.now()
     app.key("ok")
     # a title page trailer that has started takes the first key for itself
@@ -202,8 +214,11 @@ def play(app, title, result):
 
 def timings(app):
     """Seconds from the choice to the 1st, 4th and 10th stream checked."""
-    chosen = app.find(r"\[fonte\] selector: ")
-    done = [t for t, _ in app.find(r"\[check\] stream \d+: ")]
+    chosen, again = app.find(r"\[fonte\] selector: "), []
+    if chosen:   # only the first playback: up to the next choice (next episode)
+        again = [t for t, _ in app.find(r"\[fonte\] decisao", chosen[0][0] + 0.1)]
+    done = [t for t, _ in app.find(r"\[check\] stream \d+: ", chosen[0][0] if chosen else 0)
+            if not again or t < again[0]]
     if not chosen or not done:
         return "no stream checked"
     at = ["stream %d at %.1f s" % (k, done[k - 1] - chosen[0][0]) for k in (1, 4, 10) if len(done) >= k]
@@ -255,6 +270,28 @@ def case_next_episode(title):
     return run
 
 
+def case_hand_pick(title):
+    """R5: the third entry of the Sources sheet; nothing above it is used after."""
+    def run(app, result):
+        if not open_title(app, title, result):
+            return
+        app.key("ok:hold", pause=12)      # long OK on Play opens the sheet
+        app.key("down", "down", "ok")
+        picked = app.wait(r"\[fonte\] hand pick: \d+", 20)
+        if not picked:
+            result.append(("?", "no stream was picked from the Sources sheet"))
+            return
+        if not app.wait(r"\[player\] (tocando|pronto) em", 90):
+            result.append(("?", "the picked stream gave no picture within 90 s"))
+        app.settle(r"\[(check|legenda)\]|\[fonte\] selector", 60, 180)
+        first = int(picked[1].rsplit(" ", 1)[1])
+        for pattern in (r"\[check\] stream (\d+)[:,]", r"\[fonte\] selector: \d+ -> (\d+)"):
+            for _, line in app.find(pattern, picked[0]):
+                if int(re.search(pattern, line).group(1)) < first:
+                    result.append(("app", "R5: went above the hand pick: " + redact(line)))
+    return run
+
+
 # name, case. Titles absent from the account's progress when this was written.
 CASES = [
     ("film-korean", case_film("tt6751668")),        # original language is neither setting
@@ -262,6 +299,8 @@ CASES = [
     ("film-english", case_film("tt0061512")),
     ("film-french", case_film("tt0211915")),
     ("series-next", case_next_episode("tt5753856")),
+    ("film-italian", case_film("tt0118799")),
+    ("hand-pick", case_hand_pick("tt0046912")),
 ]
 
 

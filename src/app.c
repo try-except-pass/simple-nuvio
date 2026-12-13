@@ -1086,6 +1086,8 @@ static void abrirFonteManualDireta(const Stream *s, int i) {
   video_definir_mp4(stream_e_mp4(s));
   definirFonteVOD(s->url);
   // R5: from here on it follows the rules, going down from this one.
+  printf("[fonte] hand pick: %d\n", i);
+  fflush(stdout);
   sourcepick_begin(-1, -1);
   sourcepick_manual(i);
   fonteVODAutomatica = 1;
