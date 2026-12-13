@@ -114,4 +114,5 @@ void pausao_fechar(void);
 // Para teste (#190).
 int  pausao_indice(void);
 
+void pausao_amostra(int indice);   // size guide: the pause screen at once; <0 closes
 #endif

@@ -56,4 +56,5 @@ void faixas_escolher_externa(const Legenda *copia);
 // The ASS/collector state label of embedded track `i` (NULL = nothing to say).
 const char *faixas_legenda_marca(int i);
 
+void faixas_amostra(int on);   // size guide: the audio panel over made-up tracks
 #endif

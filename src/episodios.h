@@ -81,4 +81,5 @@ void episodios_shot_menu(void);
 void episodios_shot_foco(int linha);
 #endif
 
+void episodios_amostra(int indice);   // size guide: open at once; <0 closes
 #endif

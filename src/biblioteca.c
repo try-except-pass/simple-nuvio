@@ -260,7 +260,8 @@ static int bibTinta2(void) { return 205; }
 #define BIB_POSTER_H     (330.0f * gfx_poster_k() * size_factor(SIZE_LIBRARY_POSTERS))
 #define BIB_CARD_GAP      26.0f
 #define BIB_TIT_GAP       10.0f
-#define BIB_LINHA_PASSO  (BIB_POSTER_H * (1.0f + BIB_FOCO_ESCALA * 0.5f) + BIB_TIT_GAP + 14.0f + 52.0f + 2.8f)
+#define BIB_TIT_H        (52.0f * size_factor(SIZE_LIBRARY_TITLES))   // the title under a poster
+#define BIB_LINHA_PASSO  (BIB_POSTER_H * (1.0f + BIB_FOCO_ESCALA * 0.5f) + BIB_TIT_GAP + 14.0f + BIB_TIT_H + 2.8f)
 #define BIB_FOCO_ESCALA    0.08f
 // Onde a grade comeca em cada estado: o mesmo y, com ou sem lista aberta — as
 // acoes da lista ocupam a faixa dos filtros.
@@ -480,7 +481,7 @@ static float alturaLinha(void) {
   if (exibicao == VIS_LISTA) return estado() == EST_LISTAS ? BIB_LL_H : BIB_LIN_H;
   if (estado() == EST_LISTAS) return BIB_LC_H;
   // poster + 10 + o titulo em ate duas linhas (o focado abre a segunda)
-  return BIB_POSTER_H + BIB_TIT_GAP + 14.0f + 52.0f;
+  return BIB_POSTER_H + BIB_TIT_GAP + 14.0f + BIB_TIT_H;
 }
 static float passoLinha(void) {
   if (exibicao == VIS_LISTA) return estado() == EST_LISTAS ? BIB_LL_PASSO : BIB_LIN_PASSO;
@@ -636,7 +637,7 @@ static int contarModo(int m) {
     if (nContados < CAT_MAX) contados[nContados++] = i;
     total++;
   }
-  if (m == MODO_SALVOS && ajustes_fonte_traz_locais(fonteSalvos))
+  if (m == MODO_SALVOS && !cat_em_amostra() && ajustes_fonte_traz_locais(fonteSalvos))
     for (int k = salvos_n() - 1; k >= 0; k--) {
       const SalvoItem *sv = salvos_item(k);
       if (sv && sv->id[0] && cat_indice_por_imdb(sv->id) < 0) total++;
@@ -687,7 +688,7 @@ static void reconstruirFonte(int novaFonte) {
   // agora nao aparece" (issue do Owlphibia29). O painel de Salvos ja desenhava
   // da lista local; a Biblioteca agora tambem. Os mais novos primeiro: a lista
   // local e na ordem de insercao, e quem acabou de salvar procura o que salvou.
-  if (modo == MODO_SALVOS && ajustes_fonte_traz_locais(fonteSalvos)) {
+  if (modo == MODO_SALVOS && !cat_em_amostra() && ajustes_fonte_traz_locais(fonteSalvos)) {
     for (int k = salvos_n() - 1; k >= 0 && nFiltro < (int)(sizeof filtro / sizeof filtro[0]); k--) {
       const SalvoItem *s = salvos_item(k);
       if (!s || !s->id[0] || cat_indice_por_imdb(s->id) >= 0) continue;
@@ -1646,17 +1647,20 @@ static void desenhaCartaz(const CatItem *ci, GfxRect base, float f, float a,
   if (ci && ajustes_selo_visto() && cat_visto(ci))
     badges_selo_visto(card.x, card.y, card.w, a * aArte);
   if (ci) {
-    float ty = base.y + base.h + BIB_TIT_GAP + 14.0f * f;
+    float k = size_factor(SIZE_LIBRARY_TITLES);
+    float tx = base.x / k, ty = (base.y + base.h + BIB_TIT_GAP + 14.0f * f) / k, tw = base.w / k;
+    GfxElemento el = gfx_elemento_entrar(gfx_escala() * k);
     if (f > 0.5f) {
       // Em foco: 18/600 branco (o Bold de 18, sem reducao), em ate duas
       // linhas — "Killers of the Flower Moon" inteiro, como no mockup.
-      txt_bloco_corta(TXT_HERO_SEC, ci->titulo, 255, 255, 255, base.x, ty, base.w,
+      txt_bloco_corta(TXT_HERO_SEC, ci->titulo, 255, 255, 255, tx, ty, tw,
                       22.0f, a, 2);
     } else {
       TxtLinha tl = txt_linha_corta(TXT_HERO_META, ci->titulo, 156, 156, 156, 255,
-                                    base.w / BIB_ESC_TIT);
-      txtEsc(tl, base.x, ty, BIB_ESC_TIT, a);
+                                    tw / BIB_ESC_TIT);
+      txtEsc(tl, tx, ty, BIB_ESC_TIT, a);
     }
+    gfx_elemento_sair(el);
   }
 }
 

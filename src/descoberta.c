@@ -9138,6 +9138,7 @@ int desc_vertudo_item_bruto(int i, CatItem *dst) {
 }
 
 void desc_episodios(int indiceItem, int temporada) {
+  if (cat_em_amostra()) return;   // made-up titles are never fetched
   pthread_mutex_lock(&epPedidoTrava);
   CatItem identidade;
   int mesmo = fioEpVivo && cat_copiar_item(indiceItem, &identidade) &&

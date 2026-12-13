@@ -5568,3 +5568,16 @@ float player_osd_brilho(void) {
                              agora > ultimoInput ? agora - ultimoInput : 0u,
                              tocando);
 }
+
+// The size guide's player: a still of the title, with or without the controls. It is only "open"
+// while it draws, so nothing outside ever sees it (no pipeline, no progress, no network).
+void player_amostra_desenhar(Uint32 agora, int indice, int controles) {
+  if (aberto) return;
+  aberto = 1; saindo = 0; idx = indice; temFixo = 0; comVideo = 0; esperandoFonte = 0; erroFonte = 0;
+  posSeg = posVis = 2400.0f; posVisSolto = 0; duracaoSeg = 7200.0f; duracaoReal = 1;
+  tocando = 0; botao = 0; barraFoco = 0; soBarra = 0; cheio = 1.0f; fileira = 1.0f; toastAte = 0;
+  visivel = controles; anim = controles ? 1.0f : 0.0f; entrada = 1.0f; ultimoInput = agora;
+  memset(&cine, 0, sizeof cine);
+  player_desenhar(agora);
+  aberto = 0; visivel = 0; anim = 0.0f; entrada = 0.0f;
+}

@@ -14,6 +14,8 @@
 int  busca_iniciar(void);
 void busca_evento(const SDL_Event *e);
 void busca_atualizar(float dt, Uint32 agora);
+// Shown keyboard size / asked size: below 1 when the screen cannot fit more.
+float busca_teclado_cabe(void);
 void busca_desenhar(Uint32 agora);
 // 1 quando o Back deve fechar a tela. O Back so chega aqui depois de esgotar o
 // que ele tem para desfazer DENTRO da busca (sair dos resultados de volta para

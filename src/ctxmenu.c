@@ -2085,3 +2085,5 @@ void ctx_abrir_sessao(void) {
   memset(&menuCaixa, 0, sizeof menuCaixa);
   dicaCx = -1.0f;
 }
+
+void ctx_amostra_fechar(void) { aberto = 0; idx = -1; anim = animV = 0.0f; cartazFixo = 0; }

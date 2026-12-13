@@ -1523,7 +1523,7 @@ void detail_fechar(void) {
 // saida, com o logo restaurado), sem a pagina recolher por cima da home.
 void detail_amostra_foco(int parte) {
   nivel = parte ? 1 : 0;
-  if (parte) { foco.fileira = parte == 1 ? SEC_ELENCO : SEC_DETALHES; foco.coluna = 0; }
+  if (parte) { foco.fileira = parte == 1 ? SEC_ELENCO : parte == 3 ? SEC_EPISODIOS : SEC_DETALHES; foco.coluna = 0; }
 }
 void detail_fechar_seco(void) {
   pessoaBuscaCancelar();

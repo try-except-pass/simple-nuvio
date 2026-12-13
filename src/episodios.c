@@ -1148,3 +1148,9 @@ void episodios_shot_menu(void) {
 // Capturas: o foco numa linha da lista.
 void episodios_shot_foco(int linha) { grupo = 1; foco = linha; }
 #endif
+
+void episodios_amostra(int indice) {
+  if (indice < 0) { episodios_fechar(); anim = 0.0f; return; }
+  episodios_abrir(indice, 2, 3);
+  anim = 1.0f;
+}

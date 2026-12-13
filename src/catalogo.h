@@ -552,6 +552,7 @@ unsigned      cat_revisao(void);
 // drawing one): sync, cache and discovery keep the real one. NULL turns it off.
 void cat_amostra(const CatItem *itens, int n, const CatFileira *fils, int nFils);
 int  cat_em_amostra(void);
+void cat_amostra_episodios(const CatEp *eps, int n);   // the sample series' episodes
 // Sobe sempre que alguma faixa de episodio e apagada (troca de bloco OU a
 // volta do vetor comum de episodios, que NAO mexe em cat_revisao). Quem mostra
 // a lista de uma serie repede quando ela muda e a lista dele esta vazia.

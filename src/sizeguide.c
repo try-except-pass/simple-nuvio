@@ -7,7 +7,10 @@
 #include "biblioteca.h"
 #include "busca.h"
 #include "catalogo.h"
+#include "ctxmenu.h"
 #include "detail.h"
+#include "episodios.h"
+#include "faixas.h"
 #include "escala.h"
 #include "home.h"
 #include "gfx.h"
@@ -15,60 +18,72 @@
 #include "ilha.h"
 #include "layout.h"
 #include "menu.h"
+#include "pausao.h"
+#include "player.h"
+#include "plrilha.h"
 #include "plrui.h"
+#include "posplay.h"
+#include "sinopse.h"
 #include "streams.h"
 #include "text.h"
 #include <stdio.h>
 #include <stdlib.h>
 
-enum { SHOW_PILL, SHOW_SOURCES, SHOW_BOX, SHOW_SEARCH, SHOW_HOME, SHOW_GALLERY, SHOW_TITLE, SHOW_LIBRARY };
+enum { SHOW_PILL, SHOW_SOURCES, SHOW_SEARCH, SHOW_HOME, SHOW_GALLERY, SHOW_TITLE, SHOW_LIBRARY, SHOW_EPTITLE,
+       SHOW_TRACKS, SHOW_EPISODES, SHOW_WINDOW, SHOW_PAUSEPILL, SHOW_PLAYER, SHOW_NEXT, SHOW_PAUSED, SHOW_MENUS, SHOW_SIDE };
 enum { G_ALL, G_PANELS, G_FLOAT, G_SEARCH, G_HOME, G_GALLERY, G_TITLE, G_LIBRARY, G_PLAYER, G_MENU, G_COUNT };
 // on: the step is offered only while the element is switched on (NULL = always).
 typedef struct { SizeId id; int screen, box, group; const char *name; int (*on)(void); } Item;   // box: 0 size only, 1 width+row, 2 width+height+row
 static int heroOn(void)    { return ajustes_hero_ligado(); }
 static int detailsOn(void) { return heroOn() && (ajustes_hero_genero() || ajustes_hero_ano() || ajustes_hero_duracao() || ajustes_hero_notas()); }
 static int synopsisOn(void) { return heroOn() && ajustes_hero_sinopse(); }
+static int cartoesDeEpisodio(void) {
+  int l = ajustes_home_layout();
+  return l == HOME_LAYOUT_MODERNA || l == HOME_LAYOUT_DINAMICA;
+}
+
 static const Item ITEMS[] = {
-  { SIZE_SOURCES,         SHOW_SOURCES, 2, G_PANELS,  "Painel de fontes", 0 },
-  { SIZE_TRACKS,          SHOW_BOX,     2, G_PANELS,  "Painel de áudio e legendas", 0 },
-  { SIZE_EPISODES,        SHOW_BOX,     2, G_PANELS,  "Painel de episódios", 0 },
-  { SIZE_WINDOW,          SHOW_BOX,     1, G_PANELS,  "Janelas que abrem da pílula", 0 },
-  { SIZE_CLOCK,           SHOW_PILL,    0, G_FLOAT,   "Pílula do relógio", ajustes_relogio_ligado },
-  { SIZE_PAUSE_PILL,      SHOW_BOX,     0, G_FLOAT,   "Pílula de pausa", 0 },
-  { SIZE_SEARCH,          SHOW_SEARCH,  0, G_SEARCH,  "Busca: texto", 0 },
-  { SIZE_SEARCH_KEYS,     SHOW_SEARCH,  0, G_SEARCH,  "Busca: teclado", 0 },
-  { SIZE_SEARCH_POSTERS,  SHOW_SEARCH,  0, G_SEARCH,  "Busca: cartazes", 0 },
-  { SIZE_SEARCH_GAP,      SHOW_SEARCH,  0, G_SEARCH,  "Busca: espaçamento", 0 },
-  { SIZE_HOME_BUTTON,     SHOW_HOME,    0, G_HOME,    "Início: botão Ver título", heroOn },
-  { SIZE_HOME_SYNOPSIS,   SHOW_HOME,    0, G_HOME,    "Início: sinopse do destaque", synopsisOn },
-  { SIZE_HOME_HEADINGS,   SHOW_HOME,    0, G_HOME,    "Início: títulos das fileiras", ajustes_fil_titulos },
-  { SIZE_HOME_CARD_TEXT,  SHOW_HOME,    0, G_HOME,    "Início: texto dos cartões", 0 },
-  { SIZE_HOME_POSTERS,    SHOW_HOME,    0, G_HOME,    "Início: cartazes", 0 },
-  { SIZE_HOME_ROWS,       SHOW_HOME,    0, G_HOME,    "Início: espaço entre fileiras", 0 },
-  { SIZE_HOME_TITLES,     SHOW_HOME,    0, G_HOME,    "Início: espaço entre cartazes", 0 },
-  { SIZE_HOME_CONTINUE,   SHOW_HOME,    0, G_HOME,    "Início: continuar assistindo", ajustes_cw_ligado },
-  { SIZE_HOME_LOGO,       SHOW_HOME,    0, G_HOME,    "Início: logo do destaque", heroOn },
-  { SIZE_HOME_DETAILS,    SHOW_HOME,    0, G_HOME,    "Início: detalhes do destaque", detailsOn },
-  { SIZE_GALLERY,         SHOW_GALLERY, 0, G_GALLERY, "Galeria: texto", ajustes_menu_galeria },
-  { SIZE_GALLERY_POSTERS, SHOW_GALLERY, 0, G_GALLERY, "Galeria: cartazes", ajustes_menu_galeria },
-  { SIZE_GALLERY_ROWS,    SHOW_GALLERY, 0, G_GALLERY, "Galeria: espaço entre fileiras", ajustes_menu_galeria },
-  { SIZE_GALLERY_TITLES,  SHOW_GALLERY, 0, G_GALLERY, "Galeria: espaço entre cartazes", ajustes_menu_galeria },
-  { SIZE_TITLE_LOGO,      SHOW_TITLE,   0, G_TITLE,   "Página do título: logo", 0 },
-  { SIZE_TITLE_BUTTONS,   SHOW_TITLE,   0, G_TITLE,   "Página do título: botões", 0 },
-  { SIZE_TITLE_SYNOPSIS,  SHOW_TITLE,   0, G_TITLE,   "Página do título: sinopse", 0 },
-  { SIZE_TITLE_INFO,      SHOW_TITLE,   0, G_TITLE,   "Página do título: gênero e ano", 0 },
-  { SIZE_TITLE_CAST,      SHOW_TITLE,   0, G_TITLE,   "Página do título: elenco", 0 },
-  { SIZE_TITLE_SECTIONS,  SHOW_TITLE,   0, G_TITLE,   "Página do título: outras informações", 0 },
-  { SIZE_TITLE_EPISODES,  SHOW_BOX,     0, G_TITLE,   "Página do título: episódios", 0 },
-  { SIZE_LIBRARY,         SHOW_LIBRARY, 0, G_LIBRARY, "Biblioteca: texto", 0 },
-  { SIZE_LIBRARY_POSTERS, SHOW_LIBRARY, 0, G_LIBRARY, "Biblioteca: cartazes", 0 },
-  { SIZE_PLAYER,          SHOW_BOX,     0, G_PLAYER,  "Controles do player", 0 },
-  { SIZE_NEXT_EPISODE,    SHOW_BOX,     0, G_PLAYER,  "Próximo episódio", 0 },
-  { SIZE_PAUSE_SCREEN,    SHOW_BOX,     0, G_PLAYER,  "Tela de pausa", ajustes_pausa_overlay },
-  { SIZE_POPUPS,          SHOW_BOX,     0, G_PLAYER,  "Menus de opções", 0 },
-  { SIZE_SIDE_PANELS,     SHOW_BOX,     0, G_PLAYER,  "Painéis laterais", 0 },
-  { SIZE_MENU,            SHOW_HOME,    0, G_MENU,    "Menu lateral", 0 },
-  { SIZE_MENU_ICONS,      SHOW_HOME,    0, G_MENU,    "Menu lateral: ícones", 0 },
+  { SIZE_SOURCES,         SHOW_SOURCES,    2, G_PANELS,  "Painel de fontes", 0 },
+  { SIZE_TRACKS,          SHOW_TRACKS,     2, G_PANELS,  "Painel de áudio e legendas", 0 },
+  { SIZE_EPISODES,        SHOW_EPISODES,   2, G_PANELS,  "Painel de episódios", 0 },
+  { SIZE_WINDOW,          SHOW_WINDOW,     1, G_PANELS,  "Janelas que abrem da pílula", 0 },
+  { SIZE_CLOCK,           SHOW_PILL,       0, G_FLOAT,   "Pílula do relógio", ajustes_relogio_ligado },
+  { SIZE_PAUSE_PILL,      SHOW_PAUSEPILL,  0, G_FLOAT,   "Pílula de pausa", 0 },
+  { SIZE_SEARCH,          SHOW_SEARCH,     0, G_SEARCH,  "Busca: títulos e campo", 0 },
+  { SIZE_SEARCH_KEYS,     SHOW_SEARCH,     0, G_SEARCH,  "Busca: teclas e letras do teclado", 0 },
+  { SIZE_SEARCH_POSTERS,  SHOW_SEARCH,     0, G_SEARCH,  "Busca: cartazes", 0 },
+  { SIZE_SEARCH_GAP,      SHOW_SEARCH,     0, G_SEARCH,  "Busca: espaçamento", 0 },
+  { SIZE_HOME_BUTTON,     SHOW_HOME,       0, G_HOME,    "Início: botão Ver título", heroOn },
+  { SIZE_HOME_SYNOPSIS,   SHOW_HOME,       0, G_HOME,    "Início: sinopse do destaque", synopsisOn },
+  { SIZE_HOME_HEADINGS,   SHOW_HOME,       0, G_HOME,    "Início: títulos das fileiras", ajustes_fil_titulos },
+  { SIZE_HOME_CARD_TEXT,  SHOW_HOME,       0, G_HOME,    "Início: texto dos cartões", 0 },
+  { SIZE_HOME_POSTERS,    SHOW_HOME,       0, G_HOME,    "Início: cartazes", 0 },
+  { SIZE_HOME_ROWS,       SHOW_HOME,       0, G_HOME,    "Início: espaço entre fileiras", 0 },
+  { SIZE_HOME_TITLES,     SHOW_HOME,       0, G_HOME,    "Início: espaço entre cartazes", 0 },
+  { SIZE_HOME_CONTINUE,   SHOW_HOME,       0, G_HOME,    "Início: continuar assistindo", ajustes_cw_ligado },
+  { SIZE_HOME_LOGO,       SHOW_HOME,       0, G_HOME,    "Início: logo do destaque", heroOn },
+  { SIZE_HOME_DETAILS,    SHOW_HOME,       0, G_HOME,    "Início: detalhes do destaque", detailsOn },
+  { SIZE_GALLERY,         SHOW_GALLERY,    0, G_GALLERY, "Galeria: texto", ajustes_menu_galeria },
+  { SIZE_GALLERY_POSTERS, SHOW_GALLERY,    0, G_GALLERY, "Galeria: cartazes", ajustes_menu_galeria },
+  { SIZE_GALLERY_ROWS,    SHOW_GALLERY,    0, G_GALLERY, "Galeria: espaço entre fileiras", ajustes_menu_galeria },
+  { SIZE_GALLERY_TITLES,  SHOW_GALLERY,    0, G_GALLERY, "Galeria: espaço entre cartazes", ajustes_menu_galeria },
+  { SIZE_TITLE_LOGO,      SHOW_TITLE,      0, G_TITLE,   "Página do título: logo", 0 },
+  { SIZE_TITLE_BUTTONS,   SHOW_TITLE,      0, G_TITLE,   "Página do título: botões", 0 },
+  { SIZE_TITLE_SYNOPSIS,  SHOW_TITLE,      0, G_TITLE,   "Página do título: sinopse", 0 },
+  { SIZE_TITLE_INFO,      SHOW_TITLE,      0, G_TITLE,   "Página do título: gênero e ano", 0 },
+  { SIZE_TITLE_CAST,      SHOW_TITLE,      0, G_TITLE,   "Página do título: elenco", 0 },
+  { SIZE_TITLE_SECTIONS,  SHOW_TITLE,      0, G_TITLE,   "Página do título: outras informações", 0 },
+  { SIZE_TITLE_EPISODES,  SHOW_EPTITLE,    0, G_TITLE,   "Página do título: episódios", cartoesDeEpisodio },
+  { SIZE_LIBRARY,         SHOW_LIBRARY,    0, G_LIBRARY, "Biblioteca: texto", 0 },
+  { SIZE_LIBRARY_POSTERS, SHOW_LIBRARY,    0, G_LIBRARY, "Biblioteca: cartazes", 0 },
+  { SIZE_LIBRARY_TITLES,  SHOW_LIBRARY,    0, G_LIBRARY, "Biblioteca: títulos dos cartazes", 0 },
+  { SIZE_PLAYER,          SHOW_PLAYER,     0, G_PLAYER,  "Controles do player", 0 },
+  { SIZE_NEXT_EPISODE,    SHOW_NEXT,       0, G_PLAYER,  "Próximo episódio", 0 },
+  { SIZE_PAUSE_SCREEN,    SHOW_PAUSED,     0, G_PLAYER,  "Tela de pausa", ajustes_pausa_overlay },
+  { SIZE_POPUPS,          SHOW_MENUS,      0, G_PLAYER,  "Menus de opções", 0 },
+  { SIZE_SIDE_PANELS,     SHOW_SIDE,       0, G_PLAYER,  "Painéis laterais", 0 },
+  { SIZE_MENU,            SHOW_HOME,       0, G_MENU,    "Menu lateral", 0 },
+  { SIZE_MENU_ICONS,      SHOW_HOME,       0, G_MENU,    "Menu lateral: ícones", 0 },
 };
 #define N (int)(sizeof ITEMS / sizeof *ITEMS)
 
@@ -125,8 +140,9 @@ static void amostra_catalogo(void) {
     snprintf(c->sinopse, sizeof c->sinopse, "A sample synopsis, long enough to fill every line it is given. Two people cross a country "
              "looking for something neither of them can name, and find the other one instead. It goes on a little further.");
     snprintf(c->classificacao, sizeof c->classificacao, "14");
-    c->nota = 78; c->naLista = 1;
+    c->nota = 78; c->naLista = 1; c->listaFontes = ~0u;
     c->nElenco = 8;
+    if (i < 8) { c->nTemporadas = 2; c->temporadas[0] = 1; c->temporadas[1] = 2; }
     for (int e = 0; e < 8 && e < CAT_ELENCO_MAX; e++) {
       snprintf(c->elenco[e].nome, sizeof c->elenco[e].nome, "%s", e % 2 ? "A Name That Is Quite Long" : "Sample Actor");
       snprintf(c->elenco[e].papel, sizeof c->elenco[e].papel, "Character %d", e + 1);
@@ -145,12 +161,33 @@ static void amostra_catalogo(void) {
     fl[r].ini = r ? 8 + (r - 1) * 13 : 0; fl[r].n = r ? 13 : 8;
   }
   cat_amostra(amostraItens, AM_N, fl, AM_FILS);
+  { static CatEp ep[24];
+    for (int i = 0; i < 24; i++) {
+      ep[i].temporada = 1 + i / 12; ep[i].episodio = 1 + i % 12;
+      snprintf(ep[i].nome, sizeof ep[i].nome, "%s", i % 2 ? "An episode with a rather long name, to show where it is cut" : "Sample episode");
+      snprintf(ep[i].duracao, sizeof ep[i].duracao, "48 min");
+      snprintf(ep[i].data, sizeof ep[i].data, "12 March 2026");
+      snprintf(ep[i].sinopse, sizeof ep[i].sinopse, "A sample episode synopsis, long enough to fill every line it is given on a card.");
+    }
+    cat_amostra_episodios(ep, 24); }
 }
 
+static int noTitulo(int tela) { return tela == SHOW_TITLE || tela == SHOW_EPTITLE; }
+// Panels of the player and of the app, drawn over a still of a sample title.
+static int sobreArte(int tela) { return tela >= SHOW_TRACKS; }
+
 static void desmontar(void) {
-  cat_amostra(NULL, 0, NULL, 0);
   if (daHome(amostra)) home_definir_vista(vistaAntes);
-  if (amostra == SHOW_TITLE) detail_fechar_seco();
+  if (noTitulo(amostra)) detail_fechar_seco();
+  if (amostra == SHOW_TRACKS) faixas_amostra(0);
+  if (amostra == SHOW_EPISODES) episodios_amostra(-1);
+  if (amostra == SHOW_WINDOW) ilha_amostra(NULL);
+  if (amostra == SHOW_NEXT) posplay_amostra(-1);
+  if (amostra == SHOW_PAUSED) pausao_amostra(-1);
+  if (amostra == SHOW_MENUS) ctx_amostra_fechar();
+  if (amostra == SHOW_SIDE) sinopse_fechar();
+  cat_amostra_episodios(NULL, 0);
+  cat_amostra(NULL, 0, NULL, 0);
   menu_fechar();
   if (amostra == SHOW_SOURCES) {
     SDL_Event e = {0};
@@ -166,17 +203,37 @@ static void montar(int tela) {
   if (tela == amostra) return;
   desmontar();
   amostra = tela;
-  if (daHome(tela) || tela == SHOW_LIBRARY || tela == SHOW_SEARCH || tela == SHOW_TITLE) amostra_catalogo();
+  if (tela != SHOW_PILL && tela != SHOW_SOURCES) amostra_catalogo();
   if (daHome(tela)) { vistaAntes = home_vista(); home_definir_vista(tela == SHOW_GALLERY); }
   if (tela == SHOW_SEARCH) busca_iniciar();
   if (tela == SHOW_LIBRARY) biblioteca_iniciar();
-  if (tela == SHOW_TITLE && cat_n() > 0) {   // the first title of the real catalogue, only looked at
-    int i = cat_em_amostra() ? 8 : 0;   // the sample film: it has a cast and details
+  if (noTitulo(tela) && cat_em_amostra()) {
+    int i = tela == SHOW_EPTITLE ? 0 : 8;   // a sample series for the episodes, a film for the rest
     const CatItem *c = cat_item(i);
     HomeItem hi = { .indice = i, .rect = { 0, 0, NV_TELA_BASE_W, NV_TELA_BASE_H },
                     .titulo = c->titulo, .genero = c->genero, .meta = c->meta };
     detail_abrir(&hi);
   }
+  if (tela == SHOW_TRACKS) faixas_amostra(1);
+  if (tela == SHOW_EPISODES) episodios_amostra(0);
+  if (tela == SHOW_NEXT) posplay_amostra(0);
+  if (tela == SHOW_PAUSED) pausao_amostra(8);
+  if (tela == SHOW_WINDOW && cat_em_amostra()) {
+    const CatItem *c = cat_item(8);
+    static IlhaCartao k;
+    memset(&k, 0, sizeof k);
+    snprintf(k.chave, sizeof k.chave, "sizeguide");
+    snprintf(k.titulo, sizeof k.titulo, "%s", c->titulo);
+    snprintf(k.sinopse, sizeof k.sinopse, "%s", c->sinopse);
+    snprintf(k.poster, sizeof k.poster, "%s", c->poster);
+    snprintf(k.logo, sizeof k.logo, "%s", c->logo);
+    snprintf(k.arte, sizeof k.arte, "%s", c->backdrop);
+    k.progresso = .4f; k.restanteMin = 72;
+    ilha_amostra(&k);
+  }
+  if (tela == SHOW_MENUS && cat_em_amostra())
+    ctx_abrir_cartaz(8, (GfxRect){ 560, 240, 260, 390 }, cat_item(8)->poster);
+  if (tela == SHOW_SIDE && cat_em_amostra()) sinopse_abrir(cat_item(8)->titulo, cat_item(8)->sinopse);
   if (tela == SHOW_SOURCES) {
     static const char *JSON = "{\"streams\":["
       "{\"url\":\"https://x.invalid/1.mkv\",\"name\":\"[RD+] Sample 4K DV HDR10+ Atmos REMUX with a very long add-on name\",\"description\":\"Sample.Show.S02E05.The.Longest.Episode.Name.2160p.WEB-DL.DDP5.1.Atmos.DV.H.265.MULTI.SUBS.mkv\\n12.3 GB English French German Spanish\"},"
@@ -214,6 +271,7 @@ static void ajustar(int dx, int dy) {
   } else row *= 1.0f + 0.04f * dy;   // one size: up and down only
   size_set(it->id, w, h, row);
   size_get(it->id, &w, &h, &row);   // keep only what the limits allow
+  if (it->id == SIZE_SEARCH_KEYS) row *= busca_teclado_cabe();   // and what the screen fits
   size_set(it->id, w, h, row);
 }
 
@@ -272,45 +330,47 @@ void sizeguide_update(float dt, Uint32 now) {
                         id == SIZE_HOME_CONTINUE); }
     home_atualizar(dt, now); menu_atualizar(dt, now);
   }
-  if (amostra == SHOW_TITLE && detail_aberto()) {
-    detail_amostra_foco(ITEMS[item].id == SIZE_TITLE_CAST ? 1 : ITEMS[item].id == SIZE_TITLE_SECTIONS ? 2 : 0);
+  if (noTitulo(amostra) && detail_aberto()) {
+    detail_amostra_foco(ITEMS[item].id == SIZE_TITLE_CAST ? 1 : ITEMS[item].id == SIZE_TITLE_SECTIONS ? 2 :
+                        ITEMS[item].id == SIZE_TITLE_EPISODES ? 3 : 0);
     detail_atualizar(dt, now);
   }
+  if (amostra == SHOW_EPISODES) episodios_atualizar(dt);
+  if (amostra == SHOW_WINDOW) ilha_modal_abrir();   // opens once the pill has taken the card
+  if (amostra == SHOW_MENUS) ctx_atualizar(dt, now);
   if (amostra == SHOW_LIBRARY) biblioteca_atualizar(dt, now);
-  if (amostra == SHOW_SOURCES) stream_folha_atualizar(dt, now);
+  // Also over the panels: a closed sources panel still has to finish fading, or it hides the player's controls.
+  if (amostra == SHOW_SOURCES || sobreArte(amostra)) stream_folha_atualizar(dt, now);
 }
 
 static void linha(TxtEstilo estilo, const char *s, int cinza, float x, float y, float larg) {
   txt_desenhar_alpha(txt_linha_corta(estilo, s, cinza, cinza, cinza, 255, larg), x, y, 1.0f);
 }
 
-// A panel that cannot be opened without real playback: its box and rows at size.
-static void caixa(const Item *it) {
-  float w, h, row, f = size_factor(it->id);
-  size_get(it->id, &w, &h, &row);
-  { GfxElemento ant = gfx_elemento_entrar(f);
-    int pill = it->id == SIZE_PAUSE_PILL, card = !it->box && !pill;   // no real preview: a sample card
-    float cw = pill ? 420.0f : card ? 620.0f : w / f, ch = pill ? 56.0f : card ? 420.0f : it->box == 2 ? h / f : 360.0f;
-    float x = NV_TELA_BASE_W / f - NV_ILHA_MARGEM_D - cw, y = NV_ILHA_Y;
-    float passoL = pill ? ch : card ? 64.0f : row / f;
-    ajustes_ui_ilha((GfxRect){ x, y, cw, ch }, pill ? ch * .5f : 28.0f, 0);
-    if (pill) linha(TXT_PAINEL_ITEM, i18n("Pausado"), 240, x + 32, y + 14, cw - 64);
-    else {
-      linha(TXT_PAINEL_TITULO, i18n(it->name), 245, x + 24, y + 20, cw - 48);
-      for (int i = 0; 84.0f + (i + 1) * passoL <= ch - 12.0f; i++) {
-        float ry = y + 84.0f + i * passoL;
-        gfx_cor((GfxRect){ x + 16, ry + 4, cw - 32, passoL - 8 }, 14.0f / passoL, 1, 1, 1, .06f);
-        linha(TXT_PAINEL_ITEM, "Sample name that is long on purpose, to show where it is cut", 210,
-              x + 32, ry + passoL * .5f - 14, cw - 64);
-      }
-    }
-    gfx_elemento_sair(ant); }
+// What lies under a panel: a still of the sample film, and the panel's own drawing over it.
+static void painel(Uint32 now) {
+  int tocando = amostra == SHOW_PLAYER || amostra == SHOW_NEXT || amostra == SHOW_PAUSED;
+  player_amostra_desenhar(now, amostra == SHOW_NEXT ? 0 : 8, amostra == SHOW_PLAYER);
+  if (!tocando) gfx_cor((GfxRect){ 0, 0, NV_TELA_BASE_W, NV_TELA_BASE_H }, 0, 0, 0, 0, .35f);
+  if (amostra == SHOW_TRACKS) faixas_desenhar(now);
+  if (amostra == SHOW_EPISODES) episodios_desenhar();
+  if (amostra == SHOW_PAUSEPILL) {
+    PlrIlhaPedido p;
+    memset(&p, 0, sizeof p);
+    p.icone = "pl_pause-f"; p.texto = i18n("Pausado"); p.tam = SIZE_PAUSE_PILL;
+    plrilha_pedir(&p);
+  }
+  if (amostra == SHOW_MENUS) ctx_desenhar(now);
+  if (amostra == SHOW_SIDE) sinopse_desenhar();
+  if (amostra != SHOW_WINDOW && amostra != SHOW_MENUS && amostra != SHOW_SIDE) plrilha_desenhar(now);
 }
 
 static void cartao(void) {
   int g[G_COUNT], n = menu(g);
   float w = 680.0f, h = item < 0 ? 140.0f + (n + 1) * 52.0f : 190.0f;
-  int alto = item >= 0 && (daHome(ITEMS[item].screen) || ITEMS[item].screen == SHOW_TITLE);   // Home rows sit at the bottom
+  int alto = item >= 0 && (daHome(ITEMS[item].screen) || noTitulo(ITEMS[item].screen) ||   // these sit at the bottom
+                           ITEMS[item].screen == SHOW_PLAYER || ITEMS[item].screen == SHOW_NEXT || ITEMS[item].screen == SHOW_PAUSED ||
+                           ITEMS[item].screen == SHOW_LIBRARY || ITEMS[item].screen == SHOW_MENUS);
   float x = alto ? NV_TELA_BASE_W - w - 32.0f : 430.0f, y = alto ? 32.0f : NV_TELA_BASE_H - h - 32.0f, ty = y + 24.0f;
   char b[200];
   ajustes_ui_ilha((GfxRect){ x, y, w, h }, 28.0f, 1);
@@ -348,13 +408,13 @@ void sizeguide_draw(Uint32 now) {
   } else {
     gfx_cor((GfxRect){ 0, 0, NV_TELA_BASE_W, NV_TELA_BASE_H }, 0, .05f, .05f, .06f, 1);
     const Item *it = &ITEMS[item];
-    if (amostra == SHOW_SEARCH) busca_desenhar(now);
+    if (sobreArte(amostra)) painel(now);
+    else if (amostra == SHOW_SEARCH) busca_desenhar(now);
     else if (daHome(amostra)) { home_desenhar(now); menu_desenhar(now); }
-    else if (amostra == SHOW_TITLE && detail_aberto()) detail_desenhar(now);
+    else if (noTitulo(amostra) && detail_aberto()) detail_desenhar(now);
     else if (amostra == SHOW_LIBRARY) biblioteca_desenhar(now);
     else if (amostra == SHOW_SOURCES) stream_folha_desenhar(now);
-    else if (it->screen == SHOW_BOX || it->screen == SHOW_TITLE) caixa(it);   // no title in the catalogue yet
-    if (amostra == SHOW_SOURCES || it->screen == SHOW_PILL) {
+    if (amostra == SHOW_SOURCES || amostra == SHOW_WINDOW || it->screen == SHOW_PILL) {
       ilha_relogio_visivel(1);
       ilha_posicionar(1);
       ilha_desenhar(now);

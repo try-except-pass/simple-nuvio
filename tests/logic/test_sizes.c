@@ -69,6 +69,16 @@ static void a_damaged_file_is_never_overwritten(void) {
   sizes_load("build/test");
 }
 
+// The one-size-per-screen text of Home and the title page is retired: an old saved choice must not stick.
+static void a_retired_size_is_dropped_when_loaded(void) {
+  put("home 0 0 22\ntitle 0 0 22\n");
+  sizes_load("build/test");
+  CHECK_EQ(size_factor(SIZE_HOME) == 1.2f, 1);
+  CHECK_EQ(size_factor(SIZE_TITLE) == 1.2f, 1);
+  remove("build/test/sizes.txt");
+  sizes_load("build/test");
+}
+
 static void an_element_scale_is_seen_by_its_screen_only(void) {
   gfx_escala_txt_definir(1.2f);
   GfxElemento a = gfx_elemento_entrar(0.7f);   // below what the settings allow
@@ -88,6 +98,7 @@ int main(void) {
   RUN(a_global_scale_does_not_change_a_size);
   RUN(a_saved_size_survives_a_restart_and_unknown_lines_are_kept);
   RUN(a_damaged_file_is_never_overwritten);
+  RUN(a_retired_size_is_dropped_when_loaded);
   RUN(an_element_scale_is_seen_by_its_screen_only);
   return T_END("sizes");
 }

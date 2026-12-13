@@ -147,4 +147,5 @@ void  ctx_menu_linha(GfxRect r, const char *rot, const char *icone, float f, flo
 float ctx_menu_passo(void);   // altura de uma linha + o vao
 // Centro horizontal da barra "Segure OK para opções"; negativo = centro da tela.
 void ctx_centro_dica(float cx);
+void ctx_amostra_fechar(void);   // size guide: gone at once, nothing chosen
 #endif

@@ -79,4 +79,5 @@ Uint32 posplay_contagem(Uint32 agora, Uint32 fecharEm, double restaReal, int aut
 void posplay_shot(int idxCatalogo, int ehSerie, int t, int e, Uint32 fecha);
 #endif
 
+void posplay_amostra(int indice);   // size guide: the next episode card; <0 closes
 #endif

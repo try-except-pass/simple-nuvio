@@ -277,4 +277,5 @@ void player_shot_furo_real(void);
 // ate a pedida se confirmar pela posicao contra o relogio (velocidade.h).
 int player_velocidade_efetiva(void);
 
+void player_amostra_desenhar(Uint32 agora, int indice, int controles);
 #endif

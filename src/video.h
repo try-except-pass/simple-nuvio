@@ -490,4 +490,7 @@ void video_simular(const VideoSimulacao *s);
 
 // One-reply webOS LS2 request; callback runs on the GLib thread.
 int video_luna(const char *uri, const char *payload, void (*callback)(const char *, void *), void *context);
+// Size guide only, with nothing playing: made-up track lists, emptied again with 0.
+void video_faixas_amostra(int on);
+
 #endif

@@ -8,6 +8,11 @@
 static VideoFaixa faixaAudio[NV_FAIXA_MAX], faixaLeg[NV_FAIXA_MAX];
 static int nAudio, nLeg, audioAtual, legAtual = -1;
 
+#include "faixas_amostra.inc"
+void video_faixas_amostra(int on) {
+  if (on) faixasAmostraPreencher(faixaAudio, faixaLeg);
+  nAudio = on ? 3 : 0; nLeg = on ? 4 : 0; audioAtual = 0; legAtual = on ? 0 : -1;
+}
 int  video_n_audio(void)   { return nAudio; }
 int  video_n_legenda(void) { return nLeg; }
 const VideoFaixa *video_audio(int i)   { return (i >= 0 && i < nAudio) ? &faixaAudio[i] : NULL; }

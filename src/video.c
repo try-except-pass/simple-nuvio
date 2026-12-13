@@ -369,6 +369,11 @@ int  video_seek_desistiu(void) { return 0; }
 int  video_terminou(void) { return 0; }
 int  video_conflito_recurso(void) { return 0; }
 unsigned video_bufferando_ms(void) { return SIM.bufferandoMs; }
+#include "faixas_amostra.inc"
+void video_faixas_amostra(int on) {
+  if (on) faixasAmostraPreencher(SIM.audio, SIM.leg);
+  SIM.nAudio = on ? 3 : 0; SIM.nLeg = on ? 4 : 0; SIM.audioAtual = 0; SIM.legAtual = on ? 0 : -1;
+}
 int  video_n_audio(void) { return SIM.nAudio; }
 int  video_n_legenda(void) { return SIM.nLeg; }
 const VideoFaixa *video_audio(int i) { return i >= 0 && i < SIM.nAudio ? &SIM.audio[i] : 0; }

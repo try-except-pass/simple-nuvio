@@ -93,7 +93,9 @@ static float buMargem(void) { return buTelefone() ? 48.0f : ANC(BU_MARG); }
 // dono (2026-10-26): o teclado sobe mais para a esquerda (sobrava vazio ali).
 static float buX(void)   { return ANC(ajustes_rail_largura_fixa()) + (buTelefone() ? buMargem() : ANC(40.0f)); }
 static float buDir(void) { return NV_TELA_W - (buRetratoTelefone() ? buX() : buMargem()); }
-static float buColW(void) { return buUmaColuna() ? buDir() - buX() : fminf(BU_COL_BASE, ANC(BU_COL_BASE)) * buKbK(); }
+static float buColW(void) { return buUmaColuna() ? buDir() - buX() : fminf(BU_COL_BASE, ANC(BU_COL_BASE)) * fmaxf(buKbK(), 1.0f); }
+// The keyboard's own island: it may be narrower than the column (small keys), the field may not.
+static float buIlhaW(void) { return buUmaColuna() ? buColW() : fminf(BU_COL_BASE, ANC(BU_COL_BASE)) * buKbK(); }
 static float buResY(void);
 // A coluna da esquerda desce quando a pilula da Dinamica ocupa o canto. A
 // pilula vem em px REAIS e esta tela mede pela virtual (real / escala de
@@ -123,7 +125,7 @@ static float buTopoEsq(void) {
 #define BU_MAX_CONSULTA 48
 
 // --- Coluna da direita --------------------------------------------------------
-#define BU_RES_X       (buUmaColuna() ? buX() : buX() + ANC(BU_COL_BASE * buKbK() + BU_COL_GAP))
+#define BU_RES_X       (buUmaColuna() ? buX() : buX() + buColW() + ANC(BU_COL_GAP))
 #define BU_RES_Y       buResY()
 #define BU_DIR         buDir()
 #define BU_RES_AREA_H  (NV_TELA_H - 48.0f - BU_RES_Y)
@@ -279,16 +281,15 @@ static int  kbFil = 6;                     // fileiras de letra do layout ativo
 static int  kbTemLayout;                   // a tecla de layout aparece?
 static int  pagSim;                        // 1 = pagina de acentos e sinais (?!#)
 static int  KB_COLUNAS[BU_KB_MAX_FIL + 1] = { 6, 6, 6, 6, 6, 6, 3 };
-// TAMANHO DO TECLADO (Ajustes > Texto e tamanho): o fator pedido, limitado ao que
-// cabe: 100% da altura livre (fileiras + dicas) e ate 55% da largura da tela.
-// Menor que 100% sempre cabe. Telefone/retrato (uma coluna) nao muda.
+// Keyboard size, apart from the page's text. Growth stops at the free height (rows +
+// hints) and at 55% of the screen's width; smaller always fits. Telefone/retrato (uma coluna) nao muda.
 static float buKbK(void) {
   float k = ajustes_busca_teclado(), alt, larg;
-  if (k <= 1.0f || buUmaColuna()) return 1.0f;   // smaller than the page's text would squash the labels
+  if (buUmaColuna()) return 1.0f;
   alt = (kbFil + 1) * 56.0f + kbFil * 8.0f + 40.0f + 16.0f + 2.0f * 20.0f + 36.0f;   // ilha + dicas
   alt = (NV_TELA_H - 24.0f - (buTopoEsq() + buCampoH() + BU_ILHA_GAP)) / alt;
   larg = (0.55f * NV_TELA_W - buX()) / fminf(BU_COL_BASE, ANC(BU_COL_BASE));
-  return fmaxf(1.0f, fminf(k, fminf(alt, larg)));
+  return fminf(k, fmaxf(1.0f, fminf(alt, larg)));
 }
 // --- HERO (coluna da direita, acima dos resultados) ----------------------------
 // Teclado a esquerda, hero a direita e os resultados embaixo do hero. O hero
@@ -459,7 +460,23 @@ static void redeDisparar(void) {
   desc_buscar(consulta);
 }
 
+// The size guide's results: the sample rows as they are. Nothing is sent anywhere.
+static void resultadosAmostra(void) {
+  snprintf(consulta, sizeof consulta, "sample");
+  nConsulta = (int)strlen(consulta);
+  snprintf(consultaFiltrada, sizeof consultaFiltrada, "%s", consulta);
+  sugestao = 0; redePend = 0; nVelho = 0; nFil = 0; nPess = 0;
+  for (int r = 0; r < cat_n_fileiras() && nFil < BU_MAX_FILEIRAS; r++) {
+    const CatFileira *cf = cat_fileira(r);
+    memset(&fil[nFil], 0, sizeof fil[nFil]);
+    fil[nFil].titulo = cf->titulo;
+    for (int i = 0; i < cf->n && i < BU_MAX_POR_FIL; i++) fil[nFil].itens[fil[nFil].n++] = cf->ini + i;
+    nFil++;
+  }
+}
+
 static void refiltrar(void) {
+  if (cat_em_amostra()) { resultadosAmostra(); return; }
   char alvo[BU_MAX_CONSULTA * 2];
   int anterior = -1, mesmaConsulta = !strcmp(consultaFiltrada, consulta);
   if (mesmaConsulta && painel == 1 && focoRes.fileira < nFil && !fil[focoRes.fileira].pessoas &&
@@ -887,8 +904,8 @@ static void aplicarTecla(void) {
 static GfxRect retanguloTecla(int fileira, int coluna) {
   GfxRect r;
   // A grade de teclas fica centrada na ilha (o justify-content:center do mockup).
-  float fit = fminf(1.0f, (BU_COL_W - 2.0f * BU_KB_PAD) / BU_KB_W);
-  float gx = BU_KB_X + (BU_COL_W - BU_KB_W * fit) * 0.5f;
+  float fit = fminf(1.0f, (buIlhaW() - 2.0f * BU_KB_PAD) / BU_KB_W);
+  float gx = BU_KB_X + (buIlhaW() - BU_KB_W * fit) * 0.5f;
   r.y = BU_KB_Y + BU_KB_PAD + fileira * BU_KB_PASSO;
   r.h = BU_TECLA_W;
   if (fileira < kbFil) {
@@ -1560,7 +1577,7 @@ static void desenhaTeclado(void) {
   if (buTecladoNativo()) return;
   char rotulo[8];
   int linhas = kbFil + 1;
-  GfxRect ilha = { BU_KB_X, BU_KB_Y, BU_COL_W,
+  GfxRect ilha = { BU_KB_X, BU_KB_Y, buIlhaW(),
                    2.0f * BU_KB_PAD + linhas * BU_TECLA_W + (linhas - 1) * BU_TECLA_GAP };
   ajustes_ui_ilha(ilha, 32.0f, 0);
   for (int f = 0; f <= kbFil; f++) {
@@ -1580,9 +1597,16 @@ static void desenhaTeclado(void) {
       // The tone eases every frame while focus moves: tint the cached white
       // line at draw time instead of rasterizing one line per tone.
       float tom = anim_mistura(243.0f, (float)ajustes_tinta_foco(), k) / 255.0f;
-      TxtLinha l = f < kbFil ? txt_linha(buKbK() < 1.55f ? TXT_G30B : TXT_G52B, s, 255, 255, 255, 255)
-                             : txt_linha_corta(TXT_AJ_SEG, s, 255, 255, 255, 255, t.w - 8.0f);
-      txt_desenhar_tom(l, t.x + (t.w - l.w) * 0.5f, t.y + (t.h - l.h) * 0.5f, tom, tom, tom, 1.0f);
+      // Labels grow and shrink with the keys, not with the page's text.
+      float kk = buKbK();
+      if (f == kbFil) {   // the word keys are narrow: shrink a long word rather than cut it
+        TxtLinha p = txt_linha(TXT_AJ_SEG, s, 255, 255, 255, 255);
+        kk = p.w > 0 ? fminf(1.0f, (t.w - 8.0f) / (float)p.w) : 1.0f;
+      }
+      GfxElemento el = gfx_elemento_entrar(gfx_escala() * kk);
+      TxtLinha l = txt_linha(f < kbFil ? TXT_G30B : TXT_AJ_SEG, s, 255, 255, 255, 255);
+      txt_desenhar_tom(l, (t.x + t.w * 0.5f) / kk - l.w * 0.5f, (t.y + t.h * 0.5f) / kk - l.h * 0.5f, tom, tom, tom, 1.0f);
+      gfx_elemento_sair(el);
     }
   }
   // dono (2026-10-26): as dicas de controle ("Voltar   Menu" etc.) sairam
@@ -1889,6 +1913,13 @@ static void busca_desenhar_(Uint32 agora) {
 void busca_evento(const SDL_Event *e) { ELEM_INI(SIZE_SEARCH); busca_evento_(e); ELEM_FIM(); }
 void busca_atualizar(float dt, Uint32 agora) { ELEM_INI(SIZE_SEARCH); busca_atualizar_(dt, agora); ELEM_FIM(); }
 void busca_desenhar(Uint32 agora) { ELEM_INI(SIZE_SEARCH); busca_desenhar_(agora); ELEM_FIM(); }
+float busca_teclado_cabe(void) {
+  float r;
+  ELEM_INI(SIZE_SEARCH);
+  r = buKbK() / ajustes_busca_teclado();
+  ELEM_FIM();
+  return r;
+}
 
 #ifdef NV_BUSCA_TESTE
 // Gancho de teste (tests/busca_debounce.sh): soma dos itens das fileiras de titulos.

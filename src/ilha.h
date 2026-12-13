@@ -228,6 +228,7 @@ typedef struct {
 int ilha_retomar_focado(IlhaCartao *c);
 // NULL tira o cartao. A copia e da ilha; quem chama pode descartar o seu.
 void ilha_cartao(int qual, const IlhaCartao *c);
+void ilha_amostra(const IlhaCartao *c);   // size guide: a made-up card; NULL puts the real one back
 // Troca de identidade: apaga este cartao e suas copias no modal, no pedido e
 // na animacao. Os outros cartoes, avisos e atividade nao sao alterados.
 void ilha_cartao_invalidar(int qual);

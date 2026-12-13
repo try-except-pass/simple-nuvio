@@ -1300,6 +1300,9 @@ void cat_amostra(const CatItem *v, int qtd, const CatFileira *f, int nf) {
   revisaoSobe(); mudou();   // whoever cached indices or rows rebuilds
 }
 int cat_em_amostra(void) { return amItens != NULL; }
+static __thread const CatEp *amEps;   // every sample series has these
+static __thread int amNEps;
+void cat_amostra_episodios(const CatEp *v, int qtd) { amEps = v; amNEps = v ? qtd : 0; }
 int cat_n(void) { return amItens ? amN : __atomic_load_n(&n, __ATOMIC_ACQUIRE); }
 
 // PONTEIRO E CONTAGEM DA MESMA TROCA. A troca publica `n = 0`, o ponteiro e
@@ -1834,6 +1837,7 @@ unsigned cat_revisao_itens(void) { return __atomic_load_n(&catMudancas, __ATOMIC
 // publicavam `n` maior ANTES de garantirFaixas crescer as faixas.
 int cat_n_episodios(int indiceItem) {
   int m = cat_n(), q = 0;
+  if (amItens) { const CatItem *c = cat_item(indiceItem); return c && !strcmp(c->tipo, "series") ? amNEps : 0; }
   // epQtd so nasce em garantirFaixas, que em cat_carregar vem DEPOIS de
   // aplicar o progresso do disco — e aplicar progresso de serie pergunta
   // pelos episodios. Sem esta guarda o arranque caia com progresso gravado.
@@ -1849,6 +1853,7 @@ const CatEp *cat_episodio(int indiceItem, int i) {
   int m = cat_n();
   const CatEp *e = NULL;
   if (m < 1 || i < 0) return NULL;
+  if (amItens) return i < amNEps ? &amEps[i] : NULL;
   indiceItem = ((indiceItem % m) + m) % m;
   pthread_mutex_lock(&epTrava);
   if (epQtd && epIni && indiceItem < nFaixas && i < epQtd[indiceItem] &&

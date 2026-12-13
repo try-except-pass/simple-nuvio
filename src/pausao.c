@@ -330,3 +330,10 @@ static void pausao_desenharCorpo_(Uint32 agora, const PausaoCena *cena) {
       txt_desenhar_alpha(l1, xr - 8.0f - l1.w, timeY, a); }
   }
 }
+
+void pausao_amostra(int indice) {
+  const CatItem *c = indice < 0 ? NULL : cat_item(indice);
+  if (!c) { pausao_fechar(); return; }
+  pausao_atualizar(0.0f, 0, 0, indice, c->imdb, 0, 0, "", "");
+  visivel = 1; anim = 1.0f;
+}

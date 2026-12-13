@@ -2075,3 +2075,9 @@ const char *faixas_legenda_marca(int i) {
   rotuloLegenda(i, &marca);
   return marca;
 }
+
+void faixas_amostra(int on) {
+  video_faixas_amostra(on);
+  if (on) faixas_abrir_em(0);
+  aberta = on; anim = on ? 1.0f : 0.0f;
+}

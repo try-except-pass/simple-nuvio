@@ -393,6 +393,18 @@ void ilha_cartao(int qual, const IlhaCartao *c) {
   temCartao[qual] = 1;
 }
 
+void ilha_amostra(const IlhaCartao *c) {
+  static IlhaCartao antes;
+  static int tinha, posto;
+  if (c) {
+    if (!posto) { antes = cartoes[ILHA_VIVO]; tinha = temCartao[ILHA_VIVO]; posto = 1; }
+    ilha_cartao(ILHA_VIVO, c);
+  } else if (posto) {
+    ilha_modal_fechar(1);
+    cartoes[ILHA_VIVO] = antes; temCartao[ILHA_VIVO] = tinha; posto = 0;
+  }
+}
+
 void ilha_cartao_invalidar(int qual) {
   if (qual < 0 || qual >= ILHA_N_CARTOES) return;
   temCartao[qual] = 0;

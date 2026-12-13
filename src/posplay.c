@@ -807,3 +807,9 @@ void posplay_shot(int idxCatalogo, int ehSerie, int t, int e, Uint32 fecha) {
   proxT = t; proxE = e; fecharEm = fecha;
 }
 #endif
+
+void posplay_amostra(int indice) {
+  if (indice < 0) { posplay_fechar(); anim = 0.0f; return; }
+  fixarTitulo(indice);
+  visivel = 1; anim = 1.0f; serie = 1; foco = 0; dispensado = 0; proxT = 2; proxE = 4; fecharEm = 0;
+}
