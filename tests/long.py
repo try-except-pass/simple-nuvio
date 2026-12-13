@@ -228,8 +228,16 @@ def timings(app):
 def judge(app, result):
     for _, line in app.find(r"\[fonte\] playback failure"):
         result.append(("provider", redact(line)))
-    for _, line in app.find(r"\[fonte\] selector: .*\(failed\)"):
-        result.append(("note", redact(line)))
+    # a move on after a failure is the app working: say what the provider did
+    for at, line in app.find(r"\[fonte\] selector: .*\(failed\)"):
+        why = app.find(r"duracao incompat|playback failure|sem sinal de abertura|\[video\] erro|"
+                       r"\[check\] stream \d+: no answer", max(0, at - 30))
+        why = [x for x in why if x[0] <= at]
+        result.append(("note", "provider: %s (%s)" % (redact(line), redact(why[-1][1]) if why else "no reason logged")))
+    # R14/R19 move to a stream for its level: its subtitle must then be chosen
+    moved = app.find(r"\[fonte\] selector: \d+ -> \d+, level \d+$")
+    if moved and not app.find(r"\[legenda\] automatica", moved[-1][0]):
+        result.append(("app", "R17: no subtitle chosen again after the switch to a better stream"))
     for _, line in app.find(r"No stream with original language|\[mem\] fonte falhou|\[video\] libmpv failed"):
         result.append(("?", redact(line)))
 
