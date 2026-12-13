@@ -65,7 +65,6 @@
 #include "menu.h"
 #include "busca.h"
 #include "spotlight.h"
-#include "biblioteca.h"
 #include "explorar.h"
 #include "salvos.h"
 #include "contapend.h"
@@ -347,7 +346,7 @@ static int sair = 0;
 // vidro em Episodios do custo em qualquer outra. So letras minusculas e '-'.
 const char *app_tela_nome(void) {
   static const char *const NOMES[] = {
-    "login", "escolha-perfil", "home", "explorar", "busca", "biblioteca", "perfil",
+    "login", "escolha-perfil", "home", "explorar", "busca", "perfil",
     "ajustes", "diagnostico", "player", "social", "addons", "agenda", "plugins"
   };
   if (stream_folha_aberta()) return "fontes";
@@ -450,7 +449,6 @@ static void trocarTela(Tela nova) {
   switch (tela) {
     case TELA_EXPLORAR:   explorar_iniciar();   break;
     case TELA_BUSCA:      busca_iniciar();      break;
-    case TELA_BIBLIOTECA: biblioteca_iniciar(); break;
     case TELA_AJUSTES:    ajustes_iniciar();    break;
     case TELA_DIAGNOSTICO: diagnostico_iniciar(); break;
     default: break;
@@ -1306,7 +1304,6 @@ static void perfilAbrirSessao(int antes) {
   ajustes_provedores_abrir_sessao();
   trocarSalvosDePerfil();
   lst_abrir_sessao();
-  biblioteca_abrir_sessao();
   avisos_abrir_sessao();
   home_abrir_sessao();
   menu_definir_destino(MENU_INICIO);
@@ -1598,7 +1595,7 @@ static int azulPodeAbrirSalvos(const SDL_Event *e) {
   if (e->key.keysym.sym == SDLK_s && e->key.keysym.scancode != NV_SCANCODE_BLUE &&
       SDL_IsTextInputActive()) return 0;
   switch (tela) {
-    case TELA_HOME: case TELA_EXPLORAR: case TELA_BUSCA: case TELA_BIBLIOTECA:
+    case TELA_HOME: case TELA_EXPLORAR: case TELA_BUSCA:
     case TELA_ADDONS: return 1;
     default: return 0;
   }
@@ -1760,7 +1757,6 @@ static int relogioPedidoPagina(void) {
   switch (tela) {
     case TELA_EXPLORAR: return explorar_pediu_relogio();
     case TELA_BUSCA: return busca_pediu_relogio();
-    case TELA_BIBLIOTECA: return biblioteca_pediu_relogio();
     case TELA_ADDONS: return addonsui_pediu_relogio();
     case TELA_AJUSTES: return ajustes_pediu_relogio();
     case TELA_HOME: return home_pediu_relogio();
@@ -1976,7 +1972,6 @@ void app_evento(const SDL_Event *e) {
   switch (tela) {
     case TELA_EXPLORAR:   explorar_evento(e);   break;
     case TELA_BUSCA:      busca_evento(e);      break;
-    case TELA_BIBLIOTECA: biblioteca_evento(e); break;
     case TELA_ADDONS:     addonsui_evento(e);   break;
     case TELA_AJUSTES:    ajustes_evento(e);    break;
     case TELA_DIAGNOSTICO: diagnostico_evento(e); break;
@@ -2510,10 +2505,6 @@ void app_atualizar(float dt, Uint32 agora) {
       if (k >= 0) abrirPorIndice(k); else desc_pedir_titulo(alvo);
     }
   }
-  // "Ver tudo" da fileira da Biblioteca (#672) abre a Biblioteca inteira.
-  if (tela == TELA_HOME && home_pediu_biblioteca()) {
-    trocarTela(TELA_BIBLIOTECA); menu_definir_destino(MENU_BIBLIOTECA);
-  }
   // A lista de addons foi aberta DE Ajustes, entao o Back dela volta para
   // Ajustes. Cair na home aqui faria a pessoa refazer o caminho inteiro so
   // para ligar dois addons seguidos.
@@ -2535,7 +2526,6 @@ void app_atualizar(float dt, Uint32 agora) {
   // o item do menu, como se a pessoa tivesse ido pelo menu.
   if (tela == TELA_AJUSTES) {
     switch (ajustes_pediu_tela()) {
-      case AJ_TELA_BIBLIOTECA: trocarTela(TELA_BIBLIOTECA); menu_definir_destino(MENU_BIBLIOTECA); break;
       case AJ_TELA_EXPLORAR:   trocarTela(TELA_EXPLORAR);   menu_definir_destino(MENU_EXPLORAR);   break;
       default: break;
     }
@@ -2567,7 +2557,6 @@ void app_atualizar(float dt, Uint32 agora) {
   if (tela != TELA_HOME) {
     int fechar = (tela == TELA_EXPLORAR   && explorar_quer_sair())
               || (tela == TELA_BUSCA      && busca_quer_sair())
-              || (tela == TELA_BIBLIOTECA && biblioteca_quer_sair())
               || (tela == TELA_AJUSTES    && ajustes_quer_sair())
               || (tela == TELA_DIAGNOSTICO && diagnostico_quer_sair());
     if (fechar) {
@@ -2616,7 +2605,6 @@ void app_atualizar(float dt, Uint32 agora) {
       case MENU_GALERIA:    home_definir_vista(1); trocarTela(TELA_HOME); break;
       case MENU_EXPLORAR:   trocarTela(TELA_EXPLORAR);   break;
       case MENU_BUSCAR:     trocarTela(TELA_BUSCA);      break;
-      case MENU_BIBLIOTECA: trocarTela(TELA_BIBLIOTECA); break;
       case MENU_AJUSTES:    trocarTela(TELA_AJUSTES);    break;
       default:              home_definir_vista(0); trocarTela(TELA_HOME); break;
     }
@@ -2681,8 +2669,6 @@ void app_atualizar(float dt, Uint32 agora) {
       abrirPessoa(&pedPessoa);
     } else if (tela == TELA_BUSCA && busca_pediu_abrir(&idx)) {
       if (busca_item_focado(&it) && it.indice == idx) abrirTitulo(&it, 1, 1); else abrirPorIndice(idx);
-    } else if (tela == TELA_BIBLIOTECA && biblioteca_pediu_abrir(&idx)) {
-      abrirPorIndice(idx);
     }
   }
 
@@ -2816,8 +2802,7 @@ void app_atualizar(float dt, Uint32 agora) {
       // oposto do que gravava no espelho local sempre que a ordem mudasse. E a
       // mesma disciplina que ctxmenu.c ja aplica (e que o teste de contrato
       // cobra la).
-      int entrar = c ? !biblioteca_na_lista(i) : 0;
-      biblioteca_alternar_lista(i);
+      int entrar = c ? !salvos_na_biblioteca(i) : 0;
       // LOCAL SEMPRE, e primeiro. E o unico destino que sobrevive ao
       // fechamento do app sem depender de conta nenhuma; ver salvos.h. Sem
       // isto, quem nao tem Trakt vinculado apertava "+" e nao guardava nada.
@@ -3160,7 +3145,6 @@ void app_atualizar(float dt, Uint32 agora) {
   switch (tela) {
     case TELA_EXPLORAR:   explorar_atualizar(dt, agora);   break;
     case TELA_BUSCA:      busca_atualizar(dt, agora);      break;
-    case TELA_BIBLIOTECA: biblioteca_atualizar(dt, agora); break;
     case TELA_AJUSTES:    ajustes_atualizar(dt, agora);    break;
     case TELA_DIAGNOSTICO: diagnostico_atualizar(dt, agora); break;
     default:              home_painel_aberto(spainel_aberto());
@@ -3207,7 +3191,6 @@ static void desenharAtrasDoPainel(void *ctx) {
     switch (tela) {
       case TELA_EXPLORAR:   explorar_desenhar(agora);   break;
       case TELA_BUSCA:      busca_desenhar(agora);      break;
-      case TELA_BIBLIOTECA: biblioteca_desenhar(agora); break;
       case TELA_ADDONS:     addonsui_desenhar(agora);   break;
       case TELA_AJUSTES:    ajustes_desenhar(agora);    break;
       case TELA_DIAGNOSTICO: diagnostico_desenhar(agora); break;
@@ -3261,7 +3244,6 @@ static void desenharAtrasDoPainel(void *ctx) {
                         : tela == TELA_HOME ? home_topo_fracao()
                         : ajustes_menu_topo() ? (tela == TELA_BUSCA ? 1.0f : -1.0f)   // #461: a barra no topo fechada mora na home e, em cima do campo, na Pesquisar
                         : (tela == TELA_EXPLORAR || tela == TELA_BUSCA ||
-                           tela == TELA_BIBLIOTECA ||
                            tela == TELA_AJUSTES) ? 1.0f : -1.0f);
     CAMADA_SE(menu_aberto());
     menu_desenhar(agora);
@@ -3399,7 +3381,6 @@ static int relogioCabe(void) {
   if (detail_aberto() && detail_relogio_oculto()) return 0;
   if (tela == TELA_HOME) { if (!homePronta) return 0; }
   else if (tela != TELA_EXPLORAR && tela != TELA_BUSCA &&
-           tela != TELA_BIBLIOTECA &&
            tela != TELA_ADDONS) return 0;
   // O MENU ABERTO NAO ESCONDE MAIS O RELOGIO (Glass UI, mockup "ilha" tela 1):
   // a ilha do menu nasce logo abaixo da do relogio, na mesma margem
@@ -3603,7 +3584,6 @@ void app_encerrar(void) {
   video_encerrar();    // solta o nome LS2 antes do processo sumir (deploy mata sem aviso)
   ajustes_encerrar();
   diagnostico_encerrar();
-  biblioteca_encerrar();
   explorar_encerrar();
   busca_encerrar();
   home_encerrar();

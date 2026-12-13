@@ -5,7 +5,6 @@
 // detail_pediu_marcar) e o "Adicionar a biblioteca" do menu de cartaz
 // (ctxmenu.c, OP_LISTA) faziam exatamente tres coisas:
 //
-//   biblioteca_alternar_lista(i)  -> so remonta a grade, nao guarda nada
 //   trakt_watchlist(imdb, ...)    -> precisa de token do Trakt
 //   cat_definir_na_lista(i, ...)  -> marca o item EM MEMORIA
 //
@@ -137,5 +136,8 @@ int  salvos_uniao(SalvosEntrada *out, int cap);
 // ver" e tao pessoal quanto o token, e numa TV de sala sair da conta tem de
 // apagar de verdade.
 void salvos_esquecer(void);
+
+// Is catalog item i in the library of the chosen source?
+int salvos_na_biblioteca(int indiceCatalogo);
 
 #endif

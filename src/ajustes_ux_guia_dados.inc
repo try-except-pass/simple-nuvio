@@ -164,9 +164,6 @@ static const GuiaEnt GUIA_ENT[] = {
   { 6, "Segurar OK num cartaz", "aj_menu", 1, "s-menu",
     "O cartaz vira um cartão com as informações e o menu ao lado: Salvar, Marcar como assistido, Recomendar a um amigo, Estilo da fileira e Tirar de Continuar assistindo.",
     "Qualquer cartaz, segurando OK", -1, GT_NADA, GV_NADA },
-  { 6, "Listas na Biblioteca", "aj_library", 0, "s-biblioteca",
-    "As listas do Trakt, as pastas da conta Nuvio e o que você acompanha no Simkl. Procure listas públicas, fixe as boas ou mande para a Home.",
-    "Menu › Biblioteca", -1, GT_BIBLIOTECA, GV_NADA },
   { 6, "Explorar", "aj_telescope", 0, "s-explorar",
     "Um céu com as suas histórias: o que você viu ligado ao que vem a seguir. Setas navegam, OK abre.",
     "Menu › Explorar", -1, GT_EXPLORAR, GV_NADA },
@@ -220,4 +217,4 @@ static const GuiaEnt GUIA_ENT[] = {
     "Ajustes › Reprodução › Mais opções › Som e vídeo desta TV", AJ_DTS_AC3, GT_NADA, GV_NADA },
 };
 #define GUIA_NCAPS 11
-#define GUIA_NENT 68
+#define GUIA_NENT (int)(sizeof GUIA_ENT / sizeof *GUIA_ENT)

@@ -517,3 +517,9 @@ void salvos_esquecer(void) {
   // para o proximo usuario em vez de ficar preso no "ja carreguei".
   carregado = 0;
 }
+
+int salvos_na_biblioteca(int i) {
+  const CatItem *c = cat_item(i);
+  int fonte = ajustes_fonte_biblioteca();
+  return c && ((c->naLista && (c->listaFontes & (1u << fonte))) || cat_imdb_na_lista_na_fonte(c->imdb, fonte));
+}

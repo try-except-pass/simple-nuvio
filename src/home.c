@@ -3,6 +3,8 @@
 // hero no topo, rail fixa à esquerda e fileiras horizontais de posters. A
 // infraestrutura nativa cuida de cache assíncrono, foco e transições.
 #include "home.h"
+#include "artemetahub.h"
+#include "salvos.h"
 #include "memlog.h"
 #include "perfis.h"
 #include "botoes.h"
@@ -194,25 +196,54 @@ static int filmeVistoOculto(const CatItem *item) {
   return ajustes_ocultar_filmes_vistos() && item &&
          !strcmp(item->tipo, "movie") && cat_visto(item);
 }
-// #507: the Library row. The saved titles of the Library's source, in catalog
-// order, one card per title; drawn like any other poster row.
+// Saved titles no catalog has: added at the end, so the Library row is complete.
+static void acrescentarSalvosFaltando(int fonte) {
+  CatItem *v;
+  int n = 0;
+  if (cat_em_amostra() || cat_n() < 1 || !ajustes_fonte_traz_locais(fonte)) return;
+  v = malloc(sizeof *v * DESC_ITENS_POR_FILEIRA);
+  if (!v) return;
+  for (int k = salvos_n() - 1; k >= 0 && n < DESC_ITENS_POR_FILEIRA; k--) {
+    const SalvoItem *sv = salvos_item(k);
+    CatItem *d = &v[n];
+    if (!sv || !sv->id[0] || cat_indice_por_imdb(sv->id) >= 0) continue;
+    memset(d, 0, sizeof *d);
+    snprintf(d->imdb, sizeof d->imdb, "%s", sv->id);
+    snprintf(d->tipo, sizeof d->tipo, "%s", sv->tipo);
+    snprintf(d->titulo, sizeof d->titulo, "%s", sv->titulo);
+    snprintf(d->poster, sizeof d->poster, "%s", sv->poster);
+    snprintf(d->meta, sizeof d->meta, "%s", sv->meta);
+    d->nota = sv->nota;
+    d->naLista = 1;
+    d->listaFontes = 1u << fonte;
+    arte_metahub_preencher(d);
+    n++;
+  }
+  if (n) cat_acrescentar_lote(v, n, NULL);
+  free(v);
+}
+// The library is one row, in Home (by its setting) and always in Gallery: local
+// saves newest first, then the account's.
+// shortcut: a row holds DESC_ITENS_POR_FILEIRA titles; older ones are reached by search.
 static void montarBiblioteca(Fileira *f) {
-  int teto = ajustes_itens_fileira(), fonte = ajustes_fonte_biblioteca();
-  if (teto > DESC_ITENS_POR_FILEIRA) teto = DESC_ITENS_POR_FILEIRA;
+  int fonte = ajustes_fonte_biblioteca();
+  acrescentarSalvosFaltando(fonte);
   memset(f, 0, sizeof *f);
-  for (int i = 0; i < cat_n() && f->n < teto; i++) {
-    const CatItem *it = cat_item(i);
-    int c = 0;
-    if (!it || !it->naLista || !(it->listaFontes & (1u << fonte))) continue;
-    while (c < f->n && strcmp(cat_item(f->itens[c])->imdb, it->imdb)) c++;
-    if (c == f->n) f->itens[f->n++] = i;
+  for (int k = salvos_n() - 1; k >= -1; k--) {   // k = -1: the account pass
+    const SalvoItem *sv = k >= 0 ? salvos_item(k) : NULL;
+    if (k >= 0 && (!sv || !ajustes_fonte_traz_locais(fonte))) continue;
+    for (int i = sv ? cat_indice_por_imdb(sv->id) : 0; i >= 0 && i < cat_n() && f->n < DESC_ITENS_POR_FILEIRA; i++) {
+      const CatItem *it = cat_item(i);
+      int j = 0;
+      if (it && it->naLista && (sv || (it->listaFontes & (1u << fonte)))) {
+        while (j < f->n && strcmp(cat_item(f->itens[j])->imdb, it->imdb)) j++;
+        if (j == f->n) f->itens[f->n++] = i;
+      }
+      if (sv) break;
+    }
   }
   f->usaItens = 1;
   f->tipo = FILEIRA_NORMAL;
-  // "Ver tudo" no fim (#672): itens alem do teto da fileira nao apareceriam.
-  // O card nao chama vertudo_abrir (que pede um catalogo de addon); abre a
-  // Biblioteca inteira — veja o ramo noVerTudo no KEYUP.
-  f->verTudo = f->n > 0;
   f->catTipo[0] = 'x';   // catTipo vazio casaria com um tipo de canal
   snprintf(f->titulo, sizeof f->titulo, "%s", i18n("Biblioteca"));
   snprintf(f->chave, sizeof f->chave, "library");
@@ -264,10 +295,6 @@ static int nFileiras = 3;
 static int retomarIndice = -1;
 static char retomarId[64];
 static unsigned retomarRev, retomarAplicada;
-
-// "Ver tudo" da fileira da Biblioteca (#672): pede a tela inteira.
-static int pedidoBiblioteca;
-int home_pediu_biblioteca(void) { int v = pedidoBiblioteca; pedidoBiblioteca = 0; return v; }
 
 // Classifica somente os nomes públicos do catálogo. Nunca inspeciona a URL
 // (que pode conter tokens) nem inventa premiações ou disponibilidade.
@@ -2517,9 +2544,6 @@ static void home_evento_(const SDL_Event *e) {
           vertudo_colecao(col_folder(fileiras[foco.fileira].folders[foco.coluna]));
         }
       } else if (noVerTudo) {
-        if (!strcmp(fileiras[foco.fileira].chave, "library"))
-          pedidoBiblioteca = 1;   // a Biblioteca e tela propria, nao catalogo
-        else
           vertudo_abrir(fileiras[foco.fileira].base, fileiras[foco.fileira].catTipo,
                         fileiras[foco.fileira].catId, fileiras[foco.fileira].titulo);
       } else if (dur >= NV_HOLD_MS) {
@@ -2938,7 +2962,7 @@ static void sincronizarFileiras(void) {
   memcpy(antigas, fileiras, sizeof antigas);
   int temDestaque = 0;
   int destaqueIndice = -1;
-  int bib = ajustes_bib_home();
+  int bib = homeVista || ajustes_bib_home();
   nProxHome = 0;
   for (r = 0; r < nCat && destino < MAX_FIL - 1; r++) {
     const CatFileira *cf = cat_fileira(r);
@@ -8281,7 +8305,7 @@ void home_abrir_sessao(void) {
   memset(&cartaoFoco, 0, sizeof cartaoFoco);
   itemFocoSessao = 0; itemFocoCatalogo = 0;
   sair = pedidoAbrir = pedidoTocar = pedidoMenu = pedidoRelogio = 0;
-  pedidoBiblioteca = 0;
+
   okDesde = 0; okPressionando = okLongDisparado = okConsumirSoltura = 0;
   okHold = 0.0f;
   home_retomar_esquecer();

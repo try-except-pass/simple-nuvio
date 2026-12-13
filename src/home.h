@@ -136,9 +136,6 @@ int  home_pediu_menu(void);    // ESQUERDA na primeira coluna: chama o menu
 int  home_pediu_relogio(void); // CIMA alem do topo; consumido pelo roteador
 int  home_pediu_ilha(void);   // CIMA no alto da home: foco na ilha (#495)
 
-// OK no "Ver tudo" da fileira da Biblioteca (#672): o roteador troca para
-// TELA_BIBLIOTECA.
-int  home_pediu_biblioteca(void);
 
 // VITRINE DAS COLECOES (vertudo.c): destaque e cartaz da Home para um CatItem
 // que nao esta no catalogo global. Ver home.c.

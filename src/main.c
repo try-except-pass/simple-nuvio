@@ -1611,7 +1611,7 @@ int main(int argc, char **argv) {
       int home = app_na_home();
       const char *screen = app_tela_nome();
       int browse = !strcmp(screen, "explorar") ? 2 :
-                   !strcmp(screen, "biblioteca") ? 3 : !strcmp(screen, "busca") ? 4 : 0;
+                   !strcmp(screen, "busca") ? 4 : 0;
       int cena = !video_ativo() && !player_aberto() && !trailer_aberto() ?
                  (home ? 1 : browse) : 0;
       // Scene/effect changes break consecutive report streaks.

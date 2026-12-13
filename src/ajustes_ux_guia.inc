@@ -18,7 +18,7 @@
 #include "buscanorm.h"
 
 typedef struct { const char *titulo, *icone, *sub; } GuiaCap;
-enum { GT_NADA = 0, GT_BIBLIOTECA = 2, GT_EXPLORAR = 4, GT_PERFIL };
+enum { GT_NADA = 0, GT_EXPLORAR = 4, GT_PERFIL };
 enum { GV_NADA = 0, GV_GUIA, GV_LAYOUTS, GV_FILEIRAS, GV_FONTES, GV_ILHA, GV_ASS, GV_VIDRO };
 typedef struct {
   int cap;
@@ -103,7 +103,6 @@ static int guiaBotoes(int e, int *b) {
 }
 static const char *guiaRotTela(int t) {
   switch (t) {
-    case GT_BIBLIOTECA: return "Abrir a Biblioteca";
     case GT_EXPLORAR: return "Abrir o Explorar";
     case GT_PERFIL: return "Abrir Perfil e Stats";
     default: return "";
@@ -111,7 +110,6 @@ static const char *guiaRotTela(int t) {
 }
 static const char *guiaIcTela(int t) {
   switch (t) {
-    case GT_BIBLIOTECA: return "aj_library";
     case GT_EXPLORAR: return "aj_telescope";
     default: return "aj_chart-column";
   }
