@@ -252,7 +252,8 @@ static void montar(int tela) {
 
 int sizeguide_open_now(void) { return aberto; }
 
-void sizeguide_open(void) { aberto = 1; item = -1; escolha = 0; okSegurado = 0; }
+// The previews use the player's state, so a video held for instant resume is let go first (its progress is saved).
+void sizeguide_open(void) { player_descartar_retido(); aberto = 1; item = -1; escolha = 0; okSegurado = 0; }
 
 static void fechar(void) {
   desmontar();
