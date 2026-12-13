@@ -13,7 +13,8 @@ typedef struct {
   const Legenda *add;           // add-on subtitles, in add-on order
   int nAdd;
   const char *media;            // file name or URL of what plays
-  uint64_t synced;              // add-on subtitle seen to sync with this file, 0 = none
+  const uint64_t *synced;       // add-on subtitles seen to sync with this file
+  int nSynced;
   const uint64_t *failed;       // add-on subtitles that did not download or sync
   int nFailed;
   uint64_t damaged;             // loads, but the text is broken

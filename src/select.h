@@ -60,7 +60,7 @@ int sel_forced_only(const SelContext *c);
 
 // ------------------------------------------------------------ source
 
-#define SEL_LIMIT_MS 120000L   // R15
+#define SEL_LIMIT_MS 90000L   // R15
 #define SEL_BROKEN_MAX 6       // R4
 #define SEL_CHECK_MAX 4        // the playing stream and the next 3 (R13)
 

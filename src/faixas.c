@@ -284,6 +284,18 @@ static int nLegFalhas;
 static uint64_t legQuebrada;   // loads, but the text is broken
 static int autoTroca(const char *idioma, const uint64_t *tent, int n, int voltar, char *nome, unsigned tamNome);
 static int memDoApp, memAtraso;   // R23, see lembrarEscolha
+// The app's own pick can still be beaten: by a subtitle confirmed in sync later.
+#define LEG_SINC_MAX 16
+static int legNivelApp;    // level of the pick the app made, 0 = none or by hand
+static int legSincVistas;  // confirmed subtitles that pick already knew of
+static int legMelhorQue;   // choosing again: only a level better than this counts
+static int legDeNovo;      // choosing again: the app's own memory does not bind
+static int legendaNivelFixar(int nivel) {
+  uint64_t h[LEG_SINC_MAX];
+  legNivelApp = nivel; legMelhorQue = 0;
+  legSincVistas = sourcepick_synced_subs(stream_atual(), h, LEG_SINC_MAX);
+  return nivel;
+}
 static void lembrarAddon(const Legenda *l);
 static int legendaSeguinte(int quebrada) {
   char nome[96];
@@ -393,6 +405,7 @@ static int autoTroca(const char *idioma, const uint64_t *tent, int n, int voltar
                      char *nome, unsigned tamNome) {
   Legenda *v = malloc(sizeof *v * LEG_MAX);
   int nv, j = -1;
+  SelSubOut sel = { 0 };
   if (!v) return 0;
   nv = addons_legendas_copiar(v, LEG_MAX, NULL, NULL);
   if (voltar) {   // AutoSync going back to the one it started from
@@ -400,12 +413,12 @@ static int autoTroca(const char *idioma, const uint64_t *tent, int n, int voltar
       if (v[i].url[0] && n > 0 && legsync_hash_url(v[i].url) == tent[0]) j = i;
   } else {
     SubPick pk = { 0 };
-    uint64_t sinc = 0;
+    uint64_t sinc[LEG_SINC_MAX];
     (void)idioma;   // the selector goes by the Settings languages (R21)
     pk.original = ling_original(); pk.sub1 = ling_legenda(); pk.sub2 = ling_legenda2();
     pk.add = v; pk.nAdd = nv;
     pk.media = legauto_midia(video_url_atual());
-    if (sourcepick_synced_sub(stream_atual(), &sinc)) pk.synced = sinc;
+    pk.synced = sinc; pk.nSynced = sourcepick_synced_subs(stream_atual(), sinc, LEG_SINC_MAX);
     for (int i = 0; i < n && nLegFalhas < LEG_FALHAS_MAX; i++) {
       int k = 0;
       while (k < nLegFalhas && legFalhas[k] != tent[i]) k++;
@@ -414,7 +427,7 @@ static int autoTroca(const char *idioma, const uint64_t *tent, int n, int voltar
     pk.failed = legFalhas; pk.nFailed = nLegFalhas;
     pk.damaged = legQuebrada;
     pk.remembered = -1;
-    j = subpick(&pk, NULL);
+    j = subpick(&pk, &sel);
   }
   if (j < 0) { free(v); return 0; }
   uint64_t h = legsync_hash_url(v[j].url);
@@ -425,6 +438,7 @@ static int autoTroca(const char *idioma, const uint64_t *tent, int n, int voltar
   pil.troca = 1;   // a pilula segue em "Sincronizando…" com a nova
   emTroca = 1; faixas_escolher_externa(&v[j]); emTroca = 0;
   memDoApp = 1; lembrarAddon(&v[j]); memDoApp = 0;
+  if (!voltar) legendaNivelFixar(sel.level);
   pilProvedorCurto(nome, pilProvedor, sizeof pilProvedor); pilHash = h;
   if (pil.espera) pilEsperaHash = h;
   if (pil.estado == PIL_APLICADA && !pil.espera) pilIr(PIL_SINCRONIZANDO, pilAgora());
@@ -441,11 +455,27 @@ static void reiniciarFaixas(int preservarPrebusca) {
   legenda_desligar(); legenda_pre_reiniciar();
   legAuto = 1; legAutoDesde = 0; legTentativas = 0; legRetentaEm = 0; nLegFalhas = 0; legQuebrada = 0; legsync_aceitar_quebrada(0); pilZerar(); pil.espera = 0;
   memAtraso = player_leg_estilo()->atrasoMs;
+  legNivelApp = legMelhorQue = legDeNovo = 0;
   legendasui_reiniciar();   // F04: the second subtitle belongs to the session too
   // #202: speed is per playback: a new title starts at 1x.
   velFoco = 0; velPedidaUi = VEL_NORMAL; video_velocidade(VEL_NORMAL);
 }
 void faixas_reiniciar(void) { reiniciarFaixas(0); }
+
+// Another source for the same playback (switch, retry, hand pick, renewal): the
+// subtitle went with the old one, so the automatic choice runs again. A hand
+// pick comes back through the title memory; speed and second subtitle stay.
+void faixas_fonte_trocada(void) {
+  legAutoDesde = 0; legTentativas = 0; legRetentaEm = 0;
+  if (legAuto) return;   // still choosing (or just opened)
+  legExterna = -1; legExternaId[0] = 0; legOverlay = legOverlayNoGo = legOverlayEsperando = -1;
+  legOverlayFalhas = legOverlayRecusas = legOverlayNoGoEstado = 0; legOverlayRetomar = 0;
+  legOverlayTV = legOverlayColhidos = 0;
+  mkvass_parar(); legenda_desligar();
+  nLegFalhas = 0; legQuebrada = 0; legsync_aceitar_quebrada(0); pilZerar(); pil.espera = 0;
+  legNivelApp = legMelhorQue = 0;
+  legDeNovo = 1; legAuto = 1;
+}
 
 // Indice da legenda que a folha deve marcar como ATIVA.
 static int legendaAtiva(void) {
@@ -913,6 +943,7 @@ static void lembrarEscolha(const LegMem *e) {
   LegMem m = *e;
   m.atrasoMs = memAtraso = player_leg_estilo()->atrasoMs;
   m.doApp = memDoApp;
+  if (!memDoApp) legNivelApp = legMelhorQue = 0;
   legmem_guardar(&m);
   printf("[legenda] escolha %s lembrada: '%s' (%s%s%s)\n", memDoApp ? "automatica" : "manual", e->idioma[0] ? e->idioma : "?",
          e->tipo == 'e' ? "embutida" : e->tipo == 'a' ? "addon" : "nenhuma", e->tipo ? " " : "",
@@ -1057,7 +1088,7 @@ static void legendaAutomatica(Uint32 agora) {
   if (passou >= FX_AUTO_FIM_MS) embFechado = addFechado = 1;
   // R23: the subtitle last used for this title, without ranking, while it is still there.
   int lembrada = -1;
-  if (mt && mt->tipo) {
+  if (mt && mt->tipo && !(legDeNovo && mt->doApp)) {
     lembrada = legendaExata(mt, nEmb, nAdd);
     if (lembrada < 0 && !mt->doApp && !(mt->tipo == 'e' ? embFechado : addFechado)) return;
   }
@@ -1072,18 +1103,23 @@ static void legendaAutomatica(Uint32 agora) {
   if (!v) return;
   SubPick pk = { 0 };
   SelSubOut sel;
-  uint64_t sinc = 0;
+  uint64_t sinc[LEG_SINC_MAX];
   pk.original = ling_original(); pk.sub1 = ling_legenda(); pk.sub2 = ling_legenda2();
   pk.embLang = emb; pk.embType = tipos; pk.nEmb = nEmb;
   pk.add = v; pk.nAdd = nAdd ? addons_legendas_copiar(v, nAdd, NULL, NULL) : 0;
   pk.media = legauto_midia(video_url_atual());
-  if (sourcepick_synced_sub(stream_atual(), &sinc)) pk.synced = sinc;
+  pk.synced = sinc; pk.nSynced = sourcepick_synced_subs(stream_atual(), sinc, LEG_SINC_MAX);
   pk.remembered = lembrada;
   pk.rememberedDelayMs = mt ? mt->atrasoMs : 0;
   pk.searches = legTentativas;
   pref = pk.sub1;
   r = subpick(&pk, &sel);
   free(v);
+  // Choosing again after a late confirmation: keep the current one unless beaten.
+  if (legMelhorQue && (r < 0 || sel.level >= legMelhorQue)) {
+    legAuto = 0; legendaNivelFixar(legMelhorQue);
+    return;
+  }
   // Wait while a better one can still show up: nothing yet, or the file's own tracks are still unread.
   if ((r < 0 && !(embFechado && addFechado)) || (!embFechado && sel.level != SEL_L_MAIN_SYNCED && lembrada < 0)) {
     if (passou >= 1200u && pref[0] && strcasecmp(pref, "none")) pilBuscando(pref, agora);
@@ -1128,6 +1164,7 @@ static void legendaAutomatica(Uint32 agora) {
     escolherLegenda(r);
   memDoApp = !(lembrada == r && !mt->doApp);
   lembrarManual(r);
+  legendaNivelFixar(memDoApp ? sel.level : 0);
   memDoApp = 0;
 }
 
@@ -1280,6 +1317,13 @@ void faixas_atualizar(float dt, Uint32 agora) {
   // Fechando a partir da barra, ela sai como barra: sem isto a folha inteira
   // piscaria no caminho de volta.
   if (aberta || anim < .01f) animTopo = anim_mola(animTopo, faixas_estilo_topo() ? 1.0f : 0.0f, dt, NV_MOLA_TELA);
+  // A subtitle confirmed in sync after the pick can beat it (R17).
+  if (!legAuto && legNivelApp > SEL_L_MAIN_SYNCED && player_aberto()) {
+    uint64_t h[LEG_SINC_MAX];
+    if (sourcepick_synced_subs(stream_atual(), h, LEG_SINC_MAX) > legSincVistas) {
+      legMelhorQue = legNivelApp; legDeNovo = 1; legAuto = 1; legAutoDesde = 0;
+    }
+  }
   legendaPreDownload();
   legendaAutomatica(agora);
   // R23: a delay changed after the pick goes with the title too.

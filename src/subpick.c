@@ -34,7 +34,8 @@ int subpick(const SubPick *p, SelSubOut *out) {
     u->name = p->add[i].arquivo;
     if (!h) u->check = SEL_SUB_FAILED;
     else if (h == p->damaged) u->check = SEL_SUB_DAMAGED;
-    else if (h == p->synced) u->check = SEL_SUB_SYNCED;
+    else for (k = 0; k < p->nSynced; k++)
+      if (h == p->synced[k]) u->check = SEL_SUB_SYNCED;
     for (k = 0; k < p->nFailed; k++)
       if (h == p->failed[k] && h != p->damaged) u->check = SEL_SUB_FAILED;
   }

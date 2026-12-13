@@ -250,14 +250,14 @@ int sourcepick_changed(void) {
   return 1;
 }
 
-int sourcepick_synced_sub(int i, uint64_t *hash) {
+int sourcepick_synced_subs(int i, uint64_t *hash, int max) {
   uint64_t key = keyAt(i);
   int found = 0;
   pthread_mutex_lock(&lock);
   for (int e = 0; key && e < KNOWN_MAX && known[e].key; e++)
     if (known[e].key == key)
       for (int u = 0; u < known[e].nSub; u++)
-        if (known[e].sub[u].check == SEL_SUB_SYNCED) { if (hash) *hash = known[e].sub[u].hash; found = 1; break; }
+        if (known[e].sub[u].check == SEL_SUB_SYNCED && found < max) hash[found++] = known[e].sub[u].hash;
   pthread_mutex_unlock(&lock);
   return found;
 }

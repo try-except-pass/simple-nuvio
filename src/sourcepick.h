@@ -26,5 +26,5 @@ int  sourcepick_changed(void);            // 1 = new check results, or the time 
 void sourcepick_stop(void);               // stop the checks
 
 // Add-on subtitle seen to sync with stream i. 0 = none.
-int sourcepick_synced_sub(int i, uint64_t *hash);
+int sourcepick_synced_subs(int i, uint64_t *hash, int max);
 #endif

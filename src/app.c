@@ -248,7 +248,7 @@ static void marcarFonteMorta(int indice) {
 // A fonte que vai para o player e outra candidata: a prova recomeca.
 static void definirFonteVOD(const char *url) {
   vodRenovou = 0;
-  provaZerar(); player_definir_fonte(url);
+  provaZerar(); faixas_fonte_trocada(); player_definir_fonte(url);
 }
 static void invalidarPerfil(void) {
   retomamorna_cancelar(); cacheboost_backend_quadro(0);

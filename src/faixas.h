@@ -15,6 +15,7 @@
 // Zera o que e da SESSAO e nao do aparelho — hoje, qual legenda externa esta
 // valendo. Chamada pelo player quando uma reproducao nova comeca.
 void faixas_reiniciar(void);
+void faixas_fonte_trocada(void);   // same playback, another source
 
 void faixas_abrir(void);
 // Abre com o foco JA na coluna pedida: 0 = audio, 1 = legenda. O player tem um

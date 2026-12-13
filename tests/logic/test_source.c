@@ -249,7 +249,7 @@ static void R15_waits_for_checks_before_the_limit(void) {
   in.current = 0;
   checkedSub(&w, 0, "pt-PT", SEL_SUB_UNTESTED);
   checkedSub(&w, 2, "fr", SEL_SUB_SYNCED);   // level 2; a level 1 may still come
-  in.elapsedMs = 119000;
+  in.elapsedMs = SEL_LIMIT_MS - 1000;
   go();
   CHECK_EQ(out.action, SEL_KEEP);
   CHECK(checks(1) && checks(3));
@@ -260,19 +260,19 @@ static void R15_at_the_limit_switches_to_the_best_found(void) {
   in.current = 0;
   checkedSub(&w, 0, "pt-PT", SEL_SUB_UNTESTED);
   checkedSub(&w, 2, "fr", SEL_SUB_SYNCED);
-  in.elapsedMs = 120000;
+  in.elapsedMs = SEL_LIMIT_MS;
   go();
   CHECK_EQ(out.action, SEL_SWITCH); CHECK_EQ(out.index, 2);
 }
 
-static void R15_allows_2_more_minutes_while_no_original_found(void) {
+static void R15_allows_another_limit_while_no_original_found(void) {
   setup(3);
   in.current = 0;
   w.s[0].addonAudio = "it";
   w.s[1].addonAudio = w.s[2].addonAudio = "";
-  in.elapsedMs = 121000;
+  in.elapsedMs = SEL_LIMIT_MS + 1000;
   go();
-  CHECK_EQ(out.action, SEL_KEEP); CHECK_EQ(out.deadlineMs, 240000);
+  CHECK_EQ(out.action, SEL_KEEP); CHECK_EQ(out.deadlineMs, 2 * SEL_LIMIT_MS);
   CHECK(out.nCheck > 0);
 }
 
@@ -402,7 +402,7 @@ int main(void) {
   RUN(R14_without_original_switches_to_best_that_has_it);
   RUN(R15_waits_for_checks_before_the_limit);
   RUN(R15_at_the_limit_switches_to_the_best_found);
-  RUN(R15_allows_2_more_minutes_while_no_original_found);
+  RUN(R15_allows_another_limit_while_no_original_found);
   RUN(R3_a_stream_just_started_is_not_overdue);
   RUN(R3_probe_silence_does_not_drop_the_playing_stream);
   RUN(R19_switches_again_when_level_cannot_be_delivered);
