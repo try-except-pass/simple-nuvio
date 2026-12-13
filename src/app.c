@@ -641,7 +641,7 @@ static void processarFonteJob(void) {
       player_definir_retomada_fonte(vodRenovarPos);
       definirFonteVOD(s->url);
       vodRenovou = 1;
-      fonteVODDesde = fonteManualDesde = SDL_GetTicks() | 1u;
+      fonteVODDesde = fonteManualDesde = inicio_carimbo(SDL_GetTicks());
     } else player_erro_fonte_motivo(i18n("A fonte não respondeu a tempo."), NULL);
   }
   addons_consulta_liberar(job->consulta); job->consulta = NULL;
@@ -1030,7 +1030,7 @@ static void renovarVodInterrompido(void) {
   if (renovarIndice < 0 || !alvo[0]) return;
   vodRenovou = 1; vodRenovarPos = fonteFalhaPos;
   unsigned geracao = novaGeracaoFonte();
-  vodRenovandoDesde = SDL_GetTicks() | 1u;
+  vodRenovandoDesde = inicio_carimbo(SDL_GetTicks());
   aguardandoFonte = 2; fontePedidoGeracao = geracao; fonteEscolhida = -2;
   limparFontePendente();
   player_voltar_a_esperar();
@@ -1050,7 +1050,7 @@ static void recarregarFonteVOD(void) {
   if (!aceita) { player_toast(i18n("Indisponível agora"), 2000); return; }
   // A mesma fonte ganha prazo para reabrir, sem recomecar seu orcamento,
   // refazer a escolha ou marcar o episodio como concluido.
-  Uint32 agora = SDL_GetTicks() | 1u;
+  Uint32 agora = inicio_carimbo(SDL_GetTicks());
   if (fonteVODAutomatica) fonteVODDesde = agora;
   else fonteManualDesde = agora;
 }
@@ -1089,7 +1089,7 @@ static void abrirFonteManualDireta(const Stream *s, int i) {
   sourcepick_begin(-1, -1);
   sourcepick_manual(i);
   fonteVODAutomatica = 1;
-  fonteVODDesde = SDL_GetTicks() | 1u;
+  fonteVODDesde = inicio_carimbo(SDL_GetTicks());
   selPos = 0;
   selVista = -1;
   selAgora.nCheck = 0;
@@ -1109,7 +1109,7 @@ static void abrirNaPosicao(int i, int parcial) {
   video_definir_cabecalhos(s->cabecalhos);
   video_definir_mp4(stream_e_mp4(s));
   definirFonteVOD(s->url);
-  fonteVODDesde = SDL_GetTicks() | 1u;
+  fonteVODDesde = inicio_carimbo(SDL_GetTicks());
 }
 
 static void selSemOriginal(void) {
@@ -2898,7 +2898,7 @@ void app_atualizar(float dt, Uint32 agora) {
       if (s) {
         definirFonteVOD(s->url);
         fonteVODAutomatica = 1;
-        fonteVODDesde = SDL_GetTicks() | 1u;
+        fonteVODDesde = inicio_carimbo(SDL_GetTicks());
         selPos = 0;
         selVista = -1;
         selConferir(&selAgora);

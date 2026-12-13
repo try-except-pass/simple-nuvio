@@ -8,6 +8,7 @@
 // The cache, reconnect, decoding and tone-mapping options come from NuvioDesktop
 // (composeApp/src/desktopMain/native/windows/player_bridge.cpp, GPL-3.0).
 #ifdef NV_WINDOWS
+#include "inicio.h"
 #include "video.h"
 #include "ajustes.h"
 #include "audioescolha.h"
@@ -485,7 +486,7 @@ static void aoMudar(const mpv_event_property *p) {
   else if (!strcmp(n, "demuxer-cache-idle")) cacheOcioso = sim;
   else if (!strcmp(n, "pause")) pausaVista = sim;
   else if (!strcmp(n, "paused-for-cache"))
-    bufferandoDesde = sim ? (bufferandoDesde ? bufferandoDesde : SDL_GetTicks() | 1u) : 0;
+    bufferandoDesde = sim ? (bufferandoDesde ? bufferandoDesde : inicio_carimbo(SDL_GetTicks())) : 0;
   else if (!strcmp(n, "video-params/w")) vidW = num;
   else if (!strcmp(n, "video-params/h")) vidH = num;
   else if (!strcmp(n, "frame-drop-count")) perdidos = num;

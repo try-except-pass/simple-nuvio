@@ -1,5 +1,6 @@
 #include "world.h"
 #include "sourcepick.h"
+#include "inicio.h"
 #undef main   // streams.h pulls SDL, which renames it
 
 static World w;
@@ -14,6 +15,12 @@ static void setup(int n) {
 }
 static void go(void) { in.c = w.c; sel_source(&in, &out); }
 static int checks(int i) { int k; for (k = 0; k < out.nCheck; k++) if (out.check[k] == i) return 1; return 0; }
+
+// The player's watchdog asks "how long ago?" in the same millisecond it started.
+static void R3_a_stream_just_started_is_not_overdue(void) {
+  unsigned t;
+  for (t = 1000; t < 1002; t++) CHECK_EQ(t - inicio_carimbo(t), 0);   // even and odd ticks
+}
 
 static void R1_skips_notices_uncached_torrent_and_filtered(void) {
   setup(5);
@@ -385,6 +392,7 @@ int main(void) {
   RUN(R15_waits_for_checks_before_the_limit);
   RUN(R15_at_the_limit_switches_to_the_best_found);
   RUN(R15_allows_2_more_minutes_while_no_original_found);
+  RUN(R3_a_stream_just_started_is_not_overdue);
   RUN(R19_switches_again_when_level_cannot_be_delivered);
   RUN(R20_original_is_main_language_takes_list_order);
   RUN(R23_remembered_stream_is_reused_without_ranking);

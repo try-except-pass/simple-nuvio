@@ -33,6 +33,10 @@ typedef struct {
   unsigned desdeMs;      // desde que a fonte foi entregue ao player
 } InicioAbertura;
 
+// A start time where 0 means "none". Never agora | 1: on an even tick that is
+// 1 ms ahead, and "now - start" read in the same millisecond wraps to 49 days.
+static inline unsigned inicio_carimbo(unsigned agora) { return agora ? agora : 1u; }
+
 unsigned inicio_abre_prazo_ms(const InicioAbertura *g);
 int      inicio_abre_vencida(const InicioAbertura *g);
 
