@@ -17,7 +17,7 @@ static const Entry LIST[SIZE_COUNT] = {
   [SIZE_SOURCES]    = { "sources",      { 616, 360, 1200 }, { 1080, 360, 1080 }, { 84, 48, 140 }, 112,  820 },
   [SIZE_TRACKS]     = { "tracks",       { 540, 320, 1100 }, { 1080, 360, 1080 }, { 66, 40, 110 },  88,  720 },
   [SIZE_EPISODES]   = { "episodes",     { 616, 360, 1200 }, { 1080, 360, 1080 }, { 120, 68, 200 }, 160,  820 },
-  [SIZE_WINDOW]   = { "window",       { 1344, 640, 1792 }, { 0, 0, 0 },        { 500, 280, 660 }, 414, 1120 },
+  [SIZE_WINDOW]   = { "window",       { 0, 0, 0 },       { 0, 0, 0 },        { 500, 280, 660 }, 414,    0 },
   [SIZE_CLOCK]      = { "clock",        { 0, 0, 0 }, { 0, 0, 0 },                { 64, 32, 112 },  56,    0 },
   [SIZE_PAUSE_PILL] = { "pause",        { 0, 0, 0 }, { 0, 0, 0 },                { 84, 34, 168 },  56,    0 },
   // Pages: the defaults are what a fresh install showed before (text 120%).
@@ -25,6 +25,13 @@ static const Entry LIST[SIZE_COUNT] = {
   [SIZE_SEARCH_KEYS]    = { "search_keys",    { 0, 0, 0 }, { 0, 0, 0 }, { 80.64f, 36, 130 },  56, 0 },
   [SIZE_SEARCH_POSTERS] = { "search_posters", { 0, 0, 0 }, { 0, 0, 0 }, { 252, 120, 360 }, 180, 0 },
   [SIZE_SEARCH_GAP]     = { "search_gap",     { 0, 0, 0 }, { 0, 0, 0 }, { 33.6f, 8, 100 },  56, 0 },
+  [SIZE_SEARCH_CARD_TEXT]   = { "search_card_text",   { 0, 0, 0 }, { 0, 0, 0 }, { 30, 16, 60 }, 30, 0 },
+  [SIZE_SEARCH_ROWS]        = { "search_rows",        { 0, 0, 0 }, { 0, 0, 0 }, { 17,  4, 80 }, 17, 0 },
+  [SIZE_SEARCH_HEADING_GAP] = { "search_heading_gap", { 0, 0, 0 }, { 0, 0, 0 }, { 24,  1, 80 }, 24, 0 },
+  [SIZE_HOME_HEADING_GAP]   = { "home_heading_gap",   { 0, 0, 0 }, { 0, 0, 0 }, { 24,  1, 80 }, 24, 0 },
+  [SIZE_GALLERY_HEADINGS]   = { "gallery_headings",   { 0, 0, 0 }, { 0, 0, 0 }, { 30, 16, 60 }, 30, 0 },
+  [SIZE_GALLERY_CARD_TEXT]  = { "gallery_card_text",  { 0, 0, 0 }, { 0, 0, 0 }, { 30, 16, 60 }, 30, 0 },
+  [SIZE_GALLERY_HEADING_GAP]= { "gallery_heading_gap",{ 0, 0, 0 }, { 0, 0, 0 }, { 24,  1, 80 }, 24, 0 },
   [SIZE_HOME]           = { "home",           { 0, 0, 0 }, { 0, 0, 0 }, {  30,  22,  37 },  25, 0 },
   [SIZE_HOME_POSTERS]   = { "home_posters",   { 0, 0, 0 }, { 0, 0, 0 }, { 154.8f, 80, 320 }, 212, 0 },
   [SIZE_HOME_ROWS]      = { "home_rows",      { 0, 0, 0 }, { 0, 0, 0 }, { 40, 8, 160 },  80, 0 },
@@ -52,7 +59,7 @@ static const Entry LIST[SIZE_COUNT] = {
   [SIZE_LIBRARY_POSTERS]= { "library_posters",{ 0, 0, 0 }, { 0, 0, 0 }, { 220, 110, 330 }, 220, 0 },
   [SIZE_LIBRARY_TITLES] = { "library_titles", { 0, 0, 0 }, { 0, 0, 0 }, { 30, 16, 60 },  30, 0 },
   [SIZE_PLAYER]         = { "player",         { 0, 0, 0 }, { 0, 0, 0 }, { 30, 16, 36 },  25, 0 },
-  [SIZE_NEXT_EPISODE]   = { "next_episode",   { 0, 0, 0 }, { 0, 0, 0 }, { 30, 16, 36 },  25, 0 },
+  [SIZE_NEXT_EPISODE]   = { "next_episode",   { 1416, 840, 1800 }, { 370, 276, 720 }, { 30, 16, 36 },  25, 900 },
   [SIZE_PAUSE_SCREEN]   = { "pause_screen",   { 0, 0, 0 }, { 0, 0, 0 }, { 30, 16, 36 },  25, 0 },
   [SIZE_POPUPS]         = { "popups",         { 0, 0, 0 }, { 0, 0, 0 }, { 30, 16, 36 },  25, 0 },
   [SIZE_SIDE_PANELS]    = { "side_panels",    { 0, 0, 0 }, { 0, 0, 0 }, { 30, 16, 36 },  25, 0 },
@@ -75,6 +82,9 @@ void size_set(SizeId id, float w, float h, float row) {
 void size_get(SizeId id, float *w, float *h, float *row) {
   const Entry *e = &LIST[id];
   float vw = pick(chosen[id].w, e->w), vh = pick(chosen[id].h, e->h);
+  // Text size wins over width: the box widens to hold it (up to the screen).
+  float need = e->wDesign > 0.0f ? e->wDesign * pick(chosen[id].row, e->row) / e->rowDesign : 0.0f;
+  if (vw < need) vw = need;
   // A box cannot be larger than the screen, less the island's margins.
   float mw = NV_TELA_BASE_W - 2.0f * NV_ILHA_MARGEM_D * gfx_escala_ui();
   float mh = NV_TELA_BASE_H - 2.0f * NV_ILHA_Y * gfx_escala_ui();
@@ -90,7 +100,7 @@ float size_factor(SizeId id) {
   e = &LIST[id];
   size_get(id, &w, 0, &row);
   f = row / e->rowDesign;
-  // Contents never leave their box: a narrow panel holds smaller contents.
+  // Contents never leave their box: only when the screen stops it from widening.
   if (e->wDesign > 0.0f && f > w / e->wDesign) f = w / e->wDesign;
   return f;
 }
@@ -136,6 +146,7 @@ void sizes_load(const char *dir) {
   // Whole-screen text sizes are no longer offered: an old choice must not stick.
   size_set(SIZE_HOME, 0, 0, 0);
   size_set(SIZE_TITLE, 0, 0, 0);
+  size_set(SIZE_GALLERY, 0, 0, 0);
 }
 
 int sizes_save(void) {

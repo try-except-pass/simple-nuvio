@@ -2005,10 +2005,16 @@ static float notasBloco(void) {
   fim = numerosTopoSerie();
   return fim - ANC(NV_DETP_G_ABAS) - epAppleExtra();
 }
-static float epExtraAltura(void) { return epAppleExtra() + notasBloco(); }
 static float epTempY(void) { return ANC(NV_DETP_TEMP_Y); }
 // +24: more air between the season tabs and the episode cards (owner, 19/10).
-static float epRowY(void) { return ANC(NV_DETP_EP_Y + 24.0f - (epModerna() ? 40.0f : 0.0f)); }
+static float epRowBase(void) { return ANC(NV_DETP_EP_Y + 24.0f - (epModerna() ? 40.0f : 0.0f)); }
+// The gap under the season buttons grows with the episode cards (the focused one lifts into it).
+static float epRespiro(void) {
+  if (!epModerna()) return 0.0f;
+  return fmaxf(0.0f, epTempY() + NV_DETP_TEMP_H + 64.0f * size_factor(SIZE_TITLE_EPISODES) - epRowBase());
+}
+static float epRowY(void) { return epRowBase() + epRespiro(); }
+static float epExtraAltura(void) { return epAppleExtra() + notasBloco() + epRespiro(); }
 static float epAbasY(void) { return ANC(NV_DETP_ABA_Y) + epExtraAltura(); }
 static float epElencoY(void) { return ANC(NV_DETP_EL_Y) + epExtraAltura(); }
 

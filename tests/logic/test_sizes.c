@@ -1,4 +1,5 @@
-// The size list (sizes.h): a box never leaves the screen, contents never leave the box.
+// The size list (sizes.h): a box never leaves the screen, contents never leave the box,
+// and larger text widens a narrow box instead of stopping.
 #include "sizes.h"
 #include "gfx.h"
 #include "layout.h"
@@ -17,8 +18,11 @@ static void a_box_is_never_larger_than_the_screen(void) {
   }
 }
 
-static void a_narrow_box_shrinks_its_contents(void) {
-  size_set(SIZE_SOURCES, 1.0f, 0.0f, 100000.0f);   // narrowest box, tallest row
+static void a_narrow_box_widens_for_larger_text(void) {
+  float w;
+  size_set(SIZE_SOURCES, 1.0f, 0.0f, 140.0f);   // narrowest box, tallest row
+  size_get(SIZE_SOURCES, &w, 0, 0);
+  CHECK_EQ(size_factor(SIZE_SOURCES) == 1.25f && w == 1025.0f, 1);
   CHECK_EQ(size_width(SIZE_SOURCES) >= 819.0f, 1);   // still the width it was drawn for
   size_set(SIZE_SOURCES, 0.0f, 0.0f, 0.0f);
 }
@@ -94,7 +98,7 @@ static void an_element_scale_is_seen_by_its_screen_only(void) {
 
 int main(void) {
   RUN(a_box_is_never_larger_than_the_screen);
-  RUN(a_narrow_box_shrinks_its_contents);
+  RUN(a_narrow_box_widens_for_larger_text);
   RUN(a_global_scale_does_not_change_a_size);
   RUN(a_saved_size_survives_a_restart_and_unknown_lines_are_kept);
   RUN(a_damaged_file_is_never_overwritten);

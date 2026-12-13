@@ -667,12 +667,16 @@ static void posplay_desenharCorpo_(Uint32 agora, float baseY) {
     int i, n = cat_n_episodios(idx);
     float sobe = (1.0f - a) * 20.0f;
     // Ancorada na base da tela virtual (escala.h): 660 em 1080.
-    GfxRect ilha = { x, NV_TELA_H - 420.0f + sobe, 1180.0f, 308.0f }, tr;
+    // Width and height from the size guide, anchored on the same bottom line.
+    const float ch = fmaxf(230.0f, size_height(SIZE_NEXT_EPISODE));
+    GfxRect ilha = { x, NV_TELA_H - 112.0f - ch + sobe, size_width(SIZE_NEXT_EPISODE), ch }, tr;
+    // The still is as tall as the card, up to 45% of its width.
+    const float thW = fminf((ch - 56.0f) * 16.0f / 9.0f, ilha.w * 0.45f), thH = thW * 9.0f / 16.0f;
     int resta = fecharEm > agora ? (int)((fecharEm - agora + 999) / 1000) : 0;
     char cab[64], num[64], dur[32];
     int wrap = 0;
     if (!aguardaCena || !temProximo())
-      wrap = ilhaDicas(&ilha, 28 + 448 + 30,
+      wrap = ilhaDicas(&ilha, 28 + thW + 30,
                       aguardaCena ? "Cena pós-créditos — continuar assistindo" : "Começar agora");
     if (ilha.x + ilha.w > NV_TELA_W - 40.0f) ilha.x = (NV_TELA_W - ilha.w) * 0.5f;
     for (i = 0; i < n; i++) {
@@ -684,7 +688,7 @@ static void posplay_desenharCorpo_(Uint32 agora, float baseY) {
     gfx_rect((GfxRect){ 0.0f, NV_TELA_H - 560.0f, NV_TELA_W, 560.0f }, 0, GFX_VEU_BAIXO,
              0, 0, 0, 0.0f, 0.0f, 0.0f, 0.0f, 0.62f * a);
     plrui_material_video(ilha, 36.0f, a);
-    tr = (GfxRect){ ilha.x + 28.0f, ilha.y + 28.0f, 448.0f, 252.0f };
+    tr = (GfxRect){ ilha.x + 28.0f, ilha.y + 28.0f, thW, thH };
     { const char *arte = (px && px->thumb[0]) ? px->thumb : (ci ? ci->backdrop : "");
       GLuint t = arte[0] ? tex_obter_larg(arte, tr.w) : 0;
       gfx_cor(tr, 22.0f / tr.h, 0.102f, 0.106f, 0.125f, a);
@@ -721,9 +725,10 @@ static void posplay_desenharCorpo_(Uint32 agora, float baseY) {
         snprintf(est, sizeof est, "%s%s%s", px->data, px->data[0] && dur[0] ? " \xc2\xb7 " : "", dur);
         { TxtLinha l = txt_linha_corta(TXT_ILHA_SUB, est, 243, 242, 239, 140, tw);
           txt_desenhar_alpha(l, tx, ty, a); ty += (float)l.h + 10.0f; } }
-      if (px && px->sinopse[0])
-        sinopse_bloco_corta(TXT_ILHA_SUB, px->sinopse, 243, 242, 239, tx, ty, tw, 28.5f, a * 0.68f, 2);
       { float by = ilha.y + ilha.h - 28.0f - 60.0f - (wrap ? 52 : 0);
+        int linhas = (int)((by - 8.0f - ty) / 28.5f);
+        if (px && px->sinopse[0] && linhas > 0)
+          sinopse_bloco_corta(TXT_ILHA_SUB, px->sinopse, 243, 242, 239, tx, ty, tw, 28.5f, a * 0.68f, linhas);
         if (aguardaCena && temProximo()) {   // continuar | proximo episodio, foco no OK
           float b0 = plrui_botao_video(tx, by, "Continuar assistindo", "pl_play-f", foco == 0 ? 1.0f : 0.0f, a);
           float b1 = plrui_botao_video(tx + b0 + 16.0f, by, "Próximo episódio", NULL, foco == 1 ? 1.0f : 0.0f, a);

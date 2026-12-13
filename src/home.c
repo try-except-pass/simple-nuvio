@@ -405,8 +405,10 @@ static Uint32 heroUltTecla;
 static int homeVista;   // 0 Home, 1 segunda aba (Galeria); ver home_definir_vista
 // dono (2026-10-26): a Galeria nao tem destaque; o resto dos ajustes e o da Home.
 static int heroLigado(void) { return ajustes_hero_ligado() && !homeVista; }
+static float homeParteK(SizeId id);
+static float homeVaoTitulo(void);   // space between a row title and its cards
 #undef NV_LEGACY_ROW_HEAD_H
-#define NV_LEGACY_ROW_HEAD_H (ajustes_fil_titulos() ? 64.0f * homeParteK(SIZE_HOME_HEADINGS) : 22.0f)   // sem titulo, so a folga ate os cartazes
+#define NV_LEGACY_ROW_HEAD_H (ajustes_fil_titulos() ? 40.0f * homeParteK(SIZE_HOME_HEADINGS) + homeVaoTitulo() : 22.0f)   // sem titulo, so a folga ate os cartazes
 // O destaque percorre ate HOME_HERO_LISTA titulos de uma vez (dono, 2026-10-26: sem a janela de 10 que
 // repetia); o automatico (sem fonte escolhida) tambem e sorteado.
 #define HOME_HERO_LISTA 300
@@ -1711,7 +1713,8 @@ static float fileiraGapBase(void) {
 // termina com canto reto na horizontal e redondo na vertical.
 static float raioDe(float w, float h) {
   if (h <= 0.0f) return NV_RAIO_CARD;
-  { float r = ajustes_raio_poster_px() / h;
+  // Cards smaller than the default size keep the same look, not the same pixels.
+  { float r = ajustes_raio_poster_px() * fminf(1.0f, fminf(w, h) / 112.0f) / h;
     float teto = 0.5f * w / h;
     if (r > 0.5f)  r = 0.5f;
     if (r > teto)  r = teto;
@@ -1783,7 +1786,8 @@ static void desenhaFaixaAberta_(const CatItem *ci, int r, float px, float py,
     cx -= gap;
   }
   // 3. Ano · temporadas (o `meta` do catalogo, ja formatado).
-  if (ci->meta[0]) {
+  float xMin = px + pad + (ci->logo[0] ? w * 0.34f : 0.0f);   // the logo's side
+  if (ci->meta[0] && cx - (float)txt_largura(TXT_CAPTION, ci->meta) >= xMin) {
     TxtLinha l = txt_linha(TXT_CAPTION, ci->meta, 226, 228, 233, 255);
     cx -= l.w;
     txt_desenhar_alpha(l, cx, cy + (ch - l.h) * 0.5f, 0.95f * a);
@@ -1796,7 +1800,6 @@ static void desenhaFaixaAberta_(const CatItem *ci, int r, float px, float py,
   int imdbRating = imdbnota_obter(ci->imdb, ci->nota, !strcmp(ci->tipo,"series"));
   if (imdbRating > 0) {
     float bw = badge_imdb_largura(imdbRating);
-    float xMin = px + pad + (ci->logo[0] ? w * 0.34f : 0.0f);
     float badgeX = cx - bw;
     // O logo ocupa a esquerda da mesma faixa. Se os outros chips consumirem
     // todo o espaço, omitir o par é melhor que atravessar o logo ou o canto
@@ -8329,7 +8332,19 @@ void home_abrir_sessao(void) {
 // virtual real / texto; so os cartazes voltam ao tamanho real (gfx_poster_k).
 // As entradas publicas ligam a camada. Os retangulos de foco sao sempre em
 // pixels da tela real (home.h), inclusive durante o desenho de outra camada.
-static float homeParteK(SizeId id) { return homeVista ? 1.0f : size_factor(id); }
+static float homeParteK(SizeId id) {
+  if (homeVista) {   // Gallery has its own row titles and card text
+    if (id == SIZE_HOME_HEADINGS) id = SIZE_GALLERY_HEADINGS;
+    else if (id == SIZE_HOME_CARD_TEXT) id = SIZE_GALLERY_CARD_TEXT;
+    else return 1.0f;
+  }
+  return size_factor(id);
+}
+static float homeVaoTitulo(void) {
+  float v;
+  size_get(homeVista ? SIZE_GALLERY_HEADING_GAP : SIZE_HOME_HEADING_GAP, 0, 0, &v);
+  return v;
+}
 static SizeId homeTam(void) { return homeVista ? SIZE_GALLERY : SIZE_HOME; }
 static float homeUnidade(void) { return size_factor(homeTam()); }
 void home_evento(const SDL_Event *e) { ajustes_galeria_aplicar(homeVista); ELEM_INI(homeTam()); home_evento_(e); ELEM_FIM(); ajustes_galeria_aplicar(0); }

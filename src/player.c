@@ -2446,9 +2446,6 @@ static float transporteBarraY(void) {
   int linhas = transporteDuasLinhas() ? 2 : 1;
   return NV_VTELA_H - (64.0f + PLR_TOQUE_CELULA * linhas + 12.0f * (linhas - 1)) / gfx_escala_ui() - PLR_GAP_ROW;
 }
-static int transporteCompacto(void) {
-  return transporteToque() || (NV_VTELA_W - PLR_MARGEM * 2.0f < 1280.0f);
-}
 static int transporteMoverLinha(int direcao) {
   if (!transporteDuasLinhas()) return 0;
   PlrAcao a[PLR_NBTNS]; int n = transporteAcoes(a), p = transportePrimeiraLinha(), atual = -1;
@@ -5300,8 +5297,7 @@ static void desenharOsdCorpo(Uint32 agora, float a, float ac, const CatItem *c) 
   float bx = PLR_MARGEM, bw = NV_VTELA_W - PLR_MARGEM * 2.0f;
   float cx = PLR_MARGEM;
   float cw = bw;
-  int transporteCurto = transporteCompacto();
-  float cyTempo = transporteCurto ? yRowTopo - 16.0f : cyBotoes;
+  float cyTempo = cyBotoes;
   float frac = duracaoSeg > 0.0f ? anim_clamp(posVis / duracaoSeg, 0.0f, 1.0f) : 0.0f;
 
   // --- barra de progresso: a MESMA de todo o player (plrui_barra) -----------
@@ -5404,16 +5400,14 @@ static void desenharOsdCorpo(Uint32 agora, float a, float ac, const CatItem *c) 
     PlrAcao acoes[PLR_NBTNS]; int nAcoes = transporteAcoes(acoes);
     int toque = transporteToque(), duas = transporteDuasLinhas(), primeira = transportePrimeiraLinha();
     float celulaH = transporteCelulaH(), espaco = 12.0f / size_factor(SIZE_PLAYER);
-    float diametro = toque ? (PLR_TOQUE_CELULA - 16.0f) / size_factor(SIZE_PLAYER) : transporteCurto ?
-        fminf(PLR_BTN_D, (cw - (nAcoes - 1) * PLR_BTN_GAP) / nAcoes) : PLR_BTN_D;
+    float diametro = toque ? (PLR_TOQUE_CELULA - 16.0f) / size_factor(SIZE_PLAYER) :
+        fminf(PLR_BTN_D, (cw - (nAcoes - 1) * PLR_BTN_GAP) / nAcoes);
     float yRow = yRowTopo + dy;
     for (int j = 0; j < nAcoes; j++) {
       int i = acoes[j].id, habilitada = acoes[j].habilitada;
       float f = habilitada ? focoB[i] : 0.0f, alpha = habilitada ? af : af * 0.35f;
       const char *ic = iconeBotao(i), *rot = rotuloBotao(i);
-      TxtLinha lr = txt_linha(TXT_G21B, rot, 0, 0, 0, 255);
-      float wCheio = 22.0f + 30.0f + 12.0f + (float)lr.w + 28.0f;
-      float w = transporteCurto ? diametro : PLR_BTN_D + (wCheio - PLR_BTN_D) * f;
+      float w = diametro;
       GfxRect r = { x, yRow, w, diametro }, alvo = r;
       if (toque) {
         int linha = duas && j >= primeira, inicio = linha ? primeira : 0;
@@ -5432,26 +5426,14 @@ static void desenharOsdCorpo(Uint32 agora, float a, float ac, const CatItem *c) 
         ponteiro_alvo(alvo.x, alvo.y, alvo.w, alvo.h, habilitada ? ponteiroBotao : NULL,
                       habilitada ? ponteiroAtivarBotao : ponteiroBotaoInativo, i, 0);
       { float tamanho = toque ? 64.0f / gfx_escala_ui() : 30.0f;
-        float ix = transporteCurto ? r.x + (diametro - tamanho) * 0.5f :
-          x + (PLR_BTN_D - 30.0f) * 0.5f + (22.0f - (PLR_BTN_D - 30.0f) * 0.5f) * f;
-        gfx_icone((GfxRect){ ix, cyB - tamanho * 0.5f, tamanho, tamanho }, ic, k, k, k, alpha * 0.96f);
-        if (!transporteCurto && f > 0.05f) {
-          TxtLinha l = txt_linha(TXT_G21B, rot, tinta, tinta, tinta, 255);
-          gfx_recorte(r.x, r.y, r.w, r.h);
-          txt_desenhar_alpha(l, ix + 30.0f + 12.0f, cyB - (float)l.h * 0.5f, af * f);
-          gfx_sem_recorte();
+        gfx_icone((GfxRect){ r.x + (r.w - tamanho) * 0.5f, cyB - tamanho * 0.5f, tamanho, tamanho }, ic, k, k, k, alpha * 0.96f);
+        // The focused button's name sits under it, at every size.
+        if (!toque && f > 0.05f) {
+          TxtLinha l = txt_linha(TXT_G21B, rot, 243, 242, 239, 235);
+          float lx = anim_clamp(r.x + (r.w - l.w) * 0.5f, cx, cx + cw - l.w);
+          txt_desenhar_alpha(l, lx, r.y + r.h + 8.0f, af * f);
         } }
       if (!toque) x += w + PLR_BTN_GAP;
-    }
-    if (transporteCurto && !barraFoco && transporteHabilitado(botao)) {
-      char atual[24], dur[24], total[32];
-      plrui_tempo(atual, sizeof atual, posVisSolto ? posVis : posSeg);
-      plrui_tempo(dur, sizeof dur, duracaoSeg); snprintf(total, sizeof total, "/ %s", dur);
-      float reserva = txt_largura(TXT_G22M, atual) + txt_largura(TXT_G22M, total) + 32.0f;
-      if (cw > reserva) {
-        TxtLinha l = txt_linha_corta(TXT_G21B, rotuloBotao(botao), 243, 242, 239, 235, cw - reserva);
-        txt_desenhar_alpha(l, cx, cyTempo - (float)l.h * 0.5f, af);
-      }
     }
   }
 
@@ -5467,9 +5449,12 @@ static void desenharOsdCorpo(Uint32 agora, float a, float ac, const CatItem *c) 
       plrui_tempo(d, sizeof d, duracaoSeg);
       snprintf(t2, sizeof t2, "/ %s", d);
       if (cheio > 0.01f) {
-        TxtEstilo estilo = transporteCurto ? TXT_G22M : TXT_ILHA_NOME;
-        TxtLinha l2 = txt_linha(estilo, t2, 243, 242, 239, 128);
-        TxtLinha l1 = txt_linha(estilo, t1, 243, 242, 239, 235);
+        TxtLinha l2 = txt_linha(TXT_ILHA_NOME, t2, 243, 242, 239, 128);
+        TxtLinha l1 = txt_linha(TXT_ILHA_NOME, t1, 243, 242, 239, 235);
+        // Only a row with no room beside the buttons sends the time above it.
+        PlrAcao ac_[PLR_NBTNS];
+        if (cx + cw - l2.w - 8.0f - l1.w < cx + transporteAcoes(ac_) * (PLR_BTN_D + PLR_BTN_GAP))
+          cyTempo = yRowTopo - 16.0f;
         float xr = cx + cw - l2.w, y = cyTempo - (float)l1.h * 0.5f;
         txt_desenhar_alpha(l2, xr, y, a * cheio);
         txt_desenhar_alpha(l1, xr - 8.0f - l1.w, y, a * cheio);
@@ -5576,6 +5561,7 @@ void player_amostra_desenhar(Uint32 agora, int indice, int controles) {
   aberto = 1; saindo = 0; idx = indice; temFixo = 0; comVideo = 0; esperandoFonte = 0; erroFonte = 0;
   posSeg = posVis = 2400.0f; posVisSolto = 0; duracaoSeg = 7200.0f; duracaoReal = 1;
   tocando = 0; botao = 0; barraFoco = 0; soBarra = 0; cheio = 1.0f; fileira = 1.0f; toastAte = 0;
+  memset(focoB, 0, sizeof focoB); focoB[PLR_PLAY] = 1.0f;
   visivel = controles; anim = controles ? 1.0f : 0.0f; entrada = 1.0f; ultimoInput = agora;
   memset(&cine, 0, sizeof cine);
   player_desenhar(agora);

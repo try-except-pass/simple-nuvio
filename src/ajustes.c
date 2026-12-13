@@ -2953,7 +2953,6 @@ float ajustes_menu_espaco(void) { return pctEntre(AJ_MENU_ESPACO_PCT, 0, 400); }
 int ajustes_menu_so_icones(void) { return lig(AJ_MENU_SO_ICONES); }
 float ajustes_busca_cartaz_gap(void) { return pctEntre(AJ_BUSCA_CARTAZ_GAP_PCT, 0, 300); }
 // Search reads the size list, relative to the page's own factor where the layer scales it.
-float ajustes_busca_espaco(void) { return size_factor(SIZE_SEARCH_GAP) / size_factor(SIZE_SEARCH); }
 int ajustes_fil_titulos(void) { return lig(AJ_FIL_TITULOS); }
 int ajustes_menu_galeria(void) { return lig(AJ_MENU_GALERIA); }
 // A busca nao entra na camada de escala da interface (so Explorar e o teclado a

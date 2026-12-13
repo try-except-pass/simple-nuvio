@@ -73,12 +73,14 @@
 #define BU_MARG        96.0f
 #define BU_COL_BASE    352.0f   // largura da coluna do teclado (5 colunas de teclas de 56)
 #define BU_COL_W      buColW()
-#define BU_COL_GAP     (56.0f * ajustes_busca_espaco())   // dono (2026-10-26): espacamento da aba ajustavel
+#define BU_COL_GAP     28.0f
 #define BU_CAMPO_H     buCampoH()
-#define BU_ILHA_GAP    (22.0f * ajustes_busca_espaco())
+#define BU_ILHA_GAP    11.0f
 static float buKbK(void);
 #define BU_KB_PAD      (20.0f * buKbK())
 #define BU_CAMPO_PADX  28.0f
+static int buUmaColuna(void);
+static int buTecladoNativo(void);
 static int buRetrato(void) {
   return 0;
 }
@@ -88,7 +90,12 @@ static int buTelefone(void) {
 static int buRetratoTelefone(void) { return buRetrato() && buTelefone(); }
 static int buTecladoNativo(void) { return buTelefone() && st_ime_disponivel(); }
 static int buUmaColuna(void) { return buRetrato() || buTecladoNativo(); }
-static float buCampoH(void) { return buTecladoNativo() ? 104.0f : 76.0f; }
+static float buPx(SizeId id) { float v; size_get(id, 0, 0, &v); return v; }
+// The field grows with the keyboard, not with the row titles (1 at the defaults).
+static float buCampoK(void) { return buUmaColuna() ? 1.0f : ajustes_busca_teclado() / 1.2f; }
+// The focused item's name, at its own size (1 at the defaults).
+static float buNomeK(void) { return size_factor(SIZE_SEARCH_CARD_TEXT) * 1.2f / size_factor(SIZE_SEARCH); }
+static float buCampoH(void) { return buTecladoNativo() ? 104.0f : 76.0f * buCampoK(); }
 static float buMargem(void) { return buTelefone() ? 48.0f : ANC(BU_MARG); }
 // dono (2026-10-26): o teclado sobe mais para a esquerda (sobrava vazio ali).
 static float buX(void)   { return ANC(ajustes_rail_largura_fixa()) + (buTelefone() ? buMargem() : ANC(40.0f)); }
@@ -100,7 +107,7 @@ static float buResY(void);
 // A coluna da esquerda desce quando a pilula da Dinamica ocupa o canto. A
 // pilula vem em px REAIS e esta tela mede pela virtual (real / escala de
 // texto): sem a conversao o campo colava na pilula com texto menor que 100%.
-#define BU_TOPO_VAO (28.0f * ajustes_busca_espaco())
+#define BU_TOPO_VAO 14.0f
 static float buTopoEsq(void) {
   float px, py, pw, ph;
   if (menu_pilula_rect(&px, &py, &pw, &ph)) return ANC(fmaxf(64.0f, py + ph + BU_TOPO_VAO));
@@ -135,13 +142,13 @@ static float buTopoEsq(void) {
 #define BU_MAX_POR_FIL  DESC_BUSCA_POR_ALVO
 // Rotulo em caixa alta (15/700) 18 acima do conteudo; melhor resultado 226 de
 // altura (capa 330x186 + padding 20); cartaz 180x270, nome 17 a 10 abaixo.
-#define BU_KICK_H       84.0f   // dono (2026-10-26): titulo da categoria maior e mais folga ate os cartazes
+#define BU_KICK_H       (60.0f + buPx(SIZE_SEARCH_HEADING_GAP))   // dono (2026-10-26): titulo da categoria maior e mais folga ate os cartazes
 #define BU_MELHOR_H    fmaxf(226.0f, 186.0f * gfx_poster_k() + 40.0f)
 #define BU_CARTAZ_W    (180.0f * gfx_poster_k() * ajustes_busca_cartaz())
-#define BU_CARTAZ_GAP  (12.0f * ajustes_busca_cartaz_gap())
+#define BU_CARTAZ_GAP  (12.0f * ajustes_busca_cartaz_gap() * buPx(SIZE_SEARCH_GAP) / 33.6f)
 #define BU_CARTAZ_H    (270.0f * gfx_poster_k() * ajustes_busca_cartaz())
 #define BU_NOME_ALT     (buTecladoNativo() ? 50.0f : 30.0f)
-#define BU_SECAO_GAP    (34.0f * ajustes_busca_espaco())
+#define BU_SECAO_GAP    buPx(SIZE_SEARCH_ROWS)
 
 // --- Buscas recentes (campo vazio; regras em buscasrec.h) ---------------------
 // Chips de 56 (o .chip do mockup) a partir de BU_RES_Y + 34, em LINHAS que
@@ -297,7 +304,7 @@ static float buKbK(void) {
 // teclado). So na tela larga: telefone e retrato seguem com a coluna unica.
 #define BU_HERO_H   ANC(300.0f)
 #define BU_HERO_GAP ANC(30.0f)
-#define BU_TITULO_H ANC(132.0f)   // faixa do titulo em foco, no lugar do antigo destaque
+#define BU_TITULO_H ANC(132.0f * buNomeK())   // faixa do titulo em foco, no lugar do antigo destaque
 static int heroIdx = -1;                // indice de catalogo mostrado agora
 static int heroAnt = -1;                // o de antes, esvanecendo
 
@@ -1511,7 +1518,9 @@ static void buArte(GfxRect r, const char *url, float raioPx, float a) {
 // Ilha do campo: lupa, texto 28/500, cursor no acento; com teclado/voz do
 // sistema (Android) o campo e alvo de foco e o microfone/celular entram no fim.
 static void desenhaCampo(Uint32 agora) {
-  GfxRect c = { buX(), buTopoEsq(), BU_COL_W, BU_CAMPO_H };
+  const float m = buCampoK();   // drawn in its own scale: all of it grows together
+  GfxRect c = { buX() / m, buTopoEsq() / m, (buUmaColuna() ? BU_COL_W : buIlhaW()) / m, BU_CAMPO_H / m };
+  GfxElemento elem = gfx_elemento_entrar(gfx_escala() * m);
   TxtEstilo estilo = buTecladoNativo() ? TXT_HEADLINE : TXT_CALLOUT;
   float ar, ag, ab;
   ajustes_acento(&ar, &ag, &ab);
@@ -1570,6 +1579,7 @@ static void desenhaCampo(Uint32 agora) {
       if (buUmaColuna()) gfx_sem_recorte();
     }
   }
+  gfx_elemento_sair(elem);
 }
 
 // Ilha do teclado: teclas de 62 (raio 18), a focada na pilula do acento.
@@ -1892,8 +1902,11 @@ static void desenhaResultados(Uint32 agora) {
 static void desenhaTituloFoco(void) {
   float larg = BU_DIR - BU_RES_X;
   if (buUmaColuna() || painel != 1 || !temItemFoco || !itemFoco.titulo || larg < 100.0f) return;
-  { TxtLinha t = txt_linha_corta(TXT_TITULO2, itemFoco.titulo, BU_TX, larg);
-    txt_desenhar(t, BU_RES_X, buTopoEsq() + ANC(18.0f)); }
+  { const float k = buNomeK(), x = BU_RES_X / k, y = (buTopoEsq() + ANC(18.0f * k)) / k;
+    GfxElemento ant = gfx_elemento_entrar(gfx_escala() * k);
+    TxtLinha t = txt_linha_corta(TXT_TITULO2, itemFoco.titulo, BU_TX, larg / k);
+    txt_desenhar(t, x, y);
+    gfx_elemento_sair(ant); }
 }
 
 static void busca_desenhar_(Uint32 agora) {
@@ -1913,6 +1926,10 @@ static void busca_desenhar_(Uint32 agora) {
 void busca_evento(const SDL_Event *e) { ELEM_INI(SIZE_SEARCH); busca_evento_(e); ELEM_FIM(); }
 void busca_atualizar(float dt, Uint32 agora) { ELEM_INI(SIZE_SEARCH); busca_atualizar_(dt, agora); ELEM_FIM(); }
 void busca_desenhar(Uint32 agora) { ELEM_INI(SIZE_SEARCH); busca_desenhar_(agora); ELEM_FIM(); }
+void busca_amostra_foco(int resultado) {   // size guide: show a focused result
+  painel = resultado && nFil > 0 ? 1 : 0;
+  focoRes.fileira = 0; focoRes.coluna = 0;
+}
 float busca_teclado_cabe(void) {
   float r;
   ELEM_INI(SIZE_SEARCH);
