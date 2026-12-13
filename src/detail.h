@@ -25,6 +25,8 @@ void partirMeta(const char *meta, char *ano, size_t na, char *resto, size_t nr);
 void detail_fechar(void);
 // Fecha sem a mola de saida (o player saiu para a home: ilha_minimizar).
 void detail_fechar_seco(void);
+// Size guide preview: 0 = top of the page, 1 = cast, 2 = details.
+void detail_amostra_foco(int parte);
 int  detail_relogio_oculto(void);  // 1 no carrossel de titulos (cartao com vizinhos), ainda sem esticar: a ilha do relogio some
 int  detail_pediu_relogio(void);
 int  detail_relogio_navegavel(void);

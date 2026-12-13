@@ -582,6 +582,17 @@ static float notasBloco(void);
 static float notasTopoSerie(void);
 static float progTopoSerie(void);
 static float numerosTopoSerie(void);
+static GfxElemento detParte(SizeId id, float *k) {
+  *k = size_factor(id);
+  return gfx_elemento_entrar(gfx_escala() * *k);
+}
+// Sections below the fold: cast has its own size; seasons and episodes are apart.
+static SizeId secaoTam(int r) {
+  return r == SEC_ELENCO ? SIZE_TITLE_CAST
+       : r == SEC_TEMPORADAS || r == SEC_EPISODIOS ? SIZE_NONE : SIZE_TITLE_SECTIONS;
+}
+static float secaoK(int r) { SizeId id = secaoTam(r); return id == SIZE_NONE ? 1.0f : size_factor(id); }
+#define CAB_ESPACO(r) ((NV_DETF_CAB_H + NV_DETF_CAB_GAP) * secaoK(r))
 static float alturaSecao(int r);
 static float epTempY(void);
 static float epRowY(void);
@@ -896,7 +907,7 @@ static void recalcularLayout(void) {
       // (G_ABAS); o bloco inteiro empurra abas e elenco (epExtraAltura).
       if (r == SEC_NOTAS) {
         topoSec[r] = conteudoSec[r] = notasTopoSerie();
-        if (secaoN(r) > 0) conteudoSec[r] += NV_DETF_CAB_H + NV_DETF_CAB_GAP;
+        if (secaoN(r) > 0) conteudoSec[r] += CAB_ESPACO(r);
       }
       if (r == SEC_PROGTEMP) topoSec[r] = conteudoSec[r] = progTopoSerie();
       alvoSec[r] = (r == SEC_ABAS_INFO) ? NV_DETP_ALVO_ABAS
@@ -920,7 +931,7 @@ static void recalcularLayout(void) {
     // Recommendations keep their own row and focus, directly below cast.
     topoSec[SEC_RELACIONADOS] = conteudoSec[SEC_RELACIONADOS] = y;
     if (secaoN(SEC_RELACIONADOS) > 0) {
-      conteudoSec[SEC_RELACIONADOS] += NV_DETF_CAB_H + NV_DETF_CAB_GAP;
+      conteudoSec[SEC_RELACIONADOS] += CAB_ESPACO(SEC_RELACIONADOS);
       y = conteudoSec[SEC_RELACIONADOS] + alturaSecao(SEC_RELACIONADOS) + NV_DETF_SEC_GAP;
       if (y + NV_DETF_PAD_FIM > docFim) docFim = y + NV_DETF_PAD_FIM;
     }
@@ -941,7 +952,7 @@ static void recalcularLayout(void) {
     for (r = SEC_NOTAS_EP; r <= SEC_NOTAS_EP; r++) {
       topoSec[r] = conteudoSec[r] = y;
       if (secaoN(r) <= 0) continue;
-      conteudoSec[r] = y + NV_DETF_CAB_H + NV_DETF_CAB_GAP;
+      conteudoSec[r] = y + CAB_ESPACO(r);
       y = conteudoSec[r] + alturaSecao(r) + NV_DETF_SEC_GAP;
       { float fim = y + NV_DETF_PAD_FIM - NV_DETF_SEC_GAP;
         if (fim > docFim) docFim = fim; }
@@ -951,7 +962,7 @@ static void recalcularLayout(void) {
     // como no filme: o topo do grupo e a linha do titulo, o conteudo abaixo.
     topoSec[SEC_TRAILERS] = conteudoSec[SEC_TRAILERS] = y;
     if (secaoN(SEC_TRAILERS) > 0) {
-      conteudoSec[SEC_TRAILERS] = y + NV_DETF_CAB_H + NV_DETF_CAB_GAP;
+      conteudoSec[SEC_TRAILERS] = y + CAB_ESPACO(SEC_TRAILERS);
       y = conteudoSec[SEC_TRAILERS] + alturaSecao(SEC_TRAILERS) + NV_DETF_SEC_GAP;
       { float fim = y + NV_DETF_PAD_FIM - NV_DETF_SEC_GAP;
         if (fim > docFim) docFim = fim; }
@@ -968,7 +979,7 @@ static void recalcularLayout(void) {
     // Com cabecalho proprio, como os trailers acima e o filme: o topo do grupo
     // e a linha do titulo e o conteudo fica NV_DETF_CAB_H + NV_DETF_CAB_GAP abaixo.
     if (secaoN(SEC_ESTUDIOS) > 0)
-      conteudoSec[SEC_ESTUDIOS] = y + NV_DETF_CAB_H + NV_DETF_CAB_GAP;
+      conteudoSec[SEC_ESTUDIOS] = y + CAB_ESPACO(SEC_ESTUDIOS);
     // ESTUDIOS DEIXOU DE SER A ULTIMA e por isso passou a ADIANTAR `y`. Antes
     // ela so media o proprio fim para o docFim; com a secao de frases embaixo,
     // nao adiantar aqui punha as duas no mesmo topo — o mesmo defeito que a
@@ -997,7 +1008,7 @@ static void recalcularLayout(void) {
       if (secaoN(r) <= 0 && !(r == SEC_ELENCO && elencoCarregando()) &&
           !(r == SEC_RELACIONADOS && relacionadosCarregando())) continue;
       if (cabecalhoDe(r)) {
-        conteudoSec[r] = y + NV_DETF_CAB_H + NV_DETF_CAB_GAP;
+        conteudoSec[r] = y + CAB_ESPACO(r);
         y = conteudoSec[r];
       }
       h = alturaSecao(r);
@@ -1510,6 +1521,10 @@ void detail_fechar(void) {
 
 // SECO: o proximo detail_atualizar ja a encerra (o mesmo fim da mola de
 // saida, com o logo restaurado), sem a pagina recolher por cima da home.
+void detail_amostra_foco(int parte) {
+  nivel = parte ? 1 : 0;
+  if (parte) { foco.fileira = parte == 1 ? SEC_ELENCO : SEC_DETALHES; foco.coluna = 0; }
+}
 void detail_fechar_seco(void) {
   pessoaBuscaCancelar();
   pediuRelogio = 0;
@@ -2002,7 +2017,9 @@ static GfxRect elencoCartao(float x, float y) {
     NV_DETP_EL_AVATAR + NV_DETP_EL_NOME_DY + NV_DETP_EL_PAPEL_DY + 49.0f };
 }
 
-static float alturaSecao(int r) {
+static float alturaSecaoBase(int r);
+static float alturaSecao(int r) { return alturaSecaoBase(r) * secaoK(r); }
+static float alturaSecaoBase(int r) {
   switch (r) {
     case SEC_TEMPORADAS: return NV_DETP_TEMP_H;
     case SEC_EPISODIOS:  return epCardH();
@@ -2873,7 +2890,9 @@ static void detail_evento_(const SDL_Event *e) {
 // Largura do item e passo horizontal de cada fileira. Temporada e aba de
 // informacao tem largura VARIAVEL (saem do texto), e por isso o passo delas nao
 // e uma constante como a do episodio.
-static float larguraItem(int r, int c) {
+static float larguraItemBase(int r, int c);
+static float larguraItem(int r, int c) { return larguraItemBase(r, c) * secaoK(r); }
+static float larguraItemBase(int r, int c) {
   switch (r) {
     case SEC_TEMPORADAS:  return ehShuffle(c) ? ANC(NV_DETP_TEMP_H) : larguraTemporada(posTemp(c));
     case SEC_EPISODIOS:   return epCardW();
@@ -2900,7 +2919,11 @@ static float larguraItem(int r, int c) {
   }
 }
 // x do item `c` DENTRO da fileira (antes da rolagem horizontal).
+static float xItemBase(int r, int c);
 static float xItem(int r, int c) {
+  return ANC(NV_DETP_X) + (xItemBase(r, c) - ANC(NV_DETP_X)) * secaoK(r);
+}
+static float xItemBase(int r, int c) {
   float x = ANC(NV_DETP_X);
   for (int k = 0; k < c; k++) {
     if (r == SEC_EPISODIOS) { x += epCardPasso(); continue; }
@@ -2915,7 +2938,7 @@ static float xItem(int r, int c) {
     // Frases idem, com a coluna unica.
     if (EH_AUD(r) || r == SEC_FRASES || r == SEC_NOTAS || r == SEC_NOTAS_EP ||
         r == SEC_PROGTEMP) continue;
-    if (r == SEC_TEMPORADAS) x += larguraItem(r, k) + ANC(NV_DETP_TEMP_GAP);
+    if (r == SEC_TEMPORADAS) x += larguraItemBase(r, k) + ANC(NV_DETP_TEMP_GAP);
     else x += larguraAbaInfo(k) + NV_DETP_ABA_SEP * 2 + 9.0f;  // 9 = largura do "|"
   }
   return x;
@@ -3678,7 +3701,7 @@ static void desenhaPonto(float x, float yCentro, float lum, float a) {
 // trailer toca: metade do tamanho do logo do heroi, base a 96 px do fundo.
 static void logoCinema(float a) {
   const char *arqLogo = logoDe(idx);
-  GLuint texLogo = arqLogo ? tex_obter_logo_larg_qualquer(arqLogo, larguraLogoHero()) : 0;
+  GLuint texLogo = arqLogo ? tex_obter_logo_larg_qualquer(arqLogo, larguraLogoHero() * size_factor(SIZE_TITLE_LOGO)) : 0;
   float baseY = trailercinema_base();
   if (a <= 0.005f || ajustes_esconder_logo_trailer()) return;
   if (texLogo) {
@@ -3774,6 +3797,16 @@ static int mostrarNomeLogo(const CatItem *ci, const char *url, int loaded,
      actual && known && !strcmp(actual, known));
   return same && strncmp(ci->logoIdioma, language, 2) != 0;
 }
+// The synopsis at its own size; returns its height in layer px.
+static float detSinopse(const char *s, float x, float y, float a) {
+  const float larg = larguraSinopse();
+  float kp;
+  GfxElemento ant = detParte(SIZE_TITLE_SYNOPSIS, &kp);
+  float h = sinopse_bloco_corta(TXT_DET_SIN, s, 255, 255, 255, x < 0 ? x : x / kp, y / kp,
+                                larg / kp, NV_DETW2_LD_SIN, a, detSinLinhas()) * kp;
+  gfx_elemento_sair(ant);
+  return h;
+}
 static void heroWeb(float a, float desloc) {
   if (a <= 0.005f) return;
   const CatItem *ci = cat_item(idx);
@@ -3833,9 +3866,7 @@ static void heroWeb(float a, float desloc) {
   // o progresso agora e uma barra dentro do proprio botao de retomar.
   float temRetom = 0.0f;
   float hSin = 0.0f;
-  if (sin) hSin = sinopse_bloco_corta(TXT_DET_SIN, sin, 255, 255, 255, -1.0f, 0.0f,
-                            larguraSinopse(), NV_DETW2_LD_SIN, 0.0f,
-                            detSinLinhas());
+  if (sin) hSin = detSinopse(sin, -1.0f, 0.0f, 0.0f);
   // DADO A CAMINHO: sinopse e meta chegam da rede depois que a pagina abre.
   // Enquanto o pedido esta em voo desenha-se o ESQUELETO do texto no lugar e
   // RESERVA-SE a altura dele; quando o texto chega ele esvanece por cima e a
@@ -3860,7 +3891,7 @@ static void heroWeb(float a, float desloc) {
       snprintf(sinVisto, sizeof sinVisto, "%s", atual);
     sinVistoInit = 1;
   }
-  { float alvo = sin ? hSin : (esqSin ? DET_SIN_ESQ_LINHAS * NV_DETW2_LD_SIN : 0.0f);
+  { float alvo = sin ? hSin : (esqSin ? DET_SIN_ESQ_LINHAS * NV_DETW2_LD_SIN * size_factor(SIZE_TITLE_SYNOPSIS) : 0.0f);
     float dt = hSinTick ? (float)(Uint32)(agoraH - hSinTick) : 0.0f;
     hSinTick = agoraH;
     if (dt > 100.0f) dt = 100.0f;
@@ -3872,7 +3903,7 @@ static void heroWeb(float a, float desloc) {
     hSinInit = 1;
     hSin = hSinVis; }
   const char *arqLogo = logoDe(idx);
-  GLuint texLogo = arqLogo ? tex_obter_logo_larg_qualquer(arqLogo, larguraLogoHero()) : 0;
+  GLuint texLogo = arqLogo ? tex_obter_logo_larg_qualquer(arqLogo, larguraLogoHero() * size_factor(SIZE_TITLE_LOGO)) : 0;
   const char *nome = mostrarNomeLogo(ci, texLogo ? arqLogo : NULL,
                                     texLogo != 0, desc_tmdb_idioma()) ? tituloDe(idx) : NULL;
   int nomeAbaixo = nome && texLogo;
@@ -3882,11 +3913,13 @@ static void heroWeb(float a, float desloc) {
   // UMA LINHA DE META SO (dono, 12/10/2026): a de baixo (selo de
   // classificacao/status, pais, direcao) saiu e a duracao do filme subiu para
   // a linha dos generos. O bloco inteiro desce o que ela ocupava.
-  float yMeta1 = ANC(NV_DETW2_BASE) - NV_DETW2_M1_H;
+  const float kInfo = size_factor(SIZE_TITLE_INFO), kBot = size_factor(SIZE_TITLE_BUTTONS);
+  const float kLogo = size_factor(SIZE_TITLE_LOGO), hBotoes = NV_DETW2_BTN_H * kBot;
+  float yMeta1 = ANC(NV_DETW2_BASE) - NV_DETW2_M1_H * kInfo;
   float ySin   = yMeta1 - NV_DETW2_GAP_SIN - hSin;
   if (!sin) focoSinopse = 0;
   float hAcoesExtra = detalheRetrato() ? NV_DETW2_CIRC + NV_DETW2_BTN_GAP : 0;
-  float yAcoes = ySin - NV_DETW2_GAP_ACOES - NV_DETW2_BTN_H - hAcoesExtra - hCaption;
+  float yAcoes = ySin - NV_DETW2_GAP_ACOES - hBotoes - hAcoesExtra - hCaption;
   // BLOCO DE LINHAS DE ESTADO, empilhado de baixo para cima logo acima dos
   // botoes. Sao duas, e a ordem tem razao: a retomada explica o BOTAO e fica
   // colada nele; a agenda ("Próximo episódio T2E5 · em 3 dias") explica o
@@ -3940,7 +3973,7 @@ static void heroWeb(float a, float desloc) {
     static float hLogoVis;
     static Uint32 hLogoTick;
     static char hLogoDe[600];
-    float hAlvo = fminf(NV_DETW_LOGO_H, espacoLogo);
+    float hAlvo = fminf(NV_DETW_LOGO_H * kLogo, espacoLogo);
     { Uint32 agoraL = SDL_GetTicks();
       float dtL = hLogoTick ? (float)(Uint32)(agoraL - hLogoTick) : 0.0f;
       hLogoTick = agoraL;
@@ -3952,7 +3985,7 @@ static void heroWeb(float a, float desloc) {
       }
       snprintf(hLogoDe, sizeof hLogoDe, "%s", arqLogo); }
     float h = hLogoVis, w = h * asp;
-    if (w > larguraLogoHero()) { w = larguraLogoHero(); h = w / asp; }
+    if (w > larguraLogoHero() * kLogo) { w = larguraLogoHero() * kLogo; h = w / asp; }
     GfxRect r = { NV_DETW2_X, baseLogo - h, w, h };
     gfx_tex_aspect_atual = 0.0f;   // o logo ja vem na proporcao certa
     morphLogo = r;
@@ -4031,7 +4064,9 @@ static void heroWeb(float a, float desloc) {
     }
   }
 
-  { float cyBtn = yAcoes + NV_DETW2_BTN_H * 0.5f;
+  { const float xBot = NV_DETW2_X / kBot;
+    GfxElemento antBot = gfx_elemento_entrar(gfx_escala() * kBot);
+    float cyBtn = yAcoes / kBot + NV_DETW2_BTN_H * 0.5f;
     if (acoesAgrupadas()) {
       int grupo = 1 + (temInicio() ? 1 : 0);
       maisAcoes = nivel == 0 && botao >= grupo;
@@ -4042,10 +4077,10 @@ static void heroWeb(float a, float desloc) {
     // focado e o OK nao acharia acao. Fixa aqui, no desenho, que e por onde
     // todo quadro passa.
     if (botao >= n) botao = n - 1;
-    float bx = NV_DETW2_X;
+    float bx = xBot;
     GfxRect rp = heroAcaoRect(&bx, &cyBtn, larguraPrimario(rot), NV_DETW2_BTN_H);
     desenhaBotao(rp, rot, 0, nivel == 0 && botao == nb, a);
-    player_morph_de(morphLogo, rp);   // A3: o morph da abertura parte daqui
+    player_morph_de(morphLogo, (GfxRect){ rp.x * kBot, rp.y * kBot, rp.w * kBot, rp.h * kBot });   // A3: o morph da abertura parte daqui
     primarioPct = -1;   // os outros botoes nao tem trilho
     if (a > 0.3f) ponteiro_alvo(rp.x, rp.y, rp.w, rp.h, ponteiroDetalhe, NULL, -1, nb);
     bx += det_avanco(rp.w, nivel == 0 && botao == nb, NV_DETW2_FOCO_SX, NV_DETW2_BTN_GAP); nb++;
@@ -4126,7 +4161,7 @@ static void heroWeb(float a, float desloc) {
           anchor.y,NV_DETW2_CIRC,NV_DETW2_CIRC};
         int action = acaoEm(j);
         desenhaBotao(rc,NULL,action,selected,a*stagger);
-        if (action == ACAO_MAIS) maisAncora = rc;
+        if (action == ACAO_MAIS) maisAncora = (GfxRect){ rc.x * kBot, rc.y * kBot, rc.w * kBot, rc.h * kBot };
         if (maisAcoes && a > .3f && stagger > .85f)
           ponteiro_alvo(rc.x,rc.y,rc.w,rc.h,ponteiroDetalhe,NULL,-1,j);
       }
@@ -4140,10 +4175,11 @@ static void heroWeb(float a, float desloc) {
                      NV_DETW2_CIRC, NV_DETW2_CIRC };
       if (detalheRetrato()) rc = heroAcaoRect(&bx, &cyBtn, rc.w, rc.h);
       desenhaBotao(rc, NULL, acaoEm(nb), foc, a);
-      if (acaoEm(nb) == ACAO_MAIS) maisAncora = rc;
+      if (acaoEm(nb) == ACAO_MAIS) maisAncora = (GfxRect){ rc.x * kBot, rc.y * kBot, rc.w * kBot, rc.h * kBot };
       if (a > 0.3f) ponteiro_alvo(rc.x, rc.y, rc.w, rc.h, ponteiroDetalhe, NULL, -1, nb);
       bx += NV_DETW2_CIRC + ext + NV_DETW2_BTN_GAP;
     }
+    gfx_elemento_sair(antBot);
   }
 
   // A confirmed foreign image keeps its localized caption after actions.
@@ -4151,7 +4187,7 @@ static void heroWeb(float a, float desloc) {
   // in the artwork slot, without truncating it.
   if (nomeAbaixo)
     txt_bloco(TXT_DET_META2, nome, 255, 255, 255, NV_DETW2_X,
-               yAcoes + NV_DETW2_BTN_H + hAcoesExtra + 16.0f, larguraLogoHero(), 34, a, 0);
+               yAcoes + hBotoes + hAcoesExtra + 16.0f, larguraLogoHero(), 34, a, 0);
 
   // --- sinopse --------------------------------------------------------------
   { float f = 1.0f;
@@ -4161,20 +4197,15 @@ static void heroWeb(float a, float desloc) {
       else f = revela_saida(f);
     }
     if (f < 1.0f) {   // o que saiu esvanece por baixo do que entra
-      if (sinAnt[0]) sinopse_bloco_corta(TXT_DET_SIN, sinAnt, 255, 255, 255, NV_DETW2_X, ySin,
-                               larguraSinopse(), NV_DETW2_LD_SIN, a * (1.0f - f),
-                               detSinLinhas());
+      if (sinAnt[0]) detSinopse(sinAnt, NV_DETW2_X, ySin, a * (1.0f - f));
       else esqueletoSinopse(NV_DETW2_X, ySin, a * (1.0f - f));
     }
-    if (sin) sinopse_bloco_corta(TXT_DET_SIN, sin, 255, 255, 255, NV_DETW2_X, ySin,
-                       larguraSinopse(), NV_DETW2_LD_SIN, a * f,
-                       detSinLinhas());
+    if (sin) detSinopse(sin, NV_DETW2_X, ySin, a * f);
     else if (esqSin) esqueletoSinopse(NV_DETW2_X, ySin, a * f);
     if (sin && nivel == 0 && focoSinopse) {   // foco: painel de vidro atras do bloco
       GfxRect rs = { NV_DETW2_X - 18.0f, ySin - 10.0f, larguraSinopse() + 36.0f, hSin + 20.0f };
       plrui_material(rs, 22.0f, 0, a);
-      sinopse_bloco_corta(TXT_DET_SIN, sin, 255, 255, 255, NV_DETW2_X, ySin,
-                          larguraSinopse(), NV_DETW2_LD_SIN, a, detSinLinhas());
+      detSinopse(sin, NV_DETW2_X, ySin, a);
       if (a > 0.3f) ponteiro_alvo(rs.x, rs.y, rs.w, rs.h, ponteiroDetalhe, NULL, -1, DET_PTR_SINOPSE);
     } else if (sin && a > 0.3f)
       ponteiro_alvo(NV_DETW2_X, ySin, larguraSinopse(), hSin, ponteiroDetalhe, NULL, -1, DET_PTR_SINOPSE); }
@@ -4189,6 +4220,9 @@ static void heroWeb(float a, float desloc) {
   // Dois pontos separadores diferentes, e a diferenca de cor e o que agrupa a
   // linha — ver desenhaPonto.
   const float aHero = a;
+  const float mx = NV_DETW2_X / kInfo, mw = larguraTextoHero() / kInfo;
+  GfxElemento antInfo = gfx_elemento_entrar(gfx_escala() * kInfo);
+  yMeta1 /= kInfo;
   if (detalheRetrato()) gfx_recorte(96, 0, larguraTextoHero(), NV_TELA_H);
   float fMeta = 1.0f;
   { const char *g0 = generoDe(idx);
@@ -4203,16 +4237,16 @@ static void heroWeb(float a, float desloc) {
     }
     if (vazia && chegando) {
       float yb = yMeta1 + (NV_DETW2_M1_H - 22.0f) * 0.5f;
-      esqueletoTexto(NV_DETW2_X, yb, 230.0f, 22.0f, aHero);
-      esqueletoTexto(NV_DETW2_X + 254.0f, yb, 96.0f, 22.0f, aHero);
+      esqueletoTexto(mx, yb, 230.0f, 22.0f, aHero);
+      esqueletoTexto(mx + 254.0f, yb, 96.0f, 22.0f, aHero);
     } else if (fMeta < 1.0f) {
       float yb = yMeta1 + (NV_DETW2_M1_H - 22.0f) * 0.5f;
-      esqueletoTexto(NV_DETW2_X, yb, 230.0f, 22.0f, aHero * (1.0f - fMeta));
-      esqueletoTexto(NV_DETW2_X + 254.0f, yb, 96.0f, 22.0f, aHero * (1.0f - fMeta));
+      esqueletoTexto(mx, yb, 230.0f, 22.0f, aHero * (1.0f - fMeta));
+      esqueletoTexto(mx + 254.0f, yb, 96.0f, 22.0f, aHero * (1.0f - fMeta));
     } }
   {
     float a = aHero * fMeta;   // o texto de meta entra esvanecendo quando chega
-    float x = NV_DETW2_X, yc = yMeta1 + NV_DETW2_M1_H * 0.5f;
+    float x = mx, yc = yMeta1 + NV_DETW2_M1_H * 0.5f;
     int algo = 0;
     // GENEROS sem o primeiro campo. `genero` vem do catalogo como
     // "Programa de TV · Ação · Aventura" e o primeiro trecho e sempre o TIPO
@@ -4268,7 +4302,7 @@ static void heroWeb(float a, float desloc) {
     { NotasPlano plano;
       float pontoW = NV_DETW2_SEP * 2 + NV_DETW2_PONTO_D;
       notasui_planejar(&plano, notasDados()->cru,
-                       NV_DETW2_X + larguraTextoHero() - x - 205,
+                       mx + mw - x - 205,
                        algo ? pontoW : 0.0f, NULL);
       if (plano.n > 0) {
         if (algo) { desenhaPonto(x + NV_DETW2_SEP, yc, 0.502f, a);
@@ -4279,6 +4313,7 @@ static void heroWeb(float a, float desloc) {
     }
   }
 
+  gfx_elemento_sair(antInfo);
   if (detalheRetrato()) gfx_sem_recorte();
 }
 #pragma pop_macro("NV_DETW2_X")
@@ -5850,7 +5885,9 @@ static void ponteiroDetalhe(int r, int c) {
 }
 // Altura da area clicavel de um item da secao; 0 = secao que o ponteiro nao
 // foca por item (desenho unico, lista interna com foco proprio).
-static float alturaAlvo(int r) {
+static float alturaAlvoBase(int r);
+static float alturaAlvo(int r) { return alturaAlvoBase(r) * secaoK(r); }
+static float alturaAlvoBase(int r) {
   switch (r) {
     case SEC_TEMPORADAS: return NV_DETP_TEMP_H;
     case SEC_EPISODIOS:  return epCardH();
@@ -5917,6 +5954,15 @@ static void menuDeVisto(Uint32 agora) {
   menuOrigem.w = 0.0f;   // so vale a caixa do quadro em que a peca foi desenhada
 }
 
+// Ratings, similar titles and collection, shown behind a tab of a series.
+static void desenhaAbaConteudo(int aba, float yAba, float a) {
+  if (aba == ABA_AVALIACOES) {
+    if (ehSerie() && extras_n_temporadas() > 0) desenhaNotasEpisodio(ANC(NV_DETP_X), yAba, a);
+    else desenhaAvaliacoes(ANC(NV_DETP_X), yAba, a);
+  } else if (aba == ABA_RELACIONADOS) desenhaRelacionados(ANC(NV_DETP_X), yAba, a, 0, 7);
+  else desenhaColecao(ANC(NV_DETP_X), yAba,
+                      foco.fileira == SEC_ELENCO ? animFoco[SEC_ELENCO][0] : 0.0f, a);
+}
 static void desenhaSecao(int r, float a, Uint32 agora) {
   int n = secaoN(r);
   // Aba de informacao que nao seja "Criador e elenco": o web TROCA o conteudo
@@ -5928,23 +5974,14 @@ static void desenhaSecao(int r, float a, Uint32 agora) {
   // CIMA dos avatares do elenco, e as duas coisas ficavam ilegiveis.
   { int aba = abaIdDe(abaInfo);
     float yAba = epElencoY() - scrollY + 40.0f;
-    if (r == SEC_ELENCO && aba == ABA_AVALIACOES) {
-      // Serie com notas por episodio mostra o painel do web; o resto (filme, ou
-      // serie sem essa fonte) cai nos cartoes de nota.
-      if (ehSerie() && extras_n_temporadas() > 0)
-        desenhaNotasEpisodio(ANC(NV_DETP_X), yAba, a);
-      else
-        desenhaAvaliacoes(ANC(NV_DETP_X), yAba, a);
+    if (r == SEC_ELENCO && (aba == ABA_AVALIACOES || aba == ABA_RELACIONADOS || aba == ABA_COLECAO)) {
+      float kp;
+      GfxElemento ant = detParte(SIZE_TITLE_SECTIONS, &kp);
+      desenhaAbaConteudo(aba, yAba / kp, a);
+      gfx_elemento_sair(ant);
       return;
     }
-    if (r == SEC_ELENCO && aba == ABA_RELACIONADOS) {
-      desenhaRelacionados(ANC(NV_DETP_X), yAba, a, 0, 7); return;
-    }
-    if (r == SEC_ELENCO && aba == ABA_COLECAO) {
-      desenhaColecao(ANC(NV_DETP_X), yAba,
-                     foco.fileira == SEC_ELENCO ? animFoco[SEC_ELENCO][0] : 0.0f, a);
-      return;
-    } }
+  }
   if (n <= 0) return;
   // FILME le o layout empilhado; SERIE mantem as coordenadas medidas. Note que
   // na serie o topo do GRUPO e o y de DESENHO sao numeros diferentes (o grupo
@@ -6001,8 +6038,11 @@ static void desenhaSecao(int r, float a, Uint32 agora) {
   // porque la nao existe a barra de abas para dizer o que e o que.
   { const char *cab = cabecalhoDe(r);   // na serie: Trailers e Estudios
     if (cab) {
+      float kp;
+      GfxElemento ant = detParte(secaoTam(r) == SIZE_NONE ? SIZE_TITLE_SECTIONS : secaoTam(r), &kp);
       TxtLinha lc = txt_linha(TXT_HEADLINE, cab, 245, 248, 255, 255);
-      txt_desenhar_alpha(lc, ANC(NV_DETP_X), y - lc.h - NV_DETF_CAB_GAP, a);
+      txt_desenhar_alpha(lc, ANC(NV_DETP_X), y / kp - lc.h - NV_DETF_CAB_GAP, a);
+      gfx_elemento_sair(ant);
     } }
   { float alt = alturaSecao(r);
     float rowY = r == SEC_ELENCO && ajustes_vidro() ? elencoCartao(0, y).y : y;
@@ -6015,9 +6055,12 @@ static void desenhaSecao(int r, float a, Uint32 agora) {
   if (r == SEC_TEMPORADAS) resumoTemporada(ANC(NV_DETP_X), y, a);
   // O grafico e UM desenho; as colunas focaveis sao posicoes dentro dele.
   if (r == SEC_PROGTEMP) {
-    tgraf_desenhar(tgraf_dados(idx), ANC(NV_DETP_X), y, NV_TELA_W - ANC(NV_DETP_X) * 2,
+    float kp;
+    GfxElemento ant = detParte(SIZE_TITLE_SECTIONS, &kp);
+    tgraf_desenhar(tgraf_dados(idx), ANC(NV_DETP_X), y / kp, NV_TELA_W - ANC(NV_DETP_X) * 2,
                    nivel >= 1 && foco.fileira == SEC_PROGTEMP ? foco.coluna : -1,
                    temporadaEm(temporada), a, agora);
+    gfx_elemento_sair(ant);
     return;
   }
 
@@ -6034,15 +6077,20 @@ static void desenhaSecao(int r, float a, Uint32 agora) {
     if (ponteiro_ativo() && a > 0.3f && c < secaoColunas(r) && alturaAlvo(r) > 0.0f)
       ponteiro_alvo(x, y,
                     w, alturaAlvo(r), ponteiroDetalhe, NULL, r, c);
+    // Inside, the item is drawn at its design size.
+    float kp = secaoK(r), yl = y;
+    GfxElemento ant = gfx_elemento_entrar(gfx_escala() * kp);
+    x /= kp; w /= kp;
+    float yy = yl / kp;
     switch (r) {
       case SEC_TEMPORADAS: {
-        GfxRect b = { x, y, w, NV_DETP_TEMP_H };
+        GfxRect b = { x, yy, w, NV_DETP_TEMP_H };
         if (ehShuffle(c)) { desenhaShuffle(b, f, a); break; }
         if (foco.fileira == r && c == foco.coluna) { menuOrigem = b; menuOrigemCol = posTemp(c); menuOrigemF = f; menuOrigemA = a; }
         desenhaTemporada(b, posTemp(c), f, a); break;
       }
       case SEC_EPISODIOS: {
-        GfxRect b = { x, y, epCardW(), epCardH() };
+        GfxRect b = { x, yy, epCardW(), epCardH() };
         if (foco.fileira == r && c == foco.coluna) { menuOrigem = b; menuOrigemCol = c; menuOrigemF = f; menuOrigemA = a; }
         int clip = gfx_cortar_invisiveis;
         gfx_cortar_invisiveis = 1;
@@ -6051,41 +6099,42 @@ static void desenhaSecao(int r, float a, Uint32 agora) {
         break;
       }
       case SEC_ABAS_INFO: {
-        desenhaAbaInfo(x, y, c, f, a);
+        desenhaAbaInfo(x, yy, c, f, a);
         if (c + 1 < n) {
           TxtLinha d = txt_linha(TXT_PLR_CORPO, "|", 128, 128, 128, 255);
           txt_peso(d, x + w + NV_DETP_ABA_SEP,
-                   y + (NV_DETP_ABA_H - d.h) * 0.5f, a, 1.4f);
+                   yy + (NV_DETP_ABA_H - d.h) * 0.5f, a, 1.4f);
         }
         break;
       }
-      case SEC_TRAILERS: desenhaTrailer(x, y, c, f, a); break;
+      case SEC_TRAILERS: desenhaTrailer(x, yy, c, f, a); break;
       // Reaproveitam o desenho que ja servia as ABAS da serie: e o mesmo
       // conteudo, so que agora numa secao propria em vez de atras de uma aba.
       case SEC_RELACIONADOS:
         if (relacionadosCarregando()) {
-          if (c == 0) desenhaEsqueletoRelacionados(y, a);
-        } else desenhaRelacionados(x, y, a, c, c + 1);
+          if (c == 0) desenhaEsqueletoRelacionados(yy, a);
+        } else desenhaRelacionados(x, yy, a, c, c + 1);
         break;
       case SEC_COLECAO:
-        if (c == 0) desenhaColecao(x, y, f, a);
+        if (c == 0) desenhaColecao(x, yy, f, a);
         break;
       // UMA VEZ SO, e nao uma por coluna: as colunas destas duas sao posicoes
       // dentro de um desenho unico (o episodio em destaque, a frase em
       // destaque), como os cartazes de "Mais como este" no filme. A altura
       // medida volta para o empilhamento do proximo quadro.
       case SEC_FRASES:
-        if (c == 0) frasesAlt = desenhaFrases(ANC(NV_DETP_X), y, a);
+        if (c == 0) frasesAlt = desenhaFrases(ANC(NV_DETP_X), yy, a);
         break;
       case SEC_NOTAS:
-        if (c == 0) notasui_fontes_desenhar(notasDados(), ANC(NV_DETP_X), y, a, animFoco[SEC_NOTAS]);
+        if (c == 0) notasui_fontes_desenhar(notasDados(), ANC(NV_DETP_X), yy, a, animFoco[SEC_NOTAS]);
         break;
       case SEC_ESTUDIOS:
-        desenhaEstudio(x, y, c, f, a);
+        desenhaEstudio(x, yy, c, f, a);
         break;
-      case SEC_DETALHES: desenhaDetalhes(x, y, f, a); break;
-      default: desenhaElenco(x, y, c, f, a); break;
+      case SEC_DETALHES: desenhaDetalhes(x, yy, f, a); break;
+      default: desenhaElenco(x, yy, c, f, a); break;
     }
+    gfx_elemento_sair(ant);
   }
 
 }

@@ -53,6 +53,12 @@ static const Item ITEMS[] = {
   { SIZE_GALLERY_POSTERS, SHOW_GALLERY, 0, G_GALLERY, "Galeria: cartazes", ajustes_menu_galeria },
   { SIZE_GALLERY_ROWS,    SHOW_GALLERY, 0, G_GALLERY, "Galeria: espaço entre fileiras", ajustes_menu_galeria },
   { SIZE_GALLERY_TITLES,  SHOW_GALLERY, 0, G_GALLERY, "Galeria: espaço entre cartazes", ajustes_menu_galeria },
+  { SIZE_TITLE_LOGO,      SHOW_TITLE,   0, G_TITLE,   "Página do título: logo", 0 },
+  { SIZE_TITLE_BUTTONS,   SHOW_TITLE,   0, G_TITLE,   "Página do título: botões", 0 },
+  { SIZE_TITLE_SYNOPSIS,  SHOW_TITLE,   0, G_TITLE,   "Página do título: sinopse", 0 },
+  { SIZE_TITLE_INFO,      SHOW_TITLE,   0, G_TITLE,   "Página do título: gênero e ano", 0 },
+  { SIZE_TITLE_CAST,      SHOW_TITLE,   0, G_TITLE,   "Página do título: elenco", 0 },
+  { SIZE_TITLE_SECTIONS,  SHOW_TITLE,   0, G_TITLE,   "Página do título: outras informações", 0 },
   { SIZE_TITLE_EPISODES,  SHOW_BOX,     0, G_TITLE,   "Página do título: episódios", 0 },
   { SIZE_LIBRARY,         SHOW_LIBRARY, 0, G_LIBRARY, "Biblioteca: texto", 0 },
   { SIZE_LIBRARY_POSTERS, SHOW_LIBRARY, 0, G_LIBRARY, "Biblioteca: cartazes", 0 },
@@ -120,6 +126,13 @@ static void amostra_catalogo(void) {
              "looking for something neither of them can name, and find the other one instead. It goes on a little further.");
     snprintf(c->classificacao, sizeof c->classificacao, "14");
     c->nota = 78; c->naLista = 1;
+    c->nElenco = 8;
+    for (int e = 0; e < 8 && e < CAT_ELENCO_MAX; e++) {
+      snprintf(c->elenco[e].nome, sizeof c->elenco[e].nome, "%s", e % 2 ? "A Name That Is Quite Long" : "Sample Actor");
+      snprintf(c->elenco[e].papel, sizeof c->elenco[e].papel, "Character %d", e + 1);
+    }
+    snprintf(c->direcao, sizeof c->direcao, "Sample Director");
+    snprintf(c->pais, sizeof c->pais, "Sample Country");
     c->progresso = i < 8 ? 40 : 0; c->restanteMin = i < 8 ? 32 : 0;
     c->temporada = i < 8 ? 2 : 0; c->episodio = i < 8 ? 5 : 0;
     snprintf(c->nomeEpisodio, sizeof c->nomeEpisodio, "%s", i < 8 ? "The longest episode name" : "");
@@ -158,8 +171,9 @@ static void montar(int tela) {
   if (tela == SHOW_SEARCH) busca_iniciar();
   if (tela == SHOW_LIBRARY) biblioteca_iniciar();
   if (tela == SHOW_TITLE && cat_n() > 0) {   // the first title of the real catalogue, only looked at
-    const CatItem *c = cat_item(0);
-    HomeItem hi = { .indice = 0, .rect = { 0, 0, NV_TELA_BASE_W, NV_TELA_BASE_H },
+    int i = cat_em_amostra() ? 8 : 0;   // the sample film: it has a cast and details
+    const CatItem *c = cat_item(i);
+    HomeItem hi = { .indice = i, .rect = { 0, 0, NV_TELA_BASE_W, NV_TELA_BASE_H },
                     .titulo = c->titulo, .genero = c->genero, .meta = c->meta };
     detail_abrir(&hi);
   }
@@ -258,7 +272,10 @@ void sizeguide_update(float dt, Uint32 now) {
                         id == SIZE_HOME_CONTINUE); }
     home_atualizar(dt, now); menu_atualizar(dt, now);
   }
-  if (amostra == SHOW_TITLE && detail_aberto()) detail_atualizar(dt, now);
+  if (amostra == SHOW_TITLE && detail_aberto()) {
+    detail_amostra_foco(ITEMS[item].id == SIZE_TITLE_CAST ? 1 : ITEMS[item].id == SIZE_TITLE_SECTIONS ? 2 : 0);
+    detail_atualizar(dt, now);
+  }
   if (amostra == SHOW_LIBRARY) biblioteca_atualizar(dt, now);
   if (amostra == SHOW_SOURCES) stream_folha_atualizar(dt, now);
 }
@@ -293,7 +310,7 @@ static void caixa(const Item *it) {
 static void cartao(void) {
   int g[G_COUNT], n = menu(g);
   float w = 680.0f, h = item < 0 ? 140.0f + (n + 1) * 52.0f : 190.0f;
-  int alto = item >= 0 && daHome(ITEMS[item].screen);   // Home rows sit at the bottom
+  int alto = item >= 0 && (daHome(ITEMS[item].screen) || ITEMS[item].screen == SHOW_TITLE);   // Home rows sit at the bottom
   float x = alto ? NV_TELA_BASE_W - w - 32.0f : 430.0f, y = alto ? 32.0f : NV_TELA_BASE_H - h - 32.0f, ty = y + 24.0f;
   char b[200];
   ajustes_ui_ilha((GfxRect){ x, y, w, h }, 28.0f, 1);
