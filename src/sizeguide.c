@@ -48,7 +48,7 @@ static const Item ITEMS[] = {
   { SIZE_EPISODES,        SHOW_EPISODES,   2, G_PANELS,  "Painel de episódios", 0 },
   { SIZE_WINDOW,          SHOW_WINDOW,     1, G_PANELS,  "Janelas que abrem da pílula", 0 },
   { SIZE_CLOCK,           SHOW_PILL,       0, G_FLOAT,   "Pílula do relógio", ajustes_relogio_ligado },
-  { SIZE_PAUSE_PILL,      SHOW_PAUSEPILL,  0, G_FLOAT,   "Pílula de pausa", 0 },
+  { SIZE_PAUSE_PILL,      SHOW_PAUSEPILL,  0, G_FLOAT,   "Pílula de pausa", ajustes_pausa_overlay },
   { SIZE_SEARCH,          SHOW_SEARCH,     0, G_SEARCH,  "Busca: títulos e campo", 0 },
   { SIZE_SEARCH_KEYS,     SHOW_SEARCH,     0, G_SEARCH,  "Busca: teclas e letras do teclado", 0 },
   { SIZE_SEARCH_POSTERS,  SHOW_SEARCH,     0, G_SEARCH,  "Busca: cartazes", 0 },
@@ -183,7 +183,7 @@ static void desmontar(void) {
   if (amostra == SHOW_EPISODES) episodios_amostra(-1);
   if (amostra == SHOW_WINDOW) ilha_amostra(NULL);
   if (amostra == SHOW_NEXT) posplay_amostra(-1);
-  if (amostra == SHOW_PAUSED) pausao_amostra(-1);
+  if (amostra == SHOW_PAUSED || amostra == SHOW_PAUSEPILL) pausao_amostra(-1);
   if (amostra == SHOW_MENUS) ctx_amostra_fechar();
   if (amostra == SHOW_SIDE) sinopse_fechar();
   cat_amostra_episodios(NULL, 0);
@@ -217,7 +217,7 @@ static void montar(int tela) {
   if (tela == SHOW_TRACKS) faixas_amostra(1);
   if (tela == SHOW_EPISODES) episodios_amostra(0);
   if (tela == SHOW_NEXT) posplay_amostra(0);
-  if (tela == SHOW_PAUSED) pausao_amostra(8);
+  if (tela == SHOW_PAUSED || tela == SHOW_PAUSEPILL) pausao_amostra(8);
   if (tela == SHOW_WINDOW && cat_em_amostra()) {
     const CatItem *c = cat_item(8);
     static IlhaCartao k;
@@ -349,17 +349,11 @@ static void linha(TxtEstilo estilo, const char *s, int cinza, float x, float y, 
 
 // What lies under a panel: a still of the sample film, and the panel's own drawing over it.
 static void painel(Uint32 now) {
-  int tocando = amostra == SHOW_PLAYER || amostra == SHOW_NEXT || amostra == SHOW_PAUSED;
+  int tocando = amostra == SHOW_PLAYER || amostra == SHOW_NEXT || amostra == SHOW_PAUSED || amostra == SHOW_PAUSEPILL;
   player_amostra_desenhar(now, amostra == SHOW_NEXT ? 0 : 8, amostra == SHOW_PLAYER);
   if (!tocando) gfx_cor((GfxRect){ 0, 0, NV_TELA_BASE_W, NV_TELA_BASE_H }, 0, 0, 0, 0, .35f);
   if (amostra == SHOW_TRACKS) faixas_desenhar(now);
   if (amostra == SHOW_EPISODES) episodios_desenhar();
-  if (amostra == SHOW_PAUSEPILL) {
-    PlrIlhaPedido p;
-    memset(&p, 0, sizeof p);
-    p.icone = "pl_pause-f"; p.texto = i18n("Pausado"); p.tam = SIZE_PAUSE_PILL;
-    plrilha_pedir(&p);
-  }
   if (amostra == SHOW_MENUS) ctx_desenhar(now);
   if (amostra == SHOW_SIDE) sinopse_desenhar();
   if (amostra != SHOW_WINDOW && amostra != SHOW_MENUS && amostra != SHOW_SIDE) plrilha_desenhar(now);
