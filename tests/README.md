@@ -46,7 +46,8 @@ decide, so these tests give them a made-up list of streams and check the answer.
     bash tests/long.sh film-english     # one case
 
 `tests/long.py` starts the built app muted, with the signed-in account and live
-add-ons, opens titles through the app's key door and reads its log. Plays land
+add-ons, opens titles through the app's key door and reads its log. The stream and
+subtitle memory files are put back after the run. Plays land
 in the history. Each failure is retried once and labelled `provider`, `app` or
 `?` (read the log). Logs, redacted: `build/longtest/`. It needs no setting
 changed: `NUVIO_SUBS` (default `pt-PT,en`) stands in for the subtitle

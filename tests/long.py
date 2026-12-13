@@ -9,7 +9,8 @@
 
 Each case starts build/windows/Nuvio.exe muted, opens a title through the app's
 key door (/tmp/nuvio-key, main.c) and reads the app's log. It plays for real:
-the titles land in the account's history. The raw log holds add-on links, so it
+the titles land in the account's history. The stream and subtitle memory files
+are put back afterwards, so every run ranks afresh. The raw log holds add-on links, so it
 is only ever printed through redact() and is deleted after the secrets scan.
 Reports: build/longtest/<case>.log (redacted) and the summary on stdout.
 """
@@ -32,6 +33,26 @@ DATA = os.environ.get("NUVIO_DADOS") or os.path.join(os.environ.get("LOCALAPPDAT
 SECRET = []   # exact values from the data folder, never printed
 
 
+# What a test play would otherwise leave behind: the remembered streams and
+# subtitles (R23) and the dead-link marks. All local, none synced.
+MEMORY = ("fontepref-p*.txt", "fontepref-auto-p*.txt", "legmemoria-p*.txt", "fontesmortas-*.txt")
+
+
+def memory():
+    """{path: bytes} of the memory files as they are now."""
+    paths = [p for pattern in MEMORY for p in glob.glob(os.path.join(DATA, pattern))]
+    return {p: open(p, "rb").read() for p in paths}
+
+
+def restore(before):
+    for p in memory():
+        if p not in before:
+            os.remove(p)
+    for p, data in before.items():
+        with open(p, "wb") as f:
+            f.write(data)
+
+
 def load_secrets():
     for name in ("sessao.txt", "perfis.txt", "conta-addons-p1.json", "conta-addons-aplicados-p1.json"):
         try:
@@ -51,14 +72,15 @@ def redact(line):
     line = re.sub(r"[\w.%+-]+@[\w.-]+\.[A-Za-z]{2,}", "<email>", line)
     line = re.sub(r"(host(?:_final)?=)\S+", r"\1<host>", line)
     line = re.sub(r"\?\S*=\S+", "?<query>", line)
-    return re.sub(r"[A-Za-z0-9_+/=-]{24,}", "<long>", line)
+    line = re.sub(r"[A-Za-z0-9_+/=-]{24,}", "<long>", line)
+    return re.sub(r"\b[0-9a-f]{8,}\b(?:-[0-9a-f]+)*", "<id>", line)
 
 
 def self_test():
     for bad in ("GET https://a.example/abc/manifest.json", "who me@example.com",
-                "key=" + "A1b2" * 10, "x?token=zz1", "host=cdn.example"):
+                "key=" + "A1b2" * 10, "x?token=zz1", "host=cdn.example", "me.0f9a8b7c-12"):
         out = redact(bad)
-        assert not re.search(r"example|A1b2A1b2|zz1", out), out
+        assert not re.search(r"example|A1b2A1b2|zz1|0f9a8b7c", out), out
     assert redact("[check] stream 1: answers") == "[check] stream 1: answers"
 
 
@@ -339,8 +361,13 @@ def main(names):
         return print("redaction: ok")
     load_secrets()
     os.makedirs(OUT, exist_ok=True)
-    had_tmp = os.path.isdir(os.path.dirname(KEY))
+    tmp = os.path.dirname(KEY)
+    had_tmp = os.path.isdir(tmp)
+    tmp_before = set(glob.glob(os.path.join(tmp, "nuvio-*")))
     failed = 0
+    if running():
+        sys.exit("Nuvio is already open: close it first.")
+    before = memory()
     try:
         for name, case in CASES:
             if names and name not in names:
@@ -357,14 +384,13 @@ def main(names):
                     os.replace(path, path.replace(".log", ".try1.log"))
             failed += bool(bad)
     finally:
+        restore(before)
         if os.path.exists(KEY):
             os.remove(KEY)
-        tmp = os.path.dirname(KEY)
-        if not had_tmp and os.path.isdir(tmp):
-            for f in glob.glob(os.path.join(tmp, "nuvio-*")):   # the app's own /tmp files
-                os.remove(f)
-            if not os.listdir(tmp):
-                os.rmdir(tmp)
+        for f in set(glob.glob(os.path.join(tmp, "nuvio-*"))) - tmp_before:   # the app's own /tmp files
+            os.remove(f)
+        if not had_tmp and os.path.isdir(tmp) and not os.listdir(tmp):
+            os.rmdir(tmp)
     print("long run: %d case(s) failed" % failed)
     return 1 if failed else 0
 
