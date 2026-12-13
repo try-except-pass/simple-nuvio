@@ -1291,7 +1291,16 @@ unsigned long cat_assinatura(void) {
   return h;
 }
 
-int cat_n(void) { return __atomic_load_n(&n, __ATOMIC_ACQUIRE); }
+static __thread const CatItem *amItens;
+static __thread const CatFileira *amFils;
+static __thread int amN, amNF;
+void cat_amostra(const CatItem *v, int qtd, const CatFileira *f, int nf) {
+  if (!v && !amItens) return;
+  amItens = v; amN = v ? qtd : 0; amFils = f; amNF = v ? nf : 0;
+  revisaoSobe(); mudou();   // whoever cached indices or rows rebuilds
+}
+int cat_em_amostra(void) { return amItens != NULL; }
+int cat_n(void) { return amItens ? amN : __atomic_load_n(&n, __ATOMIC_ACQUIRE); }
 
 // PONTEIRO E CONTAGEM DA MESMA TROCA. A troca publica `n = 0`, o ponteiro e
 // `n` novo, nessa ordem — mas o ARM da TV nao garante que outro fio veja as
@@ -1300,6 +1309,7 @@ int cat_n(void) { return __atomic_load_n(&n, __ATOMIC_ACQUIRE); }
 // ponteiro depois da contagem e achar o mesmo prova que os dois sao do mesmo
 // bloco; se mudou no meio, le de novo.
 const CatItem *cat_item(int i) {
+  if (amItens) return amN > 0 ? &amItens[((i % amN) + amN) % amN] : NULL;
   for (;;) {
     CatItem *p = __atomic_load_n(&itens, __ATOMIC_ACQUIRE);
     int k = __atomic_load_n(&n, __ATOMIC_ACQUIRE);
@@ -1894,8 +1904,9 @@ int cat_copiar_por_id(const char *id, const char *tipo, CatItem *saida) {
   return melhor >= 0;
 }
 
-int cat_n_fileiras(void) { return nFils; }
+int cat_n_fileiras(void) { return amItens ? amNF : nFils; }
 const CatFileira *cat_fileira(int r) {
+  if (amItens) return (r >= 0 && r < amNF) ? &amFils[r] : NULL;
   return (r >= 0 && r < nFils) ? &fils[r] : NULL;
 }
 

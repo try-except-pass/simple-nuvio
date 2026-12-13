@@ -27,6 +27,7 @@ enum { G_ALL, G_PANELS, G_FLOAT, G_SEARCH, G_HOME, G_GALLERY, G_TITLE, G_LIBRARY
 typedef struct { SizeId id; int screen, box, group; const char *name; int (*on)(void); } Item;   // box: 0 size only, 1 width+row, 2 width+height+row
 static int heroOn(void)    { return ajustes_hero_ligado(); }
 static int detailsOn(void) { return heroOn() && (ajustes_hero_genero() || ajustes_hero_ano() || ajustes_hero_duracao() || ajustes_hero_notas()); }
+static int synopsisOn(void) { return heroOn() && ajustes_hero_sinopse(); }
 static const Item ITEMS[] = {
   { SIZE_SOURCES,         SHOW_SOURCES, 2, G_PANELS,  "Painel de fontes", 0 },
   { SIZE_TRACKS,          SHOW_BOX,     2, G_PANELS,  "Painel de áudio e legendas", 0 },
@@ -38,6 +39,10 @@ static const Item ITEMS[] = {
   { SIZE_SEARCH_KEYS,     SHOW_SEARCH,  0, G_SEARCH,  "Busca: teclado", 0 },
   { SIZE_SEARCH_POSTERS,  SHOW_SEARCH,  0, G_SEARCH,  "Busca: cartazes", 0 },
   { SIZE_SEARCH_GAP,      SHOW_SEARCH,  0, G_SEARCH,  "Busca: espaçamento", 0 },
+  { SIZE_HOME_BUTTON,     SHOW_HOME,    0, G_HOME,    "Início: botão Ver título", heroOn },
+  { SIZE_HOME_SYNOPSIS,   SHOW_HOME,    0, G_HOME,    "Início: sinopse do destaque", synopsisOn },
+  { SIZE_HOME_HEADINGS,   SHOW_HOME,    0, G_HOME,    "Início: títulos das fileiras", ajustes_fil_titulos },
+  { SIZE_HOME_CARD_TEXT,  SHOW_HOME,    0, G_HOME,    "Início: texto dos cartões", 0 },
   { SIZE_HOME_POSTERS,    SHOW_HOME,    0, G_HOME,    "Início: cartazes", 0 },
   { SIZE_HOME_ROWS,       SHOW_HOME,    0, G_HOME,    "Início: espaço entre fileiras", 0 },
   { SIZE_HOME_TITLES,     SHOW_HOME,    0, G_HOME,    "Início: espaço entre cartazes", 0 },
@@ -88,7 +93,49 @@ static int amostra = -1;   // the sample screen now set up
 static int vistaAntes;
 static int daHome(int tela) { return tela == SHOW_HOME || tela == SHOW_GALLERY; }
 
+// Made-up films and rows, so every screen has something to judge. Art is borrowed
+// from the real catalogue (already downloaded); ids are fake.
+enum { AM_N = 60, AM_FILS = 5 };
+static CatItem *amostraItens;
+static void amostra_catalogo(void) {
+  static const char *const NOMES[] = { "Sample film", "A sample title that is rather long", "Another sample series",
+                                       "The one with the very long name that gets cut", "Short" };
+  static const char *const LINHAS[AM_FILS] = { "Continue watching", "Sample row", "Popular samples", "A row with a long sample name", "More samples" };
+  static CatFileira fl[AM_FILS];
+  const CatItem *reais[30];
+  int nr = 0;
+  if (cat_em_amostra()) return;
+  for (int i = 0; i < cat_n() && nr < 30; i++) if (cat_item(i)->poster[0]) reais[nr++] = cat_item(i);
+  if (!amostraItens) amostraItens = calloc(AM_N, sizeof *amostraItens);
+  if (!amostraItens) return;
+  for (int i = 0; i < AM_N; i++) {
+    CatItem *c = &amostraItens[i];
+    if (nr) *c = *reais[i % nr];
+    snprintf(c->imdb, sizeof c->imdb, "nvsample%d", i);
+    snprintf(c->titulo, sizeof c->titulo, "%s %d", NOMES[i % 5], i + 1);
+    snprintf(c->tipo, sizeof c->tipo, "%s", i < 8 ? "series" : "movie");
+    snprintf(c->genero, sizeof c->genero, "Drama \xc2\xb7 Adventure");
+    snprintf(c->meta, sizeof c->meta, "2026 \xc2\xb7 2 h 14 min");
+    snprintf(c->sinopse, sizeof c->sinopse, "A sample synopsis, long enough to fill every line it is given. Two people cross a country "
+             "looking for something neither of them can name, and find the other one instead. It goes on a little further.");
+    snprintf(c->classificacao, sizeof c->classificacao, "14");
+    c->nota = 78; c->naLista = 1;
+    c->progresso = i < 8 ? 40 : 0; c->restanteMin = i < 8 ? 32 : 0;
+    c->temporada = i < 8 ? 2 : 0; c->episodio = i < 8 ? 5 : 0;
+    snprintf(c->nomeEpisodio, sizeof c->nomeEpisodio, "%s", i < 8 ? "The longest episode name" : "");
+  }
+  for (int r = 0; r < AM_FILS; r++) {
+    snprintf(fl[r].chave, sizeof fl[r].chave, "%s", r ? "" : "continue_watching");
+    if (r) snprintf(fl[r].chave, sizeof fl[r].chave, "sample.%d", r);
+    snprintf(fl[r].titulo, sizeof fl[r].titulo, "%s", LINHAS[r]);
+    snprintf(fl[r].tipo, sizeof fl[r].tipo, "movie");
+    fl[r].ini = r ? 8 + (r - 1) * 13 : 0; fl[r].n = r ? 13 : 8;
+  }
+  cat_amostra(amostraItens, AM_N, fl, AM_FILS);
+}
+
 static void desmontar(void) {
+  cat_amostra(NULL, 0, NULL, 0);
   if (daHome(amostra)) home_definir_vista(vistaAntes);
   if (amostra == SHOW_TITLE) detail_fechar_seco();
   menu_fechar();
@@ -106,6 +153,7 @@ static void montar(int tela) {
   if (tela == amostra) return;
   desmontar();
   amostra = tela;
+  if (daHome(tela) || tela == SHOW_LIBRARY || tela == SHOW_SEARCH || tela == SHOW_TITLE) amostra_catalogo();
   if (daHome(tela)) { vistaAntes = home_vista(); home_definir_vista(tela == SHOW_GALLERY); }
   if (tela == SHOW_SEARCH) busca_iniciar();
   if (tela == SHOW_LIBRARY) biblioteca_iniciar();
@@ -205,6 +253,9 @@ void sizeguide_update(float dt, Uint32 now) {
   if (amostra == SHOW_SEARCH) busca_atualizar(dt, now);
   if (daHome(amostra)) {
     if (ITEMS[item].id == SIZE_MENU || ITEMS[item].id == SIZE_MENU_ICONS) menu_abrir(); else menu_fechar();
+    { SizeId id = ITEMS[item].id;
+      home_amostra_foco(id == SIZE_HOME_BUTTON || id == SIZE_HOME_SYNOPSIS || id == SIZE_HOME_LOGO || id == SIZE_HOME_DETAILS,
+                        id == SIZE_HOME_CONTINUE); }
     home_atualizar(dt, now); menu_atualizar(dt, now);
   }
   if (amostra == SHOW_TITLE && detail_aberto()) detail_atualizar(dt, now);
@@ -242,7 +293,8 @@ static void caixa(const Item *it) {
 static void cartao(void) {
   int g[G_COUNT], n = menu(g);
   float w = 680.0f, h = item < 0 ? 140.0f + (n + 1) * 52.0f : 190.0f;
-  float x = 430.0f, y = NV_TELA_BASE_H - h - 32.0f, ty = y + 24.0f;
+  int alto = item >= 0 && daHome(ITEMS[item].screen);   // Home rows sit at the bottom
+  float x = alto ? NV_TELA_BASE_W - w - 32.0f : 430.0f, y = alto ? 32.0f : NV_TELA_BASE_H - h - 32.0f, ty = y + 24.0f;
   char b[200];
   ajustes_ui_ilha((GfxRect){ x, y, w, h }, 28.0f, 1);
   if (item < 0) {

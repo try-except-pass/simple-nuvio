@@ -87,6 +87,9 @@ void home_shot_trailer(int sim);
 // "[home-trailer] autoplay gate=top-overlay (...)" line; call before the step.
 void home_trailer_topo_motivo(const char *motivo);
 void home_desenhar(Uint32 agora);
+// Size guide preview: the banner (fileira -1) or a row takes the focus;
+// continuar = 1 looks for the Continue watching row.
+void home_amostra_foco(int banner, int continuar);
 // Fileiras ainda visiveis atras da copia parada do painel (salvospainel.c).
 void home_fileiras_vistas(Uint32 agora);
 

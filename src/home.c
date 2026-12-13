@@ -406,7 +406,7 @@ static int homeVista;   // 0 Home, 1 segunda aba (Galeria); ver home_definir_vis
 // dono (2026-10-26): a Galeria nao tem destaque; o resto dos ajustes e o da Home.
 static int heroLigado(void) { return ajustes_hero_ligado() && !homeVista; }
 #undef NV_LEGACY_ROW_HEAD_H
-#define NV_LEGACY_ROW_HEAD_H (ajustes_fil_titulos() ? 64.0f : 22.0f)   // sem titulo, so a folga ate os cartazes
+#define NV_LEGACY_ROW_HEAD_H (ajustes_fil_titulos() ? 64.0f * homeParteK(SIZE_HOME_HEADINGS) : 22.0f)   // sem titulo, so a folga ate os cartazes
 // O destaque percorre ate HOME_HERO_LISTA titulos de uma vez (dono, 2026-10-26: sem a janela de 10 que
 // repetia); o automatico (sem fonte escolhida) tambem e sorteado.
 #define HOME_HERO_LISTA 300
@@ -720,7 +720,7 @@ static void carregaDir(const char *dir, char destino[][512], int *n, const char 
 // A ALTURA ACOMPANHA, senao o cartaz deixa de ser 2:3 e a arte distorce.
 static float escalaDoAjuste(void) {
   int dp = ajustes_largura_poster_dp();
-  if (dp < 72 || dp > 200) return 1.0f;    // valor de outra versao: nao mexe
+  if (dp < 20 || dp > 200) return 1.0f;    // nonsense: leave it alone
   return (float)dp / 126.0f;               // 126 = o padrao de fabrica
 }
 
@@ -737,6 +737,13 @@ static int layoutHome(void) {
 }
 static int homeRetratoTelefone(void) {
   return 0;
+}
+// One part of Home at its own size (Gallery keeps its single text size). Inside,
+// divide layer coordinates by *k; ANC() and NV_TELA_W already follow.
+static float homeParteK(SizeId id);
+static GfxElemento homeParte(SizeId id, float *k) {
+  *k = homeParteK(id);
+  return gfx_elemento_entrar(gfx_escala() * *k);
 }
 static float homeConteudoX(void) {
   // Retrato usa a barra como camada. Se ainda houver uma rail visivel,
@@ -1000,7 +1007,7 @@ static int heroItemNaVista(int idx) {
   for (r = 0; r < n; r++) {
     const CatFileira *cf = cat_fileira(r);
     if (!cf || idx < cf->ini || idx >= cf->ini + cf->n + cf->nCauda) continue;
-    if (fil_na_vista(cf->chave, homeVista)) return 1;
+    if (cat_em_amostra() || fil_na_vista(cf->chave, homeVista)) return 1;
     emAlguma = 1;
   }
   if (emAlguma) return 0;
@@ -1704,7 +1711,7 @@ static float raioDe(float w, float h) {
 // (layoutPreferences.js:181). Sao os mesmos tres numeros da tela de Ajustes.
 // Faixa de informacao do CARD ABERTO — ver a chamada. `esc` e a escala de
 // foco do card (as medidas seguem o card, nao a tela).
-static void desenhaFaixaAberta(const CatItem *ci, int r, float px, float py,
+static void desenhaFaixaAberta_(const CatItem *ci, int r, float px, float py,
                                float w, float h, float esc, float abre) {
   float pad = 34.0f * esc, ch = 34.0f * esc, gap = 10.0f * esc;
   float cx = px + w - pad, cy = py + h - pad - ch;
@@ -1794,6 +1801,13 @@ static void desenhaFaixaAberta(const CatItem *ci, int r, float px, float py,
                                   (float)ci->progresso, SDL_GetTicks());
     gfx_cor((GfxRect){ fx, fy, fw * prog / 100.0f, fh }, 0.5f, ar, ag, ab, a);
   }
+}
+static void desenhaFaixaAberta(const CatItem *ci, int r, float px, float py,
+                               float w, float h, float esc, float abre) {
+  float kp;
+  GfxElemento ant = homeParte(SIZE_HOME_CARD_TEXT, &kp);
+  desenhaFaixaAberta_(ci, r, px / kp, py / kp, w / kp, h / kp, esc, abre);
+  gfx_elemento_sair(ant);
 }
 
 // ZERO. MEDIDO no app web (sessao logada, perfil do dono): o card em foco tem
@@ -1940,7 +1954,7 @@ static float extraTipo(TipoFileira t) {
 }
 static float alturaTotalFil(int r) {
   return alturaFil(r) + (temRotulo(fileiras[r].tipo) && fileiras[r].tipo != FILEIRA_HEROI_DIVIDIDO
-                         ? NV_POSTER_COPY_H : 0.0f) + extraTipo(fileiras[r].tipo);
+                         ? NV_POSTER_COPY_H * homeParteK(SIZE_HOME_CARD_TEXT) : 0.0f) + extraTipo(fileiras[r].tipo);
 }
 static float alfaFileiraHome(int r, float y, float topo, float corte) {
   float fade = anim_clamp((y - (topo - 80.0f)) / 80.0f, 0.0f, 1.0f);
@@ -2910,7 +2924,7 @@ static void sincronizarFileiras(void) {
   for (r = 0; r < nCat && destino < MAX_FIL - 1; r++) {
     const CatFileira *cf = cat_fileira(r);
     if (!cf) break;
-    if (!fil_na_vista(cf->chave, homeVista)) continue;   // fileira de outra aba
+    if (!cat_em_amostra() && !fil_na_vista(cf->chave, homeVista)) continue;   // fileira de outra aba
     // `continueWatchingEnabled: false` tira a fileira da home inteira — nao a
     // esvazia, tira. E o que renderModernHomeLayout faz quando
     // computeContinueWatchingRenderState devolve a fileira desligada.
@@ -3178,7 +3192,7 @@ static void sincronizarFileiras(void) {
       // Addon vazio: quem sabe o nome dele e a descoberta, que registra a mesma
       // chave com ele (o primeiro a saber preenche). Daqui saem o TIPO do
       // catalogo e a CONTAGEM, que so existem depois de a fileira ser montada.
-      if (strcmp(fileiras[q].chave, "last_session")) {
+      if (strcmp(fileiras[q].chave, "last_session") && !cat_em_amostra()) {   // sample rows are never remembered
         // GRUPO DE COLECOES leva o nome do addon dominante, para a tela de
         // fileiras agrupa-lo junto dos catalogos daquele addon ("deixar
         // agrupado as fileiras e colecoes por addons"). Misto ou sem addon
@@ -3195,12 +3209,12 @@ static void sincronizarFileiras(void) {
       ch[q] = fileiras[q].chave;
       ti[q] = fileiras[q].titulo;
     }
-    fil_gravar_registro();
+    if (!cat_em_amostra()) fil_gravar_registro();
     // A lista de Ajustes passa a espelhar ESTA ordem enquanto ninguem tiver
     // reordenado. Sem isto o primeiro movimento em Ajustes reembaralhava a home
     // inteira em vez de mover uma fileira — ver fil_espelhar_ordem. O titulo
     // vai junto para a chave resgatada de tabela cheia nao mostrar a si mesma.
-    fil_espelhar_ordem(ch, ti, destino);
+    if (!cat_em_amostra()) fil_espelhar_ordem(ch, ti, destino);
     // #392: fil_unir projeta apenas as chaves presentes. Sem reservar as
     // anteriores, CW sobe na Home parcial e desce a cada resposta da rede.
     // Reusa a fileira vazia (titulo, zero colunas), sem dados nem GET novos.
@@ -4137,8 +4151,8 @@ static TxtEstilo heroMetaEstilo(void) {
   return t == 2 ? TXT_HERO_META_GG : t == 1 ? TXT_HERO_META_G : TXT_HERO_META;
 }
 static float heroSinEntrelinha(void) {
-  if (ajustes_hero_tamanho() == 2) return 38.0f;
-  return ajustes_hero_sinopse_grande() ? 32.0f : NV_LD_HERO_SIN;
+  if (ajustes_hero_tamanho() == 2) return homeParteK(SIZE_HOME_SYNOPSIS) * (38.0f);
+  return homeParteK(SIZE_HOME_SYNOPSIS) * (ajustes_hero_sinopse_grande() ? 32.0f : NV_LD_HERO_SIN);
 }
 static TxtEstilo heroSinEstilo(void) {
   if (ajustes_hero_tamanho() == 2) return TXT_SINOPSE_28;
@@ -4359,6 +4373,23 @@ void hero_meta_linha(const CatItem *ci, char *dst, size_t n) {
 
 // Teto e topo do bloco da Vitrine da colecao (home_vitrine_texto); 0 = Home.
 static float vitTeto, vitTopoBloco;
+// The synopsis at its own size; returns its height in layer px. alfa 0 = measure.
+static float heroSinopse(const char *s, int r, int g, int b, float x, float y,
+                         float w, float alfa, int linhas) {
+  float kp;
+  GfxElemento ant = homeParte(SIZE_HOME_SYNOPSIS, &kp);
+  float alt = txt_bloco_corta(heroSinEstilo(), s, r, g, b, x / kp, y / kp, w / kp,
+                              heroSinEntrelinha() / kp, alfa, linhas) * kp;
+  gfx_elemento_sair(ant);
+  return alt;
+}
+static float heroSinUltima(void) {   // the last line is as tall as its letters, not the leading
+  float kp;
+  GfxElemento ant = homeParte(SIZE_HOME_SYNOPSIS, &kp);
+  float alt = txt_linha(heroSinEstilo(), "Ag", 255, 255, 255, 255).h * kp;
+  gfx_elemento_sair(ant);
+  return alt - heroSinEntrelinha();
+}
 static float desenhaCopiaHero(const CatItem *ci, int principal, float x,
                              float base, int lay, int cheio, float logoH,
                              float sinW, int sinLinhas, float aTexto,
@@ -4411,9 +4442,7 @@ static float desenhaCopiaHero(const CatItem *ci, int principal, float x,
   // recolhe o espaco — o que esta embaixo sobe, sem buraco.
   const char *sinopse = (ci && ci->sinopse[0] && ajustes_hero_sinopse()) ? ci->sinopse : "";
 
-  float hSin = sinopse[0] ? txt_bloco_corta(heroSinEstilo(), sinopse, 255, 255, 255, -1, 0,
-                                            sinW, heroSinEntrelinha(), 0.0f, sinLinhas)
-                          : 0.0f;
+  float hSin = sinopse[0] ? heroSinopse(sinopse, 255, 255, 255, -1, 0, sinW, 0.0f, sinLinhas) : 0.0f;
 
   // Logo do titulo, ou o nome em texto quando nao ha logo
   // (.home-hero-title-text, 56/600 no modern — nao os 76 do TXT_TITULO1).
@@ -4462,7 +4491,7 @@ static float desenhaCopiaHero(const CatItem *ci, int principal, float x,
   else if (lay == HOME_LAYOUT_DINAMICA)
     minTop = base - ANC(NV_DIN_HERO_H - NV_DIN_TEXTO_BASE) + 54.0f;
   if (!heroCompactoTelefone() && !homeRetratoTelefone() && sinopse[0])
-    hSin += txt_linha(heroSinEstilo(), "Ag", 255, 255, 255, 255).h - heroSinEntrelinha();
+    hSin += heroSinUltima();
   if (vitTeto > minTop) minTop = vitTeto;
   HeroCopyLayout copy = heroCopyLayout(base, hSin, metaLinha[0] != 0, temSecLay,
                                       captionH, logoH, btnH, btnGap, minTop, slot);
@@ -4471,9 +4500,8 @@ static float desenhaCopiaHero(const CatItem *ci, int principal, float x,
     // Keep the enlarged block above the same row boundary and below the header.
     while (copy.logo + copy.logoHeight - minTop < logoH && sinopse[0] && sinLinhas > HOME_HERO_SIN_LINHAS) {   // nunca: a sinopse nao perde linhas
       sinLinhas--;
-      hSin = txt_bloco_corta(heroSinEstilo(), sinopse, 255, 255, 255, -1, 0,
-                             sinW, heroSinEntrelinha(), 0, sinLinhas);
-      hSin += txt_linha(heroSinEstilo(), "Ag", 255, 255, 255, 255).h - heroSinEntrelinha();
+      hSin = heroSinopse(sinopse, 255, 255, 255, -1, 0, sinW, 0, sinLinhas);
+      hSin += heroSinUltima();
       copy = heroCopyLayout(base, hSin, metaLinha[0] != 0, temSecLay,
                             captionH, logoH, btnH, btnGap, minTop, slot);
     }
@@ -4640,10 +4668,8 @@ static float desenhaCopiaHero(const CatItem *ci, int principal, float x,
   }
 
   if (sinopse[0] && (!(heroCompactoTelefone() || vitTeto > 0.0f) || hSin > 0.0f) && aCopy > 0.004f)
-    { txt_bloco_corta(heroSinEstilo(), sinopse, 0, 0, 0, x + 2.0f, ySin + 2.0f, sinW,
-                      heroSinEntrelinha(), 0.7f * aCopy, sinLinhas);
-      txt_bloco_corta(heroSinEstilo(), sinopse, 255, 255, 255, x, ySin, sinW,
-                      heroSinEntrelinha(), aCopy, sinLinhas); }
+    { heroSinopse(sinopse, 0, 0, 0, x + 2.0f, ySin + 2.0f, sinW, 0.7f * aCopy, sinLinhas);
+      heroSinopse(sinopse, 255, 255, 255, x, ySin, sinW, aCopy, sinLinhas); }
   return copy.action;
 }
 
@@ -4860,7 +4886,7 @@ static void desenhaHero(Uint32 agora, float saida) {
   // de sempre, e os dois novos, do layout.h.
   float dinY = 0.0f, aVis = 1.0f;
   float logoH = NV_LOGO_HERO_H, sinW = NV_HERO_SIN_W;
-  float btnH = NV_HERO_BOTAO_COMPACTO_H, btnGap = NV_HOME_HERO_BOTAO_GAP;
+  float btnH = NV_HERO_BOTAO_COMPACTO_H * homeParteK(SIZE_HOME_BUTTON), btnGap = NV_HOME_HERO_BOTAO_GAP;
   // dono (2026-10-26): sinopse do destaque SEMPRE inteira, fonte fixa; o bloco cresce para cima
   int sinLinhas = HOME_HERO_SIN_LINHAS;
   if (lay == HOME_LAYOUT_PADRAO) {
@@ -4870,7 +4896,7 @@ static void desenhaHero(Uint32 agora, float saida) {
     cheio = 0; modoHero = GFX_VITRINE;
     heroVeuLayout(lay, r.h);
     logoH = NV_PAD_LOGO_H; sinW = NV_PAD_SIN_W; sinLinhas = HOME_HERO_SIN_LINHAS;
-    btnH = NV_HERO_BOTAO_COMPACTO_H; btnGap = 22.0f;
+    btnH = NV_HERO_BOTAO_COMPACTO_H * homeParteK(SIZE_HOME_BUTTON); btnGap = 22.0f;
   } else if (lay == HOME_LAYOUT_DINAMICA) {
     cheio = 0; modoHero = GFX_VITRINE;
     dinY = r.y;
@@ -4887,7 +4913,7 @@ static void desenhaHero(Uint32 agora, float saida) {
     aVis = anim_clamp(1.0f + dinY / 320.0f, 0.0f, 1.0f);
     heroVeuLayout(lay, r.h);
     logoH = NV_DIN_LOGO_H; sinW = 760.0f;
-    btnH = NV_HERO_BOTAO_COMPACTO_H; btnGap = 22.0f;
+    btnH = NV_HERO_BOTAO_COMPACTO_H * homeParteK(SIZE_HOME_BUTTON); btnGap = 22.0f;
   }
 
   sinW = homeTextoLargura(sinW);
@@ -5343,11 +5369,13 @@ static void desenhaHero(Uint32 agora, float saida) {
         // O rotulo usa o MESMO corpo (TXT_DET_BOTAO, botoes.h) e a MESMA tinta
         // que botao_superficie devolve para este foco: antes era TXT_ILHA_NOME
         // 24/600 com ajustes_tinta_foco, mais pesado e fora da pilula do app.
+        float kp;
+        GfxElemento ant = homeParte(SIZE_HOME_BUTTON, &kp);
         TxtLinha lb = txt_linha(TXT_DET_BOTAO, rot, 245, 245, 245, 255);
-        float bh = (heroCompactoTelefone() || homeRetratoTelefone()) ? btnH : ANC(btnH);
+        float bh = (heroCompactoTelefone() || homeRetratoTelefone()) ? btnH / kp : ANC(btnH) / kp;
         float bw = lb.w + 38.0f * 2;   // NV_DETW2_BTN_PADX, igual ao detalhe
-        float by = actionY;
-        GfxRect bt = { x, by, bw, bh };
+        float by = actionY / kp;
+        GfxRect bt = { x / kp, by, bw, bh };
 
         // Raio = metade da ALTURA: o raio do gfx_cor e fracao da altura do
         // retangulo, entao 0,5 e a pilula exata em qualquer largura.
@@ -5360,15 +5388,16 @@ static void desenhaHero(Uint32 agora, float saida) {
         // O TRIANGULO DE REPRODUZIR NAO ENTRA AQUI. Ele e a marca universal de
         // "comeca agora" e este botao nao comeca nada; desenha-lo seria a mesma
         // mentira do rotulo, so que em forma.
-        txt_desenhar_alpha(lb, x + (bw - lb.w) * 0.5f, by + (bh - lb.h) * 0.5f,
+        txt_desenhar_alpha(lb, x / kp + (bw - lb.w) * 0.5f, by + (bh - lb.h) * 0.5f,
                            aBtn);
 
+        gfx_elemento_sair(ant);
         // PONTOS DE PAGINA no lugar do "1 / 10" (dono, 06/10): no canto
         // direito, na altura do botao. Esquerda/direita do controle continuam
         // trocando o destaque; as setas aqui sao so a dica.
         if (btnFoco) {
           int p = heroPosDe(heroIntencao());
-          desenhaPontosHero(homeRetratoTelefone() ? homeConteudoDireita() : NV_TELA_W - homeConteudoX(), by + bh * 0.5f,
+          desenhaPontosHero(homeRetratoTelefone() ? homeConteudoDireita() : NV_TELA_W - homeConteudoX(), (by + bh * 0.5f) * kp,
                             n, p < 0 ? 0 : p, aBtn);
         }
       }
@@ -6162,7 +6191,7 @@ static GfxRect palcoInfoRect(int r, float cardY, float lw, float artH) {
   float cx = homeFileiraX(r, 0) + palcoPos[r] * passoFil(r) + lw * .5f;
   return (GfxRect){cx + lw * .5f + NV_PALCO_INFO_VAO, cardY, NV_PALCO_INFO_W, artH};
 }
-static void palcoTexto(int r, int c, GfxRect p, float a) {
+static void palcoTexto_(int r, int c, GfxRect p, float a) {
   const CatItem *it = cat_item_exato(fileiraItemIndice(&fileiras[r], c));
   float x = p.x, y = p.y, ar, ag, ab;
   if (!it || a < .004f) return;
@@ -6191,6 +6220,13 @@ static void palcoTexto(int r, int c, GfxRect p, float a) {
     if (lines > 0) sinopse_bloco_corta(TXT_DET_SIN, it->sinopse, 214, 218, 228,
                                      x, y, p.w, 38, .95f * a, lines);
   }
+}
+static void palcoTexto(int r, int c, GfxRect p, float a) {
+  float kp;
+  GfxElemento ant = homeParte(SIZE_HOME_CARD_TEXT, &kp);
+  GfxRect q = { p.x / kp, p.y / kp, p.w / kp, p.h / kp };
+  palcoTexto_(r, c, q, a);
+  gfx_elemento_sair(ant);
 }
 static void palcoFicha(int r, float cardY, float lw, float artH) {
   GfxRect p = palcoInfoRect(r, cardY, lw, artH);
@@ -6288,7 +6324,7 @@ static void desenhaFicha(const CatItem *it, float px, float py, float w, float h
 // linhas pedem, para a logo ter ao menos NV_POSTER_G_LOGO_MIN px de caixa (abaixo
 // de 40 ela nem o titulo em texto desenha).
 #define NV_POSTER_G_LOGO_MIN 70.0f
-static void desenhaPosterGrande(const CatItem *ci, const char *caminho,
+static void desenhaPosterGrande_(const CatItem *ci, const char *caminho,
                                 float px, float py, float w, float h,
                                 float raio, float a, float fator) {
   CorvivaPaleta p;
@@ -6370,6 +6406,14 @@ static void desenhaPosterGrande(const CatItem *ci, const char *caminho,
       txt_desenhar_alpha(lt, px + pad, yLogo - lt.h, a);
     }
   }
+}
+static void desenhaPosterGrande(const CatItem *ci, const char *caminho,
+                                float px, float py, float w, float h,
+                                float raio, float a, float fator) {
+  float kp;
+  GfxElemento ant = homeParte(SIZE_HOME_CARD_TEXT, &kp);
+  desenhaPosterGrande_(ci, caminho, px / kp, py / kp, w / kp, h / kp, raio, a, fator);
+  gfx_elemento_sair(ant);
 }
 
 // LINHA DO TEMPO: a faixa dos anos sob os cartazes.
@@ -6564,7 +6608,7 @@ static void veusDoCard(const CatItem *cItem, TipoFileira tipo, int deitado, floa
 }
 
 // A legenda do cartaz (dentro do deitado, abaixo do cartaz em pe).
-static void desenhaRotuloCard(const CatItem *cItem, TipoFileira tipo, int deitado,
+static void desenhaRotuloCard_(const CatItem *cItem, TipoFileira tipo, int deitado,
                               int rotuloFora, float px, float py, float w, float h,
                               float raio) {
   if (tipo != FILEIRA_CONTINUE && tipo != FILEIRA_RETORNO && !editorial(tipo) &&
@@ -6629,6 +6673,14 @@ static void desenhaRotuloCard(const CatItem *cItem, TipoFileira tipo, int deitad
     }
   }
 }
+static void desenhaRotuloCard(const CatItem *cItem, TipoFileira tipo, int deitado,
+                              int rotuloFora, float px, float py, float w, float h,
+                              float raio) {
+  float kp;
+  GfxElemento ant = homeParte(SIZE_HOME_CARD_TEXT, &kp);
+  desenhaRotuloCard_(cItem, tipo, deitado, rotuloFora, px / kp, py / kp, w / kp, h / kp, raio);
+  gfx_elemento_sair(ant);
+}
 
 // O numero pequeno do ranking empilhado aberto, sobre o canto do cartaz.
 static void desenhaRankPequeno(int pos, float px, float py, float h) {
@@ -6643,7 +6695,15 @@ static void desenhaRankPequeno(int pos, float px, float py, float h) {
 
 // O que o cartao editorial (destaque, colecao, servico, 4:3) leva DENTRO da
 // arte: veu na base, logo ou nome, genero, nota.
-static void desenhaEditorialCard(const CatItem *cItem, TipoFileira tipo, float px, float py,
+// The Continue watching card (continuar.c) at the card-text size; a small card
+// carries smaller text, or it spills out.
+static void cartaoContinuar(const CatItem *ci, GfxRect r, float raio) {
+  float kp = homeParteK(SIZE_HOME_CARD_TEXT) * fminf(1.0f, fmaxf(0.55f, ajustes_cw_tamanho() / 1.4f));
+  GfxElemento ant = gfx_elemento_entrar(gfx_escala() * kp);
+  continuar_desenhar(ci, (GfxRect){ r.x / kp, r.y / kp, r.w / kp, r.h / kp }, raio);
+  gfx_elemento_sair(ant);
+}
+static void desenhaEditorialCard_(const CatItem *cItem, TipoFileira tipo, float px, float py,
                                  float w, float h, float raio) {
   // Base e nao cartao inteiro: logo, nome e genero moram no terco de
   // baixo. O GFX_VEU inteiro era 1,18 tela na "AI for you" e a C9
@@ -6731,6 +6791,13 @@ static void desenhaEditorialCard(const CatItem *cItem, TipoFileira tipo, float p
                      BADGE_NEUTRO, 0.95f); }
   }
 }
+static void desenhaEditorialCard(const CatItem *cItem, TipoFileira tipo, float px, float py,
+                                 float w, float h, float raio) {
+  float kp;
+  GfxElemento ant = homeParte(SIZE_HOME_CARD_TEXT, &kp);
+  desenhaEditorialCard_(cItem, tipo, px / kp, py / kp, w / kp, h / kp, raio);
+  gfx_elemento_sair(ant);
+}
 
 // --- FORWARDS DO CARTAO HEROI E DA REDONDA ----------------------------------
 
@@ -6769,7 +6836,7 @@ void home_vitrine_medida(float *w, float *h, float *passo, float *rotH, int redo
   TipoFileira tipo = redonda ? FILEIRA_REDONDA : FILEIRA_NORMAL;
   *w = larguraDe(tipo); *h = alturaDe(tipo);
   *passo = *w + gapDe(tipo);
-  *rotH = temRotulo(tipo) ? NV_POSTER_COPY_H : 0.0f;
+  *rotH = temRotulo(tipo) ? NV_POSTER_COPY_H * homeParteK(SIZE_HOME_CARD_TEXT) : 0.0f;
 }
 // 1 quando a arte do destaque do item ja esta decodificada (e pede o decode).
 int home_vitrine_arte_pronta(const CatItem *ci) {
@@ -6886,7 +6953,7 @@ static float heroiMeta(const CatItem *ci, float x, float y, float w) {
 }
 
 // Hero A: ring only, tinted reading veil, logo, metadata and two synopsis lines.
-static void desenhaHeroiCard(const CatItem *ci, int completo, const char *texto,
+static void desenhaHeroiCard_(const CatItem *ci, int completo, const char *texto,
                              const char *caminho, GLuint t, float aArte,
                              float px, float py, float w, float h, float raio,
                              float f, float varre) {
@@ -6952,6 +7019,15 @@ static void desenhaHeroiCard(const CatItem *ci, int completo, const char *texto,
     TxtLinha tn = txt_linha_corta(TXT_TITULO3, ci->titulo, 245,246,249,255,tw);
     txt_desenhar(tn, px + pad, base - tn.h);
   }
+}
+static void desenhaHeroiCard(const CatItem *ci, int completo, const char *texto,
+                             const char *caminho, GLuint t, float aArte,
+                             float px, float py, float w, float h, float raio,
+                             float f, float varre) {
+  float kp;
+  GfxElemento ant = homeParte(SIZE_HOME_CARD_TEXT, &kp);
+  desenhaHeroiCard_(ci, completo, texto, caminho, t, aArte, px / kp, py / kp, w / kp, h / kp, raio, f, varre);
+  gfx_elemento_sair(ant);
 }
 
 // Split Hero A: logo on art; metadata and two synopsis lines share the caption band.
@@ -7159,9 +7235,9 @@ static void pintarCartao(const CartaoFoco *k, float raio) {
           if(tipo==FILEIRA_TOP10) desenhaRankPequeno(c+1, px, py, h);
 
           if (tipo == FILEIRA_CONTINUE)
-            continuar_desenhar(cItem, (GfxRect){px, py, w, h}, raio);
+            cartaoContinuar(cItem, (GfxRect){px, py, w, h}, raio);
           if (tipo == FILEIRA_RETORNO)
-            continuar_desenhar(cItem, (GfxRect){px, py, w, h}, raio);
+            cartaoContinuar(cItem, (GfxRect){px, py, w, h}, raio);
 
           // 4. DESTAQUE: titulo e metadados DENTRO da arte, sobre um veu
           // escuro na base — como o Apple TV faz. O titulo faz o papel do logo
@@ -7539,7 +7615,11 @@ static void home_desenhar_(Uint32 agora) {
         const int mudo = !ajustes_fil_titulos();
         const float og = gfx_opacidade_grupo;
         if (tipo == FILEIRA_HEROI_DIVIDIDO) gfx_opacidade_grupo = og * divididoRotuloAlfa(k);
-        fimTit = desenhaTituloFil(r, y, rotFil, cr, cg, cb, k, maxW, !mudo, &tl);
+        { float kp;
+          GfxElemento ant = homeParte(SIZE_HOME_HEADINGS, &kp);
+          fimTit = desenhaTituloFil(r, y / kp, rotFil, cr, cg, cb, k, maxW / kp, !mudo, &tl) * kp;
+          gfx_elemento_sair(ant);
+          tl.w = (int)(tl.w * kp); tl.h = (int)(tl.h * kp); }
         gfx_opacidade_grupo = og; }
       if(!strncmp(fileiras[r].catId,"ai_",3)) {
         TxtLinha ai=txt_linha(TXT_HERO_META,"AI-powered",183,192,219,255);
@@ -8233,6 +8313,7 @@ void home_abrir_sessao(void) {
 // virtual real / texto; so os cartazes voltam ao tamanho real (gfx_poster_k).
 // As entradas publicas ligam a camada. Os retangulos de foco sao sempre em
 // pixels da tela real (home.h), inclusive durante o desenho de outra camada.
+static float homeParteK(SizeId id) { return homeVista ? 1.0f : size_factor(id); }
 static SizeId homeTam(void) { return homeVista ? SIZE_GALLERY : SIZE_HOME; }
 static float homeUnidade(void) { return size_factor(homeTam()); }
 void home_evento(const SDL_Event *e) { ajustes_galeria_aplicar(homeVista); ELEM_INI(homeTam()); home_evento_(e); ELEM_FIM(); ajustes_galeria_aplicar(0); }
@@ -8248,6 +8329,14 @@ int home_cartao_foco_por_cima(int indice) {
   int r;
   ELEM_INI(homeTam()); r = home_cartao_foco_por_cima_(indice); ELEM_FIM();
   return r;
+}
+void home_amostra_foco(int banner, int continuar) {
+  int r = 0;
+  for (int i = 0; i < nFileiras; i++)
+    if ((fileiras[i].tipo == FILEIRA_CONTINUE) == !!continuar) { r = i; break; }
+  focoHero = banner;
+  heroTrocaEm = SDL_GetTicks() + NV_HERO_INTERVALO_MS;   // the banner holds still while being sized
+  if (!banner && r < nFileiras) { foco.fileira = r; foco.coluna = 0; }
 }
 int home_ancora_foco(GfxRect *out) {
   float u = homeUnidade();
