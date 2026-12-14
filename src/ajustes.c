@@ -1827,13 +1827,13 @@ static const Opcao OPCOES[AJ_N] = {
   ESC("Layout da home (Galeria)", V_HOME_LAYOUT, 3),   // local: galeriaHomeLayoutLocal
   NUM("Tamanho da bolha ao pausar", 70, 300, 10, "%"),   // local: pausaIlhaPctLocal
   NUM("Sombra do destaque", 0, 100, 5, "%"),   // local: heroSombraPctLocal
-  ACAO("Ajustar tamanhos"),
-  ACAO("Mostrar ou esconder elementos"),
-  ACAO("Ajustar layout"),
-  ACAO("Ajustar o destaque"),
-  ACAO("Ajustar as fileiras"),
-  ACAO("Ajustar a Galeria"),
-  ACAO("Ajustar o menu"),
+  ACAO("Guia de tamanhos"),
+  ACAO("Guia de elementos"),
+  ACAO("Guia de layout"),
+  ACAO("Guia de layout: destaque"),
+  ACAO("Guia de layout: fileiras"),
+  ACAO("Guia de layout: galeria"),
+  ACAO("Guia de layout: menu"),
 };
 
 // Nome de cada opcao no arquivo. O formato era POSICIONAL — uma linha por

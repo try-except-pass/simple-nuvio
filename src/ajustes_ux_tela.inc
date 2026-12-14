@@ -16,35 +16,11 @@
 // Idiomas e legendas, Reproducao, Conta e sobre. O que o dono fixou fica FORA da tela:
 // FIXAS[] em ajustes.c (valor interno) e SO_FORA[] (botoes que perderam o sentido).
 static const Item TELA[] = {
-  SEC("Destaque", "O banner grande no alto da Home", "aj_layout-dashboard"),
-    ROT("Destaque"),
-      OPC(AJ_LG_DESTAQUE), OPC(AJ_HERO), OPC(AJ_HERO_CHEIO), OPC(AJ_HERO_CATALOGOS),
-      OPC(AJ_HERO_SOMBRA_PCT),
-      OPC(AJ_HERO_GENERO), OPC(AJ_HERO_SINOPSE), OPC(AJ_HERO_NOTAS), OPC(AJ_HERO_ANO), OPC(AJ_HERO_DURACAO),
-      OPC(AJ_HERO_TRANSICAO),
-    ROT("Imagem"),
-      OPC(AJ_PALCO_FUNDO), OPC(AJ_HERO_FUNDO), OPC(AJ_HERO_ARTE_DIF),
-    ROT("Trailer do destaque"),
-      OPC(AJ_HERO_TRAILER), OPC(AJ_HERO_TRAILER_SOM), OPC(AJ_LOGO_TRAILER), OPC(AJ_HERO_TRAILER_ESPERA),
-
-  SEC("Fileiras da Home", "Layout, fileiras e Continuar assistindo", "aj_layout-dashboard"),
-    ROT("Layout"),
-      OPC(AJ_LG_FILEIRAS), OPC(AJ_HOME_LAYOUT), OPC(AJ_FUNDO_DIN), OPC(AJ_FUNDO_DIN_COR), OPC(AJ_LANDSCAPE),
-    ROT("Fileiras"),
-      OPC(AJ_FIL_ORDEM), OPC(AJ_FIL_LIMITE), OPC(AJ_ITENS_FILEIRA),
-      OPC(AJ_FIL_TITULOS),
-      OPC(AJ_OCULTAR_NLANC), OPC(AJ_NOTAS_HOME), OPC(AJ_SELO_VISTO), OPC(AJ_ROTULOS),
-      OPC(AJ_OCULTAR_FILMES_VISTOS), OPC(AJ_BIB_HOME),
-      // A curadoria da fileira Heroi (#205): a fonte do cartao unico.
-      OPC(AJ_CURADORIA_URL),
-    ROT("Coleções"), OPC(AJ_COLECAO_EXIBICAO),
-    ROT("Continuar assistindo"),
-      OPC(AJ_CW_LIGADO), OPC(AJ_CW_ESTILO), OPC(AJ_CW_THUMB), OPC(AJ_CW_BLUR_PROX),
-
-  SEC("Galeria", "A segunda aba da Home, com os seus próprios ajustes", "aj_layout-dashboard"),
-    ROT("Galeria"),
-      OPC(AJ_LG_GALERIA), OPC(AJ_MENU_GALERIA), OPC(AJ_GAL_ITENS_FILEIRA), 
-      OPC(AJ_GAL_FIL_TITULOS),
+  SEC("Guias", "Tamanhos, layout e o que aparece em cada tela", "aj_layout-dashboard"),
+    ROT("Guias"),
+      OPC(AJ_TAMANHOS), OPC(AJ_LG_TUDO), OPC(AJ_ELEMENTOS),
+    ROT("Guia de layout, só uma parte"),
+      OPC(AJ_LG_DESTAQUE), OPC(AJ_LG_FILEIRAS), OPC(AJ_LG_GALERIA), OPC(AJ_LG_MENU),
 
   SEC("Addons e fontes", "Addons, debrid e como o Nuvio escolhe a fonte", "aj_puzzle"),
     ROT("Addons"),
@@ -77,7 +53,7 @@ static const Item TELA[] = {
     ROT("Vidro"),
       OPC(AJ_VIDRO), OPC(AJ_VIDRO_CONTORNO), OPC(AJ_VIDRO_OPAC), OPC(AJ_VIDRO_FOSCO), OPC(AJ_VIDRO_QUALIDADE),
     ROT("Texto e tamanho"),
-      OPC(AJ_LG_TUDO), OPC(AJ_TAMANHOS), OPC(AJ_ELEMENTOS), OPC(AJ_FONTE_UI), OPC(AJ_LAYOUT_AJUSTES),
+      OPC(AJ_FONTE_UI), OPC(AJ_LAYOUT_AJUSTES),
       
     ROT("Relógio e pausa"),
       
@@ -85,11 +61,6 @@ static const Item TELA[] = {
       OPC(AJ_RESOLUCAO), OPC(AJ_GPU_EFEITOS), OPC(AJ_AMPLIACAO_ALGO), OPC(AJ_AMPLIACAO_NITIDEZ),
       OPC(AJ_QUALIDADE_IMG), OPC(AJ_NAV_RAPIDA), OPC(AJ_TEX_MB), OPC(AJ_ESPACO),
       OPC(AJ_DIAGNOSTICO),
-
-  SEC("Barra lateral", "Posição, tamanho e itens do menu", "aj_layout-dashboard"),
-    ROT("Barra lateral"),
-      OPC(AJ_LG_MENU), OPC(AJ_MENU_TOPO), OPC(AJ_MENU_ESPACO_PCT),
-      OPC(AJ_RAIL_BLUR),
 
   SEC("Idiomas e legendas", "Idioma da interface, legenda e metadados", "aj_languages"),
     ROT("Idiomas"),
@@ -124,14 +95,11 @@ static const Item TELA[] = {
 
 // Texto exibido no painel ao selecionar uma categoria. Mesma ordem dos SECs.
 static const char *SECAO_AJUDA[] = {
-  "Tamanho, detalhes, imagem e trailer do banner grande no alto da Home.",
-  "Layout da Home, fileiras, coleções e Continuar assistindo.",
-  "A segunda aba da Home (Galeria), com o seu próprio espaçamento e fileiras.",
+  "Cada guia mostra a tela de verdade enquanto você muda: tamanhos, layout (Início, Galeria, menu) e o que aparece.",
   "Addons, debrid e como o Nuvio escolhe e confere a fonte.",
   "Cartaz em foco, de onde vem a arte e os trailers da Home e da página do título.",
   "O que aparece na página de cada título.",
   "Vidro, tipografia, tamanhos, relógio e desempenho desta TV.",
-  "Posição, tamanho e itens da barra lateral.",
   "Idioma do app, da legenda e dos metadados, e o estilo da legenda.",
   "Saltar abertura e créditos, próximo episódio, proporção e miniaturas.",
   "Perfil, versão instalada, atualização e envio de registros.",

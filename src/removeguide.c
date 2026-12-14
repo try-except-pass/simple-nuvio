@@ -154,7 +154,7 @@ void removeguide_card(void) {
   char b[200];
   ajustes_ui_ilha((GfxRect){ x, y, w, h }, 28.0f, 1);
   if (step < 0) {
-    line(TXT_PAINEL_TITULO, i18n("Mostrar ou esconder elementos"), 245, x + 32, ty, w - 64);
+    line(TXT_PAINEL_TITULO, i18n("Guia de elementos"), 245, x + 32, ty, w - 64);
     for (int i = 0; i < n; i++) {
       float ry = y + 92.0f + i * 52.0f;
       if (i == choice) plrui_linha_foco((GfxRect){ x + 16, ry, w - 32, 48 }, 16.0f, 1.0f);

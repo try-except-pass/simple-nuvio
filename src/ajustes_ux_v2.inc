@@ -203,7 +203,7 @@ static int aj2MenuFocado(void) { return focoIndice ? uxIndice : -1; }
 static int aj2Grupo(int s) { return s < AJN_ADDONS ? 0 : s < AJN_IDIOMAS ? 1 : 2; }
 static int aj2GrupoDe(int s) { return aj2Grupo(s); }
 static int aj2GrupoIni(int s) { return s == 0 || aj2Grupo(s) != aj2Grupo(s - 1); }
-static const char *aj2GrupoNome(int g) { return g == 0 ? "Home" : g == 1 ? "Conteúdo e aparência" : "Reprodução e conta"; }
+static const char *aj2GrupoNome(int g) { return g == 0 ? "Guias" : g == 1 ? "Conteúdo e aparência" : "Reprodução e conta"; }
 // O VALOR VIVO DE CADA CATEGORIA no indice (2.0.2), como o Ajustes de um
 // celular: o que a pessoa mais quer saber dela sem abrir ("Moderna",
 // "Automatica", "Portugues", "3 de 5"). So valores que a tela ja mostra nas
@@ -212,8 +212,6 @@ static void aj2MenuValor(int sec, char *b, size_t n) {
   int op = -1;
   b[0] = 0;
   // Nuvio_GO: categorias novas que nao tem familia propria
-  if (sec == AJN_DESTAQUE) { snprintf(b, n, "%s", textoValor(AJ_HERO_TAMANHO)); return; }
-  if (sec == AJN_BARRA) { snprintf(b, n, "%s", textoValor(AJ_MENU_TOPO)); return; }
   if (sec == AJN_REPRODUCAO) { snprintf(b, n, "%s", textoValor(AJ_PROPORCAO_PADRAO)); return; }
   sec = ajFam(sec, -1);
   switch (sec) {

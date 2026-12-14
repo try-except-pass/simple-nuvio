@@ -25,7 +25,7 @@ static const struct { const char *nome; int tamanhos; } LG_PAGINAS[LGP_N] = {   
 #define LG_MAX 9
 typedef struct { int pagina, tela; const char *titulo; int ops[LG_MAX]; } LgGrupo;   // ops: ends at -1
 static const LgGrupo LG[] = {
-  { LGP_BANNER, LGT_BANNER, "Destaque", { AJ_HERO, AJ_HERO_CATALOGOS, AJ_HERO_TRANSICAO, AJ_HERO_SOMBRA_PCT, -1 } },
+  { LGP_BANNER, LGT_BANNER, "Destaque", { AJ_HERO, AJ_HERO_CHEIO, AJ_HERO_CATALOGOS, AJ_HERO_TRANSICAO, AJ_HERO_SOMBRA_PCT, -1 } },
   { LGP_BANNER, LGT_BANNER, "O que aparece", { AJ_HERO_GENERO, AJ_HERO_SINOPSE, AJ_HERO_NOTAS, AJ_HERO_ANO, AJ_HERO_DURACAO, -1 } },
   { LGP_BANNER, LGT_BANNER, "Imagem", { AJ_PALCO_FUNDO, AJ_HERO_FUNDO, AJ_HERO_ARTE_DIF, AJ_ADDON_FUNDO, -1 } },
   { LGP_BANNER, LGT_BANNER, "Trailer do destaque", { AJ_HERO_TRAILER, AJ_HERO_TRAILER_SOM, AJ_LOGO_TRAILER, AJ_HERO_TRAILER_ESPERA, -1 } },
@@ -311,7 +311,7 @@ static void lgCartao(void) {
   char b[200];
   ponteiro_camada();
   ajustes_ui_ilha((GfxRect){ x, y, w, h }, 28.0f, 1);
-  if (lg.grupo < 0) lgTexto(TXT_PAINEL_TITULO, i18n("Ajustar layout"), 245, x + 32, y + 24, w - 64);
+  if (lg.grupo < 0) lgTexto(TXT_PAINEL_TITULO, i18n("Guia de layout"), 245, x + 32, y + 24, w - 64);
   else {
     snprintf(b, sizeof b, "%s \xc2\xb7 %s", i18n(LG_PAGINAS[LG[lg.grupo].pagina].nome), i18n(lg.fim ? "Pronto" : LG[lg.grupo].titulo));
     lgTexto(TXT_PAINEL_TITULO, b, 245, x + 32, y + 24, w - 64);
@@ -322,7 +322,7 @@ static void lgCartao(void) {
     const char *rotulo, *val = "";
     int cinza = 235;
     if (lg.grupo < 0) rotulo = i == 0 ? "Tudo" : LG_PAGINAS[i - 1].nome;
-    else if (lg.fim) rotulo = l[i] == LGF_TAMANHOS ? "Ajustar tamanhos desta tela" : l[i] == LGF_RESTAURAR ? "Desfazer esta página" :
+    else if (lg.fim) rotulo = l[i] == LGF_TAMANHOS ? "Guia de tamanhos desta tela" : l[i] == LGF_RESTAURAR ? "Desfazer esta página" :
                               lg.escopo < 0 && lg.grupo + 1 < LG_N ? "Próxima página" : "Terminar";
     else if (i < lgNOps()) {
       int op = LG[lg.grupo].ops[i];
