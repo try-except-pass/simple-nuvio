@@ -17,7 +17,7 @@ static void a_change_is_live_and_restore_page_undoes_it(void) {
   layoutguide_open(0);   // Home banner page, first group, on "show banner"
   key(SDLK_RIGHT);
   CHECK_EQ(ajustes_hero_ligado() != hero, 1);
-  for (int i = 0; i < 4; i++) key(SDLK_DOWN);   // past the four options: restore
+  for (int i = 0; i < 5; i++) key(SDLK_DOWN);   // past the five options: restore
   key(SDLK_RETURN);
   CHECK_EQ(ajustes_hero_ligado(), hero);
   key(SDLK_ESCAPE); key(SDLK_ESCAPE);
@@ -32,6 +32,15 @@ static void one_ok_on_the_page_list_starts_the_first_page(void) {
   CHECK_EQ(ajustes_hero_ligado() != hero, 1);
   key(SDLK_LEFT);
   CHECK_EQ(ajustes_hero_ligado(), hero);
+  key(SDLK_ESCAPE); key(SDLK_ESCAPE);
+  CHECK_EQ(layoutguide_open_now(), 0);
+}
+
+// The performance page is its own guide (Settings > Guia de desempenho): it opens straight on the page
+// and is not among the pages of the layout guide.
+static void the_performance_guide_opens_on_its_page_and_closes(void) {
+  layoutguide_open(7);   // LGP_PERF
+  CHECK_EQ(layoutguide_open_now(), 1);
   key(SDLK_ESCAPE); key(SDLK_ESCAPE);
   CHECK_EQ(layoutguide_open_now(), 0);
 }
@@ -51,6 +60,7 @@ int main(int argc, char **argv) {
   ajustes_dir(dados_dir());
   RUN(a_change_is_live_and_restore_page_undoes_it);
   RUN(one_ok_on_the_page_list_starts_the_first_page);
+  RUN(the_performance_guide_opens_on_its_page_and_closes);
   RUN(moved_options_stay_on_the_phone_page);
   return T_END("layout");
 }
