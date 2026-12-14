@@ -24,6 +24,18 @@ static void a_change_is_live_and_restore_page_undoes_it(void) {
   CHECK_EQ(layoutguide_open_now(), 0);
 }
 
+static void one_ok_on_the_page_list_starts_the_first_page(void) {
+  int hero = ajustes_hero_ligado();
+  layoutguide_open(-1);
+  key(SDLK_RETURN);   // "all pages": the banner page, on "show banner"
+  key(SDLK_RIGHT);
+  CHECK_EQ(ajustes_hero_ligado() != hero, 1);
+  key(SDLK_LEFT);
+  CHECK_EQ(ajustes_hero_ligado(), hero);
+  key(SDLK_ESCAPE); key(SDLK_ESCAPE);
+  CHECK_EQ(layoutguide_open_now(), 0);
+}
+
 static void moved_options_stay_on_the_phone_page(void) {
   char *s = ajustes_web_esquema();
   CHECK_EQ(s && strstr(s, "\"homeLayoutLocal\"") != NULL, 1);
@@ -38,6 +50,7 @@ int main(int argc, char **argv) {
   dados_iniciar("build/test/layout-data");
   ajustes_dir(dados_dir());
   RUN(a_change_is_live_and_restore_page_undoes_it);
+  RUN(one_ok_on_the_page_list_starts_the_first_page);
   RUN(moved_options_stay_on_the_phone_page);
   return T_END("layout");
 }
