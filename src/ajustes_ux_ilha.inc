@@ -955,7 +955,6 @@ static void ajDesenharTela(void) {
   if (filAberta) return;   // a folha de fileiras ocupa a tela (desenhada depois)
   if (modal) gfx_opacidade_grupo = 0.16f;
   g0 = gfx_opacidade_grupo;
-  aj2DesenharMenu(&p);
   if (p.rA > 0.003f) aj2DesenharGrade(p.rA);
   if (p.rA < 0.997f && uxIndice >= 1) aj2DesenharPagina(1.0f - p.rA);
   // O inspetor antes da lista: na transicao a lista desliza por cima dele.

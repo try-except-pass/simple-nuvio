@@ -16,11 +16,26 @@
 // Idiomas e legendas, Reproducao, Conta e sobre. O que o dono fixou fica FORA da tela:
 // FIXAS[] em ajustes.c (valor interno) e SO_FORA[] (botoes que perderam o sentido).
 static const Item TELA[] = {
-  SEC("Guias", "Tamanhos, layout e o que aparece em cada tela", "aj_layout-dashboard"),
-    ROT("Guias"),
-      OPC(AJ_TAMANHOS), OPC(AJ_LG_TUDO), OPC(AJ_ELEMENTOS),
-    ROT("Guia de layout, só uma parte"),
-      OPC(AJ_LG_DESTAQUE), OPC(AJ_LG_FILEIRAS), OPC(AJ_LG_GALERIA), OPC(AJ_LG_MENU),
+  // Os quatro guias: uma entrada cada, o OK abre o guia na hora (ajAbrirGuia). Cada um e uma "categoria" de
+  // uma linha so, para morar na primeira coluna do painel.
+  SEC("Guia de tamanhos", "Tamanho de cada parte da tela", "aj_layout-dashboard"),
+    OPC(AJ_TAMANHOS),
+  SEC("Guia de layout", "Início, Galeria, menu e aparência", "aj_layout-list"),
+    OPC(AJ_LG_TUDO),
+    // As opcoes que o guia de layout edita (lgMovida as tira da lista); ficam aqui so para constar em TELA, uma vez.
+    ROT("Vidro"),
+      OPC(AJ_VIDRO), OPC(AJ_VIDRO_CONTORNO), OPC(AJ_VIDRO_OPAC), OPC(AJ_VIDRO_FOSCO), OPC(AJ_VIDRO_QUALIDADE),
+    ROT("Texto e tamanho"),
+      OPC(AJ_FONTE_UI),
+  SEC("Guia de elementos", "O que aparece em cada tela", "aj_eye"),
+    OPC(AJ_ELEMENTOS),
+  SEC("Guia de desempenho", "Resolução, efeitos e memória", "aj_gauge"),
+    OPC(AJ_DESEMPENHO_GUIA),
+    // Idem: as opcoes e o teste do aparelho moram no guia de desempenho.
+    ROT("Imagem e desempenho"),
+      OPC(AJ_RESOLUCAO), OPC(AJ_GPU_EFEITOS), OPC(AJ_AMPLIACAO_ALGO), OPC(AJ_AMPLIACAO_NITIDEZ),
+      OPC(AJ_QUALIDADE_IMG), OPC(AJ_NAV_RAPIDA), OPC(AJ_TEX_MB), OPC(AJ_ESPACO),
+      OPC(AJ_DIAGNOSTICO),
 
   SEC("Addons e fontes", "Addons, debrid e como o Nuvio escolhe a fonte", "aj_puzzle"),
     ROT("Addons"),
@@ -28,7 +43,7 @@ static const Item TELA[] = {
     ROT("Escolha da fonte"),
       OPC(AJ_FILTROS_FONTES),
 
-  SEC("Cartazes e conteúdo", "Cartaz em foco, de onde vem a arte e trailers", "aj_clapperboard"),
+  SEC("Cartazes e conteúdo", "Cartaz em foco, arte, trailers e dados do título", "aj_clapperboard"),
     ROT("Cartaz em foco"),
       OPC(AJ_EXPANDIR), OPC(AJ_EXPANDIR_ATRASO), OPC(AJ_BORDA_FOCO), OPC(AJ_SOMBRA_FOCO), OPC(AJ_BORDA_FOCO_BUSCA), OPC(AJ_MENU_CARTAZ),
       OPC(AJ_GRAD_CLASSICO), OPC(AJ_MURAL_TITULOS),
@@ -39,32 +54,17 @@ static const Item TELA[] = {
     ROT("Trailers"),
       OPC(AJ_FOCO_TRAILER), OPC(AJ_DET_TRAILER_AUTO), OPC(AJ_DET_TRAILER),
       OPC(AJ_TRAILER_FONTE), OPC(AJ_TRAILER_QUAL), OPC(AJ_TRAILER_ASPECTO),
-
-  SEC("Página do título", "O que aparece na página de cada título", "aj_file-text"),
-    ROT("O que aparece"),
+    ROT("Página do título"),
       OPC(AJ_DET_VEU), OPC(AJ_DET_BLUR_NAO_VISTOS), OPC(AJ_SINOPSE_COMPLETA),
-    ROT("Dados do título"),
-      OPC(AJ_TMDB_ARTE), OPC(AJ_DET_META_EXT),
+    ROT("Dados do título (TMDB)"),
+      OPC(AJ_TMDB_LIGADO), OPC(AJ_TMDB_CHAVE), OPC(AJ_TMDB_IDIOMA), OPC(AJ_TMDB_ARTE), OPC(AJ_DET_META_EXT),
 
-  SEC("Aparência", "Vidro, texto, tamanhos e desempenho desta TV", "aj_palette"),
+  SEC("Idiomas e legendas", "Idioma da interface, legenda e metadados", "aj_languages"),
 #ifdef NV_TECLADO_SIS
     OPC(AJ_TECLADO_ANDROID),
 #endif
-    ROT("Vidro"),
-      OPC(AJ_VIDRO), OPC(AJ_VIDRO_CONTORNO), OPC(AJ_VIDRO_OPAC), OPC(AJ_VIDRO_FOSCO), OPC(AJ_VIDRO_QUALIDADE),
-    ROT("Texto e tamanho"),
-      OPC(AJ_FONTE_UI), OPC(AJ_LAYOUT_AJUSTES),
-      
-    ROT("Relógio e pausa"),
-      
-    ROT("Imagem e desempenho"),
-      OPC(AJ_RESOLUCAO), OPC(AJ_GPU_EFEITOS), OPC(AJ_AMPLIACAO_ALGO), OPC(AJ_AMPLIACAO_NITIDEZ),
-      OPC(AJ_QUALIDADE_IMG), OPC(AJ_NAV_RAPIDA), OPC(AJ_TEX_MB), OPC(AJ_ESPACO),
-      OPC(AJ_DIAGNOSTICO),
-
-  SEC("Idiomas e legendas", "Idioma da interface, legenda e metadados", "aj_languages"),
     ROT("Idiomas"),
-      OPC(AJ_IDIOMA), OPC(AJ_LEG_LINGUA), OPC(AJ_LEG_LINGUA2), OPC(AJ_TMDB_IDIOMA),
+      OPC(AJ_IDIOMA), OPC(AJ_LEG_LINGUA), OPC(AJ_LEG_LINGUA2),
       OPC(AJ_LEG_SYNC_AUTO),
     ROT("Legenda"),
       OPC(AJ_LEG1_TAMANHO), OPC(AJ_LEG1_FONTE), OPC(AJ_LEG1_COR), OPC(AJ_LEG1_OPACIDADE),
@@ -90,16 +90,20 @@ static const Item TELA[] = {
     ROTS("Registro", "para quem faz o app"),
       OPC(AJ_VER_REGISTRO), OPC(AJ_LOG_REDE),
 };
+// A ordem dos SEC() acima: os quatro guias abrem direto, depois as categorias.
+enum { AJN_GUIA_TAMANHOS = 0, AJN_GUIA_LAYOUT, AJN_GUIA_ELEMENTOS, AJN_GUIA_DESEMPENHO,
+       AJN_ADDONS, AJN_CARTAZES, AJN_IDIOMAS, AJN_REPRODUCAO, AJN_CONTA, AJN_N };
 #define AJ_N_TELA (int)(sizeof TELA / sizeof *TELA)
 #define AJ_MAX_SECOES 16
 
 // Texto exibido no painel ao selecionar uma categoria. Mesma ordem dos SECs.
 static const char *SECAO_AJUDA[] = {
-  "Cada guia mostra a tela de verdade enquanto você muda: tamanhos, layout (Início, Galeria, menu) e o que aparece.",
+  "Muda o tamanho de cada parte da tela vendo o resultado.",
+  "Muda o layout e a aparência vendo o resultado.",
+  "Mostra ou esconde cada detalhe das telas vendo o resultado.",
+  "Resolução, efeitos e memória de imagens, com um teste do aparelho.",
   "Addons, debrid e como o Nuvio escolhe e confere a fonte.",
-  "Cartaz em foco, de onde vem a arte e os trailers da Home e da página do título.",
-  "O que aparece na página de cada título.",
-  "Vidro, tipografia, tamanhos, relógio e desempenho desta TV.",
+  "Cartaz em foco, arte, trailers e dados do título (TMDB).",
   "Idioma do app, da legenda e dos metadados, e o estilo da legenda.",
   "Saltar abertura e créditos, próximo episódio, proporção e miniaturas.",
   "Perfil, versão instalada, atualização e envio de registros.",

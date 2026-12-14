@@ -720,6 +720,8 @@ typedef enum {
   AJ_TAMANHOS,           // action: opens the size guide (sizeguide.h)
   AJ_ELEMENTOS,          // action: opens the removal guide (removeguide.h)
   AJ_LG_TUDO, AJ_LG_DESTAQUE, AJ_LG_FILEIRAS, AJ_LG_GALERIA, AJ_LG_MENU,   // actions: the layout guide
+  AJ_DESEMPENHO_GUIA,    // action: opens the performance guide (the layout guide's performance page)
+  AJ_TMDB_CHAVE,         // action: key status, OK types an own TMDB key (tmdb.txt, this TV only)
   AJ_N
 } OpcaoId;
 
@@ -1834,6 +1836,8 @@ static const Opcao OPCOES[AJ_N] = {
   ACAO("Guia de layout: fileiras"),
   ACAO("Guia de layout: galeria"),
   ACAO("Guia de layout: menu"),
+  ACAO("Guia de desempenho"),
+  ACAO("Chave do TMDB"),
 };
 
 // Nome de cada opcao no arquivo. O formato era POSICIONAL — uma linha por
@@ -2163,7 +2167,7 @@ static const char *CHAVE[] = {
   "sinopseCompletaLocal",
   "sombraFocoLocal",
   "ajustesWebLocal",
-  "bordaFocoBuscaLocal", "menuTamPctLocal", "menuEspacoPctLocal", "menuSoIconesLocal", "buscaEspacoPctLocal", "filTitulosLocal", "menuGaleriaLocal", "heroDetalhesPctLocal", "cwTamPctLocal", "relogioPctLocal", "menuIconePctLocal", "buscaCartazGapPctLocal", "galeriaLandscapeLocal", "galeriaItensFileiraLocal", "galeriaEspacoFileirasLocal", "galeriaEspacoTitulosLocal", "galeriaFilTitulosLocal", "galeriaNotasHomeLocal", "galeriaSeloVistoLocal", "galeriaAbasEstiloLocal", "galeriaOcultarFilmesVistosLocal", "galeriaAmigosEstiloLocal", "galeriaColecaoExibicaoLocal", "galeriaBordaFocoLocal", "galeriaSombraFocoLocal", "galeriaHomeLayoutLocal", "pausaIlhaPctLocal", "heroSombraPctLocal", "-tamanhos", "-elementos", "-layout", "-layoutDestaque", "-layoutFileiras", "-layoutGaleria", "-layoutMenu",
+  "bordaFocoBuscaLocal", "menuTamPctLocal", "menuEspacoPctLocal", "menuSoIconesLocal", "buscaEspacoPctLocal", "filTitulosLocal", "menuGaleriaLocal", "heroDetalhesPctLocal", "cwTamPctLocal", "relogioPctLocal", "menuIconePctLocal", "buscaCartazGapPctLocal", "galeriaLandscapeLocal", "galeriaItensFileiraLocal", "galeriaEspacoFileirasLocal", "galeriaEspacoTitulosLocal", "galeriaFilTitulosLocal", "galeriaNotasHomeLocal", "galeriaSeloVistoLocal", "galeriaAbasEstiloLocal", "galeriaOcultarFilmesVistosLocal", "galeriaAmigosEstiloLocal", "galeriaColecaoExibicaoLocal", "galeriaBordaFocoLocal", "galeriaSombraFocoLocal", "galeriaHomeLayoutLocal", "pausaIlhaPctLocal", "heroSombraPctLocal", "-tamanhos", "-elementos", "-layout", "-layoutDestaque", "-layoutFileiras", "-layoutGaleria", "-layoutMenu", "-desempenho", "-tmdbChave",
 };
 // QUATRO VETORES PARALELOS indexados pelo mesmo enum AJ_*: OPCOES, CHAVE,
 // valor e as secoes. OPCOES ja e declarado [AJ_N], e `valor` aceita inicializacao
@@ -2290,6 +2294,20 @@ static int lgEntradaDe(int op);
 static void lgAbrir(int pagina);
 static void uxNotificar(const char *s);
 static int gravar(void);
+// Abre o guia da linha (os quatro do alto dos Ajustes; os parciais do layout ficam por compatibilidade).
+static int ajAbrirGuia(int op) {
+  switch (op) {
+    case AJ_TAMANHOS: sizeguide_open(); return 1;
+    case AJ_ELEMENTOS: removeguide_open(); return 1;
+    case AJ_LG_TUDO: lgAbrir(-1); return 1;
+    case AJ_LG_DESTAQUE: lgAbrir(LGP_BANNER); return 1;
+    case AJ_LG_FILEIRAS: lgAbrir(LGP_ROWS); return 1;
+    case AJ_LG_GALERIA: lgAbrir(LGP_GALLERY); return 1;
+    case AJ_LG_MENU: lgAbrir(LGP_MENU); return 1;
+    case AJ_DESEMPENHO_GUIA: lgAbrir(LGP_PERF); return 1;
+    default: return 0;
+  }
+}
 static int dePerfil(int i);
 static int perfilGravarVetor(int perfil, const int *v);
 static int perfilLerVetor(int perfil, int *v, char *tem);
@@ -2365,7 +2383,7 @@ static const struct { int op, v; } FIXAS[] = {
   { AJ_FONTE_TEXTO, 0 }, { AJ_RAIL, 0 }, { AJ_RAIL_MODERNA, 0 },
   { AJ_PS_FUNDO, 0 }, { AJ_NOME_ADDON, 1 }, { AJ_SUFIXO_TIPO, 1 }, { AJ_CW_OK, 2 }, { AJ_CW_FONTE, 0 },
   { AJ_CW_FURTHEST, 0 }, { AJ_CW_NAO_EXIBIDOS, 0 }, { AJ_CW_ORDEM, 0 }, { AJ_DET_DATA_CHEIA, 0 }, { AJ_ANIM, 0 },
-  { AJ_TEMA, -1 }, { AJ_COR_LOGO, 0 }, { AJ_TMDB_LIGADO, 0 }, { AJ_TMDB_BASICO, 0 },
+  { AJ_TEMA, -1 }, { AJ_COR_LOGO, 0 }, { AJ_TMDB_BASICO, 0 },
   { AJ_TMDB_FICHA, 0 }, { AJ_TMDB_DATAS, 0 }, { AJ_TMDB_ELENCO, 0 }, { AJ_TMDB_PROD, 1 }, { AJ_TMDB_REDES, 1 },
   { AJ_TMDB_EPS, 1 }, { AJ_TMDB_TRAILERS, 1 }, { AJ_TMDB_MAIS, 0 }, { AJ_TMDB_COL, 1 }, { AJ_TMDB_CW, 0 },
   { AJ_MDB_LIGADO, 1 }, { AJ_MENU_EXPLORAR, 1 }, { AJ_MENU_PERFIL, 1 }, { AJ_P2P_LIGADO, 1 },
@@ -2391,7 +2409,7 @@ static const struct { int op, v; } FIXAS[] = {
   { AJ_GAL_COLECAO_EXIBICAO, 0 }, { AJ_GAL_BORDA_FOCO, 0 }, { AJ_GAL_SOMBRA_FOCO, 0 }, { AJ_GAL_HOME_LAYOUT, 1 },
   // Settings redesign (2026-12-14): out of Settings for good.
   { AJ_BUSCA_NUVIO, 2 }, { AJ_TRAILER_QUAL, 0 }, { AJ_TRAILER_FONTE, 0 }, { AJ_LEG1_ATRASO, 0 },
-  { AJ_LEG_SYNC_AUTO, 1 }, { AJ_WEB_AJUSTES, 0 },
+  { AJ_LEG_SYNC_AUTO, 0 }, { AJ_WEB_AJUSTES, 1 },   // 0 = Ligado, 1 = Desligado (V_LIGA)
 };
 // Saem da tela sem valor fixo: botoes, numeros e o que mora fora do ajustes.txt (o estado continua onde estava).
 static const int SO_FORA[] = {
@@ -3005,7 +3023,6 @@ float ajustes_tamanho_ajustes(void) {
   return ajRetrato() ? s * 1.25f : s;
 }
 // The phone always uses List. Keep the stored TV preference unchanged.
-static int ajLayoutSelecionavel(void) { return !telefoneui_ativo(); }
 static int ajOpcaoDisponivel(int op) {
   // These controls use active-profile stores rather than the edited value array.
   if (edPerfil && (ajFalhaBackend(op) || op == AJ_PROVEDORES_ESCOPO || op == AJ_FILTROS_FONTES ||
@@ -3023,9 +3040,9 @@ static int ajOpcaoDisponivel(int op) {
   if (op == AJ_HDR_INTERFACE) return 0;
   if (op == AJ_FONTE_PRECARREGAR || op == AJ_TUNNELING) return 0;
   if (op == AJ_INTERFACE_MODO) return 0;
-  return op != AJ_LAYOUT_AJUSTES || ajLayoutSelecionavel();
+  return op != AJ_LAYOUT_AJUSTES;   // o Painel|Lista saiu: so o painel (o celular segue na lista)
 }
-int ajustes_layout_lista(void) { return !ajLayoutSelecionavel() || valor[AJ_LAYOUT_AJUSTES] == 1; }
+int ajustes_layout_lista(void) { return telefoneui_ativo(); }
 int ajustes_esconder_logo_trailer(void) { return lig(AJ_LOGO_TRAILER); }
 int ajustes_audio_offset_ms(void) { return audsync_offset_ms(valor[AJ_AUDIO_OFFSET]); }
 int ajustes_legenda_sync_auto(void) { return lig(AJ_LEG_SYNC_AUTO); }
@@ -3554,7 +3571,7 @@ void ajustes_area_conteudo(float padEsq, float padDir, float *x, float *w) {
 // ajustes_tmdb_ligado() e 0, e sem chave nenhum pedido ao TMDB sai. Ainda
 // assim os acessores ja retornam 0 com o master desligado, para quem os usar
 // nao precisar lembrar da segunda pergunta.
-int ajustes_tmdb_ligado(void)         { return lig(AJ_TMDB_LIGADO); }
+int ajustes_tmdb_ligado(void)         { return lig(AJ_TMDB_LIGADO) && desc_tmdb_origem() > 0; }
 // Codigo no formato da API do TMDB ("pt-BR", "en-US"). "Da interface" (0)
 // segue o idioma do app, que e o comportamento que desc_tmdb_idioma() sempre
 // teve.
@@ -3575,7 +3592,7 @@ const char *ajustes_tmdb_idioma(void) {
   }
   return L[v];
 }
-#define TMDB_USA(op) (lig(AJ_TMDB_LIGADO) && lig(op))
+#define TMDB_USA(op) (ajustes_tmdb_ligado() && lig(op))
 int ajustes_tmdb_arte(void)           { return TMDB_USA(AJ_TMDB_ARTE); }
 int ajustes_tmdb_basico(void)         { return TMDB_USA(AJ_TMDB_BASICO); }
 int ajustes_tmdb_ficha(void)          { return TMDB_USA(AJ_TMDB_FICHA); }
@@ -3769,6 +3786,46 @@ static const char *fanartMascarada(void) {
   if (!n) return i18n("Não configurado");
   snprintf(m, sizeof m, "····%s", n > 4 ? fanartChave + n - 4 : "");
   return m;
+}
+
+// CHAVE PROPRIA DO TMDB (v3, 32 hex): tmdb-chave.txt na pasta de dados, so nesta TV, mascarada.
+// Vazio apaga e volta a chave embutida no pacote. Manda sobre a do pacote e a da conta (descoberta.c).
+static char tmdbPropria[40];
+static void tmdbPropriaAplicar(void) { desc_tmdb_propria(tmdbPropria); }
+static void tmdbPropriaCarregar(void) {
+  char *t = dados_ler("tmdb-chave.txt");
+  size_t i, k = 0;
+  tmdbPropria[0] = 0;
+  for (i = 0; t && t[i] && k + 1 < sizeof tmdbPropria; i++)
+    if ((t[i] >= '0' && t[i] <= '9') || (t[i] >= 'a' && t[i] <= 'f')) tmdbPropria[k++] = t[i];
+  tmdbPropria[k] = 0;
+  free(t);
+  tmdbPropriaAplicar();
+}
+static void tmdbPropriaDefinir(const char *txt) {
+  size_t i, k = 0;
+  char nova[40];
+  for (i = 0; txt && txt[i] && k + 1 < sizeof nova; i++)
+    if ((txt[i] >= '0' && txt[i] <= '9') || (txt[i] >= 'a' && txt[i] <= 'f')) nova[k++] = txt[i];
+  nova[k] = 0;
+  if (k && k != 32) { uxNotificar("A chave do TMDB tem 32 caracteres."); return; }
+  snprintf(tmdbPropria, sizeof tmdbPropria, "%s", nova);
+  if (tmdbPropria[0]) dados_gravar("tmdb-chave.txt", tmdbPropria);
+  else dados_apagar("tmdb-chave.txt");
+  tmdbPropriaAplicar();
+}
+static const char *tmdbEstado(void) {
+  static char m[40];
+  int o = desc_tmdb_origem();
+  if (o == 2) { snprintf(m, sizeof m, "%s ····%s", i18n("Própria"), tmdbPropria + 28); return m; }
+  return i18n(o == 1 ? "Embutida" : "Ausente");
+}
+// Uma vez so: quem tinha o TMDB desligado (o ajuste antigo ficava fixo) comeca com ele ligado; depois vale a escolha.
+static void tmdbMigrar(void) {
+  char *m = dados_ler("tmdb-migrado.txt");
+  if (m) { free(m); return; }
+  if (valor[AJ_TMDB_LIGADO] != 0) { valor[AJ_TMDB_LIGADO] = 0; gravar(); }
+  dados_gravar("tmdb-migrado.txt", "1\n");
 }
 
 // Somente a chave propria em seekr.txt, local e mascarada. Remover a chave
@@ -4037,7 +4094,7 @@ static void efeitos720Migrar(int legado) {
 }
 
 static void ajustesDirBase(const char *dir);
-void ajustes_dir(const char *dir) { padroesTvAplicar(); ajustesDirBase(dir); fixasAplicar(); sizes_load(dir); pieces_load(dir); }
+void ajustes_dir(const char *dir) { padroesTvAplicar(); ajustesDirBase(dir); fixasAplicar(); tmdbMigrar(); sizes_load(dir); pieces_load(dir); }
 static void ajustesDirBase(const char *dir) {
   FILE *f;
   char caminho[600], linha[96];
@@ -4057,6 +4114,7 @@ static void ajustesDirBase(const char *dir) {
   valor[AJ_TAMANHO_UI] = UI_SIZE_AUTO;
   fonteregra_carregar();
   fanartCarregar();
+  tmdbPropriaCarregar();
   seekrCarregar();
   fontefalha_dir(dirAjustes);
   ajustes_provedores_abrir_sessao();
@@ -5650,7 +5708,8 @@ static int foraDestaPlataforma(int op) {
   if (op >= AJ_FALHA_RD_LIMITE && op <= AJ_FALHA_AD_LIMITE) return 1;
   // Only the shared parent appears in the category; these editors are its children.
   if (op == AJ_FILTRO_TAM_MAX || op == AJ_FILTRO_GRUPOS) return 1;
-  if (op == AJ_INTERFACE_MODO) return 1;
+  if (op == AJ_INTERFACE_MODO || op == AJ_LAYOUT_AJUSTES) return 1;
+  if (op >= AJ_LG_DESTAQUE && op <= AJ_LG_MENU) return 1;   // os guias parciais de layout saíram da tela
   if (op == AJ_RELOGIO_POS) return 1;   // saiu da tela em 7d69643a: a ilha e sempre no canto direito
   // 2.0.3: o Descobrir do web nao existe na TV; "Avancadas" e a pilula do alto
   // do indice; os oito AJ_MDB_* seguem as "Notas no titulo" (notaLigarPar).
@@ -5858,6 +5917,7 @@ static const char *frRegexTexto(void);
 static const char *textoLeitura(int op) {
   static char buf[64];
   if (op == AJ_FANART_CHAVE) return fanartMascarada();
+  if (op == AJ_TMDB_CHAVE) return tmdbEstado();
   if (op == AJ_SEEKR_CHAVE) return seekrMascarada();
   if (op == AJ_SEEKR_TESTAR) return skTesteTexto();
   if (op == AJ_SELOS_PACOTE_ADD) return spAddTexto();
@@ -5966,6 +6026,7 @@ static const char *textoLeitura(int op) {
 static int inativa(int op) {
   switch (op) {
     // Nuvio_GO: o que depende de outro ajuste fica APAGADO (nao some) enquanto o pai nao o liga.
+    case AJ_TMDB_LIGADO: return desc_tmdb_origem() == 0;
     case AJ_FUNDO_DIN: return ajustes_home_layout() != HOME_LAYOUT_DINAMICA;
     case AJ_FUNDO_DIN_COR: return ajustes_home_layout() != HOME_LAYOUT_DINAMICA || ajustes_fundo_din() != 1;
     case AJ_AMPLIACAO_ALGO: return !(ajustes_ampliar_app() && gpun_upscale_suportado());
@@ -6150,6 +6211,7 @@ static void focarOpcao(int op) {
   int i;
   if (!ajOpcaoDisponivel(op)) return;
   op = lgEntradaDe(op);
+  if (ajAbrirGuia(op)) return;   // a busca e os atalhos que caem num guia abrem o guia
   for (i = 0; i < AJ_N_TELA; i++) {
     if (TELA[i].tipo != IT_OPC || TELA[i].op != op) continue;
     // Busca/atalho para uma avancada: abre o "Mais opcoes" da categoria dela
@@ -6204,8 +6266,9 @@ static const char *ajudaOpcaoBase(int op) {
       return "Ative um trailer automático — destaque, cartaz em foco ou página do título — para ajustar o som.";
     if (op == AJ_HERO_TRAILER_ESPERA)
       return "Ative Trailer no destaque para ajustar o trailer do topo da Home.";
+    if (op == AJ_TMDB_LIGADO) return "Sem chave do TMDB. Digite a sua na linha abaixo.";
     if (op > AJ_TMDB_LIGADO && op <= AJ_TMDB_CW)
-      return "Ative TMDB para ajustar o que ele enriquece.";
+      return desc_tmdb_origem() ? "Ative \"Dados do TMDB\" para ajustar o que ele enriquece." : "Sem chave do TMDB. Digite a sua na linha \"Chave do TMDB\".";
     if (op > AJ_MDB_LIGADO && op <= AJ_MDB_MAL)
       return "Ative MDBList para escolher as fontes de nota.";
     if (op >= AJ_NT_IMDB && op <= AJ_NT_SCORE)
@@ -6520,6 +6583,7 @@ static const char *ajudaOpcaoBase(int op) {
     case AJ_GUIA: return "O que o Nuvio faz, em 12 capítulos. Cada recurso diz onde fica e tem um atalho para ele.";
     case AJ_LG_TUDO: case AJ_LG_DESTAQUE: case AJ_LG_FILEIRAS: case AJ_LG_GALERIA: case AJ_LG_MENU:
       return "Muda o layout e a aparência vendo o resultado.";
+    case AJ_DESEMPENHO_GUIA: return "Resolução, efeitos e memória de imagens, com um teste do aparelho.";
     case AJ_TAMANHOS: return "Muda o tamanho de cada parte da tela vendo o resultado. O texto acompanha.";
     case AJ_ELEMENTOS: return "Passa por cada detalhe das telas para mostrar ou esconder, vendo o resultado.";
     case AJ_DICASCONTROLE: return "Dicas do controle";
@@ -6550,6 +6614,7 @@ static const char *ajudaOpcaoBase(int op) {
     case AJ_SEEKR_FITA: return "Mostra o quadro anterior e o seguinte ao lado da miniatura, com o tempo de cada um. Deixa claro que há um quadro a cada 10 segundos.";
     case AJ_SEEKR_AJUSTE: return "Use quando a miniatura mostra sempre a cena de alguns segundos antes ou depois. Acontece quando a sua versão do título é diferente da usada pelo Seekr (outro corte, abertura mais longa). Vale para todos os títulos; volte a 0 ao trocar de filme.";
     case AJ_SEEKR_TESTAR: return seekrAjuda(op);
+    case AJ_TMDB_CHAVE: return "Embutida: a chave que veio com o app. Digite a sua (themoviedb.org) para usar outra; fica só nesta TV.";
     case AJ_FANART_CHAVE: return "Sua chave pessoal do fanart.tv, gratuita em fanart.tv/get-an-api-key. Com ela a fonte fanart.tv entra no Background do hero. Fica só nesta TV e aparece mascarada.";
     case AJ_MDB_TRAKT: case AJ_MDB_IMDB: case AJ_MDB_TMDB:
     case AJ_MDB_LETTER: case AJ_MDB_TOMATES: case AJ_MDB_AUDIENCIA:
@@ -8085,13 +8150,7 @@ static void eventoTela(const SDL_Event *e) {
     if (focoOp == AJ_AVISO_LEGAL) { registro_legal_abrir(); return; }
     if (focoOp == AJ_VER_REGISTRO) { registro_abrir(); return; }
     if (focoOp == AJ_GUIA) { guiaAbrir(); return; }
-    if (focoOp == AJ_TAMANHOS) { sizeguide_open(); return; }
-    if (focoOp == AJ_ELEMENTOS) { removeguide_open(); return; }
-    if (focoOp == AJ_LG_TUDO) { lgAbrir(-1); return; }
-    if (focoOp == AJ_LG_DESTAQUE) { lgAbrir(LGP_BANNER); return; }
-    if (focoOp == AJ_LG_FILEIRAS) { lgAbrir(LGP_ROWS); return; }
-    if (focoOp == AJ_LG_GALERIA) { lgAbrir(LGP_GALLERY); return; }
-    if (focoOp == AJ_LG_MENU) { lgAbrir(LGP_MENU); return; }
+    if (ajAbrirGuia(focoOp)) return;
     if (focoOp == AJ_DICASCONTROLE) { pediuDicasControle = 1; return; }
     if (focoOp == AJ_ADDONS) { pediuAddons = 1; return; }
     if (focoOp == AJ_FILTROS_FONTES) { ffAbrir(); return; }
@@ -8139,6 +8198,12 @@ static void eventoTela(const SDL_Event *e) {
     if (focoOp == AJ_SELOS_PACOTE_REM) {
       int a = selospacote_ativo();
       if (a >= 0 && selospacote_da_tv(a)) { selospacote_remover(a); spResultado = -1; spEspelhar(); }
+      return;
+    }
+    if (focoOp == AJ_TMDB_CHAVE) {
+      stCampo = focoOp;
+      teclado_abrir_com("Chave do TMDB", "Chave v3 de themoviedb.org (32 caracteres). Vazio volta à chave embutida.",
+                        40, "0123456789abcdef", NULL);
       return;
     }
     if (focoOp == AJ_FANART_CHAVE) {
@@ -8206,6 +8271,7 @@ void ajustes_atualizar(float dt, Uint32 agora) {
     if (r == TECLADO_PRONTO && stCampo) {
       if (stCampo == PF_CAMPO) { if (pfDigitado(teclado_texto())) r = TECLADO_NADA; }
       else if (stCampo == AJ_FANART_CHAVE)    fanartDefinir(teclado_texto());
+      else if (stCampo == AJ_TMDB_CHAVE)      tmdbPropriaDefinir(teclado_texto());
       else if (stCampo == AJ_SEEKR_CHAVE)     { seekrDefinir(teclado_texto()); atomic_store_explicit(&skTeste, 0, memory_order_release); }
       else if (stCampo == AJ_SELOS_PACOTE_ADD) spAdicionar(teclado_texto());
       else if (stCampo == AJ_CURADORIA_URL) {
@@ -8632,10 +8698,10 @@ static AjPreview familiaPreviaOpcao(int op) {
     case AJ_SALVOS_DEST: case AJ_TRAKT: case AJ_SIMKL: case AJ_HIST_CONTA: case AJ_SOCIAL:
       return AJPV_RASTREIO;
     case AJ_VERSAO_I: case AJ_ENVIAR_LOG: case AJ_GUIA: case AJ_DICASCONTROLE: case AJ_TAMANHOS: case AJ_ELEMENTOS:
-    case AJ_LG_TUDO: case AJ_LG_DESTAQUE: case AJ_LG_FILEIRAS: case AJ_LG_GALERIA: case AJ_LG_MENU:
+    case AJ_LG_TUDO: case AJ_LG_DESTAQUE: case AJ_LG_FILEIRAS: case AJ_LG_GALERIA: case AJ_LG_MENU: case AJ_DESEMPENHO_GUIA:
     case AJ_ENVIO_AUTO: case AJ_VER_REGISTRO: case AJ_LOG_REDE: case AJ_WEB_AJUSTES:
       return AJPV_ABOUT;
-    case AJ_TMDB_LIGADO: case AJ_TMDB_IDIOMA: case AJ_TMDB_ARTE:
+    case AJ_TMDB_CHAVE: case AJ_TMDB_LIGADO: case AJ_TMDB_IDIOMA: case AJ_TMDB_ARTE:
     case AJ_TMDB_BASICO: case AJ_TMDB_FICHA: case AJ_TMDB_DATAS:
     case AJ_TMDB_ELENCO: case AJ_TMDB_PROD: case AJ_TMDB_REDES:
     case AJ_TMDB_EPS: case AJ_TMDB_TRAILERS: case AJ_TMDB_MAIS:
