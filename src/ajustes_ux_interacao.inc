@@ -25,16 +25,6 @@ static void uxCancelar(void) {
 static void uxListarDiferencas(void);
 static void uxLayoutDisponibilidade(void) {
   if (uxTopo >= 0 && !aj2TopoVisivel(uxTopo)) uxTopo = AJ2_T_BUSCA;   // pilula que saiu da tela nunca recebe o foco
-  if (ajLayoutSelecionavel()) return;
-  uxCabLayout = 0;
-  if (uxEditor && uxOp == AJ_LAYOUT_AJUSTES) uxCancelar();
-  if (focoOp == AJ_LAYOUT_AJUSTES && uxIndice >= 2) {
-    int indice = focoIndice, topo = uxTopo;
-    focarSecao(secAtual);
-    focoIndice = indice; uxTopo = topo;
-  }
-  if (uxIndice == 1) for (int i = 0; i < uxNDifs; i++)
-    if (uxDifs[i] == AJ_LAYOUT_AJUSTES) { uxListarDiferencas(); break; }
 }
 static void uxListarDiferencas(void) {
   int i;
@@ -169,20 +159,8 @@ static int uxAlternarDireto(int op) {
   uxNotificar("Ajuste salvo nesta TV.");
   return 1;
 }
-// #339: o arranjo dos Ajustes, trocado de onde estiver (pilula do indice,
-// segmentado do cabecalho da categoria ou a linha em Aparencia; mesma chave).
-static int uxAlternarLayout(void) {
-  if (!ajLayoutSelecionavel()) return 1;
-  int novo = valor[AJ_LAYOUT_AJUSTES] == 1 ? 0 : 1;
-  if (definirValorDireto(AJ_LAYOUT_AJUSTES, novo)) uxNotificar("Ajuste salvo nesta TV.");
-  else uxNotificar("Não foi possível salvar. O valor anterior foi mantido.");
-  return 1;
-}
 static int uxEvento(SDL_Keycode k) {
-  int layoutOculto = !ajLayoutSelecionavel() && (uxCabLayout || uxTopo == AJ2_T_LAYOUT ||
-                       (uxEditor && uxOp == AJ_LAYOUT_AJUSTES));
   uxLayoutDisponibilidade();
-  if (layoutOculto) return 1;
   if (uxEditor) {
     if (uxVoltar(k)) {
       if (uxRestaurar || uxAvisoRisco) { uxRestaurar = uxAvisoRisco = uxConfirmar = 0; }
@@ -279,18 +257,6 @@ static int uxEvento(SDL_Keycode k) {
   if (uxVoltar(k) && uxVeioBusca && uxRetornarOp < 0) {
     uxPediuBusca = 2; uxVeioBusca = 0; return 1;
   }
-  // #339: o segmentado "Painel | Lista" do cabecalho da categoria (Cima na
-  // primeira linha). OK troca; a Direita escolhe Lista e a Esquerda Painel (no
-  // Painel, a Esquerda sai para o indice como em qualquer linha); Baixo volta
-  // para a linha de onde veio, que segue a mesma.
-  if (uxCabLayout && !focoIndice) {
-    int lista = valor[AJ_LAYOUT_AJUSTES] == 1;
-    if (k == SDLK_UP) { pediuRelogio = 1; return 1; }
-    if (uxOk(k) || (k == SDLK_RIGHT && !lista) || (k == SDLK_LEFT && lista)) return uxAlternarLayout();
-    if (uxVoltar(k) || k == SDLK_LEFT) { uxCabLayout = 0; focoIndice = 1; sairArmado = 0; return 1; }
-    if (k == SDLK_DOWN) uxCabLayout = 0;
-    return 1;
-  }
   if (focoIndice) {
     // 2.0.3: o indice e a GRADE do mockup v3 (ajustes_ux_v2.inc). No alto, as
     // tres pilulas (Buscar, Avancadas, Perfil) e embaixo delas os dois cartoes
@@ -315,7 +281,6 @@ static int uxEvento(SDL_Keycode k) {
         if (t == AJ2_T_PERFIL) { pfAbrir(); return 1; }
         // Diferentes do padrao: abre a lista (degrau 1); Voltar devolve a pilula (uxTopo fica nela).
         if (t == AJ2_T_DIF) { uxListarDiferencas(); uxDifFoco = 0; uxIndice = 1; focoIndice = 0; return 1; }
-        if (t == AJ2_T_LAYOUT) return uxAlternarLayout();   // o foco fica na pilula
         // Os cartoes de descoberta abrem o Guia de uso (o tour completo, com
         // "Ligar agora" por funcao, e da 2.1): o do problema ja no capitulo
         // "Problemas comuns". Voltar devolve a este cartao.
@@ -340,7 +305,11 @@ static int uxEvento(SDL_Keycode k) {
     }
     { int sec = uxIndice - 2, g = sec < ini[1] ? 0 : sec < ini[2] ? 1 : 2, lin = sec - ini[g], dest = -1;
       if (uxVoltar(k)) { sair = 1; return 1; }
-      if (uxOk(k)) { focoIndice = 0; uxCabLayout = 0; return 1; }
+      if (uxOk(k)) {
+        // Os quatro primeiros cartoes sao guias: o OK abre o guia na hora, sem abrir a pagina da categoria.
+        if (sec >= 0 && sec < AJN_ADDONS) { ajAbrirGuia(TELA[secIni[sec] + 1].op); return 1; }
+        focoIndice = 0; uxCabLayout = 0; return 1;
+      }
       // #339 "Lista": uma coluna so. Cima/Baixo andam por todas as categorias,
       // Cima na primeira sobe para "O que o Nuvio faz?", Esquerda sai e a
       // Direita nao tem para onde ir.
@@ -389,9 +358,7 @@ static int uxEvento(SDL_Keycode k) {
     int dir = k == SDLK_DOWN ? 1 : -1, i;
     for (i = focoItem + dir; i > secIni[secAtual] && i < secFim(secAtual); i += dir)
       if (focavel(i)) { focar(i); return 1; }
-    // #339: Cima na primeira linha sobe para o "Painel | Lista" do cabecalho.
-    if (dir < 0 && uxIndice >= 2 && !uxVeioBusca && ajLayoutSelecionavel()) uxCabLayout = 1;
-    else if (dir < 0) pediuRelogio = 1;
+    if (dir < 0) pediuRelogio = 1;
     return 1;
   }
   if (k == SDLK_RIGHT) return 1;

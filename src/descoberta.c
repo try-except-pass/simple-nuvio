@@ -145,6 +145,7 @@ void desc_data_extenso(const char *iso, char *dst, size_t tam) {
 // app web) — nao versionar. Sem ela o elenco continua so com nomes.
 static char tmdbChave[64];
 static char tmdbChavePacote[64];
+static char tmdbChavePropria[64];
 static char dirArteDesc[512];
 
 void desc_tmdb_definir(const char *chave) {
@@ -187,15 +188,22 @@ void desc_tmdb(const char *dirArte) {
 // sem cada consumidor precisar perguntar de novo. "" faz todos os `if` de
 // chave cairem fora.
 const char *desc_chave_tmdb(void) {
-  return ajustes_tmdb_ligado() ? tmdbChave : "";
+  return ajustes_tmdb_ligado() ? (tmdbChavePropria[0] ? tmdbChavePropria : tmdbChave) : "";
 }
+// A chave que a pessoa digitou nos Ajustes (v3, 32 hex) manda sobre a do pacote e a da conta.
+void desc_tmdb_propria(const char *chave) {
+  tmdbChavePropria[0] = 0;
+  if (chave && strlen(chave) == 32) snprintf(tmdbChavePropria, sizeof tmdbChavePropria, "%s", chave);
+}
+// 0 = nenhuma chave, 1 = a do pacote (ou da conta), 2 = a propria.
+int desc_tmdb_origem(void) { return tmdbChavePropria[0] ? 2 : tmdbChave[0] ? 1 : 0; }
 // A RESERVA DE ARTE NAO E INTEGRACAO (#67, 20/09/2026): o ajuste "TMDB" liga
 // elenco, ficha, notas — enriquecimento. A reserva so busca a MESMA imagem
 // que o metahub nao entregou, e quem chega do app web tem esse ajuste
 // desligado por padrao (la e opt-in): com a reserva atras do ajuste, a
 // biblioteca do relator continuava sem cartaz depois da 1.3.2. Chave crua,
 // sem passar pelo ajuste.
-const char *desc_chave_tmdb_reserva(void) { return tmdbChave; }
+const char *desc_chave_tmdb_reserva(void) { return tmdbChavePropria[0] ? tmdbChavePropria : tmdbChave; }
 
 // strstr que NAO passa de `fim`. O objeto da regiao BR termina antes das
 // outras regioes na resposta do TMDB; procurar rent/buy no corpo inteiro

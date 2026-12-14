@@ -335,8 +335,7 @@ enum { AJS_REPRODUCAO = 0, AJS_IDIOMAS, AJS_FONTES, AJS_TVAOVIVO,
 
 // Nuvio_GO: as categorias mudaram de ordem e de conteudo. As CENAS e a ARTE continuam organizadas pelas categorias
 // antigas (AJS_*, "familias"): cada opcao guarda a familia e a arte que tinha, e a categoria nova escolhe uma representante.
-enum { AJN_GUIAS = 0, AJN_ADDONS, AJN_CARTAZES, AJN_TITULO,
-       AJN_APARENCIA, AJN_IDIOMAS, AJN_REPRODUCAO, AJN_CONTA, AJN_N };
+// AJN_* esta em ajustes_ux_tela.inc (a navegacao precisa dele antes).
 // +1: 0 = a opcao nao existia na tela antiga.
 static const signed char FAMILIA_OP[AJ_N] = {
   [AJ_QUALIDADE] = 1, [AJ_FONTE_HDR] = 1, [AJ_DV] = 1, [AJ_ATMOS] = 1, [AJ_FONTE_MANUAL] = 1,
@@ -524,9 +523,10 @@ static const signed char ARTE_OP[AJ_N] = {
   [AJ_VER_REGISTRO] = 26, [AJ_ENVIAR_LOG] = 26, [AJ_ENVIO_AUTO] = 26, [AJ_LOG_REDE] = 26,
 };
 static const signed char FAMILIA_SEC[AJN_N] = {
-  AJS_HOME, AJS_FONTES, AJS_CARTAZES, AJS_TITULO,
-  AJS_APARENCIA, AJS_IDIOMAS, AJS_REPRODUCAO, AJS_CONTAS };
-static const signed char ARTE_SEC_NOVA[AJN_N] = { 12, 5, 13, 3, 9, 21, 18, 23 };
+  AJS_N, AJS_N, AJS_N, AJS_N,   // os quatro guias: sem familia
+  AJS_FONTES, AJS_CARTAZES,
+  AJS_IDIOMAS, AJS_REPRODUCAO, AJS_CONTAS };
+static const signed char ARTE_SEC_NOVA[AJN_N] = { 12, 12, 12, 12, 5, 13, 21, 18, 23 };
 static int ajFam(int sec, int op) {
   if (op >= 0 && op < AJ_N && FAMILIA_OP[op]) return FAMILIA_OP[op] - 1;
   return sec >= 0 && sec < AJN_N ? FAMILIA_SEC[sec] : sec;

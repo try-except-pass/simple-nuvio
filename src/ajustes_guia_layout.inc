@@ -23,7 +23,7 @@ static const struct { const char *nome; int tamanhos, elementos; } LG_PAGINAS[LG
   { "Início: destaque", SIZEGUIDE_HOME, REMOVE_HOME }, { "Início: fileiras", SIZEGUIDE_HOME, REMOVE_HOME },
   { "Galeria", SIZEGUIDE_GALLERY, REMOVE_GALLERY }, { "Página do título", SIZEGUIDE_TITLE, REMOVE_TITLE },
   { "Player e legendas", SIZEGUIDE_PLAYER, REMOVE_PLAYER }, { "Menu lateral", SIZEGUIDE_MENU, REMOVE_MENUS },
-  { "Aparência", -1, -1 }, { "Imagem e desempenho", -1, -1 },
+  { "Aparência", -1, -1 }, { "Guia de desempenho", -1, -1 },
 };
 
 #define LG_MAX 9
@@ -52,9 +52,11 @@ static const LgGrupo LG[] = {
   { LGP_LOOK, LGT_ROWS, "Cartaz em foco", { AJ_BORDA_FOCO, AJ_SOMBRA_FOCO, AJ_GRAD_CLASSICO, AJ_EXPANDIR, AJ_EXPANDIR_ATRASO, AJ_FOCO_TRAILER, AJ_MENU_CARTAZ, -1 } },
   { LGP_LOOK, LGT_SEARCH, "Busca", { AJ_BORDA_FOCO_BUSCA, -1 } },
   { LGP_LOOK, LGT_ROWS, "Explorar e coleções", { AJ_MURAL_TITULOS, AJ_ADDON_LOGO, AJ_COL_ARTE_CONTA, -1 } },
-  { LGP_PERF, LGT_ROWS, "Opções", { AJ_RESOLUCAO, AJ_GPU_EFEITOS, AJ_AMPLIACAO_ALGO, AJ_AMPLIACAO_NITIDEZ, AJ_QUALIDADE_IMG, AJ_NAV_RAPIDA, AJ_TEX_MB, AJ_ESPACO, -1 } },
+  { LGP_PERF, LGT_ROWS, "Opções", { AJ_RESOLUCAO, AJ_GPU_EFEITOS, AJ_AMPLIACAO_ALGO, AJ_AMPLIACAO_NITIDEZ, AJ_QUALIDADE_IMG, AJ_NAV_RAPIDA, AJ_TEX_MB, AJ_ESPACO, AJ_DIAGNOSTICO, -1 } },
 };
 #define LG_N (int)(sizeof LG / sizeof *LG)
+// The performance page is last and has its own guide (Settings > Guia de desempenho): the layout guide stops before it.
+#define LG_N_LAYOUT (LG_N - 1)
 
 // Options edited in the guide: they leave the Settings screen (not TELA[], which
 // still feeds the phone page).
@@ -66,7 +68,7 @@ static int lgMovida(int op) {
 }
 // The Settings line that opens the guide where a moved option lives.
 static int lgEntradaDe(int op) {
-  static const int E[LGP_N] = { AJ_LG_DESTAQUE, AJ_LG_FILEIRAS, AJ_LG_GALERIA, AJ_LG_TUDO, AJ_LG_TUDO, AJ_LG_MENU, AJ_LG_TUDO, AJ_LG_TUDO };
+  static const int E[LGP_N] = { AJ_LG_TUDO, AJ_LG_TUDO, AJ_LG_TUDO, AJ_LG_TUDO, AJ_LG_TUDO, AJ_LG_TUDO, AJ_LG_TUDO, AJ_DESEMPENHO_GUIA };
   for (int g = 0; g < LG_N; g++)
     for (int i = 0; i < LG_MAX && LG[g].ops[i] >= 0; i++)
       if (LG[g].ops[i] == op) return E[LG[g].pagina];
@@ -83,6 +85,7 @@ static struct {
   int res, itens, galItens;           // as the guide found them: restart notice
 } lg = { .tela = -1, .snapPagina = -1 };
 
+static int lgLimite(void) { return lg.escopo == LGP_PERF ? LG_N : LG_N_LAYOUT; }
 int layoutguide_open_now(void) { return lg.aberto; }
 void layoutguide_open(int page) { lgAbrir(page); }
 
@@ -191,11 +194,11 @@ static int lgFimLinhas(int l[4]) {
 static void lgSeguir(void) {
   int pagina = LG[lg.grupo].pagina;
   if (lg.fim) {
-    if (lg.escopo < 0 && lg.grupo + 1 < LG_N) lgEntrar(lg.grupo + 1, 0);
+    if (lg.escopo < 0 && lg.grupo + 1 < lgLimite()) lgEntrar(lg.grupo + 1, 0);
     else lgFechar();
     return;
   }
-  if (lg.grupo + 1 < LG_N && LG[lg.grupo + 1].pagina == pagina) lgEntrar(lg.grupo + 1, 0);
+  if (lg.grupo + 1 < lgLimite() && LG[lg.grupo + 1].pagina == pagina) lgEntrar(lg.grupo + 1, 0);
   else { lg.fim = 1; lg.linha = 0; }
 }
 static void lgVoltar(void) {
@@ -213,7 +216,8 @@ static void lgAbrirAcao(int op) {
     filAberta = 1; filFoco = 0; filCampo = 0; filPegou = 0; filTopo = 0; filAba = 0; filNaBarra = 0; filAviso[0] = 0;
     fil_normalizar();
     emEdicao = 0;
-  } else if (op == AJ_HERO_CATALOGOS) hcAbrir();
+  } else if (op == AJ_DIAGNOSTICO) { lgFechar(); pediuDiagnostico = 1; }   // the test screen replaces the guide
+  else if (op == AJ_HERO_CATALOGOS) hcAbrir();
   else if (op == AJ_LEG1_RESTAURAR) {
     if (player_leg_estilo_restaurar()) { ajLegendaEspelhar(); sync_proteger_ajustes_locais(); }
     else uxNotificar("Não foi possível salvar. O valor anterior foi mantido.");
@@ -256,7 +260,7 @@ static void lgOk(void) {
 
 static int lgTotalLinhas(void) {
   int l[4];
-  if (lg.grupo < 0) return LGP_N + 1;
+  if (lg.grupo < 0) return LGP_N;   // Tudo + the pages, without performance
   return lg.fim ? lgFimLinhas(l) : lgNOps() + 2;   // options, restore, next
 }
 
