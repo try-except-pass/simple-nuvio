@@ -12,7 +12,8 @@
 #include "text.h"
 #include <stdio.h>
 
-enum { G_ALL, G_HOME, G_GALLERY, G_TITLE, G_PLAYER, G_PAUSE, G_MENUS, G_COUNT };
+enum { G_ALL = REMOVE_ALL, G_HOME = REMOVE_HOME, G_GALLERY = REMOVE_GALLERY, G_TITLE = REMOVE_TITLE, G_PLAYER = REMOVE_PLAYER,
+       G_PAUSE = REMOVE_PAUSE, G_MENUS = REMOVE_MENUS, G_COUNT = REMOVE_COUNT };
 static const char *const GROUPS[G_COUNT] = {
   "Tudo", "Início", "Galeria", "Página do título", "Player", "Pausa", "Menus e relógio",
 };
@@ -101,6 +102,12 @@ static void show(void) { sizeguide_show(step < 0 ? SIZE_NONE : STEPS[step].look)
 
 void removeguide_open(void) { sizeguide_open(); shown = 1; step = -1; choice = 0; okHeld = 0; show(); }
 
+int removeguide_has(int group) { return next(-1, 1, group) >= 0; }
+void removeguide_open_group(int group) {
+  removeguide_open();
+  scope = group; step = next(-1, 1, group); show();
+}
+
 static void close_guide(void) { shown = 0; sizeguide_close(); }
 
 static void forward(void) {
@@ -168,6 +175,6 @@ void removeguide_card(void) {
     snprintf(b, sizeof b, "%d / %d · %s", pos, total, i18n(piece_name(id)));
     line(TXT_PAINEL_TITULO, b, 245, x + 32, ty, w - 64);
     line(TXT_PAINEL_ITEM, i18n(piece_on(id) ? "Mostrando" : "Escondido"), 235, x + 32, ty + 56, w - 64);
-    line(TXT_PG_FIM, i18n("↑ ↓ mostra ou esconde · OK longo termina"), 150, x + 32, ty + 108, w - 64);
+    line(TXT_PG_FIM, i18n("OK longo termina"), 150, x + 32, ty + 108, w - 64);
   }
 }

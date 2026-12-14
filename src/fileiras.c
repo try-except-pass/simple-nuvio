@@ -221,7 +221,7 @@ float fil_tipo_fator(int t) {
 int fil_origem_de(const char *chave) {
   if (!chave || !chave[0]) return FIL_ORIGEM_APP;
   if (!strcmp(chave, "continue_watching") ||
-      !strcmp(chave, "social_activity") ||
+      !strcmp(chave, "library") ||
       !strcmp(chave, "last_session")) return FIL_ORIGEM_APP;
   if (!strncmp(chave, "collection_", 11)) return FIL_ORIGEM_COLECAO;
   return FIL_ORIGEM_CATALOGO;
@@ -507,6 +507,10 @@ static void carregar(void) {
     }
   }
   fclose(f);
+  // The friends row is gone from the app: forget the line an old file kept.
+  { int w = 0;
+    for (int i = 0; i < nLinhas; i++) if (strcmp(linhas[i].chave, "social_activity")) linhas[w++] = linhas[i];
+    nLinhas = w; }
   printf("[fileiras] escolha local: limite %d, %d fileira(s) conhecida(s)%s\n",
          limite, nLinhas, ordemLocal ? ", ordem propria" : "");
   fflush(stdout);
@@ -1716,6 +1720,43 @@ void fil_alternar(int i) {
     else linhas[i].addVenceConta = linhas[i].ocultaConta;
     gravar();
   }
+  pthread_mutex_unlock(&trava);
+}
+
+// The Library row: one line in the list like Continue Watching. On = on Home right
+// below Continue Watching (turned on again, it goes back there); off = "Fora da Home".
+// Returns nothing; does not touch a line already in the wanted state.
+void fil_biblioteca(int ligada, const char *titulo) {
+  int i, cw;
+  pthread_mutex_lock(&trava);
+  garantir();
+  i = achar("library");
+  if (i < 0) {
+    if (nLinhas >= FIL_MAX) { pthread_mutex_unlock(&trava); return; }
+    i = nLinhas++;
+    memset(&linhas[i], 0, sizeof linhas[i]);
+    snprintf(linhas[i].chave, FIL_CHAVE, "library");
+    snprintf(linhas[i].titulo, FIL_TITULO, "%s", titulo ? titulo : "Biblioteca");
+    linhas[i].tam = FIL_TAM_PADRAO; linhas[i].itens = -1; linhas[i].vista = 1;
+    linhas[i].oculta = ligada ? 0 : OC_PESSOA; linhas[i].visPessoal = 1;
+    ligada = 1;   // new line: place it below
+    registroSujo = 1;
+  } else if (!linhas[i].oculta == !!ligada) { pthread_mutex_unlock(&trava); return; }
+  else {
+    linhas[i].oculta = ligada ? 0 : OC_PESSOA; linhas[i].visPessoal = 1; linhas[i].fila = 0; linhas[i].nova = 0;
+    linhas[i].addVenceConta = ligada ? linhas[i].ocultaConta : 0;
+    if (ligada) { linhas[i].ocultaConta = 0; linhas[i].emColecao = 0; }
+  }
+  cw = achar("continue_watching");
+  if (ligada && cw >= 0 && i != cw + 1) {   // default place: right below Continue Watching
+    Linha t = linhas[i];
+    int dest = i > cw ? cw + 1 : cw;
+    if (dest < i) memmove(&linhas[dest + 1], &linhas[dest], sizeof(Linha) * (size_t)(i - dest));
+    else memmove(&linhas[i], &linhas[i + 1], sizeof(Linha) * (size_t)(dest - i));
+    linhas[dest] = t;
+    ordemLocal = 1;
+  }
+  gravar();
   pthread_mutex_unlock(&trava);
 }
 

@@ -90,6 +90,7 @@ void home_desenhar(Uint32 agora);
 // Size guide preview: the banner (fileira -1) or a row takes the focus;
 // continuar = 1 looks for the Continue watching row.
 void home_amostra_foco(int banner, int continuar);
+void home_amostra_palco(int ligar);   // layout guide: the focused plain row drawn as a Stage row (0 = put it back)
 // Fileiras ainda visiveis atras da copia parada do painel (salvospainel.c).
 void home_fileiras_vistas(Uint32 agora);
 

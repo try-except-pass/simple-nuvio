@@ -12,14 +12,18 @@
 #include "home.h"
 #include "menu.h"
 #include "plrui.h"
+#include "removeguide.h"
 #include "trailer.h"
 
-enum { LGT_BANNER, LGT_ROWS, LGT_GALLERY, LGT_TITLE, LGT_PLAYER_SUB, LGT_PLAYER, LGT_MENU, LGT_SEARCH };
+enum { LGT_BANNER, LGT_ROWS, LGT_GALLERY, LGT_TITLE, LGT_PLAYER_SUB, LGT_PLAYER, LGT_MENU, LGT_SEARCH, LGT_POSTERS, LGT_STAGE };
+// The Home previews: LGT_ROWS focuses the Continue row, LGT_POSTERS the first plain poster row.
+static int lgEhHome(int t) { return t == LGT_ROWS || t == LGT_BANNER || t == LGT_GALLERY || t == LGT_MENU || t == LGT_POSTERS || t == LGT_STAGE; }
 
-static const struct { const char *nome; int tamanhos; } LG_PAGINAS[LGP_N] = {   // tamanhos: size guide group, -1 = none
-  { "Início: destaque", SIZEGUIDE_HOME }, { "Início: fileiras", SIZEGUIDE_HOME }, { "Galeria", SIZEGUIDE_GALLERY },
-  { "Página do título", SIZEGUIDE_TITLE }, { "Player e legendas", SIZEGUIDE_PLAYER }, { "Menu lateral", SIZEGUIDE_MENU },
-  { "Aparência", -1 }, { "Imagem e desempenho", -1 },
+static const struct { const char *nome; int tamanhos, elementos; } LG_PAGINAS[LGP_N] = {   // size guide group / removal guide screen, -1 = none
+  { "Início: destaque", SIZEGUIDE_HOME, REMOVE_HOME }, { "Início: fileiras", SIZEGUIDE_HOME, REMOVE_HOME },
+  { "Galeria", SIZEGUIDE_GALLERY, REMOVE_GALLERY }, { "Página do título", SIZEGUIDE_TITLE, REMOVE_TITLE },
+  { "Player e legendas", SIZEGUIDE_PLAYER, REMOVE_PLAYER }, { "Menu lateral", SIZEGUIDE_MENU, REMOVE_MENUS },
+  { "Aparência", -1, -1 }, { "Imagem e desempenho", -1, -1 },
 };
 
 #define LG_MAX 9
@@ -27,19 +31,22 @@ typedef struct { int pagina, tela; const char *titulo; int ops[LG_MAX]; } LgGrup
 static const LgGrupo LG[] = {
   { LGP_BANNER, LGT_BANNER, "Destaque", { AJ_HERO, AJ_HERO_CHEIO, AJ_HERO_CATALOGOS, AJ_HERO_TRANSICAO, AJ_HERO_SOMBRA_PCT, -1 } },
   { LGP_BANNER, LGT_BANNER, "O que aparece", { AJ_HERO_GENERO, AJ_HERO_SINOPSE, AJ_HERO_NOTAS, AJ_HERO_ANO, AJ_HERO_DURACAO, -1 } },
-  { LGP_BANNER, LGT_BANNER, "Imagem", { AJ_PALCO_FUNDO, AJ_HERO_FUNDO, AJ_HERO_ARTE_DIF, AJ_ADDON_FUNDO, -1 } },
+  { LGP_BANNER, LGT_BANNER, "Imagem", { AJ_HERO_FUNDO, AJ_HERO_ARTE_DIF, AJ_ADDON_FUNDO, -1 } },
+  { LGP_BANNER, LGT_STAGE, "Estilo do palco", { AJ_PALCO_FUNDO, -1 } },
   { LGP_BANNER, LGT_BANNER, "Trailer do destaque", { AJ_HERO_TRAILER, AJ_HERO_TRAILER_SOM, AJ_LOGO_TRAILER, AJ_HERO_TRAILER_ESPERA, -1 } },
-  { LGP_ROWS, LGT_ROWS, "Layout", { AJ_HOME_LAYOUT, AJ_FUNDO_DIN, AJ_FUNDO_DIN_COR, AJ_LANDSCAPE, -1 } },
-  { LGP_ROWS, LGT_ROWS, "Fileiras", { AJ_FIL_ORDEM, AJ_FIL_LIMITE, AJ_ITENS_FILEIRA, AJ_FIL_TITULOS, AJ_BIB_HOME, AJ_CURADORIA_URL, -1 } },
-  { LGP_ROWS, LGT_ROWS, "Nos cartazes", { AJ_OCULTAR_NLANC, AJ_OCULTAR_FILMES_VISTOS, AJ_NOTAS_HOME, AJ_SELO_VISTO, AJ_ROTULOS, AJ_COLECAO_EXIBICAO, -1 } },
-  { LGP_ROWS, LGT_ROWS, "Continuar assistindo", { AJ_CW_LIGADO, AJ_CW_ESTILO, AJ_CW_THUMB, AJ_CW_BLUR_PROX, -1 } },
-  { LGP_GALLERY, LGT_GALLERY, "Galeria", { AJ_MENU_GALERIA, AJ_GAL_ITENS_FILEIRA, AJ_GAL_FIL_TITULOS, -1 } },
+  { LGP_ROWS, LGT_POSTERS, "Layout", { AJ_HOME_LAYOUT, AJ_FUNDO_DIN, AJ_FUNDO_DIN_COR, AJ_LANDSCAPE, -1 } },
+  { LGP_ROWS, LGT_POSTERS, "Fileiras", { AJ_FIL_ORDEM, AJ_FIL_LIMITE, AJ_ITENS_FILEIRA, AJ_FIL_TITULOS, AJ_BIB_HOME, -1 } },
+  { LGP_ROWS, LGT_POSTERS, "Nos cartazes", { AJ_OCULTAR_NLANC, AJ_OCULTAR_FILMES_VISTOS, AJ_NOTAS_HOME, AJ_SELO_VISTO, AJ_ROTULOS, AJ_COLECAO_EXIBICAO, -1 } },
+  { LGP_ROWS, LGT_ROWS, "Continuar assistindo", { AJ_CW_LIGADO, AJ_CW_THUMB, AJ_CW_BLUR_PROX, -1 } },
+  { LGP_GALLERY, LGT_GALLERY, "Layout", { AJ_GAL_HOME_LAYOUT, AJ_GAL_LANDSCAPE, AJ_GAL_ABAS_ESTILO, -1 } },
+  { LGP_GALLERY, LGT_GALLERY, "Fileiras", { AJ_GAL_ITENS_FILEIRA, AJ_GAL_FIL_TITULOS, AJ_GAL_ESPACO_FILEIRAS, AJ_GAL_ESPACO_TITULOS, -1 } },
+  { LGP_GALLERY, LGT_GALLERY, "Nos cartazes", { AJ_GAL_NOTAS_HOME, AJ_GAL_SELO_VISTO, AJ_GAL_OCULTAR_FILMES_VISTOS, AJ_GAL_BORDA_FOCO, AJ_GAL_SOMBRA_FOCO, -1 } },
   { LGP_TITLE, LGT_TITLE, "O que aparece", { AJ_DET_VEU, AJ_DET_BLUR_NAO_VISTOS, AJ_SINOPSE_COMPLETA, -1 } },
   { LGP_TITLE, LGT_TITLE, "Trailers", { AJ_DET_TRAILER_AUTO, AJ_DET_TRAILER, AJ_TRAILER_ASPECTO, -1 } },
   { LGP_PLAYER, LGT_PLAYER_SUB, "Legenda", { AJ_LEG1_TAMANHO, AJ_LEG1_FONTE, AJ_LEG1_COR, AJ_LEG1_OPACIDADE, AJ_LEG1_FUNDO, AJ_LEG1_POSICAO, -1 } },
   { LGP_PLAYER, LGT_PLAYER_SUB, "Borda da legenda", { AJ_LEG1_BORDA, AJ_LEG1_COR_BORDA, AJ_LEG1_NEGRITO, AJ_LEG_CONTORNO_COR, AJ_LEG1_RESTAURAR, -1 } },
   { LGP_PLAYER, LGT_PLAYER, "Player", { AJ_PROPORCAO_PADRAO, AJ_BRILHO_PLAYER, AJ_HDR_UI, AJ_SEEKR_LIGADO, AJ_SEEKR_FITA, -1 } },
-  { LGP_MENU, LGT_MENU, "Menu lateral", { AJ_MENU_TOPO, AJ_MENU_ESPACO_PCT, AJ_RAIL_BLUR, -1 } },
+  { LGP_MENU, LGT_MENU, "Menu lateral", { AJ_MENU_TOPO, AJ_MENU_GALERIA, AJ_MENU_ESPACO_PCT, AJ_RAIL_BLUR, -1 } },
   { LGP_LOOK, LGT_MENU, "Vidro", { AJ_VIDRO, AJ_VIDRO_CONTORNO, AJ_VIDRO_OPAC, AJ_VIDRO_FOSCO, AJ_VIDRO_QUALIDADE, -1 } },
   { LGP_LOOK, LGT_BANNER, "Letra e profundidade", { AJ_FONTE_UI, AJ_PROF, AJ_PROF_BRILHO, -1 } },
   { LGP_LOOK, LGT_ROWS, "Cartaz em foco", { AJ_BORDA_FOCO, AJ_SOMBRA_FOCO, AJ_GRAD_CLASSICO, AJ_EXPANDIR, AJ_EXPANDIR_ATRASO, AJ_FOCO_TRAILER, AJ_MENU_CARTAZ, -1 } },
@@ -72,7 +79,7 @@ static struct {
   int tela, vista;                    // preview now set up (-1 = none)
   int okSegurado; Uint32 okDesde;
   int snapPagina, snap[AJ_N];         // "restore this page"
-  char *snapFileiras, snapCuradoria[300];
+  char *snapFileiras;
   int res, itens, galItens;           // as the guide found them: restart notice
 } lg = { .tela = -1, .snapPagina = -1 };
 
@@ -89,7 +96,6 @@ static void lgFotografar(int pagina) {
   memcpy(lg.snap, valor, sizeof lg.snap);
   free(lg.snapFileiras);
   lg.snapFileiras = fil_copia();
-  snprintf(lg.snapCuradoria, sizeof lg.snapCuradoria, "%s", curadoria_url());
 }
 static void lgRestaurar(void) {
   char *agora;
@@ -109,14 +115,13 @@ static void lgRestaurar(void) {
       sync_proteger_ajustes_locais();
     }
     free(agora);
-    if (strcmp(curadoria_url(), lg.snapCuradoria)) curadoria_definir_url(lg.snapCuradoria);
   }
   uxNotificar("Página restaurada.");
 }
 
 static void lgDesmontar(void) {
   if (lg.tela < 0) return;
-  if (lg.tela == LGT_ROWS || lg.tela == LGT_BANNER || lg.tela == LGT_GALLERY || lg.tela == LGT_MENU) home_definir_vista(lg.vista);
+  if (lgEhHome(lg.tela)) { home_amostra_palco(0); cat_amostra_vistos(NULL, NULL); home_definir_vista(lg.vista); }
   if (lg.tela == LGT_TITLE) detail_fechar_seco();
   if (lg.tela == LGT_PLAYER_SUB) player_amostra_legenda(0);
   if (cat_em_amostra()) { cat_amostra_episodios(NULL, 0); cat_amostra(NULL, 0, NULL, 0); }
@@ -135,7 +140,7 @@ static void lgMontar(int tela) {
   lgDesmontar();
   lg.tela = tela;
   if (!cat_n()) sizeguide_amostra_catalogo();   // the user's content; made-up only when there is none
-  if (tela == LGT_ROWS || tela == LGT_BANNER || tela == LGT_GALLERY || tela == LGT_MENU) {
+  if (lgEhHome(tela)) {
     lg.vista = home_vista();
     home_definir_vista(tela == LGT_GALLERY);
   }
@@ -174,10 +179,11 @@ static void lgAbrir(int pagina) {
 }
 
 // Closing card lines: adjust sizes (when the page has any), next page or finish, restore.
-enum { LGF_TAMANHOS, LGF_SEGUIR, LGF_RESTAURAR };
-static int lgFimLinhas(int l[3]) {
-  int n = 0;
+enum { LGF_TAMANHOS, LGF_ELEMENTOS, LGF_SEGUIR, LGF_RESTAURAR };
+static int lgFimLinhas(int l[4]) {
+  int n = 0, el = LG_PAGINAS[LG[lg.grupo].pagina].elementos;
   if (LG_PAGINAS[LG[lg.grupo].pagina].tamanhos >= 0) l[n++] = LGF_TAMANHOS;
+  if (el >= 0 && removeguide_has(el)) l[n++] = LGF_ELEMENTOS;
   l[n++] = LGF_SEGUIR; l[n++] = LGF_RESTAURAR;
   return n;
 }
@@ -208,11 +214,7 @@ static void lgAbrirAcao(int op) {
     fil_normalizar();
     emEdicao = 0;
   } else if (op == AJ_HERO_CATALOGOS) hcAbrir();
-  else if (op == AJ_CURADORIA_URL) {
-    stCampo = op;
-    teclado_abrir_com("Endereço da curadoria", "Endereço de um JSON com uma recomendação de filme. Vazio apaga.",
-                      299, CUR_ALFA_URL, curadoria_url()[0] ? curadoria_url() : NULL);
-  } else if (op == AJ_LEG1_RESTAURAR) {
+  else if (op == AJ_LEG1_RESTAURAR) {
     if (player_leg_estilo_restaurar()) { ajLegendaEspelhar(); sync_proteger_ajustes_locais(); }
     else uxNotificar("Não foi possível salvar. O valor anterior foi mantido.");
   }
@@ -223,7 +225,11 @@ static void lgMudar(int dir) {
   if (lg.grupo < 0 || lg.fim || lg.linha >= lgNOps()) return;
   op = LG[lg.grupo].ops[lg.linha];
   if (lgAcao(op)) { if (dir > 0) lgAbrirAcao(op); return; }
-  if (!inativa(op)) mudarValor(op, dir);   // with the warning sheet for the heavy values
+  if (inativa(op)) return;
+  if (op == AJ_BRILHO_PLAYER) dir = -dir;   // the list runs 100% down to 50%: right is brighter
+  riscoSemFolha = 1;
+  mudarValor(op, dir);
+  riscoSemFolha = 0;
 }
 
 // OK on the focused line.
@@ -234,9 +240,10 @@ static void lgOk(void) {
     return;
   }
   if (lg.fim) {
-    int l[3];
+    int l[4];
     lgFimLinhas(l);
     if (l[lg.linha] == LGF_TAMANHOS) { lgDesmontar(); sizeguide_open_group(LG_PAGINAS[LG[lg.grupo].pagina].tamanhos); lg.linha = 0; }
+    else if (l[lg.linha] == LGF_ELEMENTOS) { lgDesmontar(); removeguide_open_group(LG_PAGINAS[LG[lg.grupo].pagina].elementos); lg.linha = 0; }
     else if (l[lg.linha] == LGF_SEGUIR) lgSeguir();
     else lgRestaurar();
     return;
@@ -248,7 +255,7 @@ static void lgOk(void) {
 }
 
 static int lgTotalLinhas(void) {
-  int l[3];
+  int l[4];
   if (lg.grupo < 0) return LGP_N + 1;
   return lg.fim ? lgFimLinhas(l) : lgNOps() + 2;   // options, restore, next
 }
@@ -278,9 +285,10 @@ void layoutguide_update(float dt, Uint32 now) {
   if (lg.grupo < 0) { lgDesmontar(); return; }
   lgMontar(LG[lg.grupo].tela);
   if (lg.tela == LGT_SEARCH) { busca_amostra_foco(1); busca_atualizar(dt, now); }
-  if (lg.tela == LGT_ROWS || lg.tela == LGT_BANNER || lg.tela == LGT_GALLERY || lg.tela == LGT_MENU) {
+  if (lgEhHome(lg.tela)) {
     if (lg.tela == LGT_MENU) menu_abrir(); else menu_fechar();
     home_amostra_foco(lg.tela == LGT_BANNER, lg.tela == LGT_ROWS);
+    home_amostra_palco(lg.tela == LGT_STAGE);
     home_atualizar(dt, now);
     menu_atualizar(dt, now);
   }
@@ -302,42 +310,55 @@ static void lgTexto(TxtEstilo estilo, const char *s, int cinza, float x, float y
   txt_desenhar_alpha(txt_linha_corta(estilo, s, cinza, cinza, cinza, 255, larg), x, y, 1.0f);
 }
 
+// What line i of the card says: the name, the value (or ""), and its grey.
+static void lgLinha(int i, const int *l, const char **rotulo, const char **val, int *cinza) {
+  *val = ""; *cinza = 235;
+  if (lg.grupo < 0) *rotulo = i == 0 ? "Tudo" : LG_PAGINAS[i - 1].nome;
+  else if (lg.fim) *rotulo = l[i] == LGF_TAMANHOS ? "Guia de tamanhos desta tela" : l[i] == LGF_ELEMENTOS ? "Guia de elementos desta tela" :
+                             l[i] == LGF_RESTAURAR ? "Desfazer esta página" :
+                             lg.escopo < 0 && lg.grupo + 1 < LG_N ? "Próxima página" : "Terminar";
+  else if (i < lgNOps()) {
+    int op = LG[lg.grupo].ops[i];
+    *rotulo = rotuloOpcao(op);
+    *val = lgAcao(op) ? "OK âº" : textoValor(op);
+    if (inativa(op)) *cinza = 110;
+  } else *rotulo = i == lgNOps() ? "Desfazer esta página" : "Continuar";
+}
+
 static void lgCartao(void) {
-  const float w = 700.0f, passo = 50.0f;
-  int n = lgTotalLinhas(), l[3];
-  float h = 200.0f + n * passo;
+  const float passo = 50.0f, margem = 32.0f;
+  int n = lgTotalLinhas(), l[4] = { 0 };
+  float h = 150.0f + n * passo, w = 700.0f, colNome = 0, colVal = 0, x, y, meio;
   int embaixo = lg.grupo >= 0 && (LG[lg.grupo].tela == LGT_MENU || LG[lg.grupo].tela == LGT_SEARCH);
-  float x = NV_TELA_BASE_W - w - 32.0f, y = embaixo ? NV_TELA_BASE_H - h - 32.0f : 32.0f;
   char b[200];
+  if (lg.grupo >= 0) lgFimLinhas(l);
+  // The card grows to the longest name and the longest value, so none is cut.
+  for (int i = 0; i < n; i++) {
+    const char *r, *v; int c;
+    lgLinha(i, l, &r, &v, &c);
+    colNome = fmaxf(colNome, (float)txt_largura(TXT_PAINEL_ITEM, i18n(r)));
+    if (v[0]) colVal = fmaxf(colVal, (float)txt_largura(TXT_PAINEL_ITEM, i18n(v)));
+  }
+  if (colNome + colVal + 2 * margem + 48.0f > w) w = fminf(colNome + colVal + 2 * margem + 48.0f, NV_TELA_BASE_W - 64.0f);
+  x = NV_TELA_BASE_W - w - 32.0f; y = embaixo ? NV_TELA_BASE_H - h - 32.0f : 32.0f;
+  meio = x + margem + colNome + 24.0f;
   ponteiro_camada();
   ajustes_ui_ilha((GfxRect){ x, y, w, h }, 28.0f, 1);
   if (lg.grupo < 0) lgTexto(TXT_PAINEL_TITULO, i18n("Guia de layout"), 245, x + 32, y + 24, w - 64);
   else {
-    snprintf(b, sizeof b, "%s \xc2\xb7 %s", i18n(LG_PAGINAS[LG[lg.grupo].pagina].nome), i18n(lg.fim ? "Pronto" : LG[lg.grupo].titulo));
+    snprintf(b, sizeof b, "%s Â· %s", i18n(LG_PAGINAS[LG[lg.grupo].pagina].nome), i18n(lg.fim ? "Pronto" : LG[lg.grupo].titulo));
     lgTexto(TXT_PAINEL_TITULO, b, 245, x + 32, y + 24, w - 64);
-    lgFimLinhas(l);
   }
   for (int i = 0; i < n; i++) {
-    float ry = y + 88.0f + i * passo, meio = x + w * 0.56f;
-    const char *rotulo, *val = "";
-    int cinza = 235;
-    if (lg.grupo < 0) rotulo = i == 0 ? "Tudo" : LG_PAGINAS[i - 1].nome;
-    else if (lg.fim) rotulo = l[i] == LGF_TAMANHOS ? "Guia de tamanhos desta tela" : l[i] == LGF_RESTAURAR ? "Desfazer esta página" :
-                              lg.escopo < 0 && lg.grupo + 1 < LG_N ? "Próxima página" : "Terminar";
-    else if (i < lgNOps()) {
-      int op = LG[lg.grupo].ops[i];
-      rotulo = rotuloOpcao(op);
-      val = lgAcao(op) ? "OK \xe2\x80\xba" : textoValor(op);
-      if (inativa(op)) cinza = 110;
-    } else rotulo = i == lgNOps() ? "Desfazer esta página" : "Continuar";
+    float ry = y + 88.0f + i * passo;
+    const char *rotulo, *val; int cinza;
+    lgLinha(i, l, &rotulo, &val, &cinza);
     if (i == lg.linha) plrui_linha_foco((GfxRect){ x + 16, ry, w - 32, passo - 4 }, 16.0f, 1.0f);
-    lgTexto(TXT_PAINEL_ITEM, i18n(rotulo), cinza, x + 32, ry + 9, val[0] ? meio - x - 48 : w - 64);
+    lgTexto(TXT_PAINEL_ITEM, i18n(rotulo), cinza, x + 32, ry + 9, val[0] ? colNome + 8.0f : w - 64);
     if (val[0]) lgTexto(TXT_PAINEL_ITEM, i18n(val), cinza, meio, ry + 9, x + w - 32 - meio);
     ponteiro_alvo(x + 16, ry, w - 32, passo - 4, lgPonteiroFoco, lgPonteiroClique, i, 0);
   }
-  if (uxAviso[0]) lgTexto(TXT_PG_FIM, i18n(uxAviso), 220, x + 32, y + h - 102, w - 64);
-  lgTexto(TXT_PG_FIM, i18n(lg.grupo < 0 ? "↑ ↓ escolhe · OK começa · Voltar sai" : "↑ ↓ escolhe · ← → muda · OK segue · Voltar volta"),
-          150, x + 32, y + h - 68, w - 64);
+  if (uxAviso[0]) lgTexto(TXT_PG_FIM, i18n(uxAviso), 220, x + 32, y + h - 72, w - 64);
   lgTexto(TXT_PG_FIM, i18n("OK longo termina"), 150, x + 32, y + h - 40, w - 200);
   if (lg.grupo >= 0) {
     lgTexto(TXT_PG_FIM, i18n("‹ Voltar"), 200, x + w - 150, y + h - 40, 130);

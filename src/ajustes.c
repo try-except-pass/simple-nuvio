@@ -3319,6 +3319,7 @@ int ajustes_hero_notas(void)   { return lig(AJ_HERO_NOTAS); }
 int ajustes_hero_ano(void)     { return lig(AJ_HERO_ANO); }
 int ajustes_hero_duracao(void) { return lig(AJ_HERO_DURACAO); }
 int ajustes_hero_cheio(void)          { return lig(AJ_HERO_CHEIO); }
+int ajustes_sinopse_resumida(void) { return valor[AJ_SINOPSE_COMPLETA] == 1; }
 int ajustes_hero_sinopse_grande(void) { return valor[AJ_HERO_SINOPSE_TAM] == 1 || ajustes_hero_tamanho() > 0; }
 float ajustes_hero_escala_logo(void) { return size_factor(SIZE_HOME_LOGO); }
 float ajustes_hero_escala_info(void) { return size_factor(SIZE_HOME_DETAILS); }
@@ -5972,7 +5973,8 @@ static int inativa(int op) {
     case AJ_ESCALA_TEXTO_PCT: return valor[AJ_ESCALA_TEXTO] != ESCALA_TEXTO_PERSONALIZADA;
     case AJ_HERO_GENERO: case AJ_HERO_SINOPSE: case AJ_HERO_NOTAS: case AJ_HERO_ANO: case AJ_HERO_DURACAO:
     case AJ_HERO_TAMANHO: case AJ_HERO_DETALHES_PCT: case AJ_HERO_SOMBRA_PCT: case AJ_HERO_SINOPSE_TAM:
-    case AJ_HERO_TRANSICAO: case AJ_PALCO_FUNDO: case AJ_HERO_FUNDO: case AJ_HERO_ARTE_DIF: case AJ_HERO_TRAILER:
+    case AJ_PALCO_FUNDO: return !ajustes_hero_ligado() || (ajustes_home_layout() != HOME_LAYOUT_MODERNA && ajustes_home_layout() != HOME_LAYOUT_DINAMICA);
+    case AJ_HERO_TRANSICAO: case AJ_HERO_FUNDO: case AJ_HERO_ARTE_DIF: case AJ_HERO_TRAILER:
       return !ajustes_hero_ligado();
     case AJ_AMPLIAR_UI: return !gpun_upscale_suportado() || !ampliarUiVale();
     case AJ_VIDRO_CONTORNO: case AJ_FOCO_ACENTO: case AJ_VIDRO_OPAC: case AJ_VIDRO_FOSCO: case AJ_VIDRO_QUALIDADE: return !lig(AJ_VIDRO);
@@ -6771,6 +6773,8 @@ static float alturaFoco(int i) { return TELA[i].tipo == IT_GRP ? AJ_GRUPO_H : TE
 //    Scan every row: fixed rows shift raw indices beyond the catalog quota.
 //    Only chosen catalog positions below the limit need a network cycle.
 static void fileirasReagir(void) {
+  { int e = fil_estado_chave("library");   // the Library line in the list and its setting are one switch
+    if (e >= 0 && (e != FIL_FORA) != ajustes_bib_home()) { valor[AJ_BIB_HOME] = e != FIL_FORA ? 0 : 1; gravar(); } }
   sync_proteger_ajustes_locais();
   int i, teto = fil_limite(), n = fil_n();
   desc_remontar_fileiras();
@@ -7298,6 +7302,7 @@ void ajustes_seguro_iniciar(int caiu) {
 static int  riscoFolha;          // 0 fechada; senao SEG_AVISO_*
 static int  riscoFolhaOp, riscoFolhaDir;
 static int  riscoFolhaFoco;      // 0 = Continuar, 1 = Cancelar
+static int  riscoSemFolha;       // the layout guide changes these without the sheet (the revert-on-crash note still runs)
 static void mudarValor(int op, int dir);
 // O valor a que `dir` levaria `op`, sem aplicar. Espelha mudarValor.
 static int passoAdiante(int op, int dir) {
@@ -7321,6 +7326,7 @@ static int passoAdiante(int op, int dir) {
 // 1 quando a mudanca precisa da folha (e a abriu).
 static int riscoPedirConfirmacao(int op, int dir) {
   int bit, de, para;
+  if (riscoSemFolha) return 0;
   if (op == AJ_FIL_LIMITE) {
     bit = SEG_AVISO_FILEIRAS;
     de = riscoAtual(op); para = passoAdiante(op, dir);
