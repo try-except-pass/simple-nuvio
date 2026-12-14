@@ -290,7 +290,7 @@ void extras_teste_trailer_audio(const char *cod) { testeAudio = cod ? cod : ""; 
 
 // Idioma-alvo do trailer, "xx" ou "xx-RR": o que o ranking quer e o que
 // include_video_language pede. "pt" escolhido sem interface em portugues cai em
-// pt-BR (a lista de idiomas nao distingue a variante).
+// pt-PT ("pt" = Portugal; o Brasil e a opcao "pt-br").
 static void alvoDeVideo(const char *idioma, const char *original, char *dst, size_t cap) {
   const char *p = PREF_AUDIO();
   const char *audioLang = idioma;
@@ -301,7 +301,7 @@ static void alvoDeVideo(const char *idioma, const char *original, char *dst, siz
   }
   else if (!strcmp(p, "~")) snprintf(dst, cap, "%s", original && original[0] ? original : "en");
   else if (!strcmp(p, "pt") && idioma && !strncasecmp(idioma, "pt-", 3)) snprintf(dst, cap, "%s", idioma);
-  else if (!strcmp(p, "pt")) snprintf(dst, cap, "pt-BR");
+  else if (!strcmp(p, "pt")) snprintf(dst, cap, "pt-PT");   // "pt" = Portugal; Brasil e "pt-br"
   else snprintf(dst, cap, "%s", p);
 }
 

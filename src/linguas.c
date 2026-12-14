@@ -266,7 +266,7 @@ const char *ling_selo(const char *cod) {
 }
 
 // O quanto `cod` serve a preferencia `pref`: 0 nao casa, 2 mesma familia, 3 o
-// melhor (portugues: o do Brasil ganha do de Portugal; o resto: codigo igual).
+// melhor (portugues: a regiao pedida ganha; "pt" pede Portugal; o resto: codigo igual).
 int ling_afinidade(const char *cod, const char *pref) {
   if (!pref || !*pref) return 1;
   if (!cod || !*cod || !ling_casa(cod, pref)) return 0;
