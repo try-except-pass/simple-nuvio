@@ -2389,10 +2389,14 @@ static const struct { int op, v; } FIXAS[] = {
   { AJ_MENU_SO_ICONES, 0 }, { AJ_GAL_LANDSCAPE, 1 }, { AJ_GAL_NOTAS_HOME, 1 }, { AJ_GAL_SELO_VISTO, 1 },
   { AJ_GAL_ABAS_ESTILO, 1 }, { AJ_GAL_OCULTAR_FILMES_VISTOS, 1 },
   { AJ_GAL_COLECAO_EXIBICAO, 0 }, { AJ_GAL_BORDA_FOCO, 0 }, { AJ_GAL_SOMBRA_FOCO, 0 }, { AJ_GAL_HOME_LAYOUT, 1 },
+  // Settings redesign (2026-12-14): out of Settings for good.
+  { AJ_BUSCA_NUVIO, 2 }, { AJ_TRAILER_QUAL, 0 }, { AJ_TRAILER_FONTE, 0 }, { AJ_LEG1_ATRASO, 0 },
+  { AJ_LEG_SYNC_AUTO, 1 }, { AJ_WEB_AJUSTES, 0 },
 };
 // Saem da tela sem valor fixo: botoes, numeros e o que mora fora do ajustes.txt (o estado continua onde estava).
 static const int SO_FORA[] = {
   AJ_MENU_AGENDA,
+  AJ_GUIA, AJ_AVISO_LEGAL, AJ_VER_REGISTRO,
   AJ_DEBRID_AD, AJ_DEBRID_AD_TESTAR, AJ_DEBRID_RD, AJ_DEBRID_TB, AJ_DEBRID_PM, AJ_DEBRID_RD_TESTAR,
   AJ_DEBRID_TB_TESTAR, AJ_DEBRID_PM_TESTAR,
   AJ_SALVOS_DEST, AJ_MDB_CHAVE, AJ_P2P_URL, AJ_P2P_TESTAR, AJ_PERFIL_PESQ, AJ_SEEKR_AJUSTE, AJ_SELOS_PACOTE,
