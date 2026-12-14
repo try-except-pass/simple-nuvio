@@ -383,3 +383,5 @@
   0, /* size guide (action) */
   0, /* removal guide (action) */
   0, 0, 0, 0, 0, /* layout guide lines (actions) */
+  0, /* performance guide (action) */
+  0, /* TMDB key (action) */

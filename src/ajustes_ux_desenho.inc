@@ -363,7 +363,8 @@ static GfxRect aj2MenuR(void) {
 }
 // #339: "Lista" tira a coluna da arte: a lista toma a largura e a explicacao
 // da opcao em foco abre embaixo da linha (o caminho de 120%, que ja era assim).
-static int aj2TemInsp(void) { return (ajRetrato() || ajustes_tamanho_ajustes() < 1.19f) && !ajustes_layout_lista(); }
+// Sem coluna da direita (previas e inspetor saíram): a lista toma a largura e a ajuda de uma frase abre embaixo da linha em foco.
+static int aj2TemInsp(void) { return 0; }
 // A LARGURA DA LISTA DA V2 (1000 em 80-100%). Nao desenha mais nada: e a regua
 // de ajSegmentada (quem e segmentado e quem abre editor), mantida para que a
 // A3 nao mude a navegacao de nenhuma opcao.
@@ -635,19 +636,24 @@ static float ajBeneficioH(int op) {
 // com o valor e o check no acento, e o custo ao lado.
 #define AJ_AJUDA_META 40.0f
 static float ajAjudaLinhaW(void) { float w = aj2ListaR().w - 36.0f - 44.0f - 80.0f; return w > 1260.0f ? 1260.0f : w; }
+// A ajuda de uma frase so vale para o que o nome nao explica: liga/desliga nao mostra nenhuma
+// (a menos que a linha esteja apagada: ai a frase diz por que).
+static const char *ajAjudaCurta(int op) {
+  return ehInterruptor(op) && !inativa(op) ? "" : uxBeneficio(op);
+}
 static float ajAjudaLinhaTxtH(int op) {
-  float h = txt_bloco(TXT_V3_BEN, uxResumo(op), 0, 0, 0, 0, -4000, ajAjudaLinhaW(), AJ2_LN_BEN, 0, 4);
-  return h < 1.0f ? 0.0f : h > 4 * AJ2_LN_BEN ? 4 * AJ2_LN_BEN : h;
+  const char *t = ajAjudaCurta(op);
+  float h = t[0] ? txt_bloco(TXT_V3_BEN, t, 0, 0, 0, 0, -4000, ajAjudaLinhaW(), AJ2_LN_BEN, 0, 2) : 0.0f;
+  return h < 1.0f ? 0.0f : h > 2 * AJ2_LN_BEN ? 2 * AJ2_LN_BEN : h;
 }
-static float ajAjudaLinhaH(int op) {
-  return ajAjudaLinhaTxtH(op) + (uxTemPadrao(op) && op != AJ_TEMA ? 10.0f + AJ_AJUDA_META : 0.0f);
-}
+static float ajAjudaLinhaH(int op) { return ajAjudaLinhaTxtH(op); }
 static int ajCusto(int op);
 static const char *ajCustoTexto(int c);
 static void ajAjudaLinhaDesenhar(int op, float x, float y, float a) {
-  float h = ajAjudaLinhaTxtH(op);
-  txt_bloco(TXT_V3_BEN, uxResumo(op), 243, 242, 239, x, y, ajAjudaLinhaW(), AJ2_LN_BEN, 0.70f * a, 4);
-  if (uxTemPadrao(op) && op != AJ_TEMA) {
+  const char *t = ajAjudaCurta(op);
+  if (t[0]) txt_bloco(TXT_V3_BEN, t, 243, 242, 239, x, y, ajAjudaLinhaW(), AJ2_LN_BEN, 0.70f * a, 2);
+  if (0) {   // "Recomendado" e custo: saíram com o painel de previas
+    float h = 0;
     char padrao[160];
     float yc = y + h + 10.0f + AJ_AJUDA_META * 0.5f, ar, ag, ab, xx = x;
     TxtLinha lk = ajTxt(TXT_V2_24, "Recomendado"), lv;
@@ -783,7 +789,7 @@ static float ajLinhaH(int i) {
     baixo += op == AJ_FUNDO_DIN_COR ? 2 * AJ_REGUA_FILA + 4 : AJ_REGUA_H;
   if (op == AJ_FUNDO && aj2FocoNaLista(i)) baixo += AJ2_FUNDO_BAIXO;
   if (baixo > 0) return AJ2_LN_LINHA1 + 20.0f + baixo;
-  if (!aj2TemInsp() && aj2FocoNaLista(i) && op != AJ_GUIA) return AJ2_LN_LINHA1 - 6.0f + ajAjudaLinhaH(op) + 18.0f;
+  if (!aj2TemInsp() && aj2FocoNaLista(i) && op != AJ_GUIA && ajAjudaLinhaH(op) > 0.0f) return AJ2_LN_LINHA1 - 6.0f + ajAjudaLinhaH(op) + 18.0f;
   // 2.0.3: a linha em foco ganha a frase de beneficio embaixo do rotulo.
   if (h == AJ2_LN_H && aj2TemInsp() && aj2FocoNaLista(i) && op != AJ_GUIA) {
     float b = ajBeneficioH(op);
@@ -1286,6 +1292,8 @@ static float ajDicasLargura(const AjDica *d, int n) {
 }
 // Rodape de dicas de uma ilha: fio de 7% e as teclas, com o fundo em yBase.
 static void ajDicas(const AjDica *d, int n, float x, float yBase, float w, float a) {
+  (void)d; (void)n; (void)x; (void)yBase; (void)w; (void)a;
+  return;   // dicas de teclas dos rodapes: saíram
   if (ajDicasLargura(d, n) <= 0) return;
   gfx_cor((GfxRect){ x, yBase - 30.0f - 18.0f, w, 1 }, 0, 1, 1, 1, 0.07f * a);
   ajDicasLinha(d, n, x + 6.0f, yBase - 30.0f, a);
@@ -1294,6 +1302,8 @@ static void ajDicas(const AjDica *d, int n, float x, float yBase, float w, float
 // Como ajDicas, mas quebra em mais de uma linha quando as teclas nao cabem em
 // `w` (alemao, russo): a ultima linha fica rente a yBase e as outras acima.
 static void ajDicasQuebra(const AjDica *d, int n, float x, float yBase, float w, float a) {
+  (void)d; (void)n; (void)x; (void)yBase; (void)w; (void)a;
+  return;   // idem
   int ini[8], nl = 0, i = 0, r;
   while (i < n && nl < 8) {
     int j = i + 1;

@@ -3752,7 +3752,7 @@ static Uint32 sinTrocaDesde;
 // Linhas da sinopse no heroi: o texto inteiro (Ajustes > Sinopse na pagina do
 // titulo; a pilha sobe pela altura medida; 0 = sem teto) ou as 3 do dono, com o resto em "...".
 // dono (2026-10-26): a sinopse da pagina do titulo nunca e cortada, qualquer que seja o ajuste (0 = sem teto).
-static int detSinLinhas(void) { return 6; }   // dono (2026-10-26): 6 linhas; o texto inteiro abre com OK na sinopse
+static int detSinLinhas(void) { return ajustes_sinopse_resumida() ? 3 : 6; }   // dono (2026-10-26): 6 linhas; o texto inteiro abre com OK na sinopse
 static float  hSinVis;            // altura reservada, suavizada
 static int    hSinInit;
 static Uint32 hSinTick;

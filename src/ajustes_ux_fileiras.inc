@@ -173,21 +173,16 @@ static void desenhaFileiras(void) {
   GfxRect ilha = m.ilha, pr = m.painel;
   float cx = m.cx, cw = m.cw;
   float campos = m.estado + m.card + m.tamanho + m.aba;
-  float hx = cx + 14, y, topo, base, segL = cx + cw;
+  float y, topo, base;
   int n, lim = fil_limite(), i;
   filMontarLista();
   n = filListaN;
   gfx_cor((GfxRect){ 0, 0, NV_TELA_W, NV_TELA_H }, 0, 0, 0, 0, ajVid() ? 0.30f : 0.42f);
   ajPaginaIlha(ilha, 36, 1);
-  // CABECALHO
-  ajKicker("Tela inicial · Ordenar e ativar", hx, ilha.y + 36, 1);
-  { TxtLinha t = ajTxt(TXT_ILHA_TITULO, "Fileiras da Home");
-    txt_desenhar(t, hx, ilha.y + 36 + 22 + (46 - t.h) * 0.5f); }
   // Segmentado das abas + os botoes do cabecalho, alinhados pela base.
   { char a0[48], a1[48], n0[32], n1[32];
     const char *rot[2], *num[2];
-    float bx = cx + cw - 14, by = ilha.y + 36 + 22 + 46 + 8 + 24 - 56;
-    if (ajRetrato()) by += 56.0f;
+    float bx = cx + cw - 14, by = ilha.y + 36;
     int fAtualizar = filNaBarra && filBarra == 3;
     int fAgrupar = filNaBarra && filBarra == 2;
     snprintf(a0, sizeof a0, "%s", i18n("Na Home")); snprintf(a1, sizeof a1, "%s", i18n("Fora da Home"));
@@ -212,22 +207,10 @@ static void desenhaFileiras(void) {
     { float w = ajSegLargura(rot, num, 2);
       bx -= 10 + w;
       ajSeg(rot, num, 2, filNaBarra && filBarra <= 1 ? filBarra : filAba, filNaBarra && filBarra <= 1, bx, by + 28, 56, 1);
-      segL = bx; } }
-  { TxtLinha s = ajTxtC(TXT_AJ_ESTADO, filAba == 0 ? "Vale só nesta TV e neste perfil · não altera a Home dos outros aparelhos"
-                                                   : "OK adiciona: entra na Home se couber, senão entra na fila", ajRetrato() ? cw - 28.0f : segL - hx - 24);
-    txt_desenhar_alpha(s, hx, ilha.y + 36 + 22 + 46 + 8 + (ajRetrato() ? 92.0f : 0.0f), 0.55f); }
-  topo = ilha.y + 36 + 22 + 46 + 8 + 24 + 22 + (ajRetrato() ? 92.0f : 0.0f);
+    } }
+  topo = ilha.y + 112.0f;   // just under the tabs: no titles, no hint line
   base = ilha.y + ilha.h - 20;
-  // CABECALHO DAS COLUNAS (so na aba Na Home)
-  if (filAba == 0 && n > 0) {
-    float x = cx + cw - 14;
-    x -= m.aba; ajCaps(TXT_AJ_CAPS13, "Aba", 1.68f, x + 16, topo, 0.38f);
-    x -= m.tamanho; ajCaps(TXT_AJ_CAPS13, "Tamanho", 1.68f, x + 16, topo, 0.38f);
-    x -= m.card; ajCaps(TXT_AJ_CAPS13, "Card", 1.68f, x + 16, topo, 0.38f);
-    x -= m.estado; ajCaps(TXT_AJ_CAPS13, "Estado", 1.68f, x + 16, topo, 0.38f);
-    ajCaps(TXT_AJ_CAPS13, "Fileira", 1.68f, cx + 92, topo, 0.38f);
-    topo += 17 + 8;
-  } else topo += 4;
+  topo += 4;
   if (n < 1) {
     TxtLinha t = ajTxt(TXT_AJ_ROTULO, filAba == 0 ? "Nenhuma fileira ligada" : "Tudo o que o app conhece já está na Home");
     txt_desenhar(t, cx + 14, topo + 20);

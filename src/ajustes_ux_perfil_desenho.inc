@@ -108,8 +108,6 @@ static void pfDesenhar(void) {
     y += PF_LH + PF_GAP;
   }
   y += 12;
-  { AjDica d[2] = { { "OK", pfTela == PF_COPIAR ? "Marcar" : "Escolher" }, { "Voltar", pfTela == PF_BLOQUEIO ? "Sair dos ajustes" : "Fechar" } };
-    aj2DicasLinha(d, 2, x, y + 20, TXT_G22M, 40, 44, 9, TXT_V2_26, 10, 28, 1, 1); }
   if (uxAviso[0]) {
     TxtLinha t = ajTxtC(TXT_AJ_SUB, uxAviso, 1100);
     txt_desenhar_alpha(t, (NV_VTELA_W - t.w) * 0.5f, NV_VTELA_H - 70, 0.8f);
