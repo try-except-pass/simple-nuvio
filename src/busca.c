@@ -92,7 +92,7 @@ static int buTecladoNativo(void) { return buTelefone() && st_ime_disponivel(); }
 static int buUmaColuna(void) { return buRetrato() || buTecladoNativo(); }
 static float buPx(SizeId id) { float v; size_get(id, 0, 0, &v); return v; }
 // The field grows with the keyboard, not with the row titles (1 at the defaults).
-static float buCampoK(void) { return buUmaColuna() ? 1.0f : ajustes_busca_teclado() / 1.2f; }
+static float buCampoK(void) { return buUmaColuna() ? 1.0f : buKbK() / 1.2f; }
 // The focused item's name, at its own size (1 at the defaults).
 static float buNomeK(void) { return size_factor(SIZE_SEARCH_CARD_TEXT) * 1.2f / size_factor(SIZE_SEARCH); }
 static float buCampoH(void) { return buTecladoNativo() ? 104.0f : 76.0f * buCampoK(); }
@@ -294,7 +294,7 @@ static float buKbK(void) {
   float k = ajustes_busca_teclado(), alt, larg;
   if (buUmaColuna()) return 1.0f;
   alt = (kbFil + 1) * 56.0f + kbFil * 8.0f + 40.0f + 16.0f + 2.0f * 20.0f + 36.0f;   // ilha + dicas
-  alt = (NV_TELA_H - 24.0f - (buTopoEsq() + buCampoH() + BU_ILHA_GAP)) / alt;
+  alt = (NV_TELA_H - 24.0f - (buTopoEsq() + BU_ILHA_GAP)) / (alt + 76.0f / 1.2f);   // field included
   larg = (0.55f * NV_TELA_W - buX()) / fminf(BU_COL_BASE, ANC(BU_COL_BASE));
   return fminf(k, fmaxf(1.0f, fminf(alt, larg)));
 }

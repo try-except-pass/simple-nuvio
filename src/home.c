@@ -197,14 +197,15 @@ static int filmeVistoOculto(const CatItem *item) {
   return ajustes_ocultar_filmes_vistos() && item &&
          !strcmp(item->tipo, "movie") && cat_visto(item);
 }
+#define BIB_MAX (MAX_CARDS - 1)   // more than a catalog row: there is no "See all"
 // Saved titles no catalog has: added at the end, so the Library row is complete.
 static void acrescentarSalvosFaltando(int fonte) {
   CatItem *v;
   int n = 0;
   if (cat_em_amostra() || cat_n() < 1 || !ajustes_fonte_traz_locais(fonte)) return;
-  v = malloc(sizeof *v * DESC_ITENS_POR_FILEIRA);
+  v = malloc(sizeof *v * BIB_MAX);
   if (!v) return;
-  for (int k = salvos_n() - 1; k >= 0 && n < DESC_ITENS_POR_FILEIRA; k--) {
+  for (int k = salvos_n() - 1; k >= 0 && n < BIB_MAX; k--) {
     const SalvoItem *sv = salvos_item(k);
     CatItem *d = &v[n];
     if (!sv || !sv->id[0] || cat_indice_por_imdb(sv->id) >= 0) continue;
@@ -225,7 +226,7 @@ static void acrescentarSalvosFaltando(int fonte) {
 }
 // The library is one row, in Home (by its setting) and always in Gallery: local
 // saves newest first, then the account's.
-// shortcut: a row holds DESC_ITENS_POR_FILEIRA titles; older ones are reached by search.
+// shortcut: the row holds BIB_MAX titles; older ones are reached by search.
 static void montarBiblioteca(Fileira *f) {
   int fonte = ajustes_fonte_biblioteca();
   acrescentarSalvosFaltando(fonte);
@@ -233,7 +234,7 @@ static void montarBiblioteca(Fileira *f) {
   for (int k = salvos_n() - 1; k >= -1; k--) {   // k = -1: the account pass
     const SalvoItem *sv = k >= 0 ? salvos_item(k) : NULL;
     if (k >= 0 && (!sv || !ajustes_fonte_traz_locais(fonte))) continue;
-    for (int i = sv ? cat_indice_por_imdb(sv->id) : 0; i >= 0 && i < cat_n() && f->n < DESC_ITENS_POR_FILEIRA; i++) {
+    for (int i = sv ? cat_indice_por_imdb(sv->id) : 0; i >= 0 && i < cat_n() && f->n < BIB_MAX; i++) {
       const CatItem *it = cat_item(i);
       int j = 0;
       if (it && it->naLista && (sv || (it->listaFontes & (1u << fonte)))) {
