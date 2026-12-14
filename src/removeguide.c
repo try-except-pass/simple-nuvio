@@ -20,6 +20,7 @@ static int hero(void)    { return ajustes_hero_ligado(); }
 static int cw(void)      { return ajustes_cw_ligado(); }
 static int gallery(void) { return ajustes_menu_galeria(); }
 static int galleryCw(void) { return gallery() && cw(); }
+static int sidebar(void) { return !ajustes_menu_topo(); }
 static int pause(void)   { return ajustes_pausa_overlay(); }
 static int episodes(void) { int l = ajustes_home_layout(); return l == HOME_LAYOUT_MODERNA || l == HOME_LAYOUT_DINAMICA; }
 
@@ -40,7 +41,7 @@ static const Step STEPS[] = {
   { PIECE_HERO_GENRE,    SIZE_HOME_SYNOPSIS,  G_HOME, hero },
   { PIECE_HERO_YEAR,     SIZE_HOME_SYNOPSIS,  G_HOME, hero },
   { PIECE_HERO_DURATION, SIZE_HOME_SYNOPSIS,  G_HOME, hero },
-  { PIECE_HERO_AGE,      SIZE_HOME_SYNOPSIS,  G_HOME, hero },
+  { PIECE_HERO_AGE,      SIZE_HOME_HEADINGS,  G_HOME, hero },   // a banner that is not a continue item
   { PIECE_HERO_RATING,   SIZE_HOME_SYNOPSIS,  G_HOME, hero },
   { PIECE_HERO_SYNOPSIS, SIZE_HOME_SYNOPSIS,  G_HOME, hero },
   { PIECE_GAL_HEADINGS,     SIZE_GALLERY_HEADINGS,  G_GALLERY, gallery },
@@ -74,7 +75,7 @@ static const Step STEPS[] = {
   { PIECE_PAUSE_EPISODE, SIZE_PAUSE_SCREEN, G_PAUSE, pause },
   { PIECE_PAUSE_META,    SIZE_PAUSE_SCREEN, G_PAUSE, pause },
   { PIECE_MENU_META,      SIZE_POPUPS, G_MENUS, 0 },
-  { PIECE_PROFILE_ACTION, SIZE_MENU,   G_MENUS, 0 },
+  { PIECE_PROFILE_ACTION, SIZE_MENU,   G_MENUS, sidebar },
   { PIECE_CLOCK,          SIZE_CLOCK,  G_MENUS, 0 },
 };
 #define N (int)(sizeof STEPS / sizeof *STEPS)

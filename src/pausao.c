@@ -199,7 +199,7 @@ static void pausao_desenharCorpo_(Uint32 agora, const PausaoCena *cena) {
   int temEp = 0, temCast, i;
   NotasPlano notas;
 
-  if (a <= 0.004f) return;
+  if (a <= 0.004f || !ajustes_pausa_overlay()) return;
   if (visivel) ponteiro_alvo(0, 0, NV_TELA_W, NV_TELA_H, ponteiroFicha, NULL, 0, 0);
   // PELO TITULO, e nao so pelo indice (#190): uma troca de bloco entre o
   // pausao_atualizar e este desenho poe outro titulo na mesma posicao.
@@ -335,6 +335,8 @@ static void pausao_desenharCorpo_(Uint32 agora, const PausaoCena *cena) {
 void pausao_amostra(int indice) {
   const CatItem *c = indice < 0 ? NULL : cat_item(indice);
   if (!c) { pausao_fechar(); return; }
-  pausao_atualizar(0.0f, 0, 0, indice, c->imdb, 0, 0, "", "");
+  char ep[160] = "";
+  if (c->temporada > 0) snprintf(ep, sizeof ep, "S%d E%d \xc2\xb7 %s", c->temporada, c->episodio, c->nomeEpisodio);
+  pausao_atualizar(0.0f, 0, 0, indice, c->imdb, c->temporada, c->episodio, ep, "");
   visivel = 1; anim = 1.0f;
 }

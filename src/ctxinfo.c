@@ -12,6 +12,7 @@
 #include "idioma.h"
 #include "idiomacod.h"
 #include "ajustes.h"
+#include "pieces.h"
 #include "layout.h"
 #include <stdio.h>
 #include <string.h>
@@ -204,6 +205,7 @@ static void montar(const CatItem *ci, const CtxInfoEstado *st, Modelo *m) {
 
   m->salvo = st && st->salvo;
   m->visto = st && st->visto == 1;
+  if (!piece_on(PIECE_MENU_META)) m->meta[0] = 0;   // the line under the name in the options menu
 }
 
 // A SINOPSE QUEBRADA UMA VEZ. A chave e o texto, a largura e o idioma; o

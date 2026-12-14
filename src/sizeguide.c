@@ -170,7 +170,7 @@ static void amostra_catalogo(void) {
   for (int r = 0; r < AM_FILS; r++) {
     snprintf(fl[r].chave, sizeof fl[r].chave, "%s", r ? "" : "continue_watching");
     if (r) snprintf(fl[r].chave, sizeof fl[r].chave, "sample.%d", r);
-    snprintf(fl[r].titulo, sizeof fl[r].titulo, "%s", LINHAS[r]);
+    snprintf(fl[r].titulo, sizeof fl[r].titulo, r == 1 ? "%s - %s" : "%s", LINHAS[r], i18n("Filme"));   // a type suffix to hide
     snprintf(fl[r].tipo, sizeof fl[r].tipo, "movie");
     fl[r].ini = r ? 8 + (r - 1) * 13 : 0; fl[r].n = r ? 13 : 8;
   }
@@ -231,7 +231,7 @@ static void montar(int tela) {
   if (tela == SHOW_TRACKS) faixas_amostra(1);
   if (tela == SHOW_EPISODES) episodios_amostra(0);
   if (tela == SHOW_NEXT) posplay_amostra(0);
-  if (tela == SHOW_PAUSED || tela == SHOW_PAUSEPILL) pausao_amostra(8);
+  if (tela == SHOW_PAUSED || tela == SHOW_PAUSEPILL) pausao_amostra(removeguide_open_now() ? 0 : 8);   // an episode, so its line shows
   if (tela == SHOW_WINDOW && cat_em_amostra()) {
     const CatItem *c = cat_item(8);
     static IlhaCartao k;
@@ -432,7 +432,7 @@ void sizeguide_draw(Uint32 now) {
     if (amostra == SHOW_SIDE) sinopse_desenhar();
     if (amostra == SHOW_SOURCES) stream_folha_desenhar(now);
     if (amostra == SHOW_SOURCES || amostra == SHOW_WINDOW || it->screen == SHOW_PILL) {
-      ilha_relogio_visivel(1);
+      ilha_relogio_visivel(!removeguide_open_now() || ajustes_relogio_ligado());
       ilha_posicionar(1);
       ilha_desenhar(now);
     }
