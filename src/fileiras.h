@@ -499,6 +499,9 @@ int  fil_tem_ordem(void);
 // valeria depois de a rede trocar o catalogo, que e o mesmo defeito que a
 // assinatura de preferencias de home.c ja teve.
 unsigned fil_revisao(void);
+// The saved rows file of the profile, for the layout guide's undo: a malloc'd copy, and putting it back.
+char *fil_copia(void);
+void fil_repor(const char *txt);
 
 // A regra, no mesmo formato de catordem_unir: recebe as chaves na ordem em que
 // ja estao e escreve em `saida` os INDICES delas na ordem final — primeiro as

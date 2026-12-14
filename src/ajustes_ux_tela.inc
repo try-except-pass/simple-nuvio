@@ -18,7 +18,7 @@
 static const Item TELA[] = {
   SEC("Destaque", "O banner grande no alto da Home", "aj_layout-dashboard"),
     ROT("Destaque"),
-      OPC(AJ_HERO), OPC(AJ_HERO_CHEIO), OPC(AJ_HERO_CATALOGOS),
+      OPC(AJ_LG_DESTAQUE), OPC(AJ_HERO), OPC(AJ_HERO_CHEIO), OPC(AJ_HERO_CATALOGOS),
       OPC(AJ_HERO_SOMBRA_PCT),
       OPC(AJ_HERO_GENERO), OPC(AJ_HERO_SINOPSE), OPC(AJ_HERO_NOTAS), OPC(AJ_HERO_ANO), OPC(AJ_HERO_DURACAO),
       OPC(AJ_HERO_TRANSICAO),
@@ -29,7 +29,7 @@ static const Item TELA[] = {
 
   SEC("Fileiras da Home", "Layout, fileiras e Continuar assistindo", "aj_layout-dashboard"),
     ROT("Layout"),
-      OPC(AJ_HOME_LAYOUT), OPC(AJ_FUNDO_DIN), OPC(AJ_FUNDO_DIN_COR), OPC(AJ_LANDSCAPE),
+      OPC(AJ_LG_FILEIRAS), OPC(AJ_HOME_LAYOUT), OPC(AJ_FUNDO_DIN), OPC(AJ_FUNDO_DIN_COR), OPC(AJ_LANDSCAPE),
     ROT("Fileiras"),
       OPC(AJ_FIL_ORDEM), OPC(AJ_FIL_LIMITE), OPC(AJ_ITENS_FILEIRA),
       OPC(AJ_FIL_TITULOS),
@@ -43,7 +43,7 @@ static const Item TELA[] = {
 
   SEC("Galeria", "A segunda aba da Home, com os seus próprios ajustes", "aj_layout-dashboard"),
     ROT("Galeria"),
-      OPC(AJ_MENU_GALERIA), OPC(AJ_GAL_ITENS_FILEIRA), 
+      OPC(AJ_LG_GALERIA), OPC(AJ_MENU_GALERIA), OPC(AJ_GAL_ITENS_FILEIRA), 
       OPC(AJ_GAL_FIL_TITULOS),
 
   SEC("Addons e fontes", "Addons, debrid e como o Nuvio escolhe a fonte", "aj_puzzle"),
@@ -77,7 +77,7 @@ static const Item TELA[] = {
     ROT("Vidro"),
       OPC(AJ_VIDRO), OPC(AJ_VIDRO_CONTORNO), OPC(AJ_VIDRO_OPAC), OPC(AJ_VIDRO_FOSCO), OPC(AJ_VIDRO_QUALIDADE),
     ROT("Texto e tamanho"),
-      OPC(AJ_TAMANHOS), OPC(AJ_FONTE_UI), OPC(AJ_LAYOUT_AJUSTES),
+      OPC(AJ_LG_TUDO), OPC(AJ_TAMANHOS), OPC(AJ_FONTE_UI), OPC(AJ_LAYOUT_AJUSTES),
       
     ROT("Relógio e pausa"),
       
@@ -88,7 +88,7 @@ static const Item TELA[] = {
 
   SEC("Barra lateral", "Posição, tamanho e itens do menu", "aj_layout-dashboard"),
     ROT("Barra lateral"),
-      OPC(AJ_MENU_TOPO), OPC(AJ_MENU_ESPACO_PCT),
+      OPC(AJ_LG_MENU), OPC(AJ_MENU_TOPO), OPC(AJ_MENU_ESPACO_PCT),
       OPC(AJ_RAIL_BLUR),
 
   SEC("Idiomas e legendas", "Idioma da interface, legenda e metadados", "aj_languages"),
