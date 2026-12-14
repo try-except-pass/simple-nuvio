@@ -5,6 +5,7 @@
 #include "pieces.h"
 #include "sizes.h"
 #include "ajustes.h"
+#include "fileiras.h"
 #include "idioma.h"
 #include "layout.h"
 #include "plrui.h"
@@ -19,7 +20,8 @@ static const char *const GROUPS[G_COUNT] = {
 static int hero(void)    { return ajustes_hero_ligado(); }
 static int cw(void)      { return ajustes_cw_ligado(); }
 static int gallery(void) { return ajustes_menu_galeria(); }
-static int galleryCw(void) { return gallery() && cw(); }
+// Only the Gallery's Continue row draws these, and it is there only if the user put it there.
+static int galleryCw(void) { return gallery() && cw() && fil_na_vista("continue_watching", 1); }
 static int sidebar(void) { return !ajustes_menu_topo(); }
 static int pause(void)   { return ajustes_pausa_overlay(); }
 static int episodes(void) { int l = ajustes_home_layout(); return l == HOME_LAYOUT_MODERNA || l == HOME_LAYOUT_DINAMICA; }
@@ -47,7 +49,7 @@ static const Step STEPS[] = {
   { PIECE_GAL_HEADINGS,     SIZE_GALLERY_HEADINGS,  G_GALLERY, gallery },
   { PIECE_POSITION_GAL,     SIZE_GALLERY_HEADINGS,  G_GALLERY, gallery },
   { PIECE_CARD_NAMES,       SIZE_GALLERY_CARD_TEXT, G_GALLERY, gallery },
-  { PIECE_GAL_RATINGS,      SIZE_GALLERY_POSTERS,   G_GALLERY, gallery },
+  { PIECE_GAL_RATINGS,      SIZE_GALLERY_POSTERS,   G_GALLERY, galleryCw },
   { PIECE_CW_BADGE_GAL,     SIZE_GALLERY_POSTERS,   G_GALLERY, galleryCw },
   { PIECE_CW_EPISODE_GAL,   SIZE_GALLERY_POSTERS,   G_GALLERY, galleryCw },
   { PIECE_CW_NUMBER_GAL,    SIZE_GALLERY_POSTERS,   G_GALLERY, galleryCw },
@@ -59,11 +61,9 @@ static const Step STEPS[] = {
   { PIECE_TITLE_DURATION,  SIZE_TITLE_INFO,     G_TITLE, 0 },
   { PIECE_TITLE_RATINGS,   SIZE_TITLE_INFO,     G_TITLE, 0 },
   { PIECE_TITLE_CAST,      SIZE_TITLE_CAST,     G_TITLE, 0 },
-  { PIECE_TITLE_NOTES,     SIZE_TITLE_SECTIONS, G_TITLE, 0 },
   { PIECE_TITLE_DETAILS,   SIZE_TITLE_SECTIONS, G_TITLE, 0 },
   { PIECE_EPCARD_SYNOPSIS, SIZE_TITLE_EPISODES, G_TITLE, episodes },
-  { PIECE_PLAYER_FORMAT,     SIZE_PLAYER,       G_PLAYER, 0 },
-  { PIECE_PLAYER_CODEC,      SIZE_PLAYER,       G_PLAYER, 0 },
+  // Not offered: title ratings section, player format and codec (the samples draw none).
   { PIECE_TRACK_DETAIL,      SIZE_TRACKS,       G_PLAYER, 0 },
   { PIECE_EPISODES_DATE,     SIZE_EPISODES,     G_PLAYER, 0 },
   { PIECE_EPISODES_SYNOPSIS, SIZE_EPISODES,     G_PLAYER, 0 },
