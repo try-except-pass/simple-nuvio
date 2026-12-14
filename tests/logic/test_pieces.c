@@ -1,5 +1,6 @@
 // The removal guide's pieces (pieces.h): a choice survives a restart, a newer
 // build's lines are kept, and a piece with a setting flips that setting.
+#define SDL_MAIN_HANDLED   // a plain main, also on Windows
 #include "pieces.h"
 #include "ajustes.h"
 #include "t.h"
@@ -31,7 +32,8 @@ static void a_hidden_piece_survives_a_restart_and_unknown_lines_are_kept(void) {
 static void a_piece_with_a_setting_flips_that_setting(void) {
   remove("build/test/ajustes.txt");
   ajustes_dir("build/test");
-  CHECK_EQ(piece_on(PIECE_HERO_GENRE), 1);
+  piece_set(PIECE_HERO_GENRE, 1);   // a fresh install may start it hidden
+  CHECK_EQ(ajustes_hero_genero(), 1);
   piece_set(PIECE_HERO_GENRE, 0);
   CHECK_EQ(ajustes_hero_genero(), 0);
   piece_set(PIECE_HERO_GENRE, 1);
