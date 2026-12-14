@@ -1,4 +1,5 @@
 #include "arteurl.h"
+#include "dica.h"
 // Spotlight: a caixa de busca por cima da tela. O porque e quem abre estao em
 // spotlight.h; aqui so as decisoes de forma e de custo.
 //
@@ -1522,6 +1523,7 @@ static void desenhaSuperficie(GfxRect p, float a) {
 // Uma dica "tecla acao" (o mesmo par do rodape) e a largura dela.
 static float dicaPar(float x, float y, const char *tecla, const char *acao, float a) {
   char t[96];
+  if (dica_obvia(tecla, acao)) return 0;
   snprintf(t, sizeof t, "%s %s", tecla, acao);
   { TxtLinha l = txt_linha(TXT_ILHA_APOIO, t, SP_TINTA, 255);
     if (x >= 0.0f) txt_desenhar_alpha(l, x, y, a);
@@ -1546,14 +1548,6 @@ static void desenhaCampo(float dy, float a, Uint32 agora) {
             "menu_search", .95f, .95f, .94f, a);
   tx = barra.x + 30.0f + 28.0f + 18.0f;
   xMax = barra.x + barra.w - (botoesW() > 0.0f ? botoesW() + 12.0f : 30.0f) - (ouve ? 170.0f : 0.0f);
-  // Sem botao a direita, a dica do campo mora la, apagada (o "Voz: segure
-  // OK" do mockup — aqui o que o OK faz de verdade no campo).
-  if (botoesW() <= 0.0f && painel == P_CAMPO && !ouve) {
-    float w = dicaPar(-1.0f, 0, "OK", i18n("Digitar"), a);
-    TxtLinha l = txt_linha(TXT_ILHA_APOIO, "OK", SP_TINTA, 255);
-    dicaPar(barra.x + barra.w - 30.0f - w, ty - l.h * 0.5f, "OK", i18n("Digitar"), .45f * a);
-    xMax -= w + 24.0f;
-  }
   // No modo Ajustes a ponta direita diz o escopo, como kicker.
   if (modoAjustes && nConsulta && !ouve) {
     char up[96];
@@ -1985,7 +1979,8 @@ static void desenhaLista(float dy, float a) {
 // Dicas do controle em pares tecla + acao, numa cor so (branco a 42 %, o
 // rodape do mockup), 24 px entre um par e o outro.
 static float dica(float x, float y, const char *tecla, const char *acao, float a) {
-  return x + dicaPar(x, y, tecla, acao, .42f * a) + 24.0f;
+  float w = dicaPar(x, y, tecla, acao, .42f * a);
+  return w > 0 ? x + w + 24.0f : x;
 }
 
 static void desenhaRodape(float dy, float a) {

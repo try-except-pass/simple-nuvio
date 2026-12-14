@@ -1423,10 +1423,6 @@ static void desenharApresentacao(int primeiraAbertura) {
             214, 190, 170, cartao.x + 64.0f, cartao.y + 500.0f, cartao.w - 128.0f, 34.0f, 1, 3);
   txt_desenhar(txt_linha(TXT_CAPTION, i18n("Não altera assistidos, histórico, progresso ou scrobbling."), 164, 168, 178, 255),
                cartao.x + 64.0f, cartao.y + 650.0f);
-  txt_desenhar(txt_linha(TXT_CAPTION,
-                         i18n(primeiraAbertura ? "OK continua · Voltar fecha" : "OK começa · Voltar cancela"),
-                         172, 176, 184, 255),
-               cartao.x + 64.0f, cartao.y + cartao.h - 48.0f);
 }
 
 int diagnostico_intro_aberto(void) { return introGlobal; }
@@ -1554,7 +1550,6 @@ static void diagnosticoAntigo(Uint32 agora) {
   txt_desenhar(txt_linha(TXT_TITULO2, i18n(d.erro[0] ? d.erro : "O teste foi cancelado."), 240, 190, 180, 255), px + 60.0f, 340.0f);
   txt_desenhar(txt_linha(TXT_BODY, i18n(d.aplicacao == DA_CANCELADO ? textoAplicacao(&cor)
                                         : "Nenhuma configuração foi alterada."), 182, 190, 202, 255), px + 60.0f, 420.0f);
-  txt_desenhar(txt_linha(TXT_CAPTION, i18n("OK tenta de novo · Voltar sai"), 172, 176, 184, 255), px + 60.0f, 540.0f);
   if (d.intro) desenharApresentacao(0);
 }
 

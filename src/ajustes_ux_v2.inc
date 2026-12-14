@@ -486,6 +486,7 @@ static float aj2DicasLinha(const AjDica *d, int n, float x, float yc, TxtEstilo 
   int i;
   float x0 = x;
   for (i = 0; i < n; i++) {
+    if (dica_obvia(d[i].k, d[i].l)) continue;
     TxtLinha k = ajTxt(ek, d[i].k), l = ajTxt(el, d[i].l);
     float kw = k.w + 2 * kpad < kmin ? kmin : k.w + 2 * kpad;
     if (desenha == 1) {
@@ -497,7 +498,7 @@ static float aj2DicasLinha(const AjDica *d, int n, float x, float yc, TxtEstilo 
     if (desenha) aj2DicasAlvo(d[i].k, x, yc, kw, kh);
     x += kw + g1 + l.w + g2;
   }
-  return x - x0 - g2;
+  return x > x0 ? x - x0 - g2 : 0;
 }
 
 static float aj2PreviaCategoria(int sec, float x, float y, float w, float h);

@@ -1,6 +1,7 @@
 // Ver central.h.
 #define NV_ESCALA_TELA
 #include "central.h"
+#include "dica.h"
 #include "centrallista.h"
 #include "chsegura.h"
 #include "ajustes.h"
@@ -660,6 +661,7 @@ static void desenhaEdicao(float x, float y, float w, float h, float a) {
 static void dicas(const char *const *k, const char *const *l, int n, float x, float y, float a) {
   int i;
   for (i = 0; i < n; i++) {
+    if (dica_obvia(k[i], l[i])) continue;
     TxtLinha tk = txt_linha(TXT_AJ_KBD, k[i], 243, 242, 239, 255);
     TxtLinha tl = txt_linha(TXT_ILHA_GENERO, l[i], 243, 242, 239, 255);
     float kw = (float)tk.w + 18.0f < 34.0f ? 34.0f : (float)tk.w + 18.0f;

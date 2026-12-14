@@ -3208,10 +3208,6 @@ static void botaoExibicao(float a, float cy) {
               (fe ? 1.0f : 0.58f) * a);
     ponteiro_alvo(seg.x, seg.y, seg.w, seg.h, ponteiroCab, NULL, cabN() + 1, 0);
   }
-  if (f > 0.05f) {   // a dica so no foco, na mesma linha: a grade fica livre
-    TxtLinha d = txt_linha(TXT_ILHA_SUB, "OK troca a exibição", 225, 228, 235, 255);
-    txt_desenhar_alpha(d, x - 20.0f - d.w, cy - d.h * 0.5f, 0.72f * f * a);
-  }
 }
 
 static void botaoMaisVistos(float a, float x0, float y, int linha) {

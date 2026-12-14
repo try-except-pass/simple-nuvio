@@ -4986,7 +4986,6 @@ static void desenhaHero(Uint32 agora, float saida) {
         char caption[160];
         snprintf(caption,sizeof caption,"%s  ·  %d %s",i18n(director?"Filmografia":"Seleção de cinema e séries"),folder->nSources,i18n(folder->nSources==1?"lista":"listas"));
         txt_desenhar_alpha(txt_linha_corta(TXT_HERO_META,caption,190,193,200,255,homeTextoLargura(860)),x,358,a);
-        txt_desenhar_alpha(txt_linha(TXT_HERO_META,"OK para explorar",224,225,230,255),x,406,a);
         return;
       }
       int ehDiretor=!strcasecmp(folder->group,"Directors");
@@ -5032,7 +5031,7 @@ static void desenhaHero(Uint32 agora, float saida) {
                              x,NV_COLLECTION_HERO_LOGO_Y+136.0f,a);
         }
         char caption[96];
-        snprintf(caption, sizeof caption, i18n("%d %s · OK para explorar"),
+        snprintf(caption, sizeof caption, "%d %s",
                  folder->nSources, i18n(folder->nSources == 1 ? "lista" : "listas"));
         txt_desenhar_alpha(txt_linha_corta(TXT_HERO_SIN, caption,
                                            205, 210, 221, 255, homeTextoLargura(780)),
@@ -5059,7 +5058,7 @@ static void desenhaHero(Uint32 agora, float saida) {
         txt_desenhar_alpha(name,x,NV_COLLECTION_HERO_LOGO_Y,a);
         fimTitulo=NV_COLLECTION_HERO_LOGO_Y+name.h;
       }
-      char caption[96];snprintf(caption,sizeof caption,i18n("%d %s · OK para explorar"),folder->nSources,i18n(folder->nSources==1?"lista":"listas"));
+      char caption[96];snprintf(caption,sizeof caption,"%d %s",folder->nSources,i18n(folder->nSources==1?"lista":"listas"));
       float yCap=NV_COLLECTION_HERO_CAPTION_Y;
       if(ehDiretor) {
         // Ficha do TMDB abaixo do nome: quem e, quando e onde nasceu, tres

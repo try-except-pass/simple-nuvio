@@ -1681,8 +1681,8 @@ static void desenhaRecentes(Uint32 agora, float dy) {
     x += w + BU_REC_GAP;
   }
   {
-    TxtLinha d = buTelefone() ? txt_linha_corta(TXT_ILHA_APOIO, i18n("OK   Buscar de novo      Segure OK   Remover"), BU_TX, maxW)
-                             : txt_linha(TXT_ILHA_APOIO, i18n("OK   Buscar de novo      Segure OK   Remover"), BU_TX);
+    TxtLinha d = buTelefone() ? txt_linha_corta(TXT_ILHA_APOIO, i18n("Segure OK   Remover"), BU_TX, maxW)
+                             : txt_linha(TXT_ILHA_APOIO, i18n("Segure OK   Remover"), BU_TX);
     txt_desenhar_alpha(d, BU_RES_X, y + BU_REC_H + 22.0f, 0.42f);
     // Onde as sugestoes comecam (relativo ao topo da coluna, sem a rolagem).
     sugDesloc = (y - dy) + BU_REC_H + 22.0f + d.h + BU_SECAO_GAP - BU_RES_Y; }

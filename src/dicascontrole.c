@@ -611,7 +611,6 @@ void dicascontrole_desenhar(Uint32 agora) {
   GfxRect fim = {NV_TELA_W * .5f - 130, NV_TELA_H - 78, 260, 58};
   botao_pilula(fim, "Concluir", NULL, 1, 1, 0, a);
   if (aberto) ponteiro_alvo(fim.x, fim.y, fim.w, fim.h, NULL, concluir, 0, 0);
-  texto(modo == DICAS_TOQUE ? "Deslize para trocar · Concluir termina"
-                            : "← → páginas · OK ou Voltar conclui",
-        TXT_CAPTION, 0, NV_TELA_H - 132, NV_TELA_W, .5f * a);
+  if (modo == DICAS_TOQUE)
+    texto("Deslize para trocar · Concluir termina", TXT_CAPTION, 0, NV_TELA_H - 132, NV_TELA_W, .5f * a);
 }

@@ -1,5 +1,6 @@
 // Ver teclado.h para por que esta modal existe e o que ela NAO tenta ser.
 #include "teclado.h"
+#include "dica.h"
 #define NV_TXT_TELA
 #include "escala.h"
 #include "gfx.h"
@@ -890,6 +891,7 @@ static float teCaps(const char *s, float x, float y, float ew, float a) {
   return txt_tracking(TXT_MINI, up, 243, 242, 239, x, y, 0.45f * a, trk);
 }
 static void teDica(float *x, float y, const char *k, const char *l, float a) {
+  if (dica_obvia(k, l)) return;
   TxtLinha tk = txt_linha(TXT_AJ_KBD, k, 243, 242, 239, 255), tl = txt_linha(TXT_ILHA_APOIO, l, 243, 242, 239, 255);
   float kw = tk.w + 18.0f < 34.0f ? 34.0f : tk.w + 18.0f;
   teNeutro((GfxRect){ *x, y, kw, 30 }, 15, 0.09f, 0.141f, 0.149f, 0.173f, a);
@@ -900,6 +902,7 @@ static void teDica(float *x, float y, const char *k, const char *l, float a) {
 
 static const char *TE_FRASE_CEL = "Pelo celular, o texto chega aqui para você conferir antes de concluir.";
 static float teDicaLarg(const char *k, const char *l) {
+  if (dica_obvia(k, l)) return 0;
   TxtLinha tk = txt_linha(TXT_AJ_KBD, k, 243, 242, 239, 255), tl = txt_linha(TXT_ILHA_APOIO, l, 243, 242, 239, 255);
   float kw = tk.w + 18.0f < 34.0f ? 34.0f : tk.w + 18.0f;
   return kw + 9 + tl.w + 20;
@@ -991,6 +994,7 @@ static void teDicas(const char **ks, const char **ls, int n, float x0, float by,
   filas = teDicasFilas(w, n, ew);
   x = x0;
   for (i = 0; i < n; i++) {
+    if (w[i] <= 0) continue;
     if (x > x0 && x + w[i] - 20.0f > x0 + ew) { f++; x = x0; }
     { float xx = x;
       teDica(&xx, by - (float)(filas - 1 - f) * (30.0f + TE_FILA_GAP), ks[i], ls[i], a); }

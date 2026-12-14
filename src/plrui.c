@@ -1,5 +1,6 @@
 // Pecas do player no Glass UI — ver plrui.h.
 #include "plrui.h"
+#include "dica.h"
 #include "ajustes.h"
 #include "anim.h"
 #include "idioma.h"
@@ -170,6 +171,8 @@ static float dicas(const char *const *teclas, const char *const *rotulos, int n,
   for (pass = 0; pass < 2; pass++) {
     xx = pass == 0 ? 0.0f : (alinhaDir ? x - tot : x);
     for (i = 0; i < n; i++) {
+      if (dica_obvia(teclas[i], rotulos[i])) continue;
+      if (xx > (pass == 0 ? 0.0f : (alinhaDir ? x - tot : x))) xx += 22.0f;
       TxtLinha k = txt_linha(TXT_G14B, teclas[i], 209, 207, 204, 255);
       TxtLinha l = txt_linha(TXT_ILHA_APOIO, rotulos[i], 128, 128, 126, 255);
       float kw = (float)k.w + 18.0f;
@@ -183,7 +186,7 @@ static float dicas(const char *const *teclas, const char *const *rotulos, int n,
         txt_desenhar_alpha(k, xx + (kw - (float)k.w) * 0.5f, yc - (float)k.h * 0.5f, a);
         txt_desenhar_alpha(l, xx + kw + 9.0f, yc - (float)l.h * 0.5f, a);
       }
-      xx += kw + 9.0f + (float)l.w + (i + 1 < n ? 22.0f : 0.0f);
+      xx += kw + 9.0f + (float)l.w;
     }
     if (pass == 0) tot = xx;
   }

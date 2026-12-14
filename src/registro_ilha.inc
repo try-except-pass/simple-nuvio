@@ -141,6 +141,7 @@ static float rgDicas(const RgDica *d, int n, float x, float y, float gap) {
   int i;
   float x0 = x;
   for (i = 0; i < n; i++) {
+    if (dica_obvia(d[i].k, d[i].l)) continue;
     TxtLinha k = rgT(TXT_AJ_KBD, d[i].k), l = rgT(TXT_AJ_ESTADO, d[i].l);
     float kw = k.w + 18.0f < 34.0f ? 34.0f : k.w + 18.0f;
     rgNeutro((GfxRect){ x, y, kw, 30 }, 15, 0.09f, RG_CHIP_SOL, 1);
@@ -148,7 +149,7 @@ static float rgDicas(const RgDica *d, int n, float x, float y, float gap) {
     txt_desenhar_alpha(l, x + kw + 9, y + (30 - l.h) * 0.5f, 0.5f);
     x += kw + 9 + l.w + gap;
   }
-  return x - x0 - gap;
+  return x > x0 ? x - x0 - gap : 0;
 }
 
 // --- O SEGMENTADO DAS AREAS --------------------------------------------------
@@ -336,9 +337,9 @@ static void rgApoioDetalhe(int k, char *d, size_t tam) {
   if (vezes > 1 && primeira != vis[k]) {
     int ord = 0;
     for (i = 0; i <= vis[k]; i++) if (!strcmp(lin[i].t + lin[i].msg, m)) ord++;
-    snprintf(d, tam, i18n("Linha %d de %d  ·  %s  ·  %dª vez nesta sessão (a 1ª na linha %d)  ·  OK fecha"),
+    snprintf(d, tam, i18n("Linha %d de %d  ·  %s  ·  %dª vez nesta sessão (a 1ª na linha %d)"),
              vis[k] + 1, nLin, tag, ord, primeira + 1);
-  } else snprintf(d, tam, i18n("Linha %d de %d  ·  %s  ·  OK fecha"), vis[k] + 1, nLin, tag);
+  } else snprintf(d, tam, i18n("Linha %d de %d  ·  %s"), vis[k] + 1, nLin, tag);
 }
 static float rgAlturaFoco(int k) {
   const RegLinha *L = &lin[vis[k]];

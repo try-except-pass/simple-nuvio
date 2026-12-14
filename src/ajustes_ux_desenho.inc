@@ -1263,6 +1263,7 @@ static float ajDicasLinha(const AjDica *d, int n, float x, float y, float a) {
   int i;
   float x0 = x;
   for (i = 0; i < n; i++) {
+    if (dica_obvia(d[i].k, d[i].l)) continue;
     TxtLinha k = ajTxt(TXT_AJ_KBD, d[i].k), l = ajTxt(TXT_ILHA_GENERO, d[i].l);
     float kw = k.w + 18.0f < 34.0f ? 34.0f : k.w + 18.0f;
     ajNeutro((GfxRect){ x, y, kw, 30 }, 15, 0.09f, AJ_CHIP_SOL, a);
@@ -1270,20 +1271,22 @@ static float ajDicasLinha(const AjDica *d, int n, float x, float y, float a) {
     txt_desenhar_alpha(l, x + kw + 9, y + (30 - l.h) * 0.5f, 0.5f * a);
     x += kw + 9 + l.w + 20.0f;
   }
-  return x - x0 - 20.0f;
+  return x > x0 ? x - x0 - 20.0f : 0;
 }
 static float ajDicasLargura(const AjDica *d, int n) {
   float w = 0;
   int i;
   for (i = 0; i < n; i++) {
+    if (dica_obvia(d[i].k, d[i].l)) continue;
     float kw = (float)txt_largura(TXT_AJ_KBD, i18n(d[i].k)) + 18.0f;
     if (kw < 34.0f) kw = 34.0f;
-    w += kw + 9 + (float)txt_largura(TXT_ILHA_GENERO, i18n(d[i].l)) + (i ? 20.0f : 0.0f);
+    w += kw + 9 + (float)txt_largura(TXT_ILHA_GENERO, i18n(d[i].l)) + (w > 0 ? 20.0f : 0.0f);
   }
   return w;
 }
 // Rodape de dicas de uma ilha: fio de 7% e as teclas, com o fundo em yBase.
 static void ajDicas(const AjDica *d, int n, float x, float yBase, float w, float a) {
+  if (ajDicasLargura(d, n) <= 0) return;
   gfx_cor((GfxRect){ x, yBase - 30.0f - 18.0f, w, 1 }, 0, 1, 1, 1, 0.07f * a);
   ajDicasLinha(d, n, x + 6.0f, yBase - 30.0f, a);
 }
@@ -1299,6 +1302,7 @@ static void ajDicasQuebra(const AjDica *d, int n, float x, float yBase, float w,
     i = j;
   }
   ini[nl] = n;
+  if (ajDicasLargura(d, n) <= 0) return;
   gfx_cor((GfxRect){ x, yBase - 30.0f - 18.0f - (nl - 1) * 40.0f, w, 1 }, 0, 1, 1, 1, 0.07f * a);
   for (r = 0; r < nl; r++)
     ajDicasLinha(d + ini[r], (r + 1 < nl ? ini[r + 1] : n) - ini[r], x + 6.0f, yBase - 30.0f - (nl - 1 - r) * 40.0f, a);

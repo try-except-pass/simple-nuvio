@@ -259,6 +259,7 @@ static void guiaDicas(const AjDica *d, int n, GfxRect ir, float a) {
   gfx_cor((GfxRect){ x, y - 17, ir.w - 64, 1 }, 0, 1, 1, 1, 0.07f * a);
   x += 6;
   for (i = 0; i < n; i++) {
+    if (dica_obvia(d[i].k, d[i].l)) continue;
     TxtLinha k = ajTxt(TXT_AJ_KBD, d[i].k), l = ajTxt(TXT_ILHA_APOIO, d[i].l);
     float kw = k.w + 18.0f < 34.0f ? 34.0f : k.w + 18.0f;
     ajNeutro((GfxRect){ x, y, kw, 30 }, 15, 0.09f, AJ_CHIP_SOL, a);

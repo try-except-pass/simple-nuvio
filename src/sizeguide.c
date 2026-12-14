@@ -383,7 +383,7 @@ static void painel(Uint32 now) {
 
 static void cartao(void) {
   int g[G_COUNT], n = menu(g);
-  float w = 680.0f, h = item < 0 ? 140.0f + (n + 1) * 52.0f : 190.0f;
+  float w = 680.0f, h = item < 0 ? 104.0f + (n + 1) * 52.0f : 190.0f;
   int alto = item >= 0 && (daHome(ITEMS[item].screen) || ITEMS[item].screen == SHOW_TITLE || ITEMS[item].screen == SHOW_EPTITLE ||   // these sit at the bottom
                            ITEMS[item].screen == SHOW_PLAYER || ITEMS[item].screen == SHOW_NEXT || ITEMS[item].screen == SHOW_PAUSED ||
                            ITEMS[item].screen == SHOW_MENUS);
@@ -397,7 +397,6 @@ static void cartao(void) {
       if (i == escolha) plrui_linha_foco((GfxRect){ x + 16, ry, w - 32, 48 }, 16.0f, 1.0f);
       linha(TXT_PAINEL_ITEM, i18n(i < n ? GROUPS[g[i]] : "Voltar ao padrão"), 235, x + 32, ry + 10, w - 64);
     }
-    linha(TXT_PG_FIM, i18n("↑ ↓ escolhe · OK começa · Voltar sai"), 140, x + 32, y + h - 34, w - 64);
     return;
   }
   { const Item *it = &ITEMS[item];
@@ -413,7 +412,7 @@ static void cartao(void) {
     linha(TXT_PAINEL_ITEM, b, 235, x + 32, ty + 56, w - 64);
     linha(TXT_PG_FIM, i18n(it->box && passo == 0 ? (it->box == 2 ? "← → largura · ↑ ↓ altura" : "← → largura") : "↑ ↓ muda o tamanho"),
           150, x + 32, ty + 96, w - 64);
-    linha(TXT_PG_FIM, i18n("OK continua · Voltar volta · OK longo termina"), 150, x + 32, ty + 128, w - 64);
+    linha(TXT_PG_FIM, i18n("OK longo termina"), 150, x + 32, ty + 128, w - 64);
   }
 }
 

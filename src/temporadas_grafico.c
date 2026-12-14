@@ -210,7 +210,6 @@ static void colunaNumeros(const TgDados *d, float x, float y, float w, int foco,
       snprintf(l2 + k, sizeof l2 - k, i18n(t->total - t->exibidos == 1 ? " · %d ainda não exibido"
                                                                        : " · %d ainda não exibidos"),
                t->total - t->exibidos);
-    snprintf(l3, sizeof l3, "%s", i18n("OK abre a temporada"));
     frac = t->exibidos > 0 && d->sabe ? (float)t->vistos / (float)t->exibidos : 0.0f;
     completa = d->sabe && t->completa;
   } else {

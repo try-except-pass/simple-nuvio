@@ -6,6 +6,7 @@
 #include "sizes.h"
 #include "pieces.h"
 #include "removeguide.h"
+#include "dica.h"
 #include "sizeguide.h"
 static float galeriaOu(SizeId home, SizeId galeria);   // Home or Gallery entry
 #include "ajweb.h"

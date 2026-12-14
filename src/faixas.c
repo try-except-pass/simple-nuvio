@@ -388,8 +388,7 @@ static void pilPedir(void) {
     default:
       snprintf(texto, sizeof texto, pilFalhaBaixar ? "%s" : i18n("Nenhuma legenda em %s"),
                pilFalhaBaixar ? i18n("Não deu para baixar a legenda") : nome);
-      snprintf(dir, sizeof dir, "%s", i18n("OK abre a lista"));
-      p.icone = "pl_triangle-alert"; p.corIcone = 1; p.direita = dir;
+      p.icone = "pl_triangle-alert"; p.corIcone = 1;
       p.ponteiroOk = ponteiroPilula; break;
   }
   p.texto = texto; p.semFim = 1; p.aberta = 1;

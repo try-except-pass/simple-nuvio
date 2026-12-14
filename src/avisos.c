@@ -915,7 +915,7 @@ static void avisos_desenharCorpo_(Uint32 agora) {
                             aberto && a > 0.99f ? ponteiroLinha : NULL,
                             AVP_TOPO - 8.0f, NV_TELA_H - 80.0f);
   gfx_sem_recorte();
-  { TxtLinha t = txt_linha_corta(TXT_CAPTION2, i18n("↑ ↓ escolher · OK agir · Voltar fecha e marca tudo como lido"),
+  { TxtLinha t = txt_linha_corta(TXT_CAPTION2, i18n("Voltar fecha e marca tudo como lido"),
                                  140, 144, 154, 255, AVP_W - 2 * AVP_MARG);
     txt_desenhar_alpha(t, AVP_X + dx + AVP_MARG, NV_TELA_H - 62.0f, a * 0.85f); }
 }

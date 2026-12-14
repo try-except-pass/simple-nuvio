@@ -1,4 +1,5 @@
 #include "app_id.h"
+#include "dica.h"
 #include "registro.h"
 #include "dados.h"
 #include "gfx.h"
