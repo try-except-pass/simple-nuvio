@@ -638,24 +638,6 @@ static void aj2DesenharIdxLista(void) {
   }
   if (foco >= 0 && foco < n) { GfxRect r = aj2LLinhaR(foco); aj2LLinha(foco, aj2GF[foco + 2], aj2LMascara(r.y + aj2LRh * 0.5f)); }
   gfx_sem_recorte();
-  if (ajRetrato()) return;
-  // O pe: um fio, o que o alvo do alto faz (a esquerda) e as teclas (a direita).
-  { AjDica d[2] = { { "OK", "Abrir" }, { "Voltar", "Sair dos ajustes" } };
-    float yc = g.y + g.h - AJ2_L_PE * 0.5f - 4.0f, x = g.x + AJ2_G_PAD + 24.0f, fim = g.x + g.w - AJ2_G_PAD - 24.0f;
-    float wd = aj2DicasLinha(d, 2, 0, 0, TXT_V2_KBD20, 40, 44, 9, TXT_V2_26, 10, 28, 0, 1);
-    const char *desc = NULL;
-    gfx_cor((GfxRect){ g.x + AJ2_G_PAD, g.y + g.h - AJ2_L_PE, g.w - 2 * AJ2_G_PAD, 1 }, 0, 1, 1, 1, 0.07f);
-    if (focoIndice) {
-      if (uxTopo == AJ2_T_BUSCA) desc = "Pelo nome ou pelo que quer mudar";
-      else if (uxTopo == AJ2_T_AV) desc = ajudaOpcao(AJ_AVANCADAS);
-      else if (uxTopo == AJ2_T_PERFIL) desc = "Perfil em uso nesta TV e o que vale para cada perfil.";
-      else if (uxTopo == AJ2_T_DIF) desc = "Valores fora da configuração de fábrica";
-      else if (uxTopo == AJ2_T_LAYOUT) desc = "Painel tem a prévia ao lado; Lista põe tudo um embaixo do outro.";
-      else if (uxTopo == AJ2_T_TOUR) desc = "Funções que pouca gente conhece, com OK para ligar cada uma dali mesmo.";
-      else if (uxTopo == AJ2_T_RESOLVER) desc = "O que fazer quando algo não funciona, com o ajuste que resolve.";
-    }
-    if (desc) { TxtLinha l = ajTxtC(TXT_V2_26, desc, fim - wd - 40.0f - x); txt_desenhar_alpha(l, x, yc - l.h * 0.5f, 0.62f); }
-    aj2DicasLinha(d, 2, fim - wd, yc, TXT_V2_KBD20, 40, 44, 9, TXT_V2_26, 10, 28, 1, 1); }
 }
 // O retangulo da categoria no indice: o cartao da grade ou a linha da lista. A
 // pagina da categoria nasce dele (aj2DesenharPagina) e o indice cresce em torno.
@@ -723,33 +705,6 @@ static void aj2DesenharGrade(float a) {
   // Os cartoes; o em foco por ultimo (o halo e o crescimento por cima dos vizinhos).
   for (s = 0; s < n; s++) if (s + 2 != uxIndice || !focoIndice || uxTopo >= 0) aj2GradeCartaoDesenhar(s, aj2GF[s + 2]);
   if (focoIndice && uxTopo < 0 && uxIndice >= 2 && uxIndice - 2 < n) aj2GradeCartaoDesenhar(uxIndice - 2, aj2GF[uxIndice]);
-  // No pe da coluna mais curta: o que o alvo em foco faz, e as teclas.
-  { int ult = n - 1, linhas = aj2GradeLinha(ult) + 1;
-    GfxRect c = aj2GradeCartao(ult);
-    float topo = c.y + c.h + 34.0f, fim = g.y + g.h - 34.0f, ch = aj2GradeCartaoH();
-    if (linhas < 4 && fim - topo > ch * 0.6f) {
-      AjDica d[2] = { { "OK", "Abrir" }, { "Voltar", "Sair dos ajustes" } };
-      const char *desc = NULL;
-      if (uxTopo == AJ2_T_BUSCA) desc = "Pelo nome ou pelo que quer mudar";
-      else if (uxTopo == AJ2_T_AV) desc = ajudaOpcao(AJ_AVANCADAS);
-      else if (uxTopo == AJ2_T_PERFIL) desc = "Perfil em uso nesta TV e o que vale para cada perfil.";
-      else if (uxTopo == AJ2_T_DIF) desc = "Valores fora da configuração de fábrica";
-      else if (uxTopo == AJ2_T_LAYOUT) desc = "Painel tem a prévia ao lado; Lista põe tudo um embaixo do outro.";
-      else if (uxTopo == AJ2_T_TOUR) desc = "Funções que pouca gente conhece, com OK para ligar cada uma dali mesmo.";
-      else if (uxTopo == AJ2_T_RESOLVER) desc = "O que fazer quando algo não funciona, com o ajuste que resolve.";
-      else if (uxIndice >= 2) {
-        int sec = uxIndice - 2;
-        desc = sec < (int)(sizeof SECAO_AJUDA / sizeof *SECAO_AJUDA) ? SECAO_AJUDA[sec] : TELA[secIni[sec]].sub;
-      }
-      float lineH = fmaxf(39.0f, (float)ajTxt(TXT_V3_SUB, desc ? desc : "").h + 2.0f);
-      int maxLines = (int)floorf((fim - 64.0f - topo) / lineH);
-      if (desc && maxLines > 0) ajBloco(TXT_V3_SUB, desc, c.x, topo, c.w, lineH, 0.70f, maxLines);
-      // as duas teclas; so o OK quando a coluna nao comporta as duas (alemao a 100%)
-      { int nd = aj2DicasLinha(d, 2, 0, 0, TXT_V2_KBD20, 40, 44, 9, TXT_V2_26, 10, 28, 0, 1) > c.w ? 1 : 2;
-        float wd = aj2DicasLinha(d, nd, 0, 0, TXT_V2_KBD20, 40, 44, 9, TXT_V2_26, 10, 28, 0, 1);
-        aj2DicasLinha(d, nd, c.x + c.w - wd, fim - 16.0f, TXT_V2_KBD20, 40, 44, 9, TXT_V2_26, 10, 28, 1, 1); }
-    }
-  }
   fim_grade:
   if (!red && a < 0.999f && uxIndice >= 2) gfx_sem_transformar();
   gfx_opacidade_grupo = grupo;
@@ -796,18 +751,7 @@ static void aj2DesenharPagina(float t) {
     // No cabecalho so o valor principal (mockup: "4K", "Portugues").
     if (sec == AJN_REPRODUCAO) vb[0] = 0;
     else if (sec == AJN_IDIOMAS) snprintf(vb, sizeof vb, "%s", i18n(textoValor(AJ_IDIOMA)));
-    { int i, nOp = 0, nAv = 0;
-      for (i = secIni[sec] + 1; i < secFim(sec); i++)
-        if (TELA[i].tipo == IT_OPC && ajOpcaoDisponivel(TELA[i].op)) { nOp++; if (uxAvancada(TELA[i].op)) nAv++; }
-      // 2.0.3 (mockup v3): "19 opcoes · 11 em Mais opcoes"; com a pilula
-      // Avancadas ligada, "19 opcoes · 11 avancadas" e o valor vira o estado.
-      { char tmp[80];
-        if (!nAv) tmp[0] = 0;
-        else if (lig(AJ_AVANCADAS)) snprintf(tmp, sizeof tmp, i18n(nAv == 1 ? "opções · %d avançada" : "opções · %d avançadas"), nAv);
-        else snprintf(tmp, sizeof tmp, i18n("opções · %d em Mais opções"), nAv);
-        if (!nAv) snprintf(q, sizeof q, i18n("%d opções"), nOp);
-        else snprintf(q, sizeof q, "%d %s", nOp, tmp); }
-      if (nAv && lig(AJ_AVANCADAS)) snprintf(vb, sizeof vb, "%s", i18n("Avançadas ligadas")); }
+    q[0] = 0;   // a contagem "N opções" saiu da categoria
   } else {
     nome = i18n("Diferentes do padrão"); ic = "aj_rotate-ccw-clock"; kick = "Ajustes";
     snprintf(vb, sizeof vb, "%d", uxNDifs); q[0] = 0;
@@ -828,9 +772,9 @@ static void aj2DesenharPagina(float t) {
     if (vb[0]) txt_desenhar_alpha(lv, direita - wv, h.y + h.h * 0.5f - lv.h - (q[0] ? 0 : -lv.h * 0.5f), 0.85f);
     if (q[0]) txt_desenhar_alpha(lq, direita - wq, h.y + h.h * 0.5f + 4.0f, 0.5f);
     direita -= (wq > wv ? wq : wv) + 40.0f; }
-  ajKickerAcento(i18n(kick), x + 2.0f, meio - 44.0f, 1);
+  (void)kick;   // o nome do grupo no alto saiu
   { TxtLinha tt = ajTxtC(TXT_V2_TIT, nome, direita - x);
-    txt_desenhar(tt, x, meio - 18.0f); }
+    txt_desenhar(tt, x, meio - 31.0f); }
   gfx_opacidade_grupo = grupo;
 }
 

@@ -39,7 +39,7 @@ static const Item TELA[] = {
 
   SEC("Addons e fontes", "Addons, debrid e como o Nuvio escolhe a fonte", "aj_puzzle"),
     ROT("Addons"),
-      OPC(AJ_ADDONS), OPC(AJ_ADDONS_PRINCIPAL), OPC(AJ_BUSCA_CINEMETA), OPC(AJ_BUSCA_NUVIO),
+      OPC(AJ_ADDONS), OPC(AJ_ADDONS_PRINCIPAL), OPC(AJ_BUSCA_CINEMETA),
     ROT("Escolha da fonte"),
       OPC(AJ_FILTROS_FONTES),
 
@@ -53,7 +53,7 @@ static const Item TELA[] = {
       OPC(AJ_ADDON_FUNDO), OPC(AJ_ADDON_LOGO), OPC(AJ_COL_ARTE_CONTA), OPC(AJ_FANART_CHAVE),
     ROT("Trailers"),
       OPC(AJ_FOCO_TRAILER), OPC(AJ_DET_TRAILER_AUTO), OPC(AJ_DET_TRAILER),
-      OPC(AJ_TRAILER_FONTE), OPC(AJ_TRAILER_QUAL), OPC(AJ_TRAILER_ASPECTO),
+      OPC(AJ_TRAILER_ASPECTO),
     ROT("Página do título"),
       OPC(AJ_DET_VEU), OPC(AJ_DET_BLUR_NAO_VISTOS), OPC(AJ_SINOPSE_COMPLETA),
     ROT("Dados do título (TMDB)"),
@@ -65,11 +65,10 @@ static const Item TELA[] = {
 #endif
     ROT("Idiomas"),
       OPC(AJ_IDIOMA), OPC(AJ_LEG_LINGUA), OPC(AJ_LEG_LINGUA2),
-      OPC(AJ_LEG_SYNC_AUTO),
     ROT("Legenda"),
       OPC(AJ_LEG1_TAMANHO), OPC(AJ_LEG1_FONTE), OPC(AJ_LEG1_COR), OPC(AJ_LEG1_OPACIDADE),
       OPC(AJ_LEG1_FUNDO), OPC(AJ_LEG1_POSICAO), OPC(AJ_LEG1_BORDA), OPC(AJ_LEG1_COR_BORDA),
-      OPC(AJ_LEG1_NEGRITO), OPC(AJ_LEG1_ATRASO), OPC(AJ_LEG_CONTORNO_COR), OPC(AJ_LEG1_RESTAURAR),
+      OPC(AJ_LEG1_NEGRITO), OPC(AJ_LEG_CONTORNO_COR), OPC(AJ_LEG1_RESTAURAR),
 
   SEC("Reprodução", "O que o player faz durante e depois do vídeo", "aj_circle-play"),
     ROT("Durante e depois"),
@@ -84,11 +83,10 @@ static const Item TELA[] = {
     ROT("Conta"),
       OPC(AJ_PERFIL_ATIVO), OPC(AJ_SYNC), OPC(AJ_SAIR),
     ROT("Sobre"),
-      OPC(AJ_GUIA), OPC(AJ_DICASCONTROLE),
-      OPC(AJ_WEB_AJUSTES), OPC(AJ_AVISO_LEGAL),
+      OPC(AJ_DICASCONTROLE),
     ROTS("App", ""), OPC(AJ_VERSAO_I),
     ROTS("Registro", "para quem faz o app"),
-      OPC(AJ_VER_REGISTRO), OPC(AJ_LOG_REDE),
+      OPC(AJ_LOG_REDE),
 };
 // A ordem dos SEC() acima: os quatro guias abrem direto, depois as categorias.
 enum { AJN_GUIA_TAMANHOS = 0, AJN_GUIA_LAYOUT, AJN_GUIA_ELEMENTOS, AJN_GUIA_DESEMPENHO,
