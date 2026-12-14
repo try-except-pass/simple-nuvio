@@ -3013,7 +3013,7 @@ static void sincronizarFileiras(void) {
     // Um catalogo pode responder vazio validamente. Mantemos o titulo da
     // fileira como estado visivel, mas nao inventamos um card "Ver tudo" sem
     // nenhum item para representar a consulta.
-    fileiras[destino].verTudo = (cf->n > 0 && cf->base[0] && cf->catId[0]) ? 1 : 0;
+    fileiras[destino].verTudo = (cf->n > 0 && cf->base[0] && cf->catId[0] && piece_on(PIECE_HOME_SEEALL)) ? 1 : 0;
     snprintf(fileiras[destino].base,  sizeof fileiras[destino].base,  "%s", cf->base);
     snprintf(fileiras[destino].catId, sizeof fileiras[destino].catId, "%s", cf->catId);
     snprintf(fileiras[destino].catTipo, sizeof fileiras[destino].catTipo, "%s", cf->tipo);
@@ -5441,7 +5441,7 @@ static void desenhaHero(Uint32 agora, float saida) {
         // PONTOS DE PAGINA no lugar do "1 / 10" (dono, 06/10): no canto
         // direito, na altura do botao. Esquerda/direita do controle continuam
         // trocando o destaque; as setas aqui sao so a dica.
-        if (btnFoco) {
+        if (btnFoco && piece_on(PIECE_HERO_DOTS)) {
           int p = heroPosDe(heroIntencao());
           desenhaPontosHero(homeRetratoTelefone() ? homeConteudoDireita() : NV_TELA_W - homeConteudoX(), (by + bh * 0.5f) * kp,
                             n, p < 0 ? 0 : p, aBtn);
@@ -7278,7 +7278,7 @@ static void pintarCartao(const CartaoFoco *k, float raio) {
           if (tipo == FILEIRA_POSTER_GRANDE && cItem)
             desenhaPosterGrande(cItem, caminho, px, py, w, h, raio, 1.0f, fileiras[r].fator);
 
-          if(tipo==FILEIRA_TOP10) desenhaRankPequeno(c+1, px, py, h);
+          if(tipo==FILEIRA_TOP10 && piece_on(PIECE_HOME_TOP10)) desenhaRankPequeno(c+1, px, py, h);
 
           if (tipo == FILEIRA_CONTINUE)
             cartaoContinuar(cItem, (GfxRect){px, py, w, h}, raio);
@@ -7667,7 +7667,7 @@ static void home_desenhar_(Uint32 agora) {
           gfx_elemento_sair(ant);
           tl.w = (int)(tl.w * kp); tl.h = (int)(tl.h * kp); }
         gfx_opacidade_grupo = og; }
-      if(!strncmp(fileiras[r].catId,"ai_",3)) {
+      if(!strncmp(fileiras[r].catId,"ai_",3) && piece_on(PIECE_HOME_AI)) {
         TxtLinha ai=txt_linha(TXT_HERO_META,"AI-powered",183,192,219,255);
         txt_desenhar(ai,fimTit+22,y+(tl.h-ai.h)*.5f);
       }
@@ -7851,7 +7851,7 @@ static void home_desenhar_(Uint32 agora) {
           // na base do cartaz. O "10" encolhe para caber no vao em vez de
           // invadir o cartaz anterior. So aparece quando os dez ja existem
           // como textura (numeraisAlfa): entram juntos, nunca um a um.
-          if (tipo == FILEIRA_TOP10_NUM && numA > 0.003f)
+          if (tipo == FILEIRA_TOP10_NUM && numA > 0.003f && piece_on(PIECE_HOME_TOP10))
             desenhaNumeral(fileiraRanking(&fileiras[r], c), px, py, h, passo - lw - NV_TOP10_NUM_FOLGA, numA);
           if(tipo==FILEIRA_TOP10 && fileiras[r].stackN) {
             desenhaPilha(&fileiras[r], c, fileiras[r].stackN, px, py, h, 1.0f);
@@ -7992,7 +7992,7 @@ static void home_desenhar_(Uint32 agora) {
                                       okHold >= 1.0f ? "Solte para abrir opções"
                                                      : "Segure para opções",
                                       225, 228, 235, 255);
-            txt_desenhar_alpha(dica, bx, py + h - 38.0f, 0.92f);
+            if (piece_on(PIECE_HOME_HOLDHINT)) txt_desenhar_alpha(dica, bx, py + h - 38.0f, 0.92f);
           }
         }
       }
@@ -8040,7 +8040,7 @@ static void home_desenhar_(Uint32 agora) {
   // O texto diz O CAMINHO e nao so o fato. "Ha mais catalogos" sem dizer onde
   // mudar seria informar e nao resolver.
   { int fora = desc_catalogos_fora() + cortadasPeloLimite;
-    if (fora > 0 && nFileiras > 0 && !fileirasOcultas && !vazioQr) {
+    if (fora > 0 && nFileiras > 0 && !fileirasOcultas && !vazioQr && piece_on(PIECE_HOME_CUTNOTE)) {
       char aviso[160];
       snprintf(aviso, sizeof aviso,
                fora == 1 ? i18n("Cabe %d fileira a mais aqui")

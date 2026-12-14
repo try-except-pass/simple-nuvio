@@ -707,7 +707,7 @@ static void posplay_desenharCorpo_(Uint32 agora, float baseY) {
     if (px) desc_duracao_txt(px->duracao, dur, sizeof dur);
     snprintf(num, sizeof num, i18n("T%dE%d"), proxT, proxE);
     if (dur[0]) { size_t k = strlen(num); snprintf(num + k, sizeof num - k, " \xc2\xb7 %s", dur); }
-    { TxtLinha l = txt_linha(TXT_MINI, num, 243, 242, 239, 255);
+    if (piece_on(PIECE_NX_CHIP)) { TxtLinha l = txt_linha(TXT_MINI, num, 243, 242, 239, 255);
       GfxRect chip = { tr.x + 14.0f, tr.y + tr.h - 14.0f - 32.0f, (float)l.w + 24.0f, 32.0f };
       if (ajustes_vidro()) gfx_vidro_chip(chip, 0.5f, 0.80f, a);
       else gfx_cor(chip, 0.5f, 0.082f, 0.086f, 0.102f, a);
@@ -716,9 +716,11 @@ static void posplay_desenharCorpo_(Uint32 agora, float baseY) {
       if (aguardaCena) snprintf(cab, sizeof cab, "%s", i18n("Cena pós-créditos"));
       else if (resta > 0) snprintf(cab, sizeof cab, i18n("A seguir em %d s"), resta);
       else snprintf(cab, sizeof cab, "%s", i18n("A seguir"));
-      anelContagem(tx + 13.0f, ty + 13.0f, resta > 0 ? (float)resta / (float)ajustes_proximo_contagem() : 1.0f, a);
-      plrui_kicker(cab, tx + 26.0f + 12.0f, ty + 4.0f, 243, 242, 239, a * 0.62f);
-      ty += 26.0f + 12.0f;
+      if (piece_on(PIECE_NX_COUNTDOWN)) {
+        anelContagem(tx + 13.0f, ty + 13.0f, resta > 0 ? (float)resta / (float)ajustes_proximo_contagem() : 1.0f, a);
+        plrui_kicker(cab, tx + 26.0f + 12.0f, ty + 4.0f, 243, 242, 239, a * 0.62f);
+        ty += 26.0f + 12.0f;
+      }
       { TxtLinha t = txt_linha_corta(TXT_ILHA_TITULO, (px && px->nome[0]) ? px->nome : num, 243, 242, 239, 255, tw);
         txt_desenhar_alpha(t, tx, ty, a); ty += (float)t.h + 6.0f; }
       if (px && (px->data[0] || dur[0]) && piece_on(PIECE_NEXT_DATE)) {
@@ -742,7 +744,7 @@ static void posplay_desenharCorpo_(Uint32 agora, float baseY) {
         float bw = plrui_botao_video(tx, by, aguardaCena ? "Cena pós-créditos — continuar assistindo" : "Começar agora", "pl_play-f", 1.0f, a);
         if (visivel && a > 0.99f && a < 1.01f)   // so assentado (sem a subida)
           ponteiro_alvo(tx, by, bw, 60.0f, ponteiroComecar, NULL, 0, 0);
-        plrui_dicas_video(dicasTeclas, dicasRotulos, 2,
+        if (piece_on(PIECE_NX_HINT)) plrui_dicas_video(dicasTeclas, dicasRotulos, 2,
                           wrap ? ilha.x + 28 : tx + bw + 22, by + (wrap ? 82 : 30), 0, a); } }
     return;
   }

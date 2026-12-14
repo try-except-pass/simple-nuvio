@@ -37,6 +37,7 @@
 // os avisos de fonte do player sao frases inteiras e nao ha nada ao lado.
 #define PLR_TEXTO_MAX 1300.0f
 #include "sizes.h"
+#include "pieces.h"
 static float pillLimit = 1.0e9f;   // widest pill that stays on screen, design px
 static float escAlvo = 1.0f;       // the scale this frame is heading to
 
@@ -160,7 +161,7 @@ static float montar(const PlrIlhaPedido *p, Linha *L) {
   horaAgora(h, sizeof h, fim, sizeof fim);
   L->temIcone = p && p->icone;
   L->temTxt = p && p->texto;
-  L->temFim = (!p || !p->semFim) && fim[0];
+  L->temFim = (!p || !p->semFim) && fim[0] && piece_on(PIECE_PILL_END);
   L->hora = txt_linha(TXT_ILHA_NOME, h, 243, 242, 239, 255);
   if (L->temIcone) w += 24.0f + 12.0f;
   if (p && p->respira) w += 10.0f + 14.0f;
@@ -176,7 +177,7 @@ static float montar(const PlrIlhaPedido *p, Linha *L) {
     L->fim = txt_linha(TXT_G19M, fim, 243, 242, 239, 153);
     w += 12.0f + 1.0f + 12.0f + (float)L->fim.w;
   }
-  if (velCent != VEL_NORMAL) {
+  if (velCent != VEL_NORMAL && piece_on(PIECE_PILL_SPEED)) {
     char v[16];
     float ar, ag, ab;
     vel_rotulo(v, sizeof v, velCent);
@@ -351,7 +352,8 @@ static void plrilha_desenharCorpo_(Uint32 agora) {
   if (prevVolta && !temPed && ajustes_relogio_ligado()) horaAte = agora + HORA_SEGURA_MS;
   prevVolta = temPed && ped.w > 0.0f && ped.voltaRelogio;
   if (temPed || !ajustes_relogio_ligado()) horaAte = 0;
-  quer = !escondida && (temPed || relA > 0.01f || central_segurar_progresso(agora) > 0.0f ||
+  // The clock switch also hides the pill the player shows by itself (speed alone keeps it).
+  quer = !escondida && (temPed || (relA > 0.01f && (ajustes_relogio_ligado() || (velCent != VEL_NORMAL && piece_on(PIECE_PILL_SPEED)))) || central_segurar_progresso(agora) > 0.0f ||
                        (horaAte && (int)(horaAte - agora) > 0));
 
   // O que a linha da pilula mostra: o pedido, ou (encolhendo depois de um

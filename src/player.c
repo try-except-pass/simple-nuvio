@@ -104,6 +104,7 @@ static void avisarCascaAberto(int v) { (void)v; tex_pressao_reproducao(v); }
 #include "marco.h"
 #include "ilha_voo.h"   /* NV_ILHA_VOO_MS: quanto dura o voo da saida */
 #include "plrui.h"
+#include "pieces.h"
 #include "escala.h"
 #include "plrilha.h"
 #include "neste.h"
@@ -4267,6 +4268,7 @@ static void ponteiroBuscar(int a, int b) {
 // Marker timing alone cannot prove that the current source is playing. Once it
 // played, pause/scrub keep the button; a new source (tocarFonteInterno) clears it.
 static int skipDisponivel(void) {
+  if (!piece_on(PIECE_PLR_SKIP)) return 0;
   if (player_carregando() || erroFonte || saindo || cine.veu > 0.01f || dvtela_ativa()) return 0;
   if (!comVideo) return 1;   // host/screenshot: no pipeline to wait for
   if (!skipLiberado)
@@ -4714,7 +4716,7 @@ static void desenharCinema(Uint32 agora, const CatItem *c, int furou) {
   // ajuste ligado; a de demora so depois de 8 s.
   base = canto ? ra.y + 4.0f : ra.y + ra.h + 30.0f; y = base;
   tx = ra.x + ra.w + 20.0f;
-  if (linhaEp[0]) {
+  if (linhaEp[0] && piece_on(PIECE_OPEN_EPISODE)) {
     TxtLinha l = txt_linha_corta(TXT_ILHA_SUB, linhaEp, 243, 242, 239, 170, 1100.0f);
     txt_desenhar_alpha(l, canto ? tx : cx - l.w * 0.5f, y, v * entra);
     y += 34.0f;
@@ -4731,7 +4733,7 @@ static void desenharCinema(Uint32 agora, const CatItem *c, int furou) {
       y += 34.0f;
     } }
   // DEMOROU: uma linha so, curta e calma, que entra devagar.
-  if (abrecine_demorando(&cine, agora)) {
+  if (abrecine_demorando(&cine, agora) && piece_on(PIECE_OPEN_WAIT)) {
     float d = (float)(agora - cine.desde - ABRECINE_DEMORA_MS) / 600.0f;
     TxtLinha l = txt_linha(TXT_G19M, i18n("Só mais um instante…"), 243, 242, 239, 255);
     txt_desenhar_alpha(l, canto ? tx : cx - l.w * 0.5f, y, 0.62f * v * (reduz || d > 1.0f ? 1.0f : d));
@@ -5309,12 +5311,12 @@ static void desenharOsdCorpo(Uint32 agora, float a, float ac, const CatItem *c) 
     ponteiro_alvo(bx, yBarra - folga, bw, 6.0f + folga * 2.0f, ponteiroBarra, ponteiroBuscar, 0, 0);
     ponteiro_alvo_arrastavel();
   }
-  { float bufFrac = (duracaoSeg > 0.0f) ? anim_clamp(video_buffer_fim() / duracaoSeg, 0.0f, 1.0f) : 0.0f;
+  { float bufFrac = (duracaoSeg > 0.0f && piece_on(PIECE_PLR_BUFFER)) ? anim_clamp(video_buffer_fim() / duracaoSeg, 0.0f, 1.0f) : 0.0f;
     // OS CORTES DO TheIntroDB (abertura, resumo, creditos) que o player ja
     // tem: onde cada trecho comeca e acaba, discretos sobre o trilho.
     float caps[16];
     int nCaps = 0;
-    if (duracaoSeg > 0.0f) {
+    if (duracaoSeg > 0.0f && piece_on(PIECE_PLR_CAPS)) {
       IntroTrecho tr[8];
       int nt = intro_trechos(tr, 8), i;
       for (i = 0; i < nt && nCaps < 15; i++) {
@@ -5334,7 +5336,8 @@ static void desenharOsdCorpo(Uint32 agora, float a, float ac, const CatItem *c) 
   { float yBase = yBarra - 36.0f;
     const char *marca = c ? artehero_logo_sessao(c) : NULL;
     GLuint logo = marca ? tex_obter_larg_qualquer(marca, 480) : 0;
-    if (linhaEp[0]) {
+    if (!piece_on(PIECE_PLR_EPLINE)) {
+    } else if (linhaEp[0]) {
       const char *sep = strstr(linhaEp, " \xc2\xb7 ");
       char cod[64];
       size_t nc = sep ? (size_t)(sep - linhaEp) : strlen(linhaEp);
@@ -5377,7 +5380,8 @@ static void desenharOsdCorpo(Uint32 agora, float a, float ac, const CatItem *c) 
     // de cima, e desenhada la embaixo, junto da ilha.
     { float hfF = ajustes_plr_formato_pos() == PLR_POS_ABAIXO ? fileiraFormato(agora, cx, 0.0f, ac, 1, NULL) : 0.0f;
       if (hfF > 0.0f) { yBase -= hfF; fileiraFormato(agora, cx, yBase, ac, 0, NULL); yBase -= 14.0f; } }
-    if (logo) {
+    if (!piece_on(PIECE_PLR_TITLE)) {
+    } else if (logo) {
       float ar = tex_aspecto(marca), w = 480.0f, h = ar > 0.0f ? w / ar : 150.0f;
       if (h > 150.0f) { h = 150.0f; w = h * ar; }
       gfx_rect((GfxRect){ cx, yBase - h, w, h }, logo,
@@ -5430,7 +5434,7 @@ static void desenharOsdCorpo(Uint32 agora, float a, float ac, const CatItem *c) 
       { float tamanho = toque ? 64.0f / gfx_escala_ui() : 30.0f;
         gfx_icone((GfxRect){ r.x + (r.w - tamanho) * 0.5f, cyB - tamanho * 0.5f, tamanho, tamanho }, ic, k, k, k, alpha * 0.96f);
         // The focused button's name sits under it, at every size.
-        if (!toque && f > 0.05f) {
+        if (!toque && f > 0.05f && piece_on(PIECE_PLR_BTNLABEL)) {
           TxtLinha l = txt_linha(TXT_G21B, rot, 243, 242, 239, 235);
           float lx = anim_clamp(r.x + (r.w - l.w) * 0.5f, cx, cx + cw - l.w);
           txt_desenhar_alpha(l, lx, r.y + r.h + 8.0f, af * f);
@@ -5450,7 +5454,7 @@ static void desenharOsdCorpo(Uint32 agora, float a, float ac, const CatItem *c) 
       plrui_tempo(t1, sizeof t1, posVisSolto ? posVis : posSeg);
       plrui_tempo(d, sizeof d, duracaoSeg);
       snprintf(t2, sizeof t2, "/ %s", d);
-      if (cheio > 0.01f) {
+      if (cheio > 0.01f && piece_on(PIECE_PLR_TIME)) {
         TxtLinha l2 = txt_linha(TXT_ILHA_NOME, t2, 243, 242, 239, 128);
         TxtLinha l1 = txt_linha(TXT_ILHA_NOME, t1, 243, 242, 239, 235);
         // Only a row with no room beside the buttons sends the time above it.
@@ -5461,7 +5465,7 @@ static void desenharOsdCorpo(Uint32 agora, float a, float ac, const CatItem *c) 
         txt_desenhar_alpha(l2, xr, y, a * cheio);
         txt_desenhar_alpha(l1, xr - 8.0f - l1.w, y, a * cheio);
       }
-      if (cheio < 0.99f) {
+      if (cheio < 0.99f && piece_on(PIECE_PLR_TIME)) {
         char r[32];
         TxtLinha l1 = txt_linha(TXT_ILHA_NOME, t1, 243, 242, 239, 235), l2;
         if (ajustes_seekr_ligado()) snprintf(r, sizeof r, "%s", d);

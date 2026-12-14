@@ -12,6 +12,7 @@
 // troca seco. Saiu o estado (horaAnt/horaT) e as duas linhas extras por virada.
 #include "horafmt.h"
 #include "ilha.h"
+#include "pieces.h"
 #include "sizes.h"
 #include "ilha_voo.h"
 #include "ajustes.h"
@@ -1128,9 +1129,9 @@ static void desenharCartao(const IlhaCartao *c, GfxRect r, float a) {
     x += CT_CAPA_W + VAO;
   }
   xTexto = x;
-  txt_desenhar_alpha(L.meta, x, yt - (float)L.meta.h * 0.5f, a);
+  if (piece_on(PIECE_WIN_LINE)) txt_desenhar_alpha(L.meta, x, yt - (float)L.meta.h * 0.5f, a);
   x += (float)L.meta.w;
-  if (barra) {
+  if (barra && piece_on(PIECE_WIN_BAR)) {
     // A BARRA FINA vai sob o texto (nao sob a capa): ela mede o titulo.
     float pr = c->progresso > 1.0f ? 1.0f : c->progresso;
     GfxRect trilho = { xTexto, r.y + r.h - 12.0f, x - xTexto, 3.0f };
@@ -1560,7 +1561,7 @@ static void desenharModal(GfxRect m, float a) {
       y += (float)t.h;
     } }
   y += 14.0f;
-  if (c->serie && c->t > 0 && c->e > 0) {
+  if (c->serie && c->t > 0 && c->e > 0 && piece_on(PIECE_WIN_LINE)) {
     char b[200];
     TxtLinha t;
     if (c->epNome[0]) snprintf(b, sizeof b, i18n("T%dE%d · %s"), c->t, c->e, c->epNome);
@@ -1579,10 +1580,13 @@ static void desenharModal(GfxRect m, float a) {
       // O trilho de 220 primeiro e o tempo depois (mockup do player, 03/10).
       float pr = c->progresso < 0.0f ? 0.0f : c->progresso > 1.0f ? 1.0f : c->progresso;
       GfxRect tr = { cx, sy + (float)t.h * 0.5f - 2.0f, 220.0f, 4.0f };
-      if (ajustes_vidro()) gfx_vidro_chip(tr, 0.5f, 0.55f, a);
-      else gfx_cor(tr, 0.5f, 1.0f, 1.0f, 1.0f, 0.16f * a);
-      if (tr.w * pr > 4.0f) gfx_cor((GfxRect){ tr.x, tr.y, tr.w * pr, 4.0f }, 0.5f, cr, cg, cb, a);
-      txt_desenhar_alpha(t, cx + 220.0f + 14.0f, sy, a);
+      int comBarra = piece_on(PIECE_WIN_BAR);
+      if (comBarra) {
+        if (ajustes_vidro()) gfx_vidro_chip(tr, 0.5f, 0.55f, a);
+        else gfx_cor(tr, 0.5f, 1.0f, 1.0f, 1.0f, 0.16f * a);
+        if (tr.w * pr > 4.0f) gfx_cor((GfxRect){ tr.x, tr.y, tr.w * pr, 4.0f }, 0.5f, cr, cg, cb, a);
+      }
+      if (piece_on(PIECE_WIN_REMAIN)) txt_desenhar_alpha(t, cx + (comBarra ? 220.0f + 14.0f : 0.0f), sy, a);
     } }
   // Botoes. O ponteiro: o fundo inteiro fecha, o modal absorve, cada botao foca.
   if (a > 0.3f) {

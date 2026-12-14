@@ -11,6 +11,7 @@
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
+#include "pieces.h"
 #define NV_ESCALA_TELA
 #include "escala.h"
 
@@ -229,8 +230,10 @@ void sinopse_desenhar(void) {
   gfx_cor((GfxRect){ 0, 0, NV_TELA_W, NV_TELA_H }, 0, 0, 0, 0, .65f);
   {
     plrui_material(folha, 28, 1, 1);
-    txt_desenhar_alpha(cab, x + pad, y + pad, 1);
-    txt_desenhar_alpha(titulo, x + pad, y + pad + cab.h + 8, .65f);
+    if (piece_on(PIECE_SIDE_HEADER)) {
+      txt_desenhar_alpha(cab, x + pad, y + pad, 1);
+      txt_desenhar_alpha(titulo, x + pad, y + pad + cab.h + 8, .65f);
+    }
   }
   {
     gfx_recorte(texto.x, texto.y, texto.w, texto.h);

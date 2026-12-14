@@ -2073,8 +2073,16 @@ static int posTemp(int c)   { return c - 1; }
 
 static int secaoN(int r) {
   const CatItem *ci = cat_item(idx);
-  if ((r == SEC_NOTAS && !piece_on(PIECE_TITLE_NOTES)) ||
-      (r == SEC_DETALHES && !piece_on(PIECE_TITLE_DETAILS))) return 0;
+  if (((r == SEC_NOTAS || r == SEC_NOTAS_EP) && !piece_on(PIECE_TITLE_NOTES)) ||
+      (r == SEC_DETALHES && !piece_on(PIECE_TITLE_DETAILS)) ||
+      (r == SEC_TRAILERS && !piece_on(PIECE_TITLE_TRAILERS)) ||
+      (r == SEC_RELACIONADOS && !piece_on(PIECE_TITLE_RELATED)) ||
+      (r == SEC_ESTUDIOS && !piece_on(PIECE_TITLE_STUDIOS)) ||
+      (r == SEC_COLECAO && !piece_on(PIECE_TITLE_COLLECTION)) ||
+      (r == SEC_FRASES && !piece_on(PIECE_TITLE_QUOTES)) ||
+      (r == SEC_PROGTEMP && !piece_on(PIECE_TITLE_CHART)) ||
+      (EH_AUD(r) && !piece_on(PIECE_TITLE_AUDIENCE)) ||
+      (r == SEC_COMENTARIOS && !piece_on(PIECE_TITLE_COMMENTS))) return 0;
   switch (r) {
     case SEC_TEMPORADAS:
       // Filme nao tem temporada: a fileira SOME em vez de mostrar abas que nao
@@ -4446,6 +4454,7 @@ static void contarTemporada(int *total, int *vistos, int *futuros, int *sabe) {
 // O resumo da temporada escolhida fica acima das pilulas, como na 1.7.4.
 // A coluna fixa preserva a leitura mesmo quando as temporadas rolam.
 static void resumoTemporada(float x, float yPilulas, float a) {
+  if (!piece_on(PIECE_TITLE_SEASONSUM)) return;
   char linha[192];
   int total = 0, vistos = 0, futuros = 0, sabe = 0;
   size_t k = 0;
@@ -4702,7 +4711,7 @@ static void desenhaEpisodioCorpo(GfxRect r, int c, float f, float a, Uint32 agor
   // A lavagem e leve para preservar a arte; texto e estado sao desenhados depois.
   if (watched) {
     if (!mergedVeil) gfx_cor(th, raioTh, 0, 0, 0, .12f * a);
-    desenhaAssistidoEpisodio(th, a);
+    if (piece_on(PIECE_EP_WATCHED)) desenhaAssistidoEpisodio(th, a);
   }
 
   // NADA DE RESERVA INVENTADA. Aqui as quatro linhas caiam numa tabela de
@@ -4756,11 +4765,13 @@ static void desenhaEpisodioCorpo(GfxRect r, int c, float f, float a, Uint32 agor
                .9f,.92f,.94f,a);
     float durationX = textX+28;
     if (progress > 0 && progress < 100) {
-      GfxRect track = {durationX,metaY+10,72,4};
-      gfx_cor(track,.5f,1,1,1,.25f*a);
-      track.w *= progress/100.0f; gfx_cor(track,.5f,1,1,1,.8f*a);
-      durationX += 84;
-      if (serie->restanteMin > 0) {
+      if (piece_on(PIECE_EP_PROGRESS)) {
+        GfxRect track = {durationX,metaY+10,72,4};
+        gfx_cor(track,.5f,1,1,1,.25f*a);
+        track.w *= progress/100.0f; gfx_cor(track,.5f,1,1,1,.8f*a);
+        durationX += 84;
+      }
+      if (serie->restanteMin > 0 && piece_on(PIECE_EP_REMAINING)) {
         char remaining[64];
         int h = serie->restanteMin / 60, m = serie->restanteMin % 60;
         if (h && m) snprintf(remaining,sizeof remaining,i18n("%dh %dmin Restantes"),h,m);
@@ -4769,10 +4780,10 @@ static void desenhaEpisodioCorpo(GfxRect r, int c, float f, float a, Uint32 agor
         txt_desenhar_alpha(txt_linha_corta(TXT_CAPTION,remaining,235,237,240,255,
                           r.x+r.w-18-durationX),durationX,metaY,a);
       }
-    } else if (epDur)
+    } else if (epDur && piece_on(PIECE_EP_DURATION))
       txt_desenhar_alpha(txt_linha(TXT_CAPTION,epDur,235,237,240,255),durationX,metaY,a);
     char number[32]; snprintf(number,sizeof number,i18n("EPISÓDIO %d"),epNum);
-    txt_desenhar_alpha(txt_linha(TXT_CAPTION2,number,164,169,176,255),textX,textY,a);
+    if (piece_on(PIECE_EP_LABEL)) txt_desenhar_alpha(txt_linha(TXT_CAPTION2,number,164,169,176,255),textX,textY,a);
     char fallback[40]; snprintf(fallback,sizeof fallback,i18n("Episódio %d"),epNum);
     TxtLinha name = txt_linha_corta(epTituloEstilo(),epNome ? epNome : fallback,
                                    246,247,250,255,textW);
@@ -4793,7 +4804,7 @@ static void desenhaEpisodioCorpo(GfxRect r, int c, float f, float a, Uint32 agor
     if (epSin && lines > 0 && piece_on(PIECE_EPCARD_SYNOPSIS)) y += sinopse_bloco_corta(TXT_CAPTION, epSin,171,177,185,
                                    textX,y,textW,29,a,lines);
     float x = textX, ratingY = y + 10.0f;
-    if (epData) {
+    if (epData && piece_on(PIECE_EP_DATE)) {
       const char *date = epData;
       if (!ajustes_data_completa() && strlen(date)>=4) date += strlen(date)-4;
       // Reserve complete chips first; only the date may lose text.
@@ -4804,7 +4815,7 @@ static void desenhaEpisodioCorpo(GfxRect r, int c, float f, float a, Uint32 agor
     }
     for (int i = 0; i < 2; i++) if (larg[i] > 0)
       x += desenhaNotaEpisodio(x, ratingY, fontes[i], notas[i], a);
-    if (epNaoExibido(ep)) {
+    if (epNaoExibido(ep) && piece_on(PIECE_EP_UNAIRED)) {
       TxtLinha status = txt_linha_corta(TXT_CAPTION2,i18n("NÃO EXIBIDO"),245,199,77,255,textW);
       txt_desenhar_alpha(status,textX,r.y+epCardH()-30,a);
     }
@@ -4845,7 +4856,7 @@ static void desenhaEpisodioCorpo(GfxRect r, int c, float f, float a, Uint32 agor
   { char cab[24];
     float xs = tx;
     snprintf(cab, sizeof cab, i18n("EPISÓDIO %d"), epNum);
-    { TxtLinha l = txt_linha(TXT_CAPTION2, cab, 255, 255, 255, 255);
+    if (piece_on(PIECE_EP_LABEL)) { TxtLinha l = txt_linha(TXT_CAPTION2, cab, 255, 255, 255, 255);
       float w = l.w + NV_DETP_EP_SELO_PADX * 2;
       GfxRect s = { xs, r.y + epSeloY, w, NV_DETP_EP_SELO_H };
       if (ajustes_vidro()) gfx_vidro_painel(s, 12.0f / NV_DETP_EP_SELO_H, 0.6f, a);
@@ -4872,7 +4883,7 @@ static void desenhaEpisodioCorpo(GfxRect r, int c, float f, float a, Uint32 agor
     // ("ESTREIA 24 DE SETEMBRO DE 2026") passa de 350 px e briga com o selo do
     // numero dentro dos 576 de texto. Sem data nao ha nada na direita para o
     // "ESTREIA" apontar, e ai o selo precisa se bastar: "NÃO EXIBIDO".
-    if (epNaoExibido(ep)) {
+    if (epNaoExibido(ep) && piece_on(PIECE_EP_UNAIRED)) {
       const char *rot = epData ? i18n("ESTREIA") : i18n("NÃO EXIBIDO");
       const int vid = ajustes_vidro();
       // Vidro: o ambar vira lavagem + aro e texto ambar (a cor ainda diz "atencao").
@@ -4921,11 +4932,13 @@ static void desenhaEpisodioCorpo(GfxRect r, int c, float f, float a, Uint32 agor
     const char *data = epData ? epData : "";
     if (epData && !ajustes_data_completa() && strlen(epData) >= 4)
       data += strlen(epData) - 4;
-    snprintf(meta, sizeof meta, "%s%s%s", epDur ? epDur : "",
-             epDur && data[0] ? "   ·   " : "", data);
+    const char *dur = piece_on(PIECE_EP_DURATION) ? epDur : NULL;
+    if (!piece_on(PIECE_EP_DATE)) data = "";
+    snprintf(meta, sizeof meta, "%s%s%s", dur ? dur : "",
+             dur && data[0] ? "   ·   " : "", data);
     idioma_maiusc_em(ajustes_idioma(), upper, sizeof upper, meta);
     float x = textoX, y = r.y + th.h + NV_DETP_EPM_META_DY;
-    if (epDur) {
+    if (dur) {
       gfx_icone((GfxRect){x, y + 4, 20, 20}, "aj_clock", .66f, .67f, .70f, a);
       x += 28;
     }
@@ -4947,7 +4960,7 @@ static void desenhaEpisodioCorpo(GfxRect r, int c, float f, float a, Uint32 agor
     const CatItem *ci = cat_item(idx);
     if (ci && ci->progresso > 0 && ep && ci->temporada == ep->temporada &&
         ci->episodio == ep->episodio) prog = ci->progresso;
-    if (prog > 2 && prog < 98) {
+    if (prog > 2 && prog < 98 && piece_on(PIECE_EP_PROGRESS)) {
       GfxRect tr = { tx, r.y + epThumbH() - NV_DETP_EPM_BARRA_DY, r.w - 2 * NV_DETP_EP_PAD,
                      NV_DETP_EP_BARRA_H };
       // Anda do valor que esta tela mostrava ate o novo (revela.h): na volta

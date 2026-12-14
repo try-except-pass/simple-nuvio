@@ -5990,10 +5990,10 @@ static int inativa(int op) {
     case AJ_DESCOBRIR:    return 1;
     // 2026-10-26: a pergunta "o que achou" nos creditos saiu do app; a linha fica apagada.
     case AJ_REACAO_CREDITOS: return 1;
-    // Comentarios do Trakt no painel de pausa: a linha fica apagada sem o painel.
-    case AJ_PAUSA_COMENTARIOS: return !lig(AJ_PAUSA_OVERLAY);
+    // Comments and cast on the pause screen are not drawn any more (pausao.c): the rows stay greyed.
+    case AJ_PAUSA_COMENTARIOS: return 1;
     case AJ_PAUSA_NOTAS: return !lig(AJ_PAUSA_OVERLAY);
-    case AJ_PAUSA_ELENCO: return !lig(AJ_PAUSA_OVERLAY);
+    case AJ_PAUSA_ELENCO: return 1;
     // A posicao da fileira de formato so vale com a fileira ligada.
     case AJ_PLR_FORMATO_POS: case AJ_PLR_CODEC: return valor[AJ_PLR_FORMATO] == PLR_FMT_OFF;
     // Tela de descanso: o estilo depende de haver descanso; os titulos, de ele

@@ -28,6 +28,7 @@
 // no maximo 5+6 toques e ~5 em media.
 #include "menu.h"
 #include "busca.h"
+#include "pieces.h"
 #include "addons.h"
 #include "idioma.h"
 #include "gfx.h"
@@ -1474,8 +1475,9 @@ static void buCabecalho(int r, float y, float larg) {
   const char *titulo = fil[r].melhor ? i18n("Melhor resultado") : fil[r].titulo;
   {
   TxtLinha tk = txt_linha_corta(TXT_HEADLINE, titulo, BU_TX, fmaxf(1.0f, larg - 40.0f));
-  float kw = (float)tk.w;
-  txt_desenhar_alpha(tk, BU_RES_X, y, 0.9f);
+  int comTit = piece_on(PIECE_SEARCH_HEADINGS);
+  float kw = comTit ? (float)tk.w : -16.0f;
+  if (comTit) txt_desenhar_alpha(tk, BU_RES_X, y, 0.9f);
   if (!fil[r].melhor && fil[r].origem) {
     char org[96];
     snprintf(org, sizeof org, i18n("de %s"), fil[r].origem);
@@ -1572,7 +1574,7 @@ static void desenhaCampo(Uint32 agora) {
         const char *ph = vozBusca() ? i18n("Ouvindo…") : av[0] ? i18n(av) : "Buscar filmes e séries";
         TxtLinha l = txt_linha_corta(estilo, ph, 255, av[0] && !vozBusca() ? 200 : 243,
                                      av[0] && !vozBusca() ? 140 : 239, 255, maxW);
-        txt_desenhar_alpha(l, tx, c.y + (c.h - l.h) * 0.5f, av[0] ? 0.9f : 0.42f);
+        if (piece_on(PIECE_SEARCH_PLACEHOLDER) || av[0]) txt_desenhar_alpha(l, tx, c.y + (c.h - l.h) * 0.5f, av[0] ? 0.9f : 0.42f);
       }
       if (painel == 0 && (nConsulta > 0 || campoFoco == 1) && (agora / 500) % 2 == 0)
         gfx_cor((GfxRect){ nConsulta ? tx + 2.0f : tx - 6.0f, c.y + (c.h - 30.0f) * 0.5f, 2.0f, 30.0f }, 0.5f, ar, ag, ab, 1.0f);
@@ -1623,6 +1625,7 @@ static void desenhaTeclado(void) {
 }
 
 static void desenhaVazio(void) {
+  if (!piece_on(PIECE_SEARCH_EMPTY)) return;
   // dono (2026-10-26): enquanto os addons ainda respondem, diz "Aguardando resultados" em letras grandes.
   int espera = nConsulta >= 1 && desc_busca_carregando(consulta);
   const char *t1 = espera ? "Aguardando resultados" : nConsulta >= 1 ? "Nenhum título recebido" : "O que vamos assistir?";
@@ -1901,7 +1904,7 @@ static void desenhaResultados(Uint32 agora) {
 // O titulo do cartaz em foco, uma vez, grande, acima das fileiras.
 static void desenhaTituloFoco(void) {
   float larg = BU_DIR - BU_RES_X;
-  if (buUmaColuna() || painel != 1 || !temItemFoco || !itemFoco.titulo || larg < 100.0f) return;
+  if (buUmaColuna() || painel != 1 || !temItemFoco || !itemFoco.titulo || larg < 100.0f || !piece_on(PIECE_SEARCH_TITLE)) return;
   { const float k = buNomeK(), x = BU_RES_X / k, y = (buTopoEsq() + ANC(18.0f * k)) / k;
     GfxElemento ant = gfx_elemento_entrar(gfx_escala() * k);
     TxtLinha t = txt_linha_corta(TXT_TITULO2, itemFoco.titulo, BU_TX, larg / k);

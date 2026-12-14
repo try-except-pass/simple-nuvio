@@ -48,6 +48,7 @@
 #include "ctxlista.h"
 #define NV_ESCALA_TELA   // o arquivo inteiro mede pela tela virtual (escala.h)
 #include "escala.h"
+#include "pieces.h"
 
 // A FOLHA DE FONTES (dono, 02/10: "muito infantil, nao ta polida como o
 // resto"; aprovou o mockup "E" num canvas de tres rodadas). A folha encosta na
@@ -1515,15 +1516,15 @@ static const TextoAddon *textoAddonDa(int i) {
 // da TV. Negativa posterior, P2P e resposta que nao e video nunca sao prontas.
 static void legendaProvedor(const Stream *s, char *buf, size_t tam) {
   char origem[160];
-  const char *estado = cacheConfirmado(s) ? "Em cache" : s->cacheNegado && !s->foraCache ? "Fora do cache" : NULL;
-  if (!s->url[0] && s->infoHash[0] && s->temSemeadores)
+  const char *estado = !piece_on(PIECE_SRC_CACHE) ? NULL : cacheConfirmado(s) ? "Em cache" : s->cacheNegado && !s->foraCache ? "Fora do cache" : NULL;
+  if (!s->url[0] && s->infoHash[0] && s->temSemeadores && piece_on(PIECE_SRC_SEEDS))
     snprintf(origem, sizeof origem, "%d seeds · %s", s->semeadores, s->provedor);
   else snprintf(origem, sizeof origem, "%s", s->provedor);
   if (estado) snprintf(buf, tam, "%s · %s", i18n(estado), origem);
   else snprintf(buf, tam, "%s", origem);
 }
 static float desenharCache(const Stream *s, float x, float y, float anim) {
-  if (!cacheConfirmado(s)) return 0;
+  if (!cacheConfirmado(s) || !piece_on(PIECE_SRC_CACHE)) return 0;
   gfx_icone((GfxRect){x,y+4,22,22},"aj_zap",.88f,.78f,.46f,anim);
   return 30;
 }
@@ -3003,7 +3004,8 @@ static void corpoFolha(float x, float w, float anim, Uint32 agora, int ilha) {
       int sel=i==filtro, foc=sel&&grupo==0, c=foc?ajustes_tinta_foco():sel?250:150;
       char q[16];
       const char *cont = contagemProvedorAba(i);
-      if (cont) snprintf(q, sizeof q, "%s", cont);
+      if (!piece_on(PIECE_SRC_TABS)) q[0] = 0;
+      else if(cont) snprintf(q, sizeof q, "%s", cont);
       else snprintf(q, sizeof q, "%d", i < 0 ? ondever_n(alvoPedido) : cnt[i]);
       nome[qidx]=txt_linha_corta(TXT_HERO_META,i<0?"Onde ver":i?provedores[i]:"Todos",c,c,c,255,260);
       num[qidx]=txt_linha(TXT_PG_FIM,q,foc?c:sel?170:100,foc?c:sel?170:100,foc?c:sel?170:100,255);
@@ -3126,7 +3128,7 @@ static void corpoFolha(float x, float w, float anim, Uint32 agora, int ilha) {
       TxtLinha lg, lu, lp;
       int cg=sel?250:218;
       // No modo do addon o tamanho ja vem no texto dele; so o addon fica.
-      if(s->tamanhoMB && !ajustes_fonte_texto_addon()) { snprintf(gb,sizeof gb,s->tamanhoMB>=102400?"%.0f":"%.1f",s->tamanhoMB/1024.0); plrui_decimal(gb); }
+      if(s->tamanhoMB && !ajustes_fonte_texto_addon() && piece_on(PIECE_SRC_SIZE)) { snprintf(gb,sizeof gb,s->tamanhoMB>=102400?"%.0f":"%.1f",s->tamanhoMB/1024.0); plrui_decimal(gb); }
       lg=txt_linha(TXT_CW_TITULO,gb,250,250,248,255);
       lu=txt_linha(TXT_PG_FIM,"GB",120,120,118,255);
       // TORRENT SEM DEBRID: quantos semeiam vai junto do addon. E o numero que
@@ -3169,7 +3171,7 @@ static void corpoFolha(float x, float w, float anim, Uint32 agora, int ilha) {
       // "MELHOR PARA ESTA TV" E MARCA, nao botao (Glass UI do player, 03/10):
       // o ponto e o texto espacado no acento, como as outras marcas — a
       // pilula cheia de acento era a forma mais pesada da lista.
-      if(i==melhor && nOrdem>1){
+      if(i==melhor && nOrdem>1 && piece_on(PIECE_SRC_BEST)){
         (void)tf;
         gfx_cor((GfxRect){mx,cy+5,7,7},.5f,ar,ag,ab,anim);
         // StreamFit (F03): the automatic pick is NOT changed by the measurement.
@@ -3194,7 +3196,7 @@ static void corpoFolha(float x, float w, float anim, Uint32 agora, int ilha) {
         snprintf(dica, sizeof dica, i18n("falhou há %d min"), (int)(stream_vod_falhou_ha(i) / 60));
         mx += caixaAlta(dica,135,130,125,mx,cy,anim)+18;
       }
-      if(s->foraCache && !cacheConfirmado(s)) mx += caixaAlta("Fora do cache",185,179,171,mx,cy,anim)+18;
+      if(s->foraCache && !cacheConfirmado(s) && piece_on(PIECE_SRC_CACHE)) mx += caixaAlta("Fora do cache",185,179,171,mx,cy,anim)+18;
       if(fitPesada(i)){
         gfx_cor((GfxRect){mx,cy+5,7,7},.5f,.80f,.70f,.52f,anim);
         caixaAlta("Acima da conexão",204,178,132,mx+16,cy,anim);
@@ -3242,7 +3244,7 @@ static void corpoFolha(float x, float w, float anim, Uint32 agora, int ilha) {
           if(l.w+14+le.w<=nw) txt_desenhar_tom(le,nx+l.w+14,cy+l.h-le.h-3,ce/175.0f,ce/175.0f,ce/175.0f,anim); } } }
     cy+=40;
     if(ajustes_fonte_texto_addon()) {
-      cy+=desenharFaixas(s,tx,cy,tr-tx,sel,anim);
+      if(piece_on(PIECE_SRC_LANGS)) cy+=desenharFaixas(s,tx,cy,tr-tx,sel,anim);
       const TextoAddon *t=textoAddonDa(i);
       const LinhaAddon *ls=t->linhas;
       int nl=t->nl;
@@ -3304,7 +3306,8 @@ static void corpoFolha(float x, float w, float anim, Uint32 agora, int ilha) {
       // SELOS COLORIDOS (Ajustes, #198): o dono manteve a opcao (03/10). Ligada,
       // cada selo na peca da cor do seu grupo; desligada (o padrao do Glass
       // UI), todos na mesma tinta branca.
-      if(selosPacoteVisiveis((Stream *)s)) {
+      if(!piece_on(PIECE_SRC_PACK)) {
+      } else if(selosPacoteVisiveis((Stream *)s)) {
         lw=desenharSelosPacote(s,tx0,cy,txtW0-mpW,FOLHA_SELO_H,
                                ajustes_selos_coloridos()?anim*(sel?1.0f:.85f):anim,t,1);
         // O Crave (servico canadense) nao esta em nenhum dos dois pacotes
@@ -3322,7 +3325,7 @@ static void corpoFolha(float x, float w, float anim, Uint32 agora, int ilha) {
         txt_desenhar_alpha(txt_linha_corta(TXT_PG_FIM,d,c,c,c,255,txtW0),tx0,cy+(FOLHA_SELO_H-26)*.5f,anim); }
       if(ehMp4){ txt_desenhar_alpha(mp,tx0+(lw>0?lw+18:0),cy+(FOLHA_SELO_H-mp.h)*.5f,anim); lw+=(lw>0?18:0)+mp.w; }
       // O IDIOMA, em texto no fim da fileira (nao ha logo para ele).
-      { const char *id=idiomaDa(s);
+      { const char *id=piece_on(PIECE_SRC_LANGS)?idiomaDa(s):NULL;
         if(id){ int c=sel?230:190;
           TxtLinha li=txt_linha(TXT_HERO_META,id,c,c,c,255);
           if(lw+18+li.w<=txtW0){ txt_desenhar_alpha(li,tx0+(lw>0?lw+18:0),cy+(FOLHA_SELO_H-li.h)*.5f,anim); lw+=(lw>0?18:0)+li.w; } } }
@@ -3331,7 +3334,7 @@ static void corpoFolha(float x, float w, float anim, Uint32 agora, int ilha) {
         if(lw+18+ln.w<=txtW0) { txt_desenhar_alpha(ln,tx0+(lw>0?lw+18:0),cy+(FOLHA_SELO_H-ln.h)*.5f,anim); lw+=(lw>0?18:0)+ln.w; } }
       }
     cy+=FOLHA_SELO_H+12;
-    cy+=desenharFaixas(s,tx,cy,tr-tx,sel,anim);
+    if(piece_on(PIECE_SRC_LANGS)) cy+=desenharFaixas(s,tx,cy,tr-tx,sel,anim);
     // O ARQUIVO, so na linha em foco: e o que distingue duas fontes iguais
     // (grupo de release, versao), e em toda linha era ruido.
     { float a=(sel?abreFoco:row==linhaAnt?abreAnt:0);

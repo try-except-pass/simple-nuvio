@@ -927,7 +927,7 @@ static void linhaEp(int i, const CatItem *ci, float lx, float lw, float y, float
   // O PROGRESSO NA STILL: o ponto salvo deste episodio, branco; no que esta
   // tocando, no acento.
   { char chave[96]; ProgRegistro pr;
-    if (ci && visto != 1) {
+    if (ci && visto != 1 && piece_on(PIECE_EPL_PROGRESS)) {
       prog_chave(chave, sizeof chave, ci->imdb, ep->temporada, ep->episodio);
       if (prog_por_chave(chave, &pr) && pr.durSeg > 1.0 && pr.posSeg > 1.0) {
         float f = (float)(pr.posSeg / pr.durSeg), ar, ag, ab;
@@ -936,7 +936,7 @@ static void linhaEp(int i, const CatItem *ci, float lx, float lw, float y, float
         plrui_trilho((GfxRect){ tr.x + 10.0f, tr.y + tr.h - 14.0f, tr.w - 20.0f, 4.0f }, f, ar, ag, ab, ra);
       } } }
   // O ASSISTIDO e um disco com o check sobre a still.
-  if (visto == 1) {
+  if (visto == 1 && piece_on(PIECE_EPL_WATCHED)) {
     GfxRect d = { tr.x + tr.w - 44.0f, tr.y + 10.0f, 34.0f, 34.0f };
     if (vid) gfx_vidro_chip(d, 0.5f, 0.78f, ra);
     else gfx_cor(d, 0.5f, 0.082f, 0.086f, 0.102f, ra);
@@ -945,12 +945,12 @@ static void linhaEp(int i, const CatItem *ci, float lx, float lw, float y, float
   { float tx = tr.x + tr.w + 20.0f, w = row.x + row.w - 16.0f - tx, ty = y + 14.0f;
     char num[48], estado[96], dur[32];
     snprintf(num, sizeof num, i18n("Episódio %d"), ep->episodio);
-    plrui_kicker(num, tx, ty, 243, 242, 239, ra * 0.42f);
-    ty += 22.0f;
+    if (piece_on(PIECE_EPL_KICKER)) { plrui_kicker(num, tx, ty, 243, 242, 239, ra * 0.42f); ty += 22.0f; }
     { TxtLinha l = txt_linha_corta(TXT_ILHA_NOME, ep->nome[0] ? ep->nome : num, 243, 242, 239, sel ? 255 : 224, w);
       txt_desenhar_alpha(l, tx, ty, ra); ty += (float)l.h + 6.0f; }
     desc_duracao_txt(ep->duracao, dur, sizeof dur);   // "45 min" -> forma do idioma da UI
-    if (atual) {
+    if (atual && !piece_on(PIECE_EPL_PLAYING)) {
+    } else if (atual) {
       float ar, ag, ab;
       ajustes_acento(&ar, &ag, &ab);
       equalizador(tx, ty + 15.0f, ra);
@@ -981,7 +981,7 @@ static void corpoIlha(GfxRect c, float a, void *u) {
     ponteiro_alvo(ilha.x, ilha.y, ilha.w, ilha.h, NULL, NULL, 0, 0);
   }
   // CABECALHO: kicker com a serie, "Episodios"; o fechar e um disco (grupo -1).
-  txt_desenhar_alpha(txt_linha(TXT_ILHA_PERGUNTA, "Episódios", 243, 242, 239, 255), x0 + 10.0f, y, a);
+  if (piece_on(PIECE_EPL_TITLE)) txt_desenhar_alpha(txt_linha(TXT_ILHA_PERGUNTA, "Episódios", 243, 242, 239, 255), x0 + 10.0f, y, a);
   { GfxRect d = { x0 + w - 10.0f - 56.0f, y - 7.0f, 56.0f, 56.0f };
     int f = grupo == -1;
     float k = f ? plrui_tinta() / 255.0f : 0.85f;
@@ -998,7 +998,7 @@ static void corpoIlha(GfxRect c, float a, void *u) {
       int t = numTemporada(i), k, cc = 0;
       snprintf(nomes[ns], sizeof nomes[ns], i18n("Temporada %d"), t);
       for (k = 0; k < cat_n_episodios(titulo); k++) { const CatEp *e = cat_episodio(titulo, k); if (e && e->temporada == t) cc++; }
-      rot[ns] = nomes[ns]; cont[ns] = cc > 0 ? cc : -1;
+      rot[ns] = nomes[ns]; cont[ns] = cc > 0 && piece_on(PIECE_EPL_SEASONS) ? cc : -1;
       if (plrui_seg(rot, cont, ns + 1, -1, 0, -1.0f, 0, a) > w - 20.0f) break;
       ns++;
     }
@@ -1034,7 +1034,7 @@ static void corpoIlha(GfxRect c, float a, void *u) {
       { TxtLinha l = txt_linha(TXT_ILHA_APOIO, contador, 243, 242, 239, 115);
         txt_desenhar_alpha(l, x0 + 10.0f, yc - (float)l.h * 0.5f, a); }
     }
-    if (!vmAberto && (grupo == 0 || (n && grupo == 1))) {
+    if (!vmAberto && piece_on(PIECE_EPL_HINT) && (grupo == 0 || (n && grupo == 1))) {
       const char *k[1] = { "Segure OK" };
       const char *rt[1] = { grupo == 0 ? "Marcar a temporada" : "Marcar como assistido" };
       plrui_dicas(k, rt, 1, x0 + w - 10.0f, yc, 1, a);

@@ -9,5 +9,8 @@ void removeguide_open(void);
 int  removeguide_open_now(void);
 void removeguide_event(const SDL_Event *e);
 void removeguide_card(void);
+int  removeguide_steps(void);
+int  removeguide_piece_now(void);
+int  removeguide_step_piece(int i);
 
 #endif

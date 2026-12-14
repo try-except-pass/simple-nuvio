@@ -317,7 +317,7 @@ static void pausao_desenharCorpo_(Uint32 agora, const PausaoCena *cena) {
   }
 
   // --- BARRA: a MESMA do OSD, com o tempo acima dela a direita -----------------
-  if (cena && cena->dur > 0.0f) {
+  if (cena && cena->dur > 0.0f && piece_on(PIECE_PAUSE_BAR)) {
     char t1[24], t2[32], d[24];
     plrui_tempo(t1, sizeof t1, cena->pos);
     plrui_tempo(d, sizeof d, cena->dur);
