@@ -2181,8 +2181,9 @@ static char *maniPegar(const char *url, int esperar, int *tentado) {
       while (esperar && !mani[i].pronto && g == maniGeracao) {
         if (descAgoraMs() >= prazo) {
           mani[i].largado = 1;
-          printf("[desc] manifesto lento: %s; a montagem segue sem ele (%llu ms desde a largada)\n",
-                 url, (unsigned long long)(descAgoraMs() - maniLargadaMs));
+          { char u[256];
+            printf("[desc] manifesto lento: %s; a montagem segue sem ele (%llu ms desde a largada)\n",
+                   rede_url_log(url, u, sizeof u), (unsigned long long)(descAgoraMs() - maniLargadaMs)); }
           fflush(stdout);
           break;
         }

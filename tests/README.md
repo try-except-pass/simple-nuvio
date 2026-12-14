@@ -28,7 +28,7 @@ decide, so these tests give them a made-up list of streams and check the answer.
 | R12 | Best level wins, then the first in the list; signs-only is not full | source: `R12_...`; subtitle: `R12_...` (2) |
 | R13 | Check the playing stream and the next 3, then 3 more while nothing is level 1-4 | source: `R13_...` (3) |
 | R14 | One switch, only to a strictly better level 1-4, or to original audio | source: `R14_...` (3) |
-| R15 | 2 minute limit; keeps going while no original audio is found | source: `R15_...` (3) |
+| R15 | 90 s limit; keeps going while no original audio is found | source: `R15_...` (3) |
 | R16 | Nothing reaches 1-4: best subtitle with "unconfirmed" | subtitle: `R16_...` |
 | R17 | Best guess shown at once, then corrected | subtitle: `R17_...` |
 | R18 | Failed or damaged subtitles, search again 6 times, all fail sync | subtitle: `R18_...` (5) |
