@@ -1,5 +1,6 @@
 // Subtitle selector and second subtitle drawing. See legendasui.h.
 #include "legendasui.h"
+#include "pieces.h"
 #include "legfontes.h"
 #include "legenda2.h"
 #include "legenda.h"
@@ -967,9 +968,9 @@ static void desenharLinha(const LuiLinha *l, int idx, int sel, float x, float y,
     int c = sel ? 255 : 219, cs = 122;
     TxtLinha ln = txt_linha_corta(TXT_ILHA_FORTE, nome, c, c, c - 2, 255, tw);
     TxtLinha ls = txt_linha_corta(TXT_ILHA_GENERO, sub, cs, cs, cs - 2, 255, tw);
-    float th = (float)ln.h + (sub[0] ? 5.0f + (float)ls.h : 0.0f), ty = y + (LU_LN_H - th) * 0.5f;
+    float th = (float)ln.h + (sub[0] && piece_on(PIECE_TRACK_DETAIL) ? 5.0f + (float)ls.h : 0.0f), ty = y + (LU_LN_H - th) * 0.5f;
     txt_desenhar_alpha(ln, tx, ty, aL);
-    if (sub[0]) txt_desenhar_alpha(ls, tx, ty + (float)ln.h + 5.0f, aL); }
+    if (sub[0] && piece_on(PIECE_TRACK_DETAIL)) txt_desenhar_alpha(ls, tx, ty + (float)ln.h + 5.0f, aL); }
 }
 
 static void ponteiroMenu(int i, int b) { (void)b; if (menu) menuFoco = i; }

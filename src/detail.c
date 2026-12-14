@@ -1,4 +1,5 @@
 #include "sizes.h"
+#include "pieces.h"
 #include "imdbnota.h"
 // Tela de detalhe do titulo, no layout do APP WEB (sessao LOGADA).
 //
@@ -2072,6 +2073,8 @@ static int posTemp(int c)   { return c - 1; }
 
 static int secaoN(int r) {
   const CatItem *ci = cat_item(idx);
+  if ((r == SEC_NOTAS && !piece_on(PIECE_TITLE_NOTES)) ||
+      (r == SEC_DETALHES && !piece_on(PIECE_TITLE_DETAILS))) return 0;
   switch (r) {
     case SEC_TEMPORADAS:
       // Filme nao tem temporada: a fileira SOME em vez de mostrar abas que nao
@@ -2110,7 +2113,7 @@ static int secaoN(int r) {
         case ABA_RELACIONADOS: n = extras_n_relacionados(); break;
         // O mesmo mini card do filme: uma coluna so, o OK abre a lista.
         case ABA_COLECAO:      n = extras_n_colecao() > 1 ? 1 : 0; break;
-        default:               n = (ci && ci->nElenco > 0) ? ci->nElenco : 0;
+        default:               n = (ci && ci->nElenco > 0 && piece_on(PIECE_TITLE_CAST)) ? ci->nElenco : 0;
       }
       return n < NV_DETF_EL_MAX ? n : NV_DETF_EL_MAX;
     }
@@ -3824,7 +3827,7 @@ static void heroWeb(float a, float desloc) {
     durMin = minutosDe(cru);
     desc_duracao_txt(cru, dur, sizeof dur); }   // "142 min" -> forma do idioma da UI
 
-  const char *sin = sinopseDe(idx);
+  const char *sin = piece_on(PIECE_TITLE_SYNOPSIS) ? sinopseDe(idx) : NULL;
 
   // --- ORDEM DA COLUNA, como a referencia do dono -----------------------------
   //
@@ -3885,7 +3888,7 @@ static void heroWeb(float a, float desloc) {
   // cresceria de 0 durante a propria revelacao)
   int chegando = (!gateAberto || (Uint32)(agoraH - gateHero.pronto) < 6000u) &&
                  (desc_episodios_carregando(idx) || extras_carregando());
-  int esqSin = !sin && chegando;
+  int esqSin = !sin && chegando && piece_on(PIECE_TITLE_SYNOPSIS);
   { // troca de texto -> esvanece
     const char *atual = sin ? sin : "";
     if (sinVistoInit && strcmp(atual, sinVisto) != 0 && gateAberto &&
@@ -3912,6 +3915,7 @@ static void heroWeb(float a, float desloc) {
   GLuint texLogo = arqLogo ? tex_obter_logo_larg_qualquer(arqLogo, larguraLogoHero() * size_factor(SIZE_TITLE_LOGO)) : 0;
   const char *nome = mostrarNomeLogo(ci, texLogo ? arqLogo : NULL,
                                     texLogo != 0, desc_tmdb_idioma()) ? tituloDe(idx) : NULL;
+  if (!piece_on(PIECE_TITLE_LOGO)) { texLogo = 0; nome = NULL; }
   int nomeAbaixo = nome && texLogo;
   float hNome = nome ? txt_bloco(TXT_DET_META2, nome, 255, 255, 255,
                                 -1, 0, larguraLogoHero(), 34, 0, 0) : 0;
@@ -4259,7 +4263,7 @@ static void heroWeb(float a, float desloc) {
     // (ver catalogo.c:539) — a referencia nao o mostra na linha de meta, so os
     // generos. Cada um vira um trecho proprio com o "•" entre eles.
     const char *g = generoDe(idx);
-    if (g) {
+    if (g && piece_on(PIECE_TITLE_GENRE)) {
       const char *p = strstr(g, "\xc2\xb7");
       while (p) {
         char termo[80]; size_t n;
@@ -4284,7 +4288,7 @@ static void heroWeb(float a, float desloc) {
     // catalogo so guarda o ano nos dois casos (descoberta.c corta o travessao
     // da serie de proposito), entao sai o ano. Vazio quando o metadado ainda
     // nao chegou — e ai o grupo inteiro some, sem valor de reserva.
-    if (ano[0]) {
+    if (ano[0] && piece_on(PIECE_TITLE_YEAR)) {
       if (algo) { desenhaPonto(x + NV_DETW2_SEP, yc, 0.502f, a);    // 128
                   x += NV_DETW2_SEP * 2 + NV_DETW2_PONTO_D; }
       TxtLinha la = txt_linha(TXT_DET_META_FORTE, ano, 255, 255, 255, 255);
@@ -4293,7 +4297,7 @@ static void heroWeb(float a, float desloc) {
     }
     // DURACAO so em FILME: em serie o campo e a contagem de temporadas, que
     // as abas logo abaixo ja mostram.
-    if (!ehSerie() && dur[0]) {
+    if (!ehSerie() && dur[0] && piece_on(PIECE_TITLE_DURATION)) {
       if (algo) { desenhaPonto(x + NV_DETW2_SEP, yc, 0.502f, a);
                   x += NV_DETW2_SEP * 2 + NV_DETW2_PONTO_D; }
       TxtLinha ld = txt_linha(TXT_DET_META_FORTE, dur, 255, 255, 255, 255);
@@ -4310,7 +4314,7 @@ static void heroWeb(float a, float desloc) {
       notasui_planejar(&plano, notasDados()->cru,
                        mx + mw - x - 205,
                        algo ? pontoW : 0.0f, NULL);
-      if (plano.n > 0) {
+      if (plano.n > 0 && piece_on(PIECE_TITLE_RATINGS)) {
         if (algo) { desenhaPonto(x + NV_DETW2_SEP, yc, 0.502f, a);
                     x += pontoW; }
         x = notasui_desenhar_linha(&plano, x, yc, a);
@@ -4786,7 +4790,7 @@ static void desenhaEpisodioCorpo(GfxRect r, int c, float f, float a, Uint32 agor
     if (epData || total > 0) copyBottom -= 40.0f;
     int lines = (int)floorf((copyBottom-y)/29.0f);
     if (lines > epSinLinhas()) lines = epSinLinhas();
-    if (epSin && lines > 0) y += sinopse_bloco_corta(TXT_CAPTION, epSin,171,177,185,
+    if (epSin && lines > 0 && piece_on(PIECE_EPCARD_SYNOPSIS)) y += sinopse_bloco_corta(TXT_CAPTION, epSin,171,177,185,
                                    textX,y,textW,29,a,lines);
     float x = textX, ratingY = y + 10.0f;
     if (epData) {
@@ -4906,7 +4910,7 @@ static void desenhaEpisodioCorpo(GfxRect r, int c, float f, float a, Uint32 agor
   // sinopse da pagina pesava tanto quanto o titulo e empurrava o nome, os logos
   // e as notas em negrito para segundo plano. E o estilo que a sinopse ja usa no
   // card do layout Apple (logo acima), com a entrelinha dele (NV_LD_CAPTION).
-  if (epSin)
+  if (epSin && piece_on(PIECE_EPCARD_SYNOPSIS))
     sinopse_bloco_corta(TXT_CAPTION, epSin, 255, 255, 255, textoX,
                     r.y + epThumbH() + NV_DETP_EPM_SIN_DY,
                     epTextoW(), NV_DETP_EP_LD_SIN, a * .80f, epSinLinhas());

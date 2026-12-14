@@ -305,6 +305,7 @@ static const char *ajVisualIcone(int op) {
     case AJ_TEX_MB: return "aj_memory-stick";
     case AJ_GUIA: return "aj_book-open";
     case AJ_TAMANHOS: return "aj_layout-dashboard";
+    case AJ_ELEMENTOS: return "aj_layout-list";
     case AJ_DICASCONTROLE: return "aj_circle-dot";
     case AJ_VERSAO_I: return "aj_info";
     case AJ_AVISO_LEGAL: return "aj_file-text";

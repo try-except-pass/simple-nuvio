@@ -1,4 +1,5 @@
 #include "sizes.h"
+#include "pieces.h"
 #include "pausao.h"
 #include "catalogo.h"
 #include "ajustes.h"
@@ -230,12 +231,12 @@ static void pausao_desenharCorpo_(Uint32 agora, const PausaoCena *cena) {
     if (lh > 120.0f) { lh = 120.0f; lw = lh * ar; }
   } else lh = (float)txt_linha_corta(TXT_TITULO2, c->titulo, 255, 255, 255, 255, PAUSAO_LARG).h;
   alt = 18.0f + 18.0f + lh;                         // kicker + vao + logo
-  if (epLinha[0]) {
+  if (epLinha[0] && piece_on(PIECE_PAUSE_EPISODE)) {
     lEp = txt_linha_corta(TXT_G30B, epLinha, 243, 242, 239, 255, PAUSAO_LARG);
     temEp = 1;
     alt += 20.0f + (float)lEp.h;
   }
-  if (c->meta[0] || notaImdb > 0) { hMeta = 34.0f; alt += 12.0f + hMeta; }
+  if (piece_on(PIECE_PAUSE_META) && (c->meta[0] || notaImdb > 0)) { hMeta = 34.0f; alt += 12.0f + hMeta; }
   notas.n = 0;   // dono (2026-10-26): a nota entra na mesma linha do ano e da duracao
 
   temCast = 0;
@@ -249,7 +250,7 @@ static void pausao_desenharCorpo_(Uint32 agora, const PausaoCena *cena) {
   sobe = (1.0f - a) * 24.0f;
   y = NV_TELA_H - PAUSAO_BASE - alt + sobe;
 
-  plrui_kicker("Você está assistindo", PAUSAO_X, y, 243, 242, 239, a * 0.62f);
+  if (piece_on(PIECE_PAUSE_KICKER)) plrui_kicker("Você está assistindo", PAUSAO_X, y, 243, 242, 239, a * 0.62f);
   y += 18.0f + 18.0f;
   if (logo) {
     gfx_rect((GfxRect){ PAUSAO_X, y, lw, lh }, logo,

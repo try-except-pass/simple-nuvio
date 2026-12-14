@@ -1,4 +1,5 @@
 #include "faixas.h"
+#include "pieces.h"
 #include "legfontes.h"
 #include "ponteiro.h"
 #include "rolagemtoque.h"
@@ -1556,9 +1557,9 @@ static void linhaLista(int col, int i, float x, float y, float w, float a) {
     int c = sel ? 255 : 219, cs = 122;
     TxtLinha ln = txt_linha_corta(TXT_ILHA_FORTE, nome, c, c, c - 2, 255, tw);
     TxtLinha ls = txt_linha_corta(TXT_ILHA_GENERO, sub, cs, cs, cs - 2, 255, tw);
-    float th = (float)ln.h + (sub[0] ? 5.0f + (float)ls.h : 0.0f), ty = y + (IL_LN_H - th) * 0.5f;
+    float th = (float)ln.h + (sub[0] && piece_on(PIECE_TRACK_DETAIL) ? 5.0f + (float)ls.h : 0.0f), ty = y + (IL_LN_H - th) * 0.5f;
     txt_desenhar_alpha(ln, tx, ty, a);
-    if (sub[0]) txt_desenhar_alpha(ls, tx, ty + (float)ln.h + 5.0f, a); }
+    if (sub[0] && piece_on(PIECE_TRACK_DETAIL)) txt_desenhar_alpha(ls, tx, ty + (float)ln.h + 5.0f, a); }
   if (ativo) {
     float ar, ag, ab;
     ajustes_acento(&ar, &ag, &ab);

@@ -3,6 +3,8 @@
 // finish. Sizes apply live and are saved on the way out.
 #include "sizeguide.h"
 #include "sizes.h"
+#include "pieces.h"
+#include "removeguide.h"
 #include "ajustes.h"
 #include "busca.h"
 #include "catalogo.h"
@@ -34,6 +36,11 @@ enum { G_ALL, G_HOME, G_GALLERY, G_SEARCH, G_TITLE, G_PLAYER, G_PILL, G_MENU, G_
 // on: the step is offered only while the element is switched on (NULL = always).
 typedef struct { SizeId id; int screen, box, group; const char *name; int (*on)(void); } Item;   // box: 0 size only, 1 width+row, 2 width+height+row
 static int heroOn(void)    { return ajustes_hero_ligado(); }
+// A piece hidden by the removal guide has no size to set.
+static int heroLogoOn(void)  { return heroOn() && piece_on(PIECE_HERO_LOGO); }
+static int titleLogoOn(void) { return piece_on(PIECE_TITLE_LOGO); }
+static int titleSynOn(void)  { return piece_on(PIECE_TITLE_SYNOPSIS); }
+static int titleCastOn(void) { return piece_on(PIECE_TITLE_CAST); }
 static int detailsOn(void) { return heroOn() && (ajustes_hero_genero() || ajustes_hero_ano() || ajustes_hero_duracao() || ajustes_hero_notas()); }
 static int synopsisOn(void) { return heroOn() && ajustes_hero_sinopse(); }
 static int galleryTitlesOn(void) { return ajustes_menu_galeria() && ajustes_fil_titulos(); }
@@ -56,7 +63,7 @@ static const Item ITEMS[] = {
   { SIZE_HOME_CONTINUE,   SHOW_HOME,       0, G_HOME,    "Início: continuar assistindo", ajustes_cw_ligado },
   { SIZE_HOME_BUTTON,     SHOW_HOME,       0, G_HOME,    "Início: botão Ver título", heroOn },
   { SIZE_HOME_SYNOPSIS,   SHOW_HOME,       0, G_HOME,    "Início: sinopse do destaque", synopsisOn },
-  { SIZE_HOME_LOGO,       SHOW_HOME,       0, G_HOME,    "Início: logo do destaque", heroOn },
+  { SIZE_HOME_LOGO,       SHOW_HOME,       0, G_HOME,    "Início: logo do destaque", heroLogoOn },
   { SIZE_HOME_DETAILS,    SHOW_HOME,       0, G_HOME,    "Início: detalhes do destaque", detailsOn },
   { SIZE_GALLERY_HEADINGS,SHOW_GALLERY,    0, G_GALLERY, "Galeria: títulos das fileiras", galleryTitlesOn },
   { SIZE_GALLERY_CARD_TEXT,SHOW_GALLERY,   0, G_GALLERY, "Galeria: texto dos cartões", ajustes_menu_galeria },
@@ -71,11 +78,11 @@ static const Item ITEMS[] = {
   { SIZE_SEARCH_ROWS,     SHOW_SEARCH,     0, G_SEARCH,  "Busca: espaço entre fileiras", 0 },
   { SIZE_SEARCH_GAP,      SHOW_SEARCH,     0, G_SEARCH,  "Busca: espaço entre cartazes", 0 },
   { SIZE_SEARCH_KEYS,     SHOW_SEARCH,     0, G_SEARCH,  "Busca: teclado e campo", 0 },
-  { SIZE_TITLE_LOGO,      SHOW_TITLE,      0, G_TITLE,   "Página do título: logo", 0 },
+  { SIZE_TITLE_LOGO,      SHOW_TITLE,      0, G_TITLE,   "Página do título: logo", titleLogoOn },
   { SIZE_TITLE_BUTTONS,   SHOW_TITLE,      0, G_TITLE,   "Página do título: botões", 0 },
-  { SIZE_TITLE_SYNOPSIS,  SHOW_TITLE,      0, G_TITLE,   "Página do título: sinopse", 0 },
+  { SIZE_TITLE_SYNOPSIS,  SHOW_TITLE,      0, G_TITLE,   "Página do título: sinopse", titleSynOn },
   { SIZE_TITLE_INFO,      SHOW_TITLE,      0, G_TITLE,   "Página do título: gênero e ano", 0 },
-  { SIZE_TITLE_CAST,      SHOW_TITLE,      0, G_TITLE,   "Página do título: elenco", 0 },
+  { SIZE_TITLE_CAST,      SHOW_TITLE,      0, G_TITLE,   "Página do título: elenco", titleCastOn },
   { SIZE_TITLE_SECTIONS,  SHOW_TITLE,      0, G_TITLE,   "Página do título: outras informações", 0 },
   { SIZE_TITLE_EPISODES,  SHOW_EPTITLE,    0, G_TITLE,   "Página do título: episódios", cartoesDeEpisodio },
   { SIZE_SOURCES,         SHOW_SOURCES,    2, G_TITLE,   "Painel de fontes", 0 },
@@ -269,6 +276,12 @@ static void fechar(void) {
 }
 
 // Arrows: dx widens, dy raises. Each limit is the entry's own (size_set clamps on read).
+void sizeguide_show(SizeId id) {
+  item = -1;
+  for (int i = 0; i < N && id != SIZE_NONE; i++) if (ITEMS[i].id == id) { item = i; break; }
+}
+void sizeguide_close(void) { desmontar(); aberto = 0; }
+
 static void ajustar(int dx, int dy) {
   const Item *it = &ITEMS[item];
   float w, h, row;
@@ -304,6 +317,7 @@ static void voltar(void) {
 
 void sizeguide_event(const SDL_Event *e) {
   SDL_Keycode k;
+  if (removeguide_open_now()) { removeguide_event(e); return; }
   if (!e || (e->type != SDL_KEYDOWN && e->type != SDL_KEYUP)) return;
   k = e->key.keysym.sym;
   if (k == SDLK_RETURN || k == SDLK_KP_ENTER) {
@@ -424,5 +438,6 @@ void sizeguide_draw(Uint32 now) {
       ilha_desenhar(now);
     }
   }
-  cartao();
+  if (removeguide_open_now()) removeguide_card();
+  else cartao();
 }

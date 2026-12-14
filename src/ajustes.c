@@ -4,6 +4,8 @@
 // IDs, chaves persistidas e indices de valores continuam os legados.
 #include "ajustes.h"
 #include "sizes.h"
+#include "pieces.h"
+#include "removeguide.h"
 #include "sizeguide.h"
 static float galeriaOu(SizeId home, SizeId galeria);   // Home or Gallery entry
 #include "ajweb.h"
@@ -714,6 +716,7 @@ typedef enum {
   AJ_PAUSA_ILHA_PCT,     // Player island (top-right bubble) size while paused, percent. LOCAL
   AJ_HERO_SOMBRA_PCT,    // Hero bottom-left corner shadow strength, percent. LOCAL
   AJ_TAMANHOS,           // action: opens the size guide (sizeguide.h)
+  AJ_ELEMENTOS,          // action: opens the removal guide (removeguide.h)
   AJ_N
 } OpcaoId;
 
@@ -1822,6 +1825,7 @@ static const Opcao OPCOES[AJ_N] = {
   NUM("Tamanho da bolha ao pausar", 70, 300, 10, "%"),   // local: pausaIlhaPctLocal
   NUM("Sombra do destaque", 0, 100, 5, "%"),   // local: heroSombraPctLocal
   ACAO("Ajustar tamanhos"),
+  ACAO("Mostrar ou esconder elementos"),
 };
 
 // Nome de cada opcao no arquivo. O formato era POSICIONAL — uma linha por
@@ -2151,7 +2155,7 @@ static const char *CHAVE[] = {
   "sinopseCompletaLocal",
   "sombraFocoLocal",
   "ajustesWebLocal",
-  "bordaFocoBuscaLocal", "menuTamPctLocal", "menuEspacoPctLocal", "menuSoIconesLocal", "buscaEspacoPctLocal", "filTitulosLocal", "menuGaleriaLocal", "heroDetalhesPctLocal", "cwTamPctLocal", "relogioPctLocal", "menuIconePctLocal", "buscaCartazGapPctLocal", "galeriaLandscapeLocal", "galeriaItensFileiraLocal", "galeriaEspacoFileirasLocal", "galeriaEspacoTitulosLocal", "galeriaFilTitulosLocal", "galeriaNotasHomeLocal", "galeriaSeloVistoLocal", "galeriaAbasEstiloLocal", "galeriaOcultarFilmesVistosLocal", "galeriaAmigosEstiloLocal", "galeriaColecaoExibicaoLocal", "galeriaBordaFocoLocal", "galeriaSombraFocoLocal", "galeriaHomeLayoutLocal", "pausaIlhaPctLocal", "heroSombraPctLocal", "-tamanhos",
+  "bordaFocoBuscaLocal", "menuTamPctLocal", "menuEspacoPctLocal", "menuSoIconesLocal", "buscaEspacoPctLocal", "filTitulosLocal", "menuGaleriaLocal", "heroDetalhesPctLocal", "cwTamPctLocal", "relogioPctLocal", "menuIconePctLocal", "buscaCartazGapPctLocal", "galeriaLandscapeLocal", "galeriaItensFileiraLocal", "galeriaEspacoFileirasLocal", "galeriaEspacoTitulosLocal", "galeriaFilTitulosLocal", "galeriaNotasHomeLocal", "galeriaSeloVistoLocal", "galeriaAbasEstiloLocal", "galeriaOcultarFilmesVistosLocal", "galeriaAmigosEstiloLocal", "galeriaColecaoExibicaoLocal", "galeriaBordaFocoLocal", "galeriaSombraFocoLocal", "galeriaHomeLayoutLocal", "pausaIlhaPctLocal", "heroSombraPctLocal", "-tamanhos", "-elementos",
 };
 // QUATRO VETORES PARALELOS indexados pelo mesmo enum AJ_*: OPCOES, CHAVE,
 // valor e as secoes. OPCOES ja e declarado [AJ_N], e `valor` aceita inicializacao
@@ -4016,7 +4020,7 @@ static void efeitos720Migrar(int legado) {
 }
 
 static void ajustesDirBase(const char *dir);
-void ajustes_dir(const char *dir) { padroesTvAplicar(); ajustesDirBase(dir); fixasAplicar(); sizes_load(dir); }
+void ajustes_dir(const char *dir) { padroesTvAplicar(); ajustesDirBase(dir); fixasAplicar(); sizes_load(dir); pieces_load(dir); }
 static void ajustesDirBase(const char *dir) {
   FILE *f;
   char caminho[600], linha[96];
@@ -6497,6 +6501,7 @@ static const char *ajudaOpcaoBase(int op) {
     case AJ_AVISO_LEGAL: return "Aviso legal";
     case AJ_GUIA: return "O que o Nuvio faz, em 12 capítulos. Cada recurso diz onde fica e tem um atalho para ele.";
     case AJ_TAMANHOS: return "Muda o tamanho de cada parte da tela vendo o resultado. O texto acompanha.";
+    case AJ_ELEMENTOS: return "Passa por cada detalhe das telas para mostrar ou esconder, vendo o resultado.";
     case AJ_DICASCONTROLE: return "Dicas do controle";
     case AJ_WEB_AJUSTES: return "Abre uma página na rede de casa para mudar estes ajustes pelo navegador do computador ou do celular, com o efeito vendo-se na TV. As mudanças vão só para o perfil em uso. Ligue, abra o endereço abaixo na mesma rede e desligue quando terminar.";
     case AJ_LOG_REDE: return "Mostra o registro desta TV numa página da sua rede: abra o endereço abaixo no celular ou no computador, na mesma rede. Sem senhas nem chaves; endereços vão cortados no host. Desligue quando terminar.";
@@ -8061,6 +8066,7 @@ static void eventoTela(const SDL_Event *e) {
     if (focoOp == AJ_VER_REGISTRO) { registro_abrir(); return; }
     if (focoOp == AJ_GUIA) { guiaAbrir(); return; }
     if (focoOp == AJ_TAMANHOS) { sizeguide_open(); return; }
+    if (focoOp == AJ_ELEMENTOS) { removeguide_open(); return; }
     if (focoOp == AJ_DICASCONTROLE) { pediuDicasControle = 1; return; }
     if (focoOp == AJ_ADDONS) { pediuAddons = 1; return; }
     if (focoOp == AJ_FILTROS_FONTES) { ffAbrir(); return; }
@@ -8600,7 +8606,7 @@ static AjPreview familiaPreviaOpcao(int op) {
       return AJPV_CONTA;
     case AJ_SALVOS_DEST: case AJ_TRAKT: case AJ_SIMKL: case AJ_HIST_CONTA: case AJ_SOCIAL:
       return AJPV_RASTREIO;
-    case AJ_VERSAO_I: case AJ_ENVIAR_LOG: case AJ_GUIA: case AJ_DICASCONTROLE: case AJ_TAMANHOS:
+    case AJ_VERSAO_I: case AJ_ENVIAR_LOG: case AJ_GUIA: case AJ_DICASCONTROLE: case AJ_TAMANHOS: case AJ_ELEMENTOS:
     case AJ_ENVIO_AUTO: case AJ_VER_REGISTRO: case AJ_LOG_REDE: case AJ_WEB_AJUSTES:
       return AJPV_ABOUT;
     case AJ_TMDB_LIGADO: case AJ_TMDB_IDIOMA: case AJ_TMDB_ARTE:
@@ -9262,6 +9268,29 @@ int ajustes_web_fileira(char campo, const char *chave, int v) {
   else return 0;
   protegerLocais();
   return 1;
+}
+
+// The Home/Gallery swap (galAjSync) is undone around both, so a key always
+// names its own slot.
+static int pecaOp(const char *chave) {
+  for (int op = 0; op < AJ_N; op++) if (CHAVE[op] && !strcmp(CHAVE[op], chave)) return op;
+  return -1;
+}
+int ajustes_piece_value(const char *chave) {
+  int op = pecaOp(chave), run = galAjRun, v;
+  if (op < 0) return 0;
+  galAjRun = 0; galAjSync();
+  v = valor[op];
+  galAjRun = run; galAjSync();
+  return v;
+}
+int ajustes_piece_define(const char *chave, int v) {
+  int op = pecaOp(chave), run = galAjRun, ok;
+  if (op < 0) return 0;
+  galAjRun = 0; galAjSync();
+  ok = definirValorDireto(op, v);
+  galAjRun = run; galAjSync();
+  return ok;
 }
 
 // 1 = gravou. Mesmas regras de validacao da folha de Ajustes (definirValorDireto).

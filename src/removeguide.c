@@ -1,0 +1,172 @@
+// First screen: which screens. Then one piece per step: up/down = show or hide,
+// OK = next, Back = previous, long OK = finish.
+#include "removeguide.h"
+#include "sizeguide.h"
+#include "pieces.h"
+#include "sizes.h"
+#include "ajustes.h"
+#include "idioma.h"
+#include "layout.h"
+#include "plrui.h"
+#include "text.h"
+#include <stdio.h>
+
+enum { G_ALL, G_HOME, G_GALLERY, G_TITLE, G_PLAYER, G_PAUSE, G_MENUS, G_COUNT };
+static const char *const GROUPS[G_COUNT] = {
+  "Tudo", "Início", "Galeria", "Página do título", "Player", "Pausa", "Menus e relógio",
+};
+
+static int hero(void)    { return ajustes_hero_ligado(); }
+static int cw(void)      { return ajustes_cw_ligado(); }
+static int gallery(void) { return ajustes_menu_galeria(); }
+static int galleryCw(void) { return gallery() && cw(); }
+static int pause(void)   { return ajustes_pausa_overlay(); }
+static int episodes(void) { int l = ajustes_home_layout(); return l == HOME_LAYOUT_MODERNA || l == HOME_LAYOUT_DINAMICA; }
+
+// look: the size-guide element whose sample screen shows the piece.
+typedef struct { PieceId id; SizeId look; int group; int (*on)(void); } Step;
+static const Step STEPS[] = {
+  { PIECE_HOME_HEADINGS, SIZE_HOME_HEADINGS,  G_HOME, 0 },
+  { PIECE_HOME_TYPE,     SIZE_HOME_HEADINGS,  G_HOME, 0 },
+  { PIECE_POSITION,      SIZE_HOME_HEADINGS,  G_HOME, 0 },
+  { PIECE_CARD_NAMES,    SIZE_HOME_CARD_TEXT, G_HOME, 0 },
+  { PIECE_HOME_RATINGS,  SIZE_HOME_CONTINUE,  G_HOME, 0 },
+  { PIECE_CW_BADGE,      SIZE_HOME_CONTINUE,  G_HOME, cw },
+  { PIECE_CW_EPISODE,    SIZE_HOME_CONTINUE,  G_HOME, cw },
+  { PIECE_CW_NUMBER,     SIZE_HOME_CONTINUE,  G_HOME, cw },
+  { PIECE_CW_BAR,        SIZE_HOME_CONTINUE,  G_HOME, cw },
+  { PIECE_HERO_LOGO,     SIZE_HOME_SYNOPSIS,  G_HOME, hero },
+  { PIECE_HERO_STATUS,   SIZE_HOME_SYNOPSIS,  G_HOME, hero },
+  { PIECE_HERO_GENRE,    SIZE_HOME_SYNOPSIS,  G_HOME, hero },
+  { PIECE_HERO_YEAR,     SIZE_HOME_SYNOPSIS,  G_HOME, hero },
+  { PIECE_HERO_DURATION, SIZE_HOME_SYNOPSIS,  G_HOME, hero },
+  { PIECE_HERO_AGE,      SIZE_HOME_SYNOPSIS,  G_HOME, hero },
+  { PIECE_HERO_RATING,   SIZE_HOME_SYNOPSIS,  G_HOME, hero },
+  { PIECE_HERO_SYNOPSIS, SIZE_HOME_SYNOPSIS,  G_HOME, hero },
+  { PIECE_GAL_HEADINGS,     SIZE_GALLERY_HEADINGS,  G_GALLERY, gallery },
+  { PIECE_POSITION_GAL,     SIZE_GALLERY_HEADINGS,  G_GALLERY, gallery },
+  { PIECE_CARD_NAMES,       SIZE_GALLERY_CARD_TEXT, G_GALLERY, gallery },
+  { PIECE_GAL_RATINGS,      SIZE_GALLERY_POSTERS,   G_GALLERY, gallery },
+  { PIECE_CW_BADGE_GAL,     SIZE_GALLERY_POSTERS,   G_GALLERY, galleryCw },
+  { PIECE_CW_EPISODE_GAL,   SIZE_GALLERY_POSTERS,   G_GALLERY, galleryCw },
+  { PIECE_CW_NUMBER_GAL,    SIZE_GALLERY_POSTERS,   G_GALLERY, galleryCw },
+  { PIECE_CW_BAR_GAL,       SIZE_GALLERY_POSTERS,   G_GALLERY, galleryCw },
+  { PIECE_TITLE_LOGO,      SIZE_TITLE_LOGO,     G_TITLE, 0 },
+  { PIECE_TITLE_SYNOPSIS,  SIZE_TITLE_SYNOPSIS, G_TITLE, 0 },
+  { PIECE_TITLE_GENRE,     SIZE_TITLE_INFO,     G_TITLE, 0 },
+  { PIECE_TITLE_YEAR,      SIZE_TITLE_INFO,     G_TITLE, 0 },
+  { PIECE_TITLE_DURATION,  SIZE_TITLE_INFO,     G_TITLE, 0 },
+  { PIECE_TITLE_RATINGS,   SIZE_TITLE_INFO,     G_TITLE, 0 },
+  { PIECE_TITLE_CAST,      SIZE_TITLE_CAST,     G_TITLE, 0 },
+  { PIECE_TITLE_NOTES,     SIZE_TITLE_SECTIONS, G_TITLE, 0 },
+  { PIECE_TITLE_DETAILS,   SIZE_TITLE_SECTIONS, G_TITLE, 0 },
+  { PIECE_EPCARD_SYNOPSIS, SIZE_TITLE_EPISODES, G_TITLE, episodes },
+  { PIECE_PLAYER_FORMAT,     SIZE_PLAYER,       G_PLAYER, 0 },
+  { PIECE_PLAYER_CODEC,      SIZE_PLAYER,       G_PLAYER, 0 },
+  { PIECE_TRACK_DETAIL,      SIZE_TRACKS,       G_PLAYER, 0 },
+  { PIECE_EPISODES_DATE,     SIZE_EPISODES,     G_PLAYER, 0 },
+  { PIECE_EPISODES_SYNOPSIS, SIZE_EPISODES,     G_PLAYER, 0 },
+  { PIECE_EPISODES_COUNT,    SIZE_EPISODES,     G_PLAYER, 0 },
+  { PIECE_NEXT_DATE,         SIZE_NEXT_EPISODE, G_PLAYER, 0 },
+  { PIECE_NEXT_SYNOPSIS,     SIZE_NEXT_EPISODE, G_PLAYER, 0 },
+  { PIECE_PAUSE_OVERLAY, SIZE_PAUSE_SCREEN, G_PAUSE, 0 },
+  { PIECE_PAUSE_KICKER,  SIZE_PAUSE_SCREEN, G_PAUSE, pause },
+  { PIECE_PAUSE_EPISODE, SIZE_PAUSE_SCREEN, G_PAUSE, pause },
+  { PIECE_PAUSE_META,    SIZE_PAUSE_SCREEN, G_PAUSE, pause },
+  { PIECE_MENU_META,      SIZE_POPUPS, G_MENUS, 0 },
+  { PIECE_PROFILE_ACTION, SIZE_MENU,   G_MENUS, 0 },
+  { PIECE_CLOCK,          SIZE_CLOCK,  G_MENUS, 0 },
+};
+#define N (int)(sizeof STEPS / sizeof *STEPS)
+
+static int shown, choice, step = -1, scope;   // step -1 = the first screen
+static Uint32 okSince;
+static int okHeld;
+
+static int offered(int i, int g) { return (g == G_ALL || STEPS[i].group == g) && (!STEPS[i].on || STEPS[i].on()); }
+static int next(int from, int d, int g) {
+  for (int i = from + d; i >= 0 && i < N; i += d) if (offered(i, g)) return i;
+  return -1;
+}
+static int menu(int g[G_COUNT]) {
+  int n = 0;
+  for (int i = 0; i < G_COUNT; i++) if (next(-1, 1, i) >= 0) g[n++] = i;
+  return n;
+}
+
+int removeguide_open_now(void) { return shown; }
+
+static void show(void) { sizeguide_show(step < 0 ? SIZE_NONE : STEPS[step].look); }
+
+void removeguide_open(void) { sizeguide_open(); shown = 1; step = -1; choice = 0; okHeld = 0; show(); }
+
+static void close_guide(void) { shown = 0; sizeguide_close(); }
+
+static void forward(void) {
+  if (step < 0) {
+    int g[G_COUNT];
+    menu(g);
+    scope = g[choice]; step = next(-1, 1, scope);
+  } else {
+    step = next(step, 1, scope);   // past the last one: back to the first screen
+  }
+  show();
+}
+
+static void back(void) {
+  if (step < 0) { close_guide(); return; }
+  step = next(step, -1, scope);
+  show();
+}
+
+void removeguide_event(const SDL_Event *e) {
+  SDL_Keycode k;
+  if (!e || (e->type != SDL_KEYDOWN && e->type != SDL_KEYUP)) return;
+  k = e->key.keysym.sym;
+  if (k == SDLK_RETURN || k == SDLK_KP_ENTER) {
+    if (e->type == SDL_KEYDOWN) { if (!okHeld) { okHeld = 1; okSince = SDL_GetTicks(); } return; }
+    if (!okHeld) return;   // the release of the press that opened the guide
+    okHeld = 0;
+    if (SDL_GetTicks() - okSince >= NV_HOLD_MS) close_guide(); else forward();
+    return;
+  }
+  if (e->type != SDL_KEYDOWN) return;
+  if (k == SDLK_ESCAPE || k == SDLK_AC_BACK || k == SDLK_BACKSPACE || k == SDLK_DELETE) back();
+  else if (step < 0) {
+    int g[G_COUNT], n = menu(g);
+    if (k == SDLK_UP && choice > 0) choice--;
+    if (k == SDLK_DOWN && choice < n - 1) choice++;
+  } else if (k == SDLK_UP || k == SDLK_DOWN) piece_set(STEPS[step].id, !piece_on(STEPS[step].id));
+}
+
+static void line(TxtEstilo style, const char *s, int grey, float x, float y, float w) {
+  txt_desenhar_alpha(txt_linha_corta(style, s, grey, grey, grey, 255, w), x, y, 1.0f);
+}
+
+void removeguide_card(void) {
+  int g[G_COUNT], n = menu(g);
+  float w = 680.0f, h = step < 0 ? 120.0f + n * 52.0f : 190.0f;
+  // Home, title page, player and menus have their content at the bottom.
+  int top = step >= 0 && (STEPS[step].group == G_HOME || STEPS[step].group == G_TITLE || STEPS[step].group == G_PAUSE ||
+                          STEPS[step].look == SIZE_PLAYER || STEPS[step].look == SIZE_NEXT_EPISODE || STEPS[step].look == SIZE_POPUPS);
+  float x = top ? NV_TELA_BASE_W - w - 32.0f : 430.0f, y = top ? 32.0f : NV_TELA_BASE_H - h - 32.0f, ty = y + 24.0f;
+  char b[200];
+  ajustes_ui_ilha((GfxRect){ x, y, w, h }, 28.0f, 1);
+  if (step < 0) {
+    line(TXT_PAINEL_TITULO, i18n("Mostrar ou esconder elementos"), 245, x + 32, ty, w - 64);
+    for (int i = 0; i < n; i++) {
+      float ry = y + 92.0f + i * 52.0f;
+      if (i == choice) plrui_linha_foco((GfxRect){ x + 16, ry, w - 32, 48 }, 16.0f, 1.0f);
+      line(TXT_PAINEL_ITEM, i18n(GROUPS[g[i]]), 235, x + 32, ry + 10, w - 64);
+    }
+    return;
+  }
+  { PieceId id = STEPS[step].id;
+    int pos = 0, total = 0;
+    for (int i = 0; i < N; i++) if (offered(i, scope)) { total++; pos += i <= step; }
+    snprintf(b, sizeof b, "%d / %d · %s", pos, total, i18n(piece_name(id)));
+    line(TXT_PAINEL_TITULO, b, 245, x + 32, ty, w - 64);
+    line(TXT_PAINEL_ITEM, i18n(piece_on(id) ? "Mostrando" : "Escondido"), 235, x + 32, ty + 56, w - 64);
+    line(TXT_PG_FIM, i18n("↑ ↓ mostra ou esconde · OK longo termina"), 150, x + 32, ty + 108, w - 64);
+  }
+}

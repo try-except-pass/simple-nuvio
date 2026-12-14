@@ -1,0 +1,13 @@
+// The removal guide: walk the size guide's sample screens one small piece at a
+// time and show or hide each (pieces.h). It borrows the size guide's layer, so
+// events, updates and drawing arrive through sizeguide.c.
+#ifndef NV_REMOVEGUIDE_H
+#define NV_REMOVEGUIDE_H
+#include <SDL2/SDL.h>
+
+void removeguide_open(void);
+int  removeguide_open_now(void);
+void removeguide_event(const SDL_Event *e);
+void removeguide_card(void);
+
+#endif

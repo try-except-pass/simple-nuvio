@@ -1,4 +1,6 @@
 #include "continuar.h"
+#include "pieces.h"
+#include "home.h"
 #include "ajustes.h"
 #include "idioma.h"
 #include "layout.h"
@@ -89,7 +91,8 @@ void continuar_desenhar(const CatItem *ci, GfxRect r, float raio) {
   gfx_veu_base(r, raio, NV_CW_VEU_F, NV_CW_VEU_A);
 
   // Um retangulo compacto, nao uma pilula. Nunca inventar status de estreia.
-  if (ci->restanteMin > 0 || (ci->progresso == 0 && cwo_conta_a_seguir(ci->imdb))) {
+  if ((ci->restanteMin > 0 || (ci->progresso == 0 && cwo_conta_a_seguir(ci->imdb))) &&
+      piece_on_view(PIECE_CW_BADGE, home_vista())) {
     char selo[48];
     int h = ci->restanteMin / 60, m = ci->restanteMin % 60;
     // "A SEGUIR" e nao "53min Restantes": o item de progresso 0 e o proximo
@@ -132,7 +135,7 @@ void continuar_desenhar(const CatItem *ci, GfxRect r, float raio) {
 
   float base = r.y + r.h - 30*esc;
   int serie = !strcmp(ci->tipo, "series") && ci->temporada > 0 && ci->episodio > 0;
-  if (serie && ci->nomeEpisodio[0]) {
+  if (serie && ci->nomeEpisodio[0] && piece_on_view(PIECE_CW_EPISODE, home_vista())) {
     TxtLinha ep = txt_linha_corta(TXT_CW_META, ci->nomeEpisodio, 230, 232, 238, 255, livre);
     base -= ep.h;
     txt_desenhar_alpha(ep, r.x + pad, base, 1);
@@ -143,7 +146,7 @@ void continuar_desenhar(const CatItem *ci, GfxRect r, float raio) {
   TxtLinha titulo = txt_linha_corta(TXT_CW_TITULO, ci->titulo, 247, 248, 250, 255, livre);
   base -= titulo.h;
   txt_desenhar_alpha(titulo, r.x + pad, base, 1);
-  if (serie) {
+  if (serie && piece_on_view(PIECE_CW_NUMBER, home_vista())) {
     // Sem sigla "T1:E2": quem ve o card nao sabe o que T e E querem dizer.
     // Sao duas chaves prontas da tabela ("Temporada %d", "Episodio %d")
     // compostas aqui — em ingles sai "Season 1 · Episode 2".
@@ -162,7 +165,7 @@ void continuar_desenhar(const CatItem *ci, GfxRect r, float raio) {
   // do nada ate o valor novo.
   float prog = revela_progresso(ci->imdb, ci->temporada, ci->episodio,
                                 (float)ci->progresso, SDL_GetTicks());
-  if (ci->progresso > 0) {
+  if (ci->progresso > 0 && piece_on_view(PIECE_CW_BAR, home_vista())) {
     float h = NV_CW_BAR_H * esc;
     float preenchido = largura * anim_clamp(prog / 100.f, 0, 1);
     if (preenchido < h) preenchido = h;

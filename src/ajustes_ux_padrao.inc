@@ -381,3 +381,4 @@
   150, /* paused player bubble size, percent */
   75, /* hero corner shadow strength, percent */
   0, /* size guide (action) */
+  0, /* removal guide (action) */

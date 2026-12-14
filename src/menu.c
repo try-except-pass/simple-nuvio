@@ -12,6 +12,7 @@
 //
 // Icones derivados dos SVGs originais do sidebar, com alpha e recortes reais.
 #include "horafmt.h"
+#include "pieces.h"
 #include "menu.h"
 #include "ilha.h"
 #include "perfis.h"
@@ -717,9 +718,10 @@ static void desenhaRodape(const MenuGeo *g, float e, float alpha, float foco, fl
     TxtLinha nome = txt_linha_corta(TXT_BODY, p ? p->nome : "Sua conta", c, c - (emFoco ? 0 : 1),
                                     c - (emFoco ? 0 : 4), 255, txMax);
     TxtLinha acao = txt_linha_corta(TXT_CAPTION2, "Trocar de perfil", 243, 242, 239, 255, txMax);
-    float alto = nome.h + MK(2.0f) + acao.h, y0 = cy - alto * 0.5f;
+    const int comAcao = piece_on(PIECE_PROFILE_ACTION);
+    float alto = nome.h + (comAcao ? MK(2.0f) + acao.h : 0), y0 = cy - alto * 0.5f;
     txt_desenhar_alpha(nome, tx, y0, aTexto);
-    txt_desenhar_alpha(acao, tx, y0 + nome.h + MK(2.0f), aTexto * (emFoco ? .62f : .45f));
+    if (comAcao) txt_desenhar_alpha(acao, tx, y0 + nome.h + MK(2.0f), aTexto * (emFoco ? .62f : .45f));
   }
 }
 

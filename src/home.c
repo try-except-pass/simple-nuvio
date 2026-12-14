@@ -1,4 +1,5 @@
 #include "imdbnota.h"
+#include "pieces.h"
 // Home nativa compatível com a interface moderna do Nuvio 1.0.1 legacy:
 // hero no topo, rail fixa à esquerda e fileiras horizontais de posters. A
 // infraestrutura nativa cuida de cache assíncrono, foco e transições.
@@ -4469,7 +4470,8 @@ static float desenhaCopiaHero(const CatItem *ci, int principal, float x,
       snprintf(destaque, sizeof destaque, i18n("ESTREIA %s"), quando);
     else snprintf(destaque, sizeof destaque, "%s", i18n("A SEGUIR"));
   }
-  const char *selo = (ci && ci->classificacao[0] && !contHero && !seguirHero) ? ci->classificacao : NULL;
+  const char *selo = (piece_on(PIECE_HERO_AGE) && ci && ci->classificacao[0] && !contHero && !seguirHero) ? ci->classificacao : NULL;
+  if (!piece_on(PIECE_HERO_STATUS)) destaque[0] = 0;
   char nota[8];
   nota[0] = 0;
   int imdbRating = ci ? imdbnota_obter(ci->imdb, ci->nota, !strcmp(ci->tipo,"series")) : 0;
@@ -4523,6 +4525,7 @@ static float desenhaCopiaHero(const CatItem *ci, int principal, float x,
   // detalhe (catalogo com url nova do TMDB) parecia "sumiu a arte do titulo".
   int mostraNomeLogo = heroNomeLogo(ci, urlLogo && tex_falhou(urlLogo) ? NULL : urlLogo,
                                     tlogo != 0, desc_tmdb_idioma());
+  if (!piece_on(PIECE_HERO_LOGO)) { tlogo = 0; mostraNomeLogo = 0; logoH = 0; }
   int caption = mostraNomeLogo && urlLogo && !tex_falhou(urlLogo) && ci && ci->titulo[0];
   float captionH = caption ? txt_bloco_corta(heroMetaEstilo(), ci->titulo, 255, 255, 255,
                                             -1, 0, sinW, heroMetaLinha(), 0, 1) : 0;
@@ -7668,7 +7671,7 @@ static void home_desenhar_(Uint32 agora) {
         TxtLinha ai=txt_linha(TXT_HERO_META,"AI-powered",183,192,219,255);
         txt_desenhar(ai,fimTit+22,y+(tl.h-ai.h)*.5f);
       }
-      if (!ajustes_fil_titulos()) {
+      if (!ajustes_fil_titulos() || !piece_on_view(PIECE_POSITION, homeVista)) {
         /* dono (2026-10-26): sem titulos de fileira, tambem sem contador no lugar dele */
       } else if (foco.fileira == r && !focoHero && tipo == FILEIRA_PALCO) {
         char current[32], total[32];

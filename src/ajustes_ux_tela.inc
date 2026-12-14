@@ -77,7 +77,7 @@ static const Item TELA[] = {
     ROT("Vidro"),
       OPC(AJ_VIDRO), OPC(AJ_VIDRO_CONTORNO), OPC(AJ_VIDRO_OPAC), OPC(AJ_VIDRO_FOSCO), OPC(AJ_VIDRO_QUALIDADE),
     ROT("Texto e tamanho"),
-      OPC(AJ_TAMANHOS), OPC(AJ_FONTE_UI), OPC(AJ_LAYOUT_AJUSTES),
+      OPC(AJ_TAMANHOS), OPC(AJ_ELEMENTOS), OPC(AJ_FONTE_UI), OPC(AJ_LAYOUT_AJUSTES),
       
     ROT("Relógio e pausa"),
       

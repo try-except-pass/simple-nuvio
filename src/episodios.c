@@ -1,4 +1,5 @@
 #include "logotitulo.h"
+#include "pieces.h"
 #include "episodios.h"
 #include "ajustes.h"   /* ajustes_acento: a cor do check da confirmacao */
 #include "idioma.h"
@@ -957,10 +958,10 @@ static void linhaEp(int i, const CatItem *ci, float lx, float lw, float y, float
     } else {
       if (visto == 1) snprintf(estado, sizeof estado, "%s%s%s", i18n("Assistido"), dur[0] ? " \xc2\xb7 " : "", dur);
       else snprintf(estado, sizeof estado, "%s%s%s", ep->data, ep->data[0] && dur[0] ? " \xc2\xb7 " : "", dur);
-      txt_desenhar_alpha(txt_linha_corta(TXT_ILHA_APOIO, estado, 243, 242, 239, 128, w), tx, ty, ra);
+      if (piece_on(PIECE_EPISODES_DATE)) txt_desenhar_alpha(txt_linha_corta(TXT_ILHA_APOIO, estado, 243, 242, 239, 128, w), tx, ty, ra);
     }
     ty += 20.0f + 8.0f;
-    if (selF > 0.02f && ep->sinopse[0])
+    if (selF > 0.02f && ep->sinopse[0] && piece_on(PIECE_EPISODES_SYNOPSIS))
       sinopse_bloco_corta(TXT_ILHA_APOIO, ep->sinopse, 243, 242, 239, tx, ty, w, 23.0f, ra * 0.5f * selF, 2);
   }
 }
@@ -1027,7 +1028,7 @@ static void corpoIlha(GfxRect c, float a, void *u) {
   // nao se descobre sozinha num D-pad).
   gfx_cor((GfxRect){ x0, y, w, 1.0f }, 0.0f, 1, 1, 1, 0.07f * a);
   { float yc = y + 16.0f + 15.0f;
-    if (n) {
+    if (n && piece_on(PIECE_EPISODES_COUNT)) {
       char contador[48];
       snprintf(contador, sizeof contador, i18n("%d de %d episódios"), foco + 1, n);
       { TxtLinha l = txt_linha(TXT_ILHA_APOIO, contador, 243, 242, 239, 115);

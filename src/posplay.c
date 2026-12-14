@@ -1,4 +1,5 @@
 #include "sizes.h"
+#include "pieces.h"
 #include "posplay.h"
 #include "intro.h"
 #include "proximo.h"
@@ -720,14 +721,14 @@ static void posplay_desenharCorpo_(Uint32 agora, float baseY) {
       ty += 26.0f + 12.0f;
       { TxtLinha t = txt_linha_corta(TXT_ILHA_TITULO, (px && px->nome[0]) ? px->nome : num, 243, 242, 239, 255, tw);
         txt_desenhar_alpha(t, tx, ty, a); ty += (float)t.h + 6.0f; }
-      if (px && (px->data[0] || dur[0])) {
+      if (px && (px->data[0] || dur[0]) && piece_on(PIECE_NEXT_DATE)) {
         char est[96];
         snprintf(est, sizeof est, "%s%s%s", px->data, px->data[0] && dur[0] ? " \xc2\xb7 " : "", dur);
         { TxtLinha l = txt_linha_corta(TXT_ILHA_SUB, est, 243, 242, 239, 140, tw);
           txt_desenhar_alpha(l, tx, ty, a); ty += (float)l.h + 10.0f; } }
       { float by = ilha.y + ilha.h - 28.0f - 60.0f - (wrap ? 52 : 0);
         int linhas = (int)((by - 8.0f - ty) / 28.5f);
-        if (px && px->sinopse[0] && linhas > 0)
+        if (px && px->sinopse[0] && linhas > 0 && piece_on(PIECE_NEXT_SYNOPSIS))
           sinopse_bloco_corta(TXT_ILHA_SUB, px->sinopse, 243, 242, 239, tx, ty, tw, 28.5f, a * 0.68f, linhas);
         if (aguardaCena && temProximo()) {   // continuar | proximo episodio, foco no OK
           float b0 = plrui_botao_video(tx, by, "Continuar assistindo", "pl_play-f", foco == 0 ? 1.0f : 0.0f, a);

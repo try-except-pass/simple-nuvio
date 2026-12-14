@@ -143,6 +143,9 @@ int ajustes_fonte_texto_logo(void);
 int ajustes_web_ajustes(void);   // pagina de ajustes na rede local (ajweb.h)
 char *ajustes_web_esquema(void);   // fio principal; malloc, quem chama libera
 int ajustes_web_aplicar(const char *chave, int valor);   // fio principal; 1 = gravou
+// Removal guide (pieces.h): read and set a setting by its key, Gallery's own copies included.
+int ajustes_piece_value(const char *chave);
+int ajustes_piece_define(const char *chave, int valor);   // 1 = saved
 int ajustes_log_rede(void);   // pagina de registro na rede local (logrede.h)
 int ajustes_fonte_usar_outros(void);
 
