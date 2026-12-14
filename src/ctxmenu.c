@@ -1,5 +1,4 @@
 #include "sizes.h"
-#include "pieces.h"
 #include "ctxmenu.h"
 #include "perfisessao.h"
 #include "catalogo.h"
@@ -1288,7 +1287,7 @@ static void cabecalhoCtx(float hx, float hy, float hw, const char *nome,
   TxtLinha n = txt_linha_corta(TXT_ILHA_NOME, nome, 243, 242, 239, 255, hw);
   TxtLinha m = txt_linha_corta(TXT_ILHA_APOIO, meta, 243, 242, 239, 255, hw);
   txt_desenhar_alpha(n, hx, hy, a);
-  if (piece_on(PIECE_MENU_META)) txt_desenhar_alpha(m, hx, hy + n.h + 4.0f, metaA * a);
+  txt_desenhar_alpha(m, hx, hy + n.h + 4.0f, metaA * a);
 }
 void ctx_menu_desenhar(GfxRect m, const char *nome, const char *meta, float metaA,
                        const CtxLinha *l, int n, const float *focoL, float linhasA,

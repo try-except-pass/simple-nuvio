@@ -170,7 +170,7 @@ static void amostra_catalogo(void) {
   for (int r = 0; r < AM_FILS; r++) {
     snprintf(fl[r].chave, sizeof fl[r].chave, "%s", r ? "" : "continue_watching");
     if (r) snprintf(fl[r].chave, sizeof fl[r].chave, "sample.%d", r);
-    snprintf(fl[r].titulo, sizeof fl[r].titulo, r == 1 ? "%s - %s" : "%s", LINHAS[r], i18n("Filme"));   // a type suffix to hide
+    snprintf(fl[r].titulo, sizeof fl[r].titulo, r == 1 && removeguide_open_now() ? "%s - %s" : "%s", LINHAS[r], i18n("Filme"));   // a type suffix to hide
     snprintf(fl[r].tipo, sizeof fl[r].tipo, "movie");
     fl[r].ini = r ? 8 + (r - 1) * 13 : 0; fl[r].n = r ? 13 : 8;
   }
