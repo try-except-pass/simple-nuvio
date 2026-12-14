@@ -278,4 +278,5 @@ void player_shot_furo_real(void);
 int player_velocidade_efetiva(void);
 
 void player_amostra_desenhar(Uint32 agora, int indice, int controles);
+void player_amostra_legenda(int ligado);   // sample line in the still
 #endif

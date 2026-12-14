@@ -4025,6 +4025,8 @@ static float baseLegendaPrincipal(void) {
 }
 
 static void desenharLegendaPrincipal(float *topoPilha);
+static int legAmostra;
+void player_amostra_legenda(int ligado) { legAmostra = ligado; }
 static void desenharLegendaExternaCorpo(void);
 /* A legenda e conteudo do filme, nao interface: o brilho do player nao a toca. */
 static void desenharLegendaExterna(void) {
@@ -4149,7 +4151,7 @@ static void desenharLegendaPrincipal(float *topoPilha){
   // PREVIA DA BARRA DE ESTILO (faixas.c): sem fala neste instante, uma linha
   // de exemplo com o estilo da pessoa, para tamanho, cor e posicao terem o que
   // mostrar. So quando e o app que desenha (no ASS o lugar e do arquivo).
-  if (n <= 0 && faixas_estilo_topo()) {
+  if (n <= 0 && (faixas_estilo_topo() || legAmostra)) {
     memset(&cues[0], 0, sizeof cues[0]);
     snprintf(cues[0].texto, sizeof cues[0].texto, "%s", i18n("Assim a legenda vai aparecer"));
     cues[0].cor = -1; cues[0].posX = cues[0].posY = -1.f;

@@ -266,8 +266,16 @@ static void montar(int tela) {
 
 int sizeguide_open_now(void) { return aberto; }
 
+void sizeguide_amostra_catalogo(void) { amostra_catalogo(); }
+
 // The previews use the player's state, so a video held for instant resume is let go first (its progress is saved).
 void sizeguide_open(void) { player_descartar_retido(); aberto = 1; item = -1; escolha = 0; okSegurado = 0; }
+
+void sizeguide_open_group(int group) {
+  _Static_assert((int)SIZEGUIDE_MENU == (int)G_MENU, "sizeguide.h groups must match");
+  sizeguide_open();
+  if (step(-1, 1, group) >= 0) { escopo = group; item = step(-1, 1, group); passo = 0; }
+}
 
 static void fechar(void) {
   desmontar();

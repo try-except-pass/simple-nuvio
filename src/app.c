@@ -91,6 +91,7 @@
 #include "badges.h"
 #include "streams.h"
 #include "sizeguide.h"
+#include "layoutguide.h"
 #include "sourcepick.h"
 #include "streamfitdur.h"
 #include "streamfitpassiva.h"
@@ -1831,6 +1832,7 @@ void app_evento(const SDL_Event *e) {
   if (registro_evento(e)) return;
   // The size guide takes every key, so nothing under it acts.
   if (sizeguide_open_now()) { sizeguide_event(e); return; }
+  if (layoutguide_open_now()) { layoutguide_event(e); return; }
   // O painel de envio do registro (Ajustes > Enviar registro, ou o "Enviar
   // agora" do painel): modal, come o teclado enquanto aberto.
   // A CENTRAL DE CONTROLE (central.h, CH+ segurado) e uma camada: aberta, come
@@ -2145,6 +2147,7 @@ static void recuperarErroFonte(void) {
 void app_atualizar(float dt, Uint32 agora) {
   relogioFocoValidar();
   if (sizeguide_open_now()) sizeguide_update(dt, agora);
+  else if (layoutguide_open_now()) layoutguide_update(dt, agora);
   ajustes_fontes_atualizar();
   { static int morno = -1; int ligado = ajustes_retomada_morna();
     if (morno != ligado) { morno = ligado; cacheboost_backend_morno(ligado); }
@@ -3394,6 +3397,7 @@ static int relogioCabe(void) {
 void app_desenhar(Uint32 agora) {
   relogioFocoValidar();
   if (sizeguide_open_now()) { sizeguide_draw(agora); return; }
+  if (layoutguide_open_now()) { layoutguide_draw(agora); return; }
   // COM O PAINEL DE LOG ABERTO A INTERFACE NAO E PINTADA.
   //
   // O painel e um cartao de tela quase cheia e opaco (alpha 0.94): pintar a

@@ -1224,6 +1224,29 @@ void fil_definir_perfil(int p) {
   pthread_mutex_unlock(&trava);
 }
 
+char *fil_copia(void) {
+  char *t;
+  pthread_mutex_lock(&trava);
+  garantir();
+  gravar();
+  t = dados_ler(arquivoDoPerfil());
+  pthread_mutex_unlock(&trava);
+  return t;
+}
+
+void fil_repor(const char *txt) {
+  pthread_mutex_lock(&trava);
+  if (txt && dados_gravar(arquivoDoPerfil(), txt)) {
+    registroSujo = 0;
+    nLinhas = 0; ordemLocal = 0; limite = FIL_LIMITE_PADRAO; limiteOrigem = 0;
+    memset(linhas, 0, sizeof linhas);
+    carregado = 0;
+    migrado197 = 0;
+    revisao++;
+  }
+  pthread_mutex_unlock(&trava);
+}
+
 // ------------------------------------------------------------------ registro
 
 static int achar(const char *chave) {

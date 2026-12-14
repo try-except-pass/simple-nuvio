@@ -382,3 +382,4 @@
   75, /* hero corner shadow strength, percent */
   0, /* size guide (action) */
   0, /* removal guide (action) */
+  0, 0, 0, 0, 0, /* layout guide lines (actions) */

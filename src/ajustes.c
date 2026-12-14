@@ -8,6 +8,7 @@
 #include "removeguide.h"
 #include "dica.h"
 #include "sizeguide.h"
+#include "layoutguide.h"
 static float galeriaOu(SizeId home, SizeId galeria);   // Home or Gallery entry
 #include "ajweb.h"
 #include "legfontes.h"
@@ -718,6 +719,7 @@ typedef enum {
   AJ_HERO_SOMBRA_PCT,    // Hero bottom-left corner shadow strength, percent. LOCAL
   AJ_TAMANHOS,           // action: opens the size guide (sizeguide.h)
   AJ_ELEMENTOS,          // action: opens the removal guide (removeguide.h)
+  AJ_LG_TUDO, AJ_LG_DESTAQUE, AJ_LG_FILEIRAS, AJ_LG_GALERIA, AJ_LG_MENU,   // actions: the layout guide
   AJ_N
 } OpcaoId;
 
@@ -1827,6 +1829,11 @@ static const Opcao OPCOES[AJ_N] = {
   NUM("Sombra do destaque", 0, 100, 5, "%"),   // local: heroSombraPctLocal
   ACAO("Ajustar tamanhos"),
   ACAO("Mostrar ou esconder elementos"),
+  ACAO("Ajustar layout"),
+  ACAO("Ajustar o destaque"),
+  ACAO("Ajustar as fileiras"),
+  ACAO("Ajustar a Galeria"),
+  ACAO("Ajustar o menu"),
 };
 
 // Nome de cada opcao no arquivo. O formato era POSICIONAL — uma linha por
@@ -2156,7 +2163,7 @@ static const char *CHAVE[] = {
   "sinopseCompletaLocal",
   "sombraFocoLocal",
   "ajustesWebLocal",
-  "bordaFocoBuscaLocal", "menuTamPctLocal", "menuEspacoPctLocal", "menuSoIconesLocal", "buscaEspacoPctLocal", "filTitulosLocal", "menuGaleriaLocal", "heroDetalhesPctLocal", "cwTamPctLocal", "relogioPctLocal", "menuIconePctLocal", "buscaCartazGapPctLocal", "galeriaLandscapeLocal", "galeriaItensFileiraLocal", "galeriaEspacoFileirasLocal", "galeriaEspacoTitulosLocal", "galeriaFilTitulosLocal", "galeriaNotasHomeLocal", "galeriaSeloVistoLocal", "galeriaAbasEstiloLocal", "galeriaOcultarFilmesVistosLocal", "galeriaAmigosEstiloLocal", "galeriaColecaoExibicaoLocal", "galeriaBordaFocoLocal", "galeriaSombraFocoLocal", "galeriaHomeLayoutLocal", "pausaIlhaPctLocal", "heroSombraPctLocal", "-tamanhos", "-elementos",
+  "bordaFocoBuscaLocal", "menuTamPctLocal", "menuEspacoPctLocal", "menuSoIconesLocal", "buscaEspacoPctLocal", "filTitulosLocal", "menuGaleriaLocal", "heroDetalhesPctLocal", "cwTamPctLocal", "relogioPctLocal", "menuIconePctLocal", "buscaCartazGapPctLocal", "galeriaLandscapeLocal", "galeriaItensFileiraLocal", "galeriaEspacoFileirasLocal", "galeriaEspacoTitulosLocal", "galeriaFilTitulosLocal", "galeriaNotasHomeLocal", "galeriaSeloVistoLocal", "galeriaAbasEstiloLocal", "galeriaOcultarFilmesVistosLocal", "galeriaAmigosEstiloLocal", "galeriaColecaoExibicaoLocal", "galeriaBordaFocoLocal", "galeriaSombraFocoLocal", "galeriaHomeLayoutLocal", "pausaIlhaPctLocal", "heroSombraPctLocal", "-tamanhos", "-elementos", "-layout", "-layoutDestaque", "-layoutFileiras", "-layoutGaleria", "-layoutMenu",
 };
 // QUATRO VETORES PARALELOS indexados pelo mesmo enum AJ_*: OPCOES, CHAVE,
 // valor e as secoes. OPCOES ja e declarado [AJ_N], e `valor` aceita inicializacao
@@ -2276,6 +2283,11 @@ static int  nValores(int op);
 // Definida junto da leitura do arquivo, bem abaixo; declarada aqui porque o
 // setter de "onde o + salva" grava na hora e vem antes dela.
 static int inativa(int op);
+// The layout guide (ajustes_guia_layout.inc, included at the end).
+enum { LGP_BANNER, LGP_ROWS, LGP_GALLERY, LGP_TITLE, LGP_PLAYER, LGP_MENU, LGP_LOOK, LGP_PERF, LGP_N };
+static int lgMovida(int op);
+static int lgEntradaDe(int op);
+static void lgAbrir(int pagina);
 static void uxNotificar(const char *s);
 static int gravar(void);
 static int dePerfil(int i);
@@ -6091,7 +6103,7 @@ static int visivel(int i) {
   }
   if (TELA[i].tipo == IT_OPC) {
     int op = TELA[i].op;
-    if (!ajOpcaoDisponivel(op)) return 0;
+    if (!ajOpcaoDisponivel(op) || lgMovida(op)) return 0;
     if (op == AJ_BUSCA_CINEMETA && valor[op] == 0 && !cinemetaInstalado()) return 0;
     if (uxAvancada(op) && !lig(AJ_AVANCADAS) && !maisAberto[secDoItem[i]]) return 0;
   }
@@ -6133,6 +6145,7 @@ static void abrirGrupo(int g) {
 static void focarOpcao(int op) {
   int i;
   if (!ajOpcaoDisponivel(op)) return;
+  op = lgEntradaDe(op);
   for (i = 0; i < AJ_N_TELA; i++) {
     if (TELA[i].tipo != IT_OPC || TELA[i].op != op) continue;
     // Busca/atalho para uma avancada: abre o "Mais opcoes" da categoria dela
@@ -6501,6 +6514,8 @@ static const char *ajudaOpcaoBase(int op) {
     case AJ_VER_REGISTRO: return "Abre o registro do app por cima desta tela, ao vivo: o mesmo painel do botão vermelho do controle, para quem não tem esse botão.";
     case AJ_AVISO_LEGAL: return "Aviso legal";
     case AJ_GUIA: return "O que o Nuvio faz, em 12 capítulos. Cada recurso diz onde fica e tem um atalho para ele.";
+    case AJ_LG_TUDO: case AJ_LG_DESTAQUE: case AJ_LG_FILEIRAS: case AJ_LG_GALERIA: case AJ_LG_MENU:
+      return "Muda o layout e a aparência vendo o resultado.";
     case AJ_TAMANHOS: return "Muda o tamanho de cada parte da tela vendo o resultado. O texto acompanha.";
     case AJ_ELEMENTOS: return "Passa por cada detalhe das telas para mostrar ou esconder, vendo o resultado.";
     case AJ_DICASCONTROLE: return "Dicas do controle";
@@ -8068,6 +8083,11 @@ static void eventoTela(const SDL_Event *e) {
     if (focoOp == AJ_GUIA) { guiaAbrir(); return; }
     if (focoOp == AJ_TAMANHOS) { sizeguide_open(); return; }
     if (focoOp == AJ_ELEMENTOS) { removeguide_open(); return; }
+    if (focoOp == AJ_LG_TUDO) { lgAbrir(-1); return; }
+    if (focoOp == AJ_LG_DESTAQUE) { lgAbrir(LGP_BANNER); return; }
+    if (focoOp == AJ_LG_FILEIRAS) { lgAbrir(LGP_ROWS); return; }
+    if (focoOp == AJ_LG_GALERIA) { lgAbrir(LGP_GALLERY); return; }
+    if (focoOp == AJ_LG_MENU) { lgAbrir(LGP_MENU); return; }
     if (focoOp == AJ_DICASCONTROLE) { pediuDicasControle = 1; return; }
     if (focoOp == AJ_ADDONS) { pediuAddons = 1; return; }
     if (focoOp == AJ_FILTROS_FONTES) { ffAbrir(); return; }
@@ -8608,6 +8628,7 @@ static AjPreview familiaPreviaOpcao(int op) {
     case AJ_SALVOS_DEST: case AJ_TRAKT: case AJ_SIMKL: case AJ_HIST_CONTA: case AJ_SOCIAL:
       return AJPV_RASTREIO;
     case AJ_VERSAO_I: case AJ_ENVIAR_LOG: case AJ_GUIA: case AJ_DICASCONTROLE: case AJ_TAMANHOS: case AJ_ELEMENTOS:
+    case AJ_LG_TUDO: case AJ_LG_DESTAQUE: case AJ_LG_FILEIRAS: case AJ_LG_GALERIA: case AJ_LG_MENU:
     case AJ_ENVIO_AUTO: case AJ_VER_REGISTRO: case AJ_LOG_REDE: case AJ_WEB_AJUSTES:
       return AJPV_ABOUT;
     case AJ_TMDB_LIGADO: case AJ_TMDB_IDIOMA: case AJ_TMDB_ARTE:
@@ -9302,3 +9323,5 @@ int ajustes_web_aplicar(const char *chave, int v) {
     if (CHAVE[op] && !strcmp(CHAVE[op], chave)) return webOpcaoOk(op) && definirValorDireto(op, v);
   return 0;
 }
+
+#include "ajustes_guia_layout.inc"
