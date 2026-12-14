@@ -305,7 +305,7 @@ static void lgTexto(TxtEstilo estilo, const char *s, int cinza, float x, float y
 static void lgCartao(void) {
   const float w = 700.0f, passo = 50.0f;
   int n = lgTotalLinhas(), l[3];
-  float h = 190.0f + n * passo;
+  float h = 200.0f + n * passo;
   int embaixo = lg.grupo >= 0 && (LG[lg.grupo].tela == LGT_MENU || LG[lg.grupo].tela == LGT_SEARCH);
   float x = NV_TELA_BASE_W - w - 32.0f, y = embaixo ? NV_TELA_BASE_H - h - 32.0f : 32.0f;
   char b[200];
@@ -335,13 +335,13 @@ static void lgCartao(void) {
     if (val[0]) lgTexto(TXT_PAINEL_ITEM, i18n(val), cinza, meio, ry + 9, x + w - 32 - meio);
     ponteiro_alvo(x + 16, ry, w - 32, passo - 4, lgPonteiroFoco, lgPonteiroClique, i, 0);
   }
-  if (uxAviso[0]) lgTexto(TXT_PG_FIM, i18n(uxAviso), 220, x + 32, y + h - 92, w - 64);
+  if (uxAviso[0]) lgTexto(TXT_PG_FIM, i18n(uxAviso), 220, x + 32, y + h - 102, w - 64);
   lgTexto(TXT_PG_FIM, i18n(lg.grupo < 0 ? "↑ ↓ escolhe · OK começa · Voltar sai" : "↑ ↓ escolhe · ← → muda · OK segue · Voltar volta"),
-          150, x + 32, y + h - 58, w - 64);
-  lgTexto(TXT_PG_FIM, i18n("OK longo termina"), 150, x + 32, y + h - 30, w - 200);
+          150, x + 32, y + h - 68, w - 64);
+  lgTexto(TXT_PG_FIM, i18n("OK longo termina"), 150, x + 32, y + h - 40, w - 200);
   if (lg.grupo >= 0) {
-    lgTexto(TXT_PG_FIM, i18n("‹ Voltar"), 200, x + w - 150, y + h - 30, 130);
-    ponteiro_alvo(x + w - 165, y + h - 40, 150, 36, NULL, lgPonteiroVoltar, 0, 0);
+    lgTexto(TXT_PG_FIM, i18n("‹ Voltar"), 200, x + w - 150, y + h - 40, 130);
+    ponteiro_alvo(x + w - 165, y + h - 50, 150, 36, NULL, lgPonteiroVoltar, 0, 0);
   }
 }
 
