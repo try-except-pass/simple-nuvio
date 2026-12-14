@@ -1081,8 +1081,7 @@ static const char *V_EPG_PAIS[]  = {
 // normalizeTmdbLanguageForAndroid corta a regiao. A lista aqui e curta de
 // proposito: a do web e gerada de AVAILABLE_LANGUAGES inteiro, e atravessar
 // 40 idiomas numa seta de controle e pior que cobrir os que fazem sentido
-// nesta TV. "Da interface" preserva o comportamento anterior: pt-BR quando a
-// interface esta em portugues, en-US em ingles.
+// nesta TV. "Da interface": pt-PT com a interface em portugues, en-US em ingles.
 static const char *V_TMDB_LING[] = {
   "Da interface", "Português (Brasil)", "English", "Español", "Français",
   "Deutsch", "Italiano", "Português (Portugal)", "日本語", "한국어", "中文",
@@ -3567,7 +3566,7 @@ const char *ajustes_tmdb_idioma(void) {
   // "Da interface" resolve AQUI, na hora de perguntar, e nao na gravacao:
   // trocar o idioma do app tem de refletir sem tocar neste ajuste.
   if (!L[v]) {
-    return ajustes_idioma() == IDIOMA_EN ? "en-US" : ajustes_idioma() == IDIOMA_PTPT ? "pt-PT" : "pt-BR";
+    return ajustes_idioma() == IDIOMA_EN ? "en-US" : "pt-PT";
   }
   return L[v];
 }
@@ -3647,12 +3646,12 @@ static const char *W_CW[]        = { "card", "wide", "poster", NULL };
 static const char *W_CW_ORDEM[]  = { "default", "streaming_style", "split_upcoming", NULL };
 // `tmdb_language` chega da conta ja cortado na BASE ("pt", "en" — ver
 // normalizeTmdbLanguageForAndroid no web). Posicional com V_TMDB_LING: "pt"
-// vira Portugues (Brasil), e pt-PT e inalcancavel pelo blob — fica como
-// escolha local apenas. O indice 0 e um sentinela: a conta sempre manda um
+// vira Portugues (Portugal) ("pt" = Portugal); o Brasil e "pt-br", que o app
+// oficial aceita (poe a regiao em maiuscula e manda ao TMDB). O indice 0 e um sentinela: a conta sempre manda um
 // idioma de verdade, e um idioma que a lista nao tem (digamos "nl") mantem o
 // valor atual em vez de inventar um.
 static const char *W_TMDB_LING[] = {
-  "interface", "pt", "en", "es", "fr", "de", "it", "pt-pt", "ja", "ko", "zh",
+  "interface", "pt-br", "en", "es", "fr", "de", "it", "pt", "ja", "ko", "zh",
   "ro", "uk", "ru",
   "nl", "pl", "tr", "sv", "da", "no", "cs", "sk", "sl", "hu", "lt", "bs", "sr",
   "bg", "el", "id", "vi", "zh-tw", "ar", "es-419", NULL

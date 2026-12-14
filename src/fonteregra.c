@@ -95,7 +95,7 @@ int fonteregra_regex_testar(const char *java, const char *texto) {
 static const char *const MODELOS[] = {
   "",
   "\\bESP\\b|\\bSPA\\b|Spanish|Espa(ñ|n)ol|Castellano|Latino|LATAM|🇪🇸|🇲🇽",
-  "PT-?BR|Portugu|Dublado|\\bDUB\\b|🇧🇷|🇵🇹",
+  "PT-?PT|Portugu|Dobrad|\\bDUB\\b|🇵🇹",   // Portugal; Brasil (PT-BR, Dublado, bandeira BR) fica de fora
   "\\bENG?\\b|English|🇬🇧|🇺🇸",
   "\\bMULTI\\b",
   "\\bDUAL\\b",

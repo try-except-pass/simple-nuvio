@@ -36,13 +36,13 @@ static inline const char *idiomaauto_codigo(int idioma) {
   return idioma == IDIOMA_EN ? "en" : idioma == IDIOMA_PT ? "pt-BR" : "pt-PT";
 }
 
-// Any language code ("pt-BR", "pt_PT", "en_US.UTF-8", "por", "pob", "eng") ->
+// Any language code ("pt", "pt_PT", "en_US.UTF-8", "por", "eng") ->
 // IDIOMA_EN or IDIOMA_PTPT, or -1 for everything else (including "", "none").
-// Only the primary subtag counts; every Portuguese is European Portuguese.
+// "pt" and "por" mean Portugal. Brazilian ("pt-BR", "pob", "pb") has no
+// interface of its own, so it is NOT mapped: the next source decides.
 static inline int idiomaauto_mapear(const char *cod) {
   static const struct { const char *c; int idioma; } T[] = {
-    { "pt", IDIOMA_PTPT }, { "pb", IDIOMA_PTPT }, { "por", IDIOMA_PTPT },
-    { "pob", IDIOMA_PTPT }, { "en", IDIOMA_EN }, { "eng", IDIOMA_EN } };
+    { "pt", IDIOMA_PTPT }, { "por", IDIOMA_PTPT }, { "en", IDIOMA_EN }, { "eng", IDIOMA_EN } };
   char p[8];
   size_t n = 0, i;
   if (!cod) return -1;
@@ -52,6 +52,8 @@ static inline int idiomaauto_mapear(const char *cod) {
     p[n++] = (*cod >= 'A' && *cod <= 'Z') ? (char)(*cod + 32) : *cod;
   }
   p[n] = 0;
+  if (!strcmp(p, "pt") && (*cod == '-' || *cod == '_') &&
+      (cod[1] | 32) == 'b' && (cod[2] | 32) == 'r' && !(cod[3] >= 'A' && cod[3] <= 'z')) return -1;
   for (i = 0; i < sizeof T / sizeof *T; i++)
     if (!strcmp(p, T[i].c)) return T[i].idioma;
   return -1;
