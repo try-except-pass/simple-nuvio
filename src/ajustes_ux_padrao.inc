@@ -387,3 +387,5 @@
   0, /* TMDB key (action) */
   0, /* UI frame rate: Automatic */
   0, /* bubble transparency (0 = solid) */
+  0, /* clean library (action) */
+  0, /* clean library: gap between posters (value set in the defaults list) */

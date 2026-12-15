@@ -267,6 +267,7 @@ float ajustes_hero_sombra(void);
 float ajustes_bolha_opacidade(void);       // 1 = solid; the bubbles (Settings panel, guide cards) multiply their alpha by it
 void  ajustes_bolha_passo(int dir);        // one step less/more see-through, saved (the guides use it)
 const char *ajustes_bolha_texto(void);     // "30%"
+int   ajustes_bib_espaco(void);   // gap between posters on "Limpar biblioteca", px
 float ajustes_menu_icone(void);
 void  ajustes_galeria_aplicar(int on);   // 1 enquanto a Home desenha a Galeria: troca os ajustes de aparencia pelos dela
 int   ajustes_hero_fonte(void);         // origem local da arte do hero (ARTEHERO_*)

@@ -139,6 +139,9 @@ static const Piece LIST[PIECE_COUNT] = {
   [PIECE_ACTOR_NAME] = { "actor_name", 0, 0, "Página do ator: nome" },
   [PIECE_ACTOR_TITLE] = { "actor_title", 0, 0, "Página do ator: título em foco" },
   [PIECE_NESTE_ROLE] = { "neste_role", 0, 0, "Neste episódio: personagem" },
+  [PIECE_LIB_NAMES] = { "lib_names", 0, 0, "Limpar biblioteca: nome sob o cartaz" },
+  [PIECE_LIB_COUNT] = { "lib_count", 0, 0, "Limpar biblioteca: quantos escolhidos" },
+  [PIECE_LIB_HINT] = { "lib_hint", 0, 0, "Limpar biblioteca: dica de OK" },
 };
 
 static char file[600], other[2048];   // other: lines of a newer build, kept

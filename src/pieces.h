@@ -44,6 +44,7 @@ typedef enum {
   PIECE_WIN_REMAIN, PIECE_WIN_BAR,
   // Actor page and the "in this episode" bubble.
   PIECE_ACTOR_PHOTO, PIECE_ACTOR_NAME, PIECE_ACTOR_TITLE, PIECE_NESTE_ROLE,
+  PIECE_LIB_NAMES, PIECE_LIB_COUNT, PIECE_LIB_HINT,   // the "Limpar biblioteca" page
   PIECE_COUNT
 } PieceId;
 

@@ -6,6 +6,7 @@
 // Up/Down picks a line, Left/Right changes it, OK goes on (on a list line it
 // opens the list), Back goes back, long OK closes.
 
+#include "bibclean.h"
 #include "busca.h"
 #include "catalogo.h"
 #include "detail.h"
@@ -15,7 +16,7 @@
 #include "removeguide.h"
 #include "trailer.h"
 
-enum { LGT_BANNER, LGT_ROWS, LGT_GALLERY, LGT_TITLE, LGT_PLAYER_SUB, LGT_PLAYER, LGT_MENU, LGT_SEARCH, LGT_POSTERS, LGT_STAGE };
+enum { LGT_BANNER, LGT_ROWS, LGT_GALLERY, LGT_TITLE, LGT_PLAYER_SUB, LGT_PLAYER, LGT_MENU, LGT_SEARCH, LGT_POSTERS, LGT_STAGE, LGT_LIBRARY };
 // The Home previews: LGT_ROWS focuses the Continue row, LGT_POSTERS the first plain poster row.
 static int lgEhHome(int t) { return t == LGT_ROWS || t == LGT_BANNER || t == LGT_GALLERY || t == LGT_MENU || t == LGT_POSTERS || t == LGT_STAGE; }
 
@@ -23,7 +24,7 @@ static const struct { const char *nome; int tamanhos, elementos; } LG_PAGINAS[LG
   { "Início: destaque", SIZEGUIDE_HOME, REMOVE_HOME }, { "Início: fileiras", SIZEGUIDE_HOME, REMOVE_HOME },
   { "Galeria", SIZEGUIDE_GALLERY, REMOVE_GALLERY }, { "Página do título", SIZEGUIDE_TITLE, REMOVE_TITLE },
   { "Player e legendas", SIZEGUIDE_PLAYER, REMOVE_PLAYER }, { "Menu lateral", SIZEGUIDE_MENU, REMOVE_MENUS },
-  { "Aparência", -1, -1 }, { "Guia de desempenho", -1, -1 },
+  { "Aparência", -1, -1 }, { "Limpar biblioteca", SIZEGUIDE_LIBRARY, REMOVE_LIBRARY }, { "Guia de desempenho", -1, -1 },
 };
 
 #define LG_MAX 11
@@ -52,6 +53,7 @@ static const LgGrupo LG[] = {
   { LGP_LOOK, LGT_ROWS, "Cartaz em foco", { AJ_BORDA_FOCO, AJ_SOMBRA_FOCO, AJ_GRAD_CLASSICO, AJ_EXPANDIR, AJ_EXPANDIR_ATRASO, AJ_FOCO_TRAILER, AJ_MENU_CARTAZ, -1 } },
   { LGP_LOOK, LGT_SEARCH, "Busca", { AJ_BORDA_FOCO_BUSCA, -1 } },
   { LGP_LOOK, LGT_ROWS, "Explorar e coleções", { AJ_MURAL_TITULOS, AJ_ADDON_LOGO, AJ_COL_ARTE_CONTA, -1 } },
+  { LGP_LIBRARY, LGT_LIBRARY, "Cartazes", { AJ_BIB_ESPACO, -1 } },
   { LGP_PERF, LGT_ROWS, "Opções", { AJ_RESOLUCAO, AJ_GPU_EFEITOS, AJ_AMPLIACAO_ALGO, AJ_AMPLIACAO_NITIDEZ, AJ_QUALIDADE_IMG, AJ_NAV_RAPIDA, AJ_TEX_MB, AJ_ESPACO, AJ_FPS_UI, AJ_DIAGNOSTICO, -1 } },
 };
 #define LG_N (int)(sizeof LG / sizeof *LG)
@@ -68,7 +70,7 @@ static int lgMovida(int op) {
 }
 // The Settings line that opens the guide where a moved option lives.
 static int lgEntradaDe(int op) {
-  static const int E[LGP_N] = { AJ_LG_TUDO, AJ_LG_TUDO, AJ_LG_TUDO, AJ_LG_TUDO, AJ_LG_TUDO, AJ_LG_TUDO, AJ_LG_TUDO, AJ_DESEMPENHO_GUIA };
+  static const int E[LGP_N] = { AJ_LG_TUDO, AJ_LG_TUDO, AJ_LG_TUDO, AJ_LG_TUDO, AJ_LG_TUDO, AJ_LG_TUDO, AJ_LG_TUDO, AJ_LG_TUDO, AJ_DESEMPENHO_GUIA };
   for (int g = 0; g < LG_N; g++)
     for (int i = 0; i < LG_MAX && LG[g].ops[i] >= 0; i++)
       if (LG[g].ops[i] == op) return E[LG[g].pagina];
@@ -127,6 +129,7 @@ static void lgDesmontar(void) {
   if (lgEhHome(lg.tela)) { home_amostra_palco(0); cat_amostra_vistos(NULL, NULL); home_definir_vista(lg.vista); }
   if (lg.tela == LGT_TITLE) detail_fechar_seco();
   if (lg.tela == LGT_PLAYER_SUB) player_amostra_legenda(0);
+  if (lg.tela == LGT_LIBRARY) bibclean_amostra(0);
   if (cat_em_amostra()) { cat_amostra_episodios(NULL, 0); cat_amostra(NULL, 0, NULL, 0); }
   menu_fechar();
   trailer_fechar();
@@ -155,6 +158,7 @@ static void lgMontar(int tela) {
     detail_abrir(&hi);
   }
   if (tela == LGT_SEARCH) busca_iniciar();
+  if (tela == LGT_LIBRARY) bibclean_amostra(1);
   if (tela == LGT_PLAYER_SUB) { player_leg_estilo_carregar(); player_amostra_legenda(1); }
 }
 
@@ -306,6 +310,7 @@ void layoutguide_update(float dt, Uint32 now) {
     menu_atualizar(dt, now);
   }
   if (lg.tela == LGT_TITLE && detail_aberto()) detail_atualizar(dt, now);
+  if (lg.tela == LGT_LIBRARY) bibclean_update(dt, now);
 }
 
 // Mouse: hovering focuses a line; a click on an option steps it forward, on any
@@ -387,6 +392,7 @@ void layoutguide_draw(Uint32 now) {
   } else {
     gfx_cor((GfxRect){ 0, 0, NV_TELA_BASE_W, NV_TELA_BASE_H }, 0, .05f, .05f, .06f, 1);
     if (lg.tela == LGT_SEARCH) busca_desenhar(now);
+    else if (lg.tela == LGT_LIBRARY) bibclean_amostra_desenhar(now);
     else if (lg.tela == LGT_TITLE) { if (detail_aberto()) detail_desenhar(now); }
     else if (lg.tela == LGT_PLAYER_SUB || lg.tela == LGT_PLAYER) {
       gfx_osd_mult = player_osd_brilho();
