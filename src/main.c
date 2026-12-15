@@ -1787,6 +1787,9 @@ int main(int argc, char **argv) {
 #endif
     if (!nvPrimeiroQuadroFeito) arranque_etapa("primeiro SwapWindow");
     SDL_GL_SwapWindow(win);
+#ifdef NV_WINDOWS
+    video_win_swap();
+#endif
     if (qjTeclaEm) {
       double lat = (double)(Uint32)(SDL_GetTicks() - qjTeclaEm);
       qjLatSoma += lat; qjLatN++; if (lat > qjLatMax) qjLatMax = lat;

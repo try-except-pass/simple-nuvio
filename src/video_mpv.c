@@ -756,6 +756,11 @@ unsigned video_win_quadro(int telaW, int telaH, int ret[4]) {
   return vtex;
 }
 
+// After each buffer swap: lets mpv time the next frame against the real presentation. Main thread.
+void video_win_swap(void) {
+  if (rc && ativo) mpv_render_context_report_swap(rc);
+}
+
 // For tests/windows_video.c: one mpv property as text.
 const char *video_win_prop(const char *name) {
   static char t[512];
