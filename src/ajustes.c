@@ -7,6 +7,7 @@
 #include "pieces.h"
 #include "removeguide.h"
 #include "dica.h"
+#include "bibclean.h"
 #include "sizeguide.h"
 #include "layoutguide.h"
 static float galeriaOu(SizeId home, SizeId galeria);   // Home or Gallery entry
@@ -722,6 +723,8 @@ typedef enum {
   AJ_LG_TUDO, AJ_LG_DESTAQUE, AJ_LG_FILEIRAS, AJ_LG_GALERIA, AJ_LG_MENU,   // actions: the layout guide
   AJ_DESEMPENHO_GUIA,    // action: opens the performance guide (the layout guide's performance page)
   AJ_TMDB_CHAVE,         // action: key status, OK types an own TMDB key (tmdb.txt, this TV only)
+  AJ_LIMPAR_BIB,         // action: opens "Limpar biblioteca" (bibclean.h)
+  AJ_BIB_ESPACO,         // "Limpar biblioteca" page: gap between posters, px. LOCAL
   AJ_N
 } OpcaoId;
 
@@ -1837,6 +1840,8 @@ static const Opcao OPCOES[AJ_N] = {
   ACAO("Guia de layout: menu"),
   ACAO("Guia de desempenho"),
   ACAO("Chave do TMDB"),
+  ACAO("Limpar biblioteca"),
+  NUM("Espaço entre os cartazes", 8, 60, 4, " px"),   // local: bibEspacoLocal
 };
 
 // Nome de cada opcao no arquivo. O formato era POSICIONAL — uma linha por
@@ -2166,7 +2171,7 @@ static const char *CHAVE[] = {
   "sinopseCompletaLocal",
   "sombraFocoLocal",
   "ajustesWebLocal",
-  "bordaFocoBuscaLocal", "menuTamPctLocal", "menuEspacoPctLocal", "menuSoIconesLocal", "buscaEspacoPctLocal", "filTitulosLocal", "menuGaleriaLocal", "heroDetalhesPctLocal", "cwTamPctLocal", "relogioPctLocal", "menuIconePctLocal", "buscaCartazGapPctLocal", "galeriaLandscapeLocal", "galeriaItensFileiraLocal", "galeriaEspacoFileirasLocal", "galeriaEspacoTitulosLocal", "galeriaFilTitulosLocal", "galeriaNotasHomeLocal", "galeriaSeloVistoLocal", "galeriaAbasEstiloLocal", "galeriaOcultarFilmesVistosLocal", "galeriaAmigosEstiloLocal", "galeriaColecaoExibicaoLocal", "galeriaBordaFocoLocal", "galeriaSombraFocoLocal", "galeriaHomeLayoutLocal", "pausaIlhaPctLocal", "heroSombraPctLocal", "-tamanhos", "-elementos", "-layout", "-layoutDestaque", "-layoutFileiras", "-layoutGaleria", "-layoutMenu", "-desempenho", "-tmdbChave",
+  "bordaFocoBuscaLocal", "menuTamPctLocal", "menuEspacoPctLocal", "menuSoIconesLocal", "buscaEspacoPctLocal", "filTitulosLocal", "menuGaleriaLocal", "heroDetalhesPctLocal", "cwTamPctLocal", "relogioPctLocal", "menuIconePctLocal", "buscaCartazGapPctLocal", "galeriaLandscapeLocal", "galeriaItensFileiraLocal", "galeriaEspacoFileirasLocal", "galeriaEspacoTitulosLocal", "galeriaFilTitulosLocal", "galeriaNotasHomeLocal", "galeriaSeloVistoLocal", "galeriaAbasEstiloLocal", "galeriaOcultarFilmesVistosLocal", "galeriaAmigosEstiloLocal", "galeriaColecaoExibicaoLocal", "galeriaBordaFocoLocal", "galeriaSombraFocoLocal", "galeriaHomeLayoutLocal", "pausaIlhaPctLocal", "heroSombraPctLocal", "-tamanhos", "-elementos", "-layout", "-layoutDestaque", "-layoutFileiras", "-layoutGaleria", "-layoutMenu", "-desempenho", "-tmdbChave", "-limparBiblioteca", "bibEspacoLocal",
 };
 // QUATRO VETORES PARALELOS indexados pelo mesmo enum AJ_*: OPCOES, CHAVE,
 // valor e as secoes. OPCOES ja e declarado [AJ_N], e `valor` aceita inicializacao
@@ -2287,7 +2292,7 @@ static int  nValores(int op);
 // setter de "onde o + salva" grava na hora e vem antes dela.
 static int inativa(int op);
 // The layout guide (ajustes_guia_layout.inc, included at the end).
-enum { LGP_BANNER, LGP_ROWS, LGP_GALLERY, LGP_TITLE, LGP_PLAYER, LGP_MENU, LGP_LOOK, LGP_PERF, LGP_N };
+enum { LGP_BANNER, LGP_ROWS, LGP_GALLERY, LGP_TITLE, LGP_PLAYER, LGP_MENU, LGP_LOOK, LGP_LIBRARY, LGP_PERF, LGP_N };
 static int lgMovida(int op);
 static int lgEntradaDe(int op);
 static void lgAbrir(int pagina);
@@ -2304,6 +2309,7 @@ static int ajAbrirGuia(int op) {
     case AJ_LG_GALERIA: lgAbrir(LGP_GALLERY); return 1;
     case AJ_LG_MENU: lgAbrir(LGP_MENU); return 1;
     case AJ_DESEMPENHO_GUIA: lgAbrir(LGP_PERF); return 1;
+    case AJ_LIMPAR_BIB: bibclean_abrir(); return 1;
     default: return 0;
   }
 }
@@ -2360,7 +2366,7 @@ static int valorPadrao[] = {
 static const struct { int op, v; } PADROES_TV[] = {
   { AJ_CW_CONCLUIDO, 95 }, { AJ_CW_MINIMO, 10 },
   { AJ_BUSCA_NUVIO, 2 }, { AJ_EPG_MEMORIA, 1 }, { AJ_LIVETV_SUGERIR, 1 }, { AJ_FUNDO_DIN, 2 }, { AJ_FUNDO_DIN_COR, 15 },
-  { AJ_HERO_GENERO, 1 }, { AJ_HERO_SINOPSE, 1 }, { AJ_HERO_DETALHES_PCT, 150 }, { AJ_HERO_SOMBRA_PCT, 50 },
+  { AJ_HERO_GENERO, 1 }, { AJ_HERO_SINOPSE, 1 }, { AJ_HERO_DETALHES_PCT, 150 }, { AJ_HERO_SOMBRA_PCT, 50 }, { AJ_BIB_ESPACO, 28 },
   { AJ_HERO_SINOPSE_TAM, 1 }, { AJ_ESPACO_FILEIRAS, 50 }, { AJ_OCULTAR_NLANC, 0 }, { AJ_NOTAS_HOME, 1 }, { AJ_CW_TAM_PCT, 140 },
   { AJ_CW_BLUR_PROX, 0 }, { AJ_MENU_TOPO, 1 }, { AJ_MENU_TAM_PCT, 135 }, { AJ_MENU_ICONE_PCT, 120 }, { AJ_HERO_TRANSICAO, 1 },
   { AJ_ROTULOS, 0 }, { AJ_GAL_ESPACO_FILEIRAS, 50 }, { AJ_GAL_ESPACO_TITULOS, 50 }, { AJ_VIDRO, 0 }, { AJ_PALCO_FUNDO, 6 },
@@ -2984,6 +2990,7 @@ int ajustes_borda_foco_busca(void) { return lig(AJ_BORDA_FOCO_BUSCA); }
 float ajustes_menu_tamanho(void) { return size_factor(SIZE_MENU); }
 float ajustes_cw_tamanho(void) { return size_factor(SIZE_HOME_CONTINUE); }
 float ajustes_hero_sombra(void) { return pctEntre(AJ_HERO_SOMBRA_PCT, 0, 100); }
+int ajustes_bib_espaco(void) { int v = valor[AJ_BIB_ESPACO]; return v < 8 ? 8 : v > 60 ? 60 : v; }
 float ajustes_pausa_ilha_escala(void) { return pctEntre(AJ_PAUSA_ILHA_PCT, 70, 300); }
 float ajustes_relogio_escala(void) { return pctEntre(AJ_RELOGIO_PCT, 70, 200); }
 float ajustes_menu_icone(void) { return size_factor(SIZE_MENU_ICONS); }
@@ -4972,7 +4979,7 @@ static int somenteDesteAparelho(int op) {
     case AJ_BORDA_FOCO:
     case AJ_SOMBRA_FOCO:
     case AJ_BORDA_FOCO_BUSCA: case AJ_MENU_TAM_PCT: case AJ_MENU_ESPACO_PCT: case AJ_MENU_SO_ICONES:
-    case AJ_BUSCA_ESPACO_PCT: case AJ_FIL_TITULOS: case AJ_MENU_GALERIA: case AJ_HERO_DETALHES_PCT: case AJ_BUSCA_CARTAZ_GAP_PCT: case AJ_GAL_LANDSCAPE: case AJ_GAL_ITENS_FILEIRA: case AJ_GAL_ESPACO_FILEIRAS: case AJ_GAL_ESPACO_TITULOS: case AJ_GAL_FIL_TITULOS: case AJ_GAL_NOTAS_HOME: case AJ_GAL_SELO_VISTO: case AJ_GAL_ABAS_ESTILO: case AJ_GAL_OCULTAR_FILMES_VISTOS: case AJ_GAL_AMIGOS_ESTILO: case AJ_GAL_COLECAO_EXIBICAO: case AJ_GAL_BORDA_FOCO: case AJ_GAL_SOMBRA_FOCO: case AJ_GAL_HOME_LAYOUT: case AJ_PAUSA_ILHA_PCT: case AJ_HERO_SOMBRA_PCT: case AJ_CW_TAM_PCT: case AJ_RELOGIO_PCT: case AJ_MENU_ICONE_PCT:
+    case AJ_BUSCA_ESPACO_PCT: case AJ_FIL_TITULOS: case AJ_MENU_GALERIA: case AJ_HERO_DETALHES_PCT: case AJ_BIB_ESPACO: case AJ_BUSCA_CARTAZ_GAP_PCT: case AJ_GAL_LANDSCAPE: case AJ_GAL_ITENS_FILEIRA: case AJ_GAL_ESPACO_FILEIRAS: case AJ_GAL_ESPACO_TITULOS: case AJ_GAL_FIL_TITULOS: case AJ_GAL_NOTAS_HOME: case AJ_GAL_SELO_VISTO: case AJ_GAL_ABAS_ESTILO: case AJ_GAL_OCULTAR_FILMES_VISTOS: case AJ_GAL_AMIGOS_ESTILO: case AJ_GAL_COLECAO_EXIBICAO: case AJ_GAL_BORDA_FOCO: case AJ_GAL_SOMBRA_FOCO: case AJ_GAL_HOME_LAYOUT: case AJ_PAUSA_ILHA_PCT: case AJ_HERO_SOMBRA_PCT: case AJ_CW_TAM_PCT: case AJ_RELOGIO_PCT: case AJ_MENU_ICONE_PCT:
     case AJ_FONTE_UI:
     case AJ_FONTE_MANUAL:
     case AJ_FONTE_AUTO:
@@ -6468,6 +6475,7 @@ static const char *ajudaOpcaoBase(int op) {
     case AJ_FIL_TITULOS: return i18n("Mostra ou esconde os títulos acima das fileiras da Home.");
     case AJ_CW_TAM_PCT: return i18n("Tamanho dos cartões da fileira Continuar assistindo. 100% é o padrão.");
     case AJ_HERO_SOMBRA_PCT: return i18n("Força da sombra escura no canto inferior esquerdo do destaque, atrás do título. 0% desliga; 75% é o padrão.");
+    case AJ_BIB_ESPACO: return i18n("Espaço entre os cartazes na página Limpar biblioteca.");
     case AJ_PAUSA_ILHA_PCT: return i18n("Tamanho da bolha do canto superior direito quando o vídeo está em pausa. 150% é o padrão.");
     case AJ_RELOGIO_PCT: return i18n("Tamanho do relógio e dos avisos que saem dele. 100% é o padrão.");
     case AJ_MENU_ICONE_PCT: return i18n("Tamanho dos ícones da barra lateral, sem mudar o resto da barra. 100% é o padrão.");
@@ -6615,6 +6623,7 @@ static const char *ajudaOpcaoBase(int op) {
     case AJ_SEEKR_FITA: return "Mostra o quadro anterior e o seguinte ao lado da miniatura, com o tempo de cada um. Deixa claro que há um quadro a cada 10 segundos.";
     case AJ_SEEKR_AJUSTE: return "Use quando a miniatura mostra sempre a cena de alguns segundos antes ou depois. Acontece quando a sua versão do título é diferente da usada pelo Seekr (outro corte, abertura mais longa). Vale para todos os títulos; volte a 0 ao trocar de filme.";
     case AJ_SEEKR_TESTAR: return seekrAjuda(op);
+    case AJ_LIMPAR_BIB: return "Mostra todos os títulos da biblioteca. OK escolhe vários; OK longo tira os escolhidos da biblioteca. Não apaga o histórico.";
     case AJ_TMDB_CHAVE: return "Embutida: a chave que veio com o app. Digite a sua (themoviedb.org) para usar outra; fica só nesta TV.";
     case AJ_FANART_CHAVE: return "Sua chave pessoal do fanart.tv, gratuita em fanart.tv/get-an-api-key. Com ela a fonte fanart.tv entra no Background do hero. Fica só nesta TV e aparece mascarada.";
     case AJ_MDB_TRAKT: case AJ_MDB_IMDB: case AJ_MDB_TMDB:
@@ -8703,7 +8712,7 @@ static AjPreview familiaPreviaOpcao(int op) {
     case AJ_SALVOS_DEST: case AJ_TRAKT: case AJ_SIMKL: case AJ_HIST_CONTA: case AJ_SOCIAL:
       return AJPV_RASTREIO;
     case AJ_VERSAO_I: case AJ_ENVIAR_LOG: case AJ_GUIA: case AJ_DICASCONTROLE: case AJ_TAMANHOS: case AJ_ELEMENTOS:
-    case AJ_LG_TUDO: case AJ_LG_DESTAQUE: case AJ_LG_FILEIRAS: case AJ_LG_GALERIA: case AJ_LG_MENU: case AJ_DESEMPENHO_GUIA:
+    case AJ_LG_TUDO: case AJ_LG_DESTAQUE: case AJ_LG_FILEIRAS: case AJ_LG_GALERIA: case AJ_LG_MENU: case AJ_DESEMPENHO_GUIA: case AJ_LIMPAR_BIB:
     case AJ_ENVIO_AUTO: case AJ_VER_REGISTRO: case AJ_LOG_REDE: case AJ_WEB_AJUSTES:
       return AJPV_ABOUT;
     case AJ_TMDB_CHAVE: case AJ_TMDB_LIGADO: case AJ_TMDB_IDIOMA: case AJ_TMDB_ARTE:

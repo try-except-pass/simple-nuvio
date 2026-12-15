@@ -385,3 +385,5 @@
   0, 0, 0, 0, 0, /* layout guide lines (actions) */
   0, /* performance guide (action) */
   0, /* TMDB key (action) */
+  0, /* clean library (action) */
+  0, /* clean library: gap between posters (value set in the defaults list) */

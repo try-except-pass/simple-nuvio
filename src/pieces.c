@@ -135,6 +135,9 @@ static const Piece LIST[PIECE_COUNT] = {
   [PIECE_WIN_LINE] = { "win_line", 0, 0, "Janela do player: linha do episódio" },
   [PIECE_WIN_REMAIN] = { "win_remain", 0, 0, "Janela do player: minutos restantes" },
   [PIECE_WIN_BAR] = { "win_bar", 0, 0, "Janela do player: barra de progresso" },
+  [PIECE_LIB_NAMES] = { "lib_names", 0, 0, "Limpar biblioteca: nome sob o cartaz" },
+  [PIECE_LIB_COUNT] = { "lib_count", 0, 0, "Limpar biblioteca: quantos escolhidos" },
+  [PIECE_LIB_HINT] = { "lib_hint", 0, 0, "Limpar biblioteca: dica de OK" },
 };
 
 static char file[600], other[2048];   // other: lines of a newer build, kept

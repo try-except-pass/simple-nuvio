@@ -90,6 +90,7 @@
 #include "legsync.h"
 #include "badges.h"
 #include "streams.h"
+#include "bibclean.h"
 #include "sizeguide.h"
 #include "layoutguide.h"
 #include "sourcepick.h"
@@ -1831,6 +1832,7 @@ void app_evento(const SDL_Event *e) {
   // do toque que o abriu ou fechou (ver a nota da armadilha em registro.c).
   if (registro_evento(e)) return;
   // The size guide takes every key, so nothing under it acts.
+  if (bibclean_open_now()) { bibclean_event(e); return; }
   if (sizeguide_open_now()) { sizeguide_event(e); return; }
   if (layoutguide_open_now()) { layoutguide_event(e); return; }
   // O painel de envio do registro (Ajustes > Enviar registro, ou o "Enviar
@@ -2146,7 +2148,8 @@ static void recuperarErroFonte(void) {
 
 void app_atualizar(float dt, Uint32 agora) {
   relogioFocoValidar();
-  if (sizeguide_open_now()) sizeguide_update(dt, agora);
+  if (bibclean_open_now()) bibclean_update(dt, agora);
+  else if (sizeguide_open_now()) sizeguide_update(dt, agora);
   else if (layoutguide_open_now()) layoutguide_update(dt, agora);
   ajustes_fontes_atualizar();
   { static int morno = -1; int ligado = ajustes_retomada_morna();
@@ -3396,6 +3399,7 @@ static int relogioCabe(void) {
 
 void app_desenhar(Uint32 agora) {
   relogioFocoValidar();
+  if (bibclean_open_now()) { bibclean_draw(agora); return; }
   if (sizeguide_open_now()) { sizeguide_draw(agora); return; }
   if (layoutguide_open_now()) { layoutguide_draw(agora); return; }
   // COM O PAINEL DE LOG ABERTO A INTERFACE NAO E PINTADA.

@@ -263,6 +263,7 @@ float ajustes_cw_tamanho(void);
 float ajustes_relogio_escala(void);
 float ajustes_pausa_ilha_escala(void);
 float ajustes_hero_sombra(void);
+int   ajustes_bib_espaco(void);   // gap between posters on "Limpar biblioteca", px
 float ajustes_menu_icone(void);
 void  ajustes_galeria_aplicar(int on);   // 1 enquanto a Home desenha a Galeria: troca os ajustes de aparencia pelos dela
 int   ajustes_hero_fonte(void);         // origem local da arte do hero (ARTEHERO_*)

@@ -13,9 +13,9 @@
 #include <stdio.h>
 
 enum { G_ALL = REMOVE_ALL, G_HOME = REMOVE_HOME, G_GALLERY = REMOVE_GALLERY, G_SEARCH = REMOVE_SEARCH, G_TITLE = REMOVE_TITLE,
-       G_STREAMS = REMOVE_STREAMS, G_PLAYER = REMOVE_PLAYER, G_PAUSE = REMOVE_PAUSE, G_MENUS = REMOVE_MENUS, G_COUNT = REMOVE_COUNT };
+       G_STREAMS = REMOVE_STREAMS, G_PLAYER = REMOVE_PLAYER, G_PAUSE = REMOVE_PAUSE, G_MENUS = REMOVE_MENUS, G_LIBRARY = REMOVE_LIBRARY, G_COUNT = REMOVE_COUNT };
 static const char *const GROUPS[G_COUNT] = {
-  "Tudo", "Início", "Galeria", "Busca", "Página do título", "Fontes", "Player", "Pausa", "Menus e relógio",
+  "Tudo", "Início", "Galeria", "Busca", "Página do título", "Fontes", "Player", "Pausa", "Menus e relógio", "Limpar biblioteca",
 };
 
 static int hero(void)    { return ajustes_hero_ligado(); }
@@ -142,6 +142,9 @@ static const Step STEPS[] = {
   { PIECE_WIN_LINE,       SIZE_WINDOW, G_MENUS, 0 },
   { PIECE_WIN_REMAIN,     SIZE_WINDOW, G_MENUS, 0 },
   { PIECE_WIN_BAR,        SIZE_WINDOW, G_MENUS, 0 },
+  { PIECE_LIB_NAMES,      SIZE_LIBCLEAN, G_LIBRARY, 0 },
+  { PIECE_LIB_COUNT,      SIZE_LIBCLEAN, G_LIBRARY, 0 },
+  { PIECE_LIB_HINT,       SIZE_LIBCLEAN, G_LIBRARY, 0 },
 };
 #define N (int)(sizeof STEPS / sizeof *STEPS)
 
@@ -228,7 +231,7 @@ static void line(TxtEstilo style, const char *s, int grey, float x, float y, flo
 // Home, title page, player and menus have their content at the bottom.
 static int cardTop(void) {
   return step >= 0 && (STEPS[step].group == G_HOME || STEPS[step].group == G_TITLE || STEPS[step].group == G_PAUSE ||
-                       STEPS[step].look == SIZE_PLAYER || STEPS[step].look == SIZE_NEXT_EPISODE || STEPS[step].look == SIZE_POPUPS);
+                       STEPS[step].look == SIZE_PLAYER || STEPS[step].look == SIZE_NEXT_EPISODE || STEPS[step].look == SIZE_POPUPS || STEPS[step].look == SIZE_LIBCLEAN);
 }
 int removeguide_card_top(void) { return cardTop(); }
 
