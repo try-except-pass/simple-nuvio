@@ -1,4 +1,5 @@
 #include "text.h"
+#include "utf8limpo.h"
 #include "legfontes.h"
 #include "sdlcompat.h"
 #include "dobra.h"
@@ -1789,6 +1790,8 @@ static TxtLinha linhaFamilia(TxtEstilo estilo, const char *s, int r, int g,
 // A superficie de uma linha ja limpa, no formato da textura.
 static SDL_Surface *rasterLinha(TxtEstilo estilo, const char *s, SDL_Color cor,
                                 TxtFamilia familia, int enfase) {
+  char limpo[1600];
+  s = utf8_limpo(s, limpo, sizeof limpo);   // a half character would be drawn as a Latin-1 letter
   TTF_Font *fonte = fonteLegendaDe(estilo, s, familia), *alt1, *alt2;
   if (!fonte) return NULL;
   altDe(familia, estilo, fonte, &alt1, &alt2);

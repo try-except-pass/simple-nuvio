@@ -216,7 +216,7 @@ static void lgVoltar(void) {
   if (lg.grupo < 0) { lgFechar(); return; }
   if (lg.fim) { lg.fim = 0; lg.linha = 0; return; }
   if (lg.grupo > 0 && (lg.escopo < 0 || LG[lg.grupo - 1].pagina == lg.escopo)) lgEntrar(lg.grupo - 1, 0);
-  else if (lg.escopo == LGP_PERF) lgFecharEVoltar();
+  else if (lg.escopo == LGP_PERF) lgFechar();   // Back leaves the guide; only finishing it brings the page list back
   else { lg.linha = lg.escopo < 0 ? 0 : lg.escopo + 1; lg.grupo = -1; }
 }
 
@@ -337,7 +337,7 @@ static void lgLinha(int i, const int *l, const char **rotulo, const char **val, 
   else if (i < lgNOps()) {
     int op = LG[lg.grupo].ops[i];
     *rotulo = rotuloOpcao(op);
-    *val = lgAcao(op) ? "OK âº" : textoValor(op);
+    *val = lgAcao(op) ? "OK ›" : textoValor(op);
     if (inativa(op)) *cinza = 110;
   } else *rotulo = i == lgNOps() ? "Desfazer esta página" : "Continuar";
 }
