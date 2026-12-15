@@ -53,8 +53,6 @@ static const Item TELA[] = {
       OPC(AJ_PROF), OPC(AJ_PROF_BRILHO),
     ROT("De onde vem a arte"),
       OPC(AJ_ADDON_FUNDO), OPC(AJ_ADDON_LOGO), OPC(AJ_COL_ARTE_CONTA), OPC(AJ_FANART_CHAVE),
-    ROT("Biblioteca"),
-      OPC(AJ_LIMPAR_BIB),
     ROT("Trailers"),
       OPC(AJ_FOCO_TRAILER), OPC(AJ_DET_TRAILER_AUTO), OPC(AJ_DET_TRAILER),
       OPC(AJ_TRAILER_ASPECTO),
@@ -62,6 +60,9 @@ static const Item TELA[] = {
       OPC(AJ_DET_VEU), OPC(AJ_DET_BLUR_NAO_VISTOS), OPC(AJ_SINOPSE_COMPLETA),
     ROT("Dados do título (TMDB)"),
       OPC(AJ_TMDB_LIGADO), OPC(AJ_TMDB_CHAVE), OPC(AJ_TMDB_IDIOMA), OPC(AJ_TMDB_ARTE), OPC(AJ_DET_META_EXT),
+
+  SEC("Limpar biblioteca", "Tirar vários títulos da biblioteca de uma vez", "aj_library"),
+    OPC(AJ_LIMPAR_BIB),
 
   SEC("Idiomas e legendas", "Idioma da interface, legenda e metadados", "aj_languages"),
 #ifdef NV_TECLADO_SIS
@@ -96,7 +97,7 @@ static const Item TELA[] = {
 };
 // A ordem dos SEC() acima: os quatro guias abrem direto (layout, elementos, tamanhos, desempenho), depois as categorias.
 enum { AJN_GUIA_LAYOUT = 0, AJN_GUIA_ELEMENTOS, AJN_GUIA_TAMANHOS, AJN_GUIA_DESEMPENHO,
-       AJN_ADDONS, AJN_CARTAZES, AJN_IDIOMAS, AJN_REPRODUCAO, AJN_CONTA, AJN_N };
+       AJN_ADDONS, AJN_CARTAZES, AJN_BIBLIOTECA, AJN_IDIOMAS, AJN_REPRODUCAO, AJN_CONTA, AJN_N };
 #define AJ_N_TELA (int)(sizeof TELA / sizeof *TELA)
 #define AJ_MAX_SECOES 16
 
@@ -108,6 +109,7 @@ static const char *SECAO_AJUDA[] = {
   "Resolução, efeitos e memória de imagens, com um teste do aparelho.",
   "Addons, debrid e como o Nuvio escolhe e confere a fonte.",
   "Cartaz em foco, arte, trailers e dados do título (TMDB).",
+  "Escolhe títulos da biblioteca e tira todos de uma vez.",
   "Idioma do app, da legenda e dos metadados, e o estilo da legenda.",
   "Saltar abertura e créditos, próximo episódio, proporção e miniaturas.",
   "Perfil, versão instalada, atualização e envio de registros.",

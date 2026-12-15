@@ -82,6 +82,7 @@ static void aj2MenuValor(int sec, char *b, size_t n) {
   b[0] = 0;
   // Nuvio_GO: categorias novas que nao tem familia propria
   if (sec == AJN_REPRODUCAO) { snprintf(b, n, "%s", textoValor(AJ_PROPORCAO_PADRAO)); return; }
+  if (sec == AJN_BIBLIOTECA) return;
   sec = ajFam(sec, -1);
   switch (sec) {
     case AJS_HOME: op = AJ_HOME_LAYOUT; break;
@@ -272,7 +273,7 @@ static float aj2CorMedidas(float x, float y, float w, float fim, float a) {
 #define AJ2_G_DESC  110.0f   // altura dos cartoes de descoberta
 #define AJ2_G_VAO    30.0f   // entre colunas
 #define AJ2_G_VAO_V  20.0f   // entre cartoes
-#define AJ2_G_CAB    71.0f   // cabecalho do grupo (Assistir, Telas, ...)
+#define AJ2_G_CAB    24.0f   // air above the columns (they carry no titles any more)
 #define AJ2_G_MAXH  170.0f
 static int guiaNovos(void);
 static float aj2GF[AJ2_NMENU + 1];   // foco animado de cada categoria (indice uxIndice)
@@ -506,7 +507,7 @@ static void aj2GradeCartaoDesenhar(int s, float f) {
 // foco ganha o acento (a mesma linguagem do cartao da grade) e abre a frase da
 // categoria embaixo do nome, em vez de mandá-la para o pe. Cima/Baixo andam na
 // lista inteira; Cima na primeira sobe para "O que o Nuvio faz?".
-#define AJ2_L_GH    58.0f   // titulo de grupo: 24 acima, caixa alta 20, 14 abaixo
+#define AJ2_L_GH    28.0f   // gap between groups in the list (no group titles any more)
 #define AJ2_L_RMIN  78.0f   // linha fechada, minima (abaixo disso a lista rola)
 #define AJ2_L_RMAX  90.0f
 #define AJ2_L_DLH   34.0f   // cada linha da frase da categoria em foco
@@ -624,10 +625,6 @@ static void aj2DesenharIdxLista(void) {
   gfx_recorte(g.x, topo, g.w, base - topo);
   for (s = 0; s < n; s++) {
     GfxRect r = aj2LLinhaR(s);
-    if (aj2GrupoIni(s)) {
-      float gy = r.y - AJ2_L_GH + 24.0f;
-      ajCaps(TXT_V2_KICK, aj2GrupoNome(aj2Grupo(s)), 2.52f, r.x + 24.0f, gy, 0.45f * aj2LMascara(gy + 10.0f));
-    }
     if (r.y + r.h < topo - 4 || r.y > base + 4) continue;
     // o fio entre duas linhas do mesmo grupo, recuado ate o texto; some perto do foco
     if (s + 1 < n && !aj2GrupoIni(s + 1) && s != foco && s + 1 != foco) {
@@ -691,17 +688,12 @@ static void aj2DesenharGrade(float a) {
     gfx_recorte(g.x, aj2LTopo(), g.w, aj2LBase() - aj2LTopo());
     for (s = 0; s < n; s++) {
       GfxRect r = aj2GradeCartao(s);
-      if (aj2GrupoIni(s)) ajCaps(TXT_V2_KICK, aj2GrupoNome(aj2Grupo(s)), 2.52f, r.x + 24.0f, r.y - AJ2_L_GH + 24.0f, 0.62f);
       if (r.y + r.h >= aj2LTopo() && r.y <= aj2LBase()) aj2GradeCartaoDesenhar(s, aj2GF[s + 2]);
     }
     gfx_sem_recorte();
     goto fim_grade;
   }
-  // Os grupos: o nome em cima de cada coluna.
-  for (gr = 0; gr < 3; gr++) {
-    TxtLinha l = ajTxtC(TXT_V3_SUB, aj2GrupoNome(gr), cw);
-    txt_desenhar_alpha(l, x + gr * (cw + AJ2_G_VAO), aj2GradeCabY() + 36.0f - l.h * 0.5f, 0.62f);
-  }
+  // The three columns keep their grouping but carry no titles (owner, 2026-12-15).
   // Os cartoes; o em foco por ultimo (o halo e o crescimento por cima dos vizinhos).
   for (s = 0; s < n; s++) if (s + 2 != uxIndice || !focoIndice || uxTopo >= 0) aj2GradeCartaoDesenhar(s, aj2GF[s + 2]);
   if (focoIndice && uxTopo < 0 && uxIndice >= 2 && uxIndice - 2 < n) aj2GradeCartaoDesenhar(uxIndice - 2, aj2GF[uxIndice]);

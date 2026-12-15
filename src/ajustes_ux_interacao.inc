@@ -308,6 +308,7 @@ static int uxEvento(SDL_Keycode k) {
       if (uxOk(k)) {
         // Os quatro primeiros cartoes sao guias: o OK abre o guia na hora, sem abrir a pagina da categoria.
         if (sec >= 0 && sec < AJN_ADDONS) { ajAbrirGuia(TELA[secIni[sec] + 1].op); return 1; }
+        if (sec == AJN_BIBLIOTECA) { bibclean_abrir(); return 1; }   // one action: no page in between
         focoIndice = 0; uxCabLayout = 0; return 1;
       }
       // #339 "Lista": uma coluna so. Cima/Baixo andam por todas as categorias,
