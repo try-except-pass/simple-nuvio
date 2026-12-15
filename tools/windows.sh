@@ -68,6 +68,13 @@ ldd "$OUT/Nuvio.exe" "${RUNTIME[@]}" | awk '$3 ~ /^\/ucrt64\// { print $3 }' | s
 cp -u "${RUNTIME[@]}" "$OUT/"
 rm -rf "$OUT/art" "$OUT/fonts" "$OUT/licencas"
 cp -r deploy/app/art deploy/app/fonts deploy/app/licencas "$OUT/"
+# Strip personal/token files from the copy, with the same lists as the TV package (tools/arm.sh).
+eval "$(sed -n '/^ARQ_DE_PESSOA=/,/"$/p;/^GLOB_DE_PESSOA=/p;/^ACERVO_DE_PESSOA=/p;/^DIR_DE_PESSOA=/p' tools/arm.sh)"
+[ -n "${ARQ_DE_PESSOA:-}" ] && [ -n "${GLOB_DE_PESSOA:-}" ] || { echo "windows.sh: cannot read the personal-file lists from tools/arm.sh" >&2; exit 3; }
+rm -rf "$OUT/art/cache"
+for f in $ARQ_DE_PESSOA $ACERVO_DE_PESSOA; do rm -f "$OUT/art/$f"; done
+for g in $GLOB_DE_PESSOA; do rm -f "$OUT"/art/$g; done
+for d in $DIR_DE_PESSOA; do rm -rf "$OUT/art/$d"; done
 echo "Windows build: $PWD/$OUT/Nuvio.exe"
 if [ "$VIDEO_TEST" = 1 ]; then exec bash tests/windows_video.run "$CC" "$OUT" "${FLAGS[@]}" -- "${LIBS[@]}"; fi
 if [ "$BUILD_ONLY" = 1 ]; then exit 0; fi
