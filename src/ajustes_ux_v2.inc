@@ -72,7 +72,6 @@ static const char *aj2MenuIcone(int j) {
 static int aj2Grupo(int s) { return s < AJN_ADDONS ? 0 : s < AJN_IDIOMAS ? 1 : 2; }
 static int aj2GrupoDe(int s) { return aj2Grupo(s); }
 static int aj2GrupoIni(int s) { return s == 0 || aj2Grupo(s) != aj2Grupo(s - 1); }
-static const char *aj2GrupoNome(int g) { return g == 0 ? "Guias" : g == 1 ? "Conteúdo e aparência" : "Reprodução e conta"; }
 // O VALOR VIVO DE CADA CATEGORIA no indice (2.0.2), como o Ajustes de um
 // celular: o que a pessoa mais quer saber dela sem abrir ("Moderna",
 // "Automatica", "Portugues", "3 de 5"). So valores que a tela ja mostra nas
@@ -728,7 +727,7 @@ static void aj2DesenharPagina(float t) {
   float conteudo = k * k, grupo = gfx_opacidade_grupo, x, tile = 76.0f, direita;
   GfxRect r;
   char vb[160], q[96];
-  const char *nome, *ic, *kick;
+  const char *nome, *ic;
   int sec = uxIndice - 2;
   if (ajustes_animacoes_reduzidas()) k = conteudo = 1.0f;
   r = (GfxRect){ c.x + (h.x - c.x) * k, c.y + (h.y - c.y) * k, c.w + (h.w - c.w) * k, c.h + (h.h - c.h) * k };
@@ -739,14 +738,14 @@ static void aj2DesenharPagina(float t) {
   gfx_cor(r, ajTelaCheia() ? 0.0f : 36.0f / r.h, ar, ag, ab, 0.10f + 0.55f * (1.0f - k));
   gfx_opacidade_grupo = grupo * conteudo;
   if (uxIndice >= 2) {
-    nome = aj2MenuTitulo(uxIndice); ic = aj2MenuIcone(uxIndice); kick = aj2GrupoNome(aj2Grupo(sec));
+    nome = aj2MenuTitulo(uxIndice); ic = aj2MenuIcone(uxIndice);
     aj2MenuValor(sec, vb, sizeof vb);
     // No cabecalho so o valor principal (mockup: "4K", "Portugues").
     if (sec == AJN_REPRODUCAO) vb[0] = 0;
     else if (sec == AJN_IDIOMAS) snprintf(vb, sizeof vb, "%s", i18n(textoValor(AJ_IDIOMA)));
     q[0] = 0;   // a contagem "N opções" saiu da categoria
   } else {
-    nome = i18n("Diferentes do padrão"); ic = "aj_rotate-ccw-clock"; kick = "Ajustes";
+    nome = i18n("Diferentes do padrão"); ic = "aj_rotate-ccw-clock";
     snprintf(vb, sizeof vb, "%d", uxNDifs); q[0] = 0;
   }
   x = h.x + 28.0f;
@@ -757,7 +756,7 @@ static void aj2DesenharPagina(float t) {
     gfx_icone((GfxRect){ tr.x + 19, tr.y + 19, 38, 38 }, ic, tinta, tinta, tinta, 1); }
   x += tile + 26.0f;
   // The category title and its value/description are no longer drawn: the first section heading says what the page is.
-  (void)kick; (void)nome; (void)vb; (void)q; (void)direita; (void)meio; (void)x;
+  (void)nome; (void)vb; (void)q; (void)direita; (void)meio; (void)x;
   gfx_opacidade_grupo = grupo;
 }
 

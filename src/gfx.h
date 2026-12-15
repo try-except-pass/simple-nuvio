@@ -360,8 +360,6 @@ int  gfx_veu_card_por(float fracao, float alfa);
 void gfx_veu_card_limpar(void);
 // Opacidade de grupo: deve voltar a 1 ao terminar o grupo.
 extern float gfx_opacidade_grupo;
-// Settings panel and guide cards draw solid: 1 while they draw, so the bubble transparency leaves them alone.
-extern int gfx_bolha_solida;
 // Opt-in for axis-aligned card rows; restores legacy submission elsewhere.
 extern int gfx_cortar_invisiveis;
 // Transformacao de grupo (Ajustes v2: a lista que cresce por cima do menu):
@@ -666,6 +664,7 @@ void gfx_chrome_dens(float out[3]);
 #define GFX_VIDRO_DENS       0.80f
 #define GFX_VIDRO_DENS_MODAL 0.86f
 void gfx_vidro_material(GfxRect r, float raio, float dens, float a);
+void gfx_vidro_material_solido(GfxRect r, float raio, float dens, float a);
 // 1 while drawing a glass LAYER above the screen (sidebar): earlier glasses it
 // covers no longer force it flat (set/cleared by the caller around the draw).
 extern int gfx_vidro_camada;

@@ -80,6 +80,7 @@ static int lgEntradaDe(int op) {
 static struct {
   int aberto, grupo, linha, escopo;   // grupo -1 = the page list; escopo -1 = all pages
   int fim;                            // the page's closing card
+  int vis[LG_MAX], nvis;              // the listed options of the group (lgRecalc)
   int tela, vista;                    // preview now set up (-1 = none)
   int okSegurado; Uint32 okDesde;
   int snapPagina, snap[AJ_N];         // "restore this page"
@@ -95,11 +96,14 @@ static int lgModal(void) { return teclado_aberto() || riscoFolha || hcAberta || 
 // An option that cannot do anything in the layout in use (the stage backdrop and the hero shadow in Padrao) is not
 // listed, instead of sitting there greyed out; options that are grey for any other reason stay listed.
 static int lgOculta(int op) { return op == AJ_HERO_CHEIO || ((op == AJ_HERO_SOMBRA_PCT || op == AJ_PALCO_FUNDO) && ajustes_hero_ligado() && inativa(op)); }   // AJ_HERO_CHEIO: no effect since 2026-10-28
-static int lgOpVis(int g, int k) {   // the k-th listed option of group g, -1 past the end
-  for (int i = 0; i < LG_MAX && LG[g].ops[i] >= 0; i++) if (!lgOculta(LG[g].ops[i]) && k-- == 0) return LG[g].ops[i];
-  return -1;
+// The listed options of the group in use, built once per frame / group change / setting change (not per line).
+static void lgRecalc(void) {
+  lg.nvis = 0;
+  if (lg.grupo < 0) return;
+  for (int i = 0; i < LG_MAX && LG[lg.grupo].ops[i] >= 0; i++) if (!lgOculta(LG[lg.grupo].ops[i])) lg.vis[lg.nvis++] = LG[lg.grupo].ops[i];
 }
-static int lgNOps(void) { int n = 0; while (lgOpVis(lg.grupo, n) >= 0) n++; return n; }
+static int lgOpVis(int k) { return k >= 0 && k < lg.nvis ? lg.vis[k] : -1; }   // the k-th listed option, -1 past the end
+static int lgNOps(void) { return lg.nvis; }
 static int lgPrimeiro(int pagina) { for (int g = 0; g < LG_N; g++) if (LG[g].pagina == pagina) return g; return 0; }
 
 static void lgFotografar(int pagina) {
@@ -190,6 +194,7 @@ static void lgFecharEVoltar(void) {
 
 static void lgEntrar(int grupo, int linha) {
   lg.grupo = grupo; lg.linha = linha; lg.fim = 0;
+  lgRecalc();
   lgFotografar(LG[grupo].pagina);
 }
 static void lgAbrir(int pagina) {
@@ -247,13 +252,14 @@ static void lgMudar(int dir) {
   int op;
   if (lg.grupo < 0) { ajustes_bolha_passo(dir); return; }   // the page list: the bubble transparency
   if (lg.fim || lg.linha >= lgNOps()) return;
-  op = lgOpVis(lg.grupo, lg.linha);
+  op = lgOpVis(lg.linha);
   if (lgAcao(op)) { if (dir > 0) lgAbrirAcao(op); return; }
   if (inativa(op)) return;
   if (op == AJ_BRILHO_PLAYER) dir = -dir;   // the list runs 100% down to 50%: right is brighter
   riscoSemFolha = 1;
   mudarValor(op, dir);
   riscoSemFolha = 0;
+  lgRecalc();   // a setting can hide or show another
 }
 
 // OK on the focused line.
@@ -272,8 +278,8 @@ static void lgOk(void) {
     else lgRestaurar();
     return;
   }
-  { int n = lgNOps();
-    if (lg.linha < n && lgAcao(lgOpVis(lg.grupo, lg.linha))) lgAbrirAcao(lgOpVis(lg.grupo, lg.linha));
+  { int n = lgNOps(), op = lgOpVis(lg.linha);
+    if (lg.linha < n && lgAcao(op)) lgAbrirAcao(op);
     else if (lg.linha == n) lgRestaurar();
     else lgSeguir(); }
 }
@@ -306,6 +312,7 @@ void layoutguide_event(const SDL_Event *e) {
 }
 
 void layoutguide_update(float dt, Uint32 now) {
+  lgRecalc();
   if (lg.grupo < 0) { lgDesmontar(); return; }
   lgMontar(LG[lg.grupo].tela);
   if (lg.tela == LGT_SEARCH) { busca_amostra_foco(1); busca_atualizar(dt, now); }
@@ -342,7 +349,7 @@ static void lgLinha(int i, const int *l, const char **rotulo, const char **val, 
                              l[i] == LGF_RESTAURAR ? "Desfazer esta página" :
                              lg.escopo < 0 && lg.grupo + 1 < LG_N ? "Próxima página" : "Terminar";
   else if (i < lgNOps()) {
-    int op = lgOpVis(lg.grupo, i);
+    int op = lgOpVis(i);
     *rotulo = rotuloOpcao(op);
     *val = lgAcao(op) ? "OK ›" : textoValor(op);
     if (inativa(op)) *cinza = 110;
@@ -375,7 +382,7 @@ static void lgLugar(float w, float h, float *x, float *y) {
   static Uint32 antes;
   static int pronto;
   Uint32 agora = SDL_GetTicks();
-  float m = 32.0f, tx = NV_TELA_BASE_W - w - m, ty = m, melhor = 1e30f, k;
+  float m = 32.0f, tx = NV_TELA_BASE_W - w - m, ty = m, melhor = 1e30f;
   if (lg.grupo >= 0) {
     GfxRect alvo = lgAlvo();
     const float cand[4][2] = { { NV_TELA_BASE_W - w - m, m }, { NV_TELA_BASE_W - w - m, NV_TELA_BASE_H - h - m }, { m, m }, { m, NV_TELA_BASE_H - h - m } };
@@ -385,7 +392,7 @@ static void lgLugar(float w, float h, float *x, float *y) {
     }
   }
   if (!pronto || !lg.aberto || agora - antes > 400 || ajustes_animacoes_reduzidas()) { cx = tx; cy = ty; }
-  else { k = 1.0f - expf(-(float)(agora - antes) * 0.016f); cx += (tx - cx) * k; cy += (ty - cy) * k; }
+  else { float dt = (float)(agora - antes) * 0.001f; cx = anim_mola(cx, tx, dt, 16.0f); cy = anim_mola(cy, ty, dt, 16.0f); }   // same curve as exp(-ms*0.016)
   antes = agora; pronto = 1;
   *x = cx; *y = cy;
 }

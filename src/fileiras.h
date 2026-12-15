@@ -523,4 +523,7 @@ void fil_recarregar(void);
 // linhas mudaram.
 int fil_migrar_197(const char *const *contaLigadas, int n);
 
+// Case-insensitive "name contains term" (home.c): the one Top 10 / catalog-name matcher.
+int contemNome(const char *nome, const char *termo);
+
 #endif

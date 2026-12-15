@@ -4253,10 +4253,12 @@ void gfx_chrome(GfxRect r, float raio, float a) {
   gfx_cor(r, raio, 0x1a / 255.0f, 0x1c / 255.0f, 0x21 / 255.0f, a);
   gfx_anel(r, raio, 1.0f, 1.0f, 1.0f, 1.0f, 0.22f * a);
 }
-int gfx_bolha_solida;
-void gfx_vidro_material(GfxRect r, float raio, float dens, float a) {
-  if (!gfx_bolha_solida) a *= ajustes_bolha_opacidade();   // Ajustes > Transparencia das bolhas (app bubbles only)
+// Without the bubble transparency (Settings panel, guide cards).
+void gfx_vidro_material_solido(GfxRect r, float raio, float dens, float a) {
   gfx_vidro(r, raio, GFX_VIDRO_PAINEL, 0.06f, dens * gfx_vidro_opacidade(), a);
+}
+void gfx_vidro_material(GfxRect r, float raio, float dens, float a) {
+  gfx_vidro_material_solido(r, raio, dens, a * ajustes_bolha_opacidade());   // Ajustes > Transparencia das bolhas (app bubbles only)
 }
 void gfx_vidro_ou_solido(GfxRect r, float raio, float dens, float a,
                          float sr, float sg, float sb, float sa) {

@@ -302,7 +302,7 @@ static unsigned retomarRev, retomarAplicada;
 
 // Classifica somente os nomes públicos do catálogo. Nunca inspeciona a URL
 // (que pode conter tokens) nem inventa premiações ou disponibilidade.
-static int contemNome(const char *nome, const char *termo) {
+int contemNome(const char *nome, const char *termo) {
   size_t n = strlen(termo);
   for (; nome && *nome; nome++) {
     size_t i;

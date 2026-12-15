@@ -274,6 +274,9 @@ static int  ratSinc;
 #define PES_FOTO_H   (420.0f * gfx_poster_k())
 #define PES_COL_X    (ANC(NV_DETP_X) + PES_FOTO_W + 56.0f)
 #define PES_CARD_W   (212.0f * gfx_poster_k() * size_factor(SIZE_ACTOR))   // the size guide: "Ator: cartazes"
+#define PES_TOPO_Y     96.0f   // the filmography's top edge (the photo too)
+#define PES_TITULO_VAO 28.0f   // gap under the focused-title line
+#define PES_LINHA_VAO  92.0f   // gap between card rows (room for the name under each)
 #define PES_CARD_H   (318.0f * gfx_poster_k() * size_factor(SIZE_ACTOR))
 #define PES_CARD_GAP  32.0f
 #define PES_POR_LINHA  6
@@ -1301,9 +1304,12 @@ static void desenhaArteDetalhe(GfxRect alvo, GLuint tex, const char *arte,
       // para o logo pequeno do canto nao flutuar sobre uma cena clara).
       gfx_rect(alvo, 0, GFX_DETALHE, veu * (1.0f - 0.85f * trailercinema_t(&trailerCinema)), 1.0f, 0, 0.0f, 0, 0, 0, alpha * trailerFade);
     } else {
-      GfxRect holes[N_ITENS * 2];
-      int n = epFuros(holes);
-      gfx_rect_furos(alvo, tex, GFX_DETALHE, veu, 0, 0, 0, 0, 0, 0, alpha * (1.0f - anim_suave(pg)), holes, n);
+      float aArte = alpha * (1.0f - anim_suave(pg));
+      if (aArte >= 0.003f) {   // scrolled away: nothing to draw
+        GfxRect holes[N_ITENS * 2];
+        int n = epFuros(holes);
+        gfx_rect_furos(alvo, tex, GFX_DETALHE, veu, 0, 0, 0, 0, 0, 0, aArte, holes, n);
+      }
     }
   } else {
     float ap = gfx_tex_aspect_atual > 0.05f ? gfx_tex_aspect_atual : (2.0f / 3.0f);
@@ -6271,7 +6277,7 @@ static void desenhaPessoa(float a) {
   // tests/artemenor.c.
   if (piece_on(PIECE_ACTOR_PHOTO))
   { GLuint t = pessoa_foto()[0] ? tex_obter_larg(pessoa_foto(), PES_FOTO_W) : 0;
-    GfxRect r = { ANC(NV_DETP_X), 96.0f, PES_FOTO_W, PES_FOTO_H };
+    GfxRect r = { ANC(NV_DETP_X), PES_TOPO_Y, PES_FOTO_W, PES_FOTO_H };
     if (t) {
       gfx_tex_aspect_atual = tex_aspecto(pessoa_foto());
       gfx_rect(r, t, GFX_CARD, 0, 0, 0, raioCartaz(PES_FOTO_W, PES_FOTO_H), 0, 0, 0, a);
@@ -6282,7 +6288,7 @@ static void desenhaPessoa(float a) {
 
   // dono (2026-10-26): so o nome, inteiro (quebra em linhas), sem area nem biografia.
   if (piece_on(PIECE_ACTOR_NAME))
-  { float y = 96.0f + PES_FOTO_H + 32.0f;
+  { float y = PES_TOPO_Y + PES_FOTO_H + 32.0f;
     float lh = (float)txt_linha(TXT_TITULO3, "Ag", 245, 248, 255, 255).h;
     txt_bloco(TXT_TITULO3, pessoa_nome(), 245, 248, 255, ANC(NV_DETP_X), y, PES_FOTO_W, lh, a, 0);
   }
@@ -6295,16 +6301,16 @@ static void desenhaPessoa(float a) {
                    ? pessoa_credito_titulo(pessoaFoco) : "Filmografia";
     TxtLinha lt = txt_linha_corta(TXT_TITULO2, ft, 245, 248, 255, 255, NV_TELA_W - x0 - 96.0f);
     if (piece_on(PIECE_ACTOR_TITLE)) txt_desenhar_alpha(lt, x0, 48.0f, a);
-    for (i = 0; i < n; i++) {
+    float topo = PES_TOPO_Y + ltH + PES_TITULO_VAO;
+    if (n > 0) {
+      pessoaVis = pes_linhas_visiveis(NV_TELA_H, topo, PES_CARD_H, PES_LINHA_VAO);
+      pessoaLinha = pes_primeira_linha(pessoaFoco, pessoaColunas(), pessoaLinha, n, pessoaVis);
+    }
+    for (i = pessoaLinha * pessoaColunas(); i < n; i++) {   // from the first visible row; rows above are never drawn
       int col = i % pessoaColunas(), lin = i / pessoaColunas();
       float x = x0 + col * (PES_CARD_W + PES_CARD_GAP);
-      float y = 96.0f + ltH + 28.0f + (lin - pessoaLinha) * (PES_CARD_H + 92.0f);
-      if (i == 0) {
-        pessoaVis = pes_linhas_visiveis(NV_TELA_H, 96.0f + ltH + 28.0f, PES_CARD_H, 92.0f);
-        pessoaLinha = pes_primeira_linha(pessoaFoco, pessoaColunas(), pessoaLinha, n, pessoaVis);
-        y = 96.0f + ltH + 28.0f - pessoaLinha * (PES_CARD_H + 92.0f);
-      }
-      if (lin < pessoaLinha) continue;
+      float y = topo + (lin - pessoaLinha) * (PES_CARD_H + PES_LINHA_VAO);
+      if (y + PES_CARD_H > NV_TELA_H - 24.0f) break;   // past the visible rows
       GfxRect r = { x, y, PES_CARD_W, PES_CARD_H };
       // dono (2026-10-26): o cartaz do addon do catalogo quando o titulo esta nele; senao o de sempre.
       int ic = pessoa_credito_imdb(i)[0] ? cat_indice_por_imdb(pessoa_credito_imdb(i)) : -1;
@@ -6313,7 +6319,6 @@ static void desenhaPessoa(float a) {
         ? cc->poster   // segue "Pôsteres do addon"
         : pessoa_credito_poster(i);
       GLuint t = po[0] ? tex_obter_larg(po, PES_CARD_W) : 0;
-        if (y + PES_CARD_H > NV_TELA_H - 24.0f) break;
       if (i == pessoaFoco) { pesFocoRect = r; snprintf(pesFocoArte, sizeof pesFocoArte, "%s", po); }
       // Foco da Home (focoprof.h): anel so com o ajuste ligado, senao cresce.
       { float fp = i == pessoaFoco ? 1.0f : 0.0f;

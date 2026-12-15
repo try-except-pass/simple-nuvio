@@ -305,8 +305,7 @@ void removeguide_card(void) {
   if (step >= 0) {   // the card grows to the whole title
     int pos = 0, total = 0;
     for (int i = 0; i < N; i++) if (offered(i, scope)) { total++; pos += i <= step; }
-    snprintf(titulo, sizeof titulo, "%d / %d · %s", pos, total, i18n(piece_name(STEPS[step].id)));
-    w = guia_cartao_larg(w, TXT_PAINEL_TITULO, titulo);
+    guia_cartao_titulo(titulo, sizeof titulo, &w, pos, total, piece_name(STEPS[step].id));
   }
   float x = top ? NV_TELA_BASE_W - w - 32.0f : fminf(430.0f, NV_TELA_BASE_W - w - 32.0f), y = top ? 32.0f : NV_TELA_BASE_H - h - 32.0f, ty = y + 24.0f;
   ajustes_ui_ilha((GfxRect){ x, y, w, h }, 28.0f, 1);

@@ -152,9 +152,7 @@ static void ajIlhaMaterial(GfxRect r, float raioPx, float a, int modal, int pagi
   if (!pagina) ajIlhaSombra(r, raioPx, (ajVid() ? 0.36f : 0.45f) * a, !ajVid() && a >= 0.999f);
   if (ajVid()) {
     // Teste do vidro: opacidade (78% = 0.80/0.86 de sempre) e fosco.
-    gfx_bolha_solida = 1;   // the panel and guide cards ignore the bubble transparency (it is for the app's bubbles)
-    gfx_vidro_material(r, raio, modal ? GFX_VIDRO_DENS_MODAL : GFX_VIDRO_DENS, a);
-    gfx_bolha_solida = 0;
+    gfx_vidro_material_solido(r, raio, modal ? GFX_VIDRO_DENS_MODAL : GFX_VIDRO_DENS, a);
   } else {
     gfx_cor_painel(r, raio, 0.082f, 0.086f, 0.102f, a);
   }
@@ -171,9 +169,7 @@ static void ajIlhaMiolo(GfxRect r, float raioPx, float miolo) {
   float raio = raioPx / r.h;
   if (!ajTelaCheia()) ajIlhaSombra(r, raioPx, ajVid() ? 0.36f : 0.45f, !ajVid());
   if (ajVid()) {
-    gfx_bolha_solida = 1;
-    gfx_vidro_material(r, raio, miolo, 1);
-    gfx_bolha_solida = 0;
+    gfx_vidro_material_solido(r, raio, miolo, 1);
   } else gfx_cor_painel(r, raio, 0.082f, 0.086f, 0.102f, 1);
 }
 // Superficie de FOCO de linha: um degrau mais clara (vidro 12%, solido #2B2D34).
@@ -1057,7 +1053,8 @@ static void ajDesenharLinha(int item, float y, float f, float a) {
   float cauda = 0;
   // O valor usa o que o rotulo deixa (A3: a linha e larga; cortar o valor com
   // espaco sobrando era o "Back to home (minimize..." da captura em Montserrat).
-  float rotFim = ln.x + 22.0f + recuo + (float)txt_largura(emFoco ? TXT_V3_LN_B : TXT_V3_LN, rotuloOpcao(op)) + 28.0f;
+  float rotW = (float)txt_largura(emFoco ? TXT_V3_LN_B : TXT_V3_LN, rotuloOpcao(op));   // measured once
+  float rotFim = ln.x + 22.0f + recuo + rotW + 28.0f;
 #define AJ_VMAX(xx) ((xx) - rotFim < 90.0f ? 90.0f : (xx) - rotFim)
   if (a <= 0.004f) return;
   // O texto da lista some quando o editor entra por cima (a lista fica so
@@ -1154,7 +1151,7 @@ static void ajDesenharLinha(int item, float y, float f, float a) {
     gfx_cor((GfxRect){ cx, yc - 1.0f, 14.0f, 2.0f }, 0, 1, 1, 1, 0.30f * aTx);
   }
   { float tx = ln.x + 22.0f + recuo, maxW = ln.w - 44.0f - recuo - cauda - 16.0f, tyc = yc;
-    float nomeW = (float)txt_largura(emFoco ? TXT_V3_LN_B : TXT_V3_LN, rotuloOpcao(op)) + 2.0f, tetoW = ln.w - 44.0f - recuo - 16.0f - 90.0f;
+    float nomeW = rotW + 2.0f, tetoW = ln.w - 44.0f - recuo - 16.0f - 90.0f;
     TxtLinha r;
     if (maxW < nomeW) maxW = nomeW < tetoW ? nomeW : tetoW;   // the name is shown whole; the value gives way
     r = ajTxtC(emFoco ? TXT_V3_LN_B : TXT_V3_LN, rotuloOpcao(op), maxW);

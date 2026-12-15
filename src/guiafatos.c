@@ -4,20 +4,10 @@
 #include <ctype.h>
 #include <string.h>
 
-static int tem(const char *s, const char *termo) {
-  size_t n = strlen(termo);
-  for (; s && *s; s++) {
-    size_t i;
-    for (i = 0; i < n && s[i] && tolower((unsigned char)s[i]) == (unsigned char)termo[i]; i++) {}
-    if (i == n) return 1;
-  }
-  return 0;
-}
-
 // Same rule as home.c perfilCatalogo: Automatic reads the catalog's own name.
 int guiafatos_top10(const char *titulo, int tipo) {
   if (tipo == FIL_TIPO_TOP10 || tipo == FIL_TIPO_RANKING) return 1;
-  return tipo == FIL_TIPO_AUTO && (tem(titulo, "top 10") || tem(titulo, "top10") || tem(titulo, "top 100") || tem(titulo, "top100"));
+  return tipo == FIL_TIPO_AUTO && (contemNome(titulo, "top 10") || contemNome(titulo, "top10") || contemNome(titulo, "top 100") || contemNome(titulo, "top100"));
 }
 
 int guiafatos_ai(const char *chave) {

@@ -1999,32 +1999,24 @@ void cat_definir_na_lista(int i, int naLista) {
 
 // Um mesmo titulo vive em varias fileiras. A contagem, o ponteiro e cada
 // marca pertencem ao mesmo bloco publicado durante toda a varredura.
-int cat_definir_na_lista_imdb(const char *imdb, int naLista) {
-  int i, k = 0;
-  char id[64];
-  if (!imdb || !imdb[0]) return 0;
-  snprintf(id, sizeof id, "%s", imdb);
-  CAT_TESTE_ANTES_TRAVA();
-  catTravar();
-  for (i = 0; itens && i < n; i++)
-    if (!strcmp(itens[i].imdb, id)) { definir_na_lista(i, naLista); k++; }
-  pthread_mutex_unlock(&pubTrava);
-  return k;
-}
-int cat_definir_na_lista_titulo(const char *titulo, int naLista) {
+// norm: compare by title id (episode ids "tt..:3:5" count as "tt.."), else the exact id.
+static int definirPorId(const char *imdb, int naLista, int norm) {
   int i, k = 0;
   char id[64], t[64];
-  if (!titulo || !titulo[0]) return 0;
-  salvos_id_titulo(titulo, id, sizeof id);
+  if (!imdb || !imdb[0]) return 0;
+  if (norm) salvos_id_titulo(imdb, id, sizeof id); else snprintf(id, sizeof id, "%s", imdb);
   CAT_TESTE_ANTES_TRAVA();
   catTravar();
   for (i = 0; itens && i < n; i++) {
-    salvos_id_titulo(itens[i].imdb, t, sizeof t);
-    if (!strcmp(t, id)) { definir_na_lista(i, naLista); k++; }
+    const char *c = itens[i].imdb;
+    if (norm) { salvos_id_titulo(c, t, sizeof t); c = t; }
+    if (!strcmp(c, id)) { definir_na_lista(i, naLista); k++; }
   }
   pthread_mutex_unlock(&pubTrava);
   return k;
 }
+int cat_definir_na_lista_imdb(const char *imdb, int naLista) { return definirPorId(imdb, naLista, 0); }
+int cat_definir_na_lista_titulo(const char *titulo, int naLista) { return definirPorId(titulo, naLista, 1); }
 int cat_imdb_na_lista(const char *imdb) {
   int i, achou = 0;
   char id[64];

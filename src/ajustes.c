@@ -6064,18 +6064,17 @@ static int inativa(int op) {
     case AJ_ESCALA_TEXTO_PCT: return valor[AJ_ESCALA_TEXTO] != ESCALA_TEXTO_PERSONALIZADA;
     // The text of the banner (genre, synopsis, ratings, year, runtime, sizes) is drawn by every layout.
     case AJ_HERO_GENERO: case AJ_HERO_SINOPSE: case AJ_HERO_NOTAS: case AJ_HERO_ANO: case AJ_HERO_DURACAO:
-    case AJ_HERO_TAMANHO: case AJ_HERO_DETALHES_PCT: case AJ_HERO_SINOPSE_TAM: return !ajustes_hero_ligado();
+    case AJ_HERO_TAMANHO: case AJ_HERO_DETALHES_PCT: case AJ_HERO_SINOPSE_TAM:
+    case AJ_HERO_TRANSICAO: case AJ_HERO_FUNDO: case AJ_HERO_ARTE_DIF: case AJ_HERO_TRAILER: case AJ_HERO_CATALOGOS:
+      return !ajustes_hero_ligado();
     // Only the Moderna hero modes use the corner shadow shader; the stage backdrop is Moderna/Dinamica.
     case AJ_HERO_SOMBRA_PCT: return !ajustes_hero_ligado() || ajustes_home_layout() != HOME_LAYOUT_MODERNA;
     case AJ_PALCO_FUNDO: return !ajustes_hero_ligado() || (ajustes_home_layout() != HOME_LAYOUT_MODERNA && ajustes_home_layout() != HOME_LAYOUT_DINAMICA);
-    case AJ_HERO_TRANSICAO: case AJ_HERO_FUNDO: case AJ_HERO_ARTE_DIF: case AJ_HERO_TRAILER:
-      return !ajustes_hero_ligado();
     case AJ_AMPLIAR_UI: return !gpun_upscale_suportado() || !ampliarUiVale();
     case AJ_VIDRO_CONTORNO: case AJ_FOCO_ACENTO: case AJ_VIDRO_OPAC: case AJ_VIDRO_FOSCO: case AJ_VIDRO_QUALIDADE: return !lig(AJ_VIDRO);
     case AJ_RAIL:         return ajustes_rail_moderna();
     case AJ_MENU_TOPO:    return ajustes_home_layout() == HOME_LAYOUT_DINAMICA;
     case AJ_RAIL_BLUR:    return !ajustes_rail_moderna();
-    case AJ_HERO_CATALOGOS: return !ajustes_hero_ligado();
     // O fundo em tela cheia e da Moderna: no Padrao o destaque e um banner e na
     // Dinamica ele e sempre de ponta a ponta e rola junto com as fileiras.
     case AJ_HERO_CHEIO:   return 1;   // 2026-10-28: sem efeito; a arte recua para o canto ao descer, sempre (home.c)
