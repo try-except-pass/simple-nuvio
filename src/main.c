@@ -43,6 +43,7 @@
 #include "gpunivel.h"
 #include "fpscena.h"
 #include "player_pacing.h"
+#include "fpslimit.h"
 #include "perftv.h"
 #include "vertudo.h"
 #include "ctxmenu.h"
@@ -1351,6 +1352,7 @@ int main(int argc, char **argv) {
          ) {
     SDL_Event e;
     Uint32 frameStarted = SDL_GetTicks();
+    Uint64 fpsT0 = SDL_GetPerformanceCounter();
     Uint64 tEv = NV_T0();
     // VIRADA DE QUADRO DO CATALOGO, antes de qualquer tela tocar em cat_item():
     // aqui nenhum ponteiro de item do quadro anterior esta mais na mao, entao
@@ -1766,6 +1768,13 @@ int main(int argc, char **argv) {
       SDL_GL_SetSwapInterval(playerUi ? 0 : 1);
       playerUiPrevious = playerUi;
     }
+#ifdef NV_WINDOWS
+    // UI frame-rate limit (Settings > Taxa de quadros). Not while a video plays: the video is shown through
+    // this same loop, and a cap would break its cadence. A limited choice paces itself, so vsync is off.
+    const int fpsEscolha = player_aberto() ? 0 : ajustes_fps_ui();
+    { static int fpsAplicado = -1;
+      if (fpsEscolha != fpsAplicado) { SDL_GL_SetSwapInterval(fpsEscolha ? 0 : 1); fpsAplicado = fpsEscolha; } }
+#endif
     if (!nvPrimeiroQuadroFeito) arranque_etapa("primeiro SwapWindow");
     SDL_GL_SwapWindow(win);
     if (qjTeclaEm) {
@@ -1776,6 +1785,14 @@ int main(int argc, char **argv) {
     }
     { unsigned wait = player_frame_wait(playerUi, SDL_GetTicks() - frameStarted);
       if (wait) SDL_Delay(wait); }
+#ifdef NV_WINDOWS
+    { double w = fps_ui_espera_ms(fpsEscolha, NV_DT(fpsT0));
+      if (w > 0.0) {
+        double alvoMs = NV_DT(fpsT0) + w;
+        if (w > 2.0) SDL_Delay((unsigned)(w - 1.5));   // shortcut: the last ~1.5 ms is spun for accuracy; upgrade to a waitable timer if CPU use matters
+        while (NV_DT(fpsT0) < alvoMs) { }
+      } }
+#endif
     swapint_marca(&swapInt, (double)SDL_GetPerformanceCounter() * 1000.0 / perFreq);
     fSwap = NV_DT(t0);
     // PRIMEIRO PIXEL. E o numero que responde "quanto tempo ate a TV mostrar
