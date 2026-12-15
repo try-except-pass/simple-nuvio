@@ -207,7 +207,7 @@ void bibclean_amostra(int ligado) {
   if (!ligado) return;
   for (int i = 0; i < cat_n() && n < 18; i++) {
     const CatItem *c = cat_item(i);
-    if (c && c->poster[0]) juntar(c->imdb, c->tipo, c->titulo, c->poster);
+    if (c) juntar(c->imdb, c->tipo, c->titulo, c->poster);
   }
   for (int i = 1; i < n && i < 6; i += 3) it[i].sel = 1;
   foco = n > 2 ? 2 : 0; rolagem = rolagemV = 0;
