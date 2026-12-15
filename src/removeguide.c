@@ -218,6 +218,8 @@ void removeguide_event(const SDL_Event *e) {
     int g[G_COUNT], n = menu(g);
     if (k == SDLK_UP && choice > 0) choice--;
     if (k == SDLK_DOWN && choice < n - 1) choice++;
+    if (k == SDLK_LEFT) ajustes_bolha_passo(-1);
+    if (k == SDLK_RIGHT) ajustes_bolha_passo(1);
   } else if (k == SDLK_UP || k == SDLK_DOWN) piece_set(STEPS[step].id, !piece_on(STEPS[step].id));
 }
 
@@ -234,7 +236,7 @@ int removeguide_card_top(void) { return cardTop(); }
 
 void removeguide_card(void) {
   int g[G_COUNT], n = menu(g);
-  float w = 680.0f, h = step < 0 ? 120.0f + n * 52.0f : 190.0f;
+  float w = 680.0f, h = step < 0 ? 164.0f + n * 52.0f : 190.0f;
   int top = cardTop();
   float x = top ? NV_TELA_BASE_W - w - 32.0f : 430.0f, y = top ? 32.0f : NV_TELA_BASE_H - h - 32.0f, ty = y + 24.0f;
   char b[200];
@@ -246,6 +248,8 @@ void removeguide_card(void) {
       if (i == choice) plrui_linha_foco((GfxRect){ x + 16, ry, w - 32, 48 }, 16.0f, 1.0f);
       line(TXT_PAINEL_ITEM, i18n(GROUPS[g[i]]), 235, x + 32, ry + 10, w - 64);
     }
+    snprintf(b, sizeof b, "‹ ›  %s: %s", i18n("Transparência das bolhas"), ajustes_bolha_texto());
+    line(TXT_PG_FIM, b, 190, x + 32, y + h - 44.0f, w - 64);
     return;
   }
   { PieceId id = STEPS[step].id;

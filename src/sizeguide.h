@@ -7,7 +7,7 @@
 
 void sizeguide_open(void);
 // The guide already inside one group (the layout guide's link).
-enum { SIZEGUIDE_HOME = 1, SIZEGUIDE_GALLERY, SIZEGUIDE_SEARCH, SIZEGUIDE_TITLE, SIZEGUIDE_PLAYER, SIZEGUIDE_PILL, SIZEGUIDE_MENU };
+enum { SIZEGUIDE_HOME = 1, SIZEGUIDE_GALLERY, SIZEGUIDE_SEARCH, SIZEGUIDE_TITLE, SIZEGUIDE_PLAYER, SIZEGUIDE_PILL, SIZEGUIDE_MENU, SIZEGUIDE_SETTINGS };
 void sizeguide_open_group(int group);
 void sizeguide_amostra_catalogo(void);   // made-up films and rows, undone by cat_amostra(NULL, ...)
 int  sizeguide_open_now(void);

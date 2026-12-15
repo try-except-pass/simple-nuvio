@@ -62,6 +62,7 @@ static const Entry LIST[SIZE_COUNT] = {
   [SIZE_SIDE_PANELS]    = { "side_panels",    { 0, 0, 0 }, { 0, 0, 0 }, { 30, 16, 36 },  25, 0 },
   [SIZE_MENU]           = { "menu",           { 0, 0, 0 }, { 0, 0, 0 }, { 33.75f, 16, 45 }, 25, 0 },
   [SIZE_MENU_ICONS]     = { "menu_icons",     { 0, 0, 0 }, { 0, 0, 0 }, { 28.8f, 14, 40 },  24, 0 },
+  [SIZE_SETTINGS]       = { "settings",       { 0, 0, 0 }, { 0, 0, 0 }, { 30, 21, 36 },  30, 0 },
 };
 
 static struct { float w, h, row; } chosen[SIZE_COUNT];   // 0 = the default

@@ -932,7 +932,7 @@ static void ajDesenharTela(void) {
   // Pagina assentada sem vidro: o cabecalho e a lista sao opacos e vem logo,
   // entao o Frost pendente so e pintado fora deles (ajIlhaMaterial faz o mesmo
   // com uma ilha so; aqui sao duas antes da primeira).
-  if (!ajVid() && !modal && !filAberta && !uxEditor && p.rA <= 0.003f && uxIndice >= 1 &&
+  if (!ajVid() && !modal && !filAberta && !uxEditor && p.rA <= 0.003f && uxIndice >= 1 && ajustes_bolha_opacidade() >= 0.999f &&
       p.lA >= 0.999f && fabsf(p.lS - 1.0f) < 0.002f && fabsf(p.lDx) < 0.5f) {
     GfxRect f[2] = { ajIlhaMiolo0(aj2PaginaR(), 36.0f), ajIlhaMiolo0(aj2ListaR(), 40.0f) };
     gfx_ambiente_descarregar_fora(f, 2);
@@ -1048,6 +1048,7 @@ void ajustes_desenhar_addons(int foco) {
 typedef struct { const char *nome, *apoio, *icone; int pilula, chevron, traduz; } AjSubLinha;
 static void ajSubCabecalho(const char *ic, const char *kick, const char *titulo, const char *valor, const char *sub) {
   GfxRect h = aj2PaginaR();
+  if (h.h <= 0.0f) return;   // no header card
   float ar, ag, ab, tinta = ajTinta() / 255.0f, tile = 76.0f, x = h.x + 28.0f, direita = h.x + h.w - 36.0f;
   ajustes_acento(&ar, &ag, &ab);
   ajPaginaIlha(h, 36.0f, 1);

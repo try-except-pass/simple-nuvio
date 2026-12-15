@@ -226,7 +226,8 @@ static void lgAbrirAcao(int op) {
 
 static void lgMudar(int dir) {
   int op;
-  if (lg.grupo < 0 || lg.fim || lg.linha >= lgNOps()) return;
+  if (lg.grupo < 0) { ajustes_bolha_passo(dir); return; }   // the page list: the bubble transparency
+  if (lg.fim || lg.linha >= lgNOps()) return;
   op = LG[lg.grupo].ops[lg.linha];
   if (lgAcao(op)) { if (dir > 0) lgAbrirAcao(op); return; }
   if (inativa(op)) return;
@@ -332,7 +333,7 @@ static void lgLinha(int i, const int *l, const char **rotulo, const char **val, 
 static void lgCartao(void) {
   const float passo = 50.0f, margem = 32.0f;
   int n = lgTotalLinhas(), l[4] = { 0 };
-  float h = 150.0f + n * passo, w = 700.0f, colNome = 0, colVal = 0, x, y, meio;
+  float h = 150.0f + n * passo + (lg.grupo < 0 ? 44.0f : 0.0f), w = 700.0f, colNome = 0, colVal = 0, x, y, meio;
   int embaixo = lg.grupo >= 0 && (LG[lg.grupo].tela == LGT_MENU || LG[lg.grupo].tela == LGT_SEARCH);
   char b[200];
   if (lg.grupo >= 0) lgFimLinhas(l);
@@ -361,6 +362,10 @@ static void lgCartao(void) {
     lgTexto(TXT_PAINEL_ITEM, i18n(rotulo), cinza, x + 32, ry + 9, val[0] ? colNome + 8.0f : w - 64);
     if (val[0]) lgTexto(TXT_PAINEL_ITEM, i18n(val), cinza, meio, ry + 9, x + w - 32 - meio);
     ponteiro_alvo(x + 16, ry, w - 32, passo - 4, lgPonteiroFoco, lgPonteiroClique, i, 0);
+  }
+  if (lg.grupo < 0) {
+    snprintf(b, sizeof b, "‹ ›  %s: %s", i18n("Transparência das bolhas"), ajustes_bolha_texto());
+    lgTexto(TXT_PG_FIM, b, 190, x + 32, y + h - 76, w - 64);
   }
   if (uxAviso[0]) lgTexto(TXT_PG_FIM, i18n(uxAviso), 220, x + 32, y + h - 72, w - 64);
   lgTexto(TXT_PG_FIM, i18n("OK longo termina"), 150, x + 32, y + h - 40, w - 200);

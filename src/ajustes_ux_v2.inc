@@ -730,6 +730,7 @@ static GfxRect aj2PaginaR(void) {
   return (GfxRect){ x, AJ2_TOPO, NV_VTELA_W - AJ2_MARGEM - x, AJ_CAB_PAGINA - 22.0f };
 }
 static void aj2DesenharPagina(float t) {
+  if (aj2PaginaR().h <= 0.0f) return;   // no header card
   GfxRect h = aj2PaginaR(), c = uxIndice >= 2 ? aj2IdxCartao(uxIndice - 2) : aj2TopoR(AJ2_T_DIF);
   float k = aj2Suave(t < 0 ? 0 : t > 1 ? 1 : t), ar, ag, ab, tinta = ajTinta() / 255.0f;
   float conteudo = k * k, grupo = gfx_opacidade_grupo, x, tile = 76.0f, direita;
@@ -763,18 +764,8 @@ static void aj2DesenharPagina(float t) {
     gfx_cor(tr, 22.0f / tile, ar, ag, ab, 1);
     gfx_icone((GfxRect){ tr.x + 19, tr.y + 19, 38, 38 }, ic, tinta, tinta, tinta, 1); }
   x += tile + 26.0f;
-  // a direita: o valor de agora e quantas opcoes
-  direita = h.x + h.w - 36.0f;
-  if (!ajRetrato()) { float wq = 0, wv = 0;
-    TxtLinha lq = ajTxt(TXT_V2_24, q), lv = ajTxtC(TXT_V2_28, vb, h.w * 0.30f);
-    if (q[0]) wq = lq.w;
-    if (vb[0]) wv = lv.w;
-    if (vb[0]) txt_desenhar_alpha(lv, direita - wv, h.y + h.h * 0.5f - lv.h - (q[0] ? 0 : -lv.h * 0.5f), 0.85f);
-    if (q[0]) txt_desenhar_alpha(lq, direita - wq, h.y + h.h * 0.5f + 4.0f, 0.5f);
-    direita -= (wq > wv ? wq : wv) + 40.0f; }
-  (void)kick;   // o nome do grupo no alto saiu
-  { TxtLinha tt = ajTxtC(TXT_V2_TIT, nome, direita - x);
-    txt_desenhar(tt, x, meio - 31.0f); }
+  // The category title and its value/description are no longer drawn: the first section heading says what the page is.
+  (void)kick; (void)nome; (void)vb; (void)q; (void)direita; (void)meio; (void)x;
   gfx_opacidade_grupo = grupo;
 }
 

@@ -82,6 +82,8 @@ static const Item TELA[] = {
   SEC("Conta e sobre", "Perfil, versão e registros", "aj_info"),
     ROT("Conta"),
       OPC(AJ_PERFIL_ATIVO), OPC(AJ_SYNC), OPC(AJ_SAIR),
+    ROT("Aparência"),
+      OPC(AJ_BOLHA_TRANSP),
     ROT("Sobre"),
       OPC(AJ_DICASCONTROLE),
     ROTS("App", ""), OPC(AJ_VERSAO_I),

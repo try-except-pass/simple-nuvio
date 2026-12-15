@@ -10,7 +10,8 @@ DEF=(-DNV_WINDOWS -D_POSIX_THREAD_SAFE_FUNCTIONS -D_FILE_OFFSET_BITS=64 -D_CRT_R
 while IFS='=' read -r k v; do v=${v//\/\\}; v=${v//\"/\\\"}; DEF+=("-D$k=\"$v\""); done < "$ENVF"
 read -r -a CF <<< "$(pkg-config --cflags "${DEPS[@]}")"; read -r -a LB <<< "$(pkg-config --libs "${DEPS[@]}")"
 F=(-std=gnu17 -Isrc -isystem src/win/posix -include src/win/compat.h -O1 -w "${DEF[@]}" "${CF[@]}")
-O=build/redesign-shots/obj-win; mkdir -p $O
+O=build/redesign-shots/obj-win; [ "$n" = removeguide ] || O=$O-$n; mkdir -p $O
+[ "$n" = settings ] && F+=(-DAJUSTES_TESTE -include build/redesign-shots/ajt.h)   # its own object folder: ajustes.c with the test doors
 for s in src/*.c src/dts/*.c src/win/*.c; do [ "$s" = src/main.c ] || echo "$s"; done |
   xargs -P"$(nproc)" -I{} sh -c 'o='$O'/$(echo {} | tr / _).o; [ $o -nt {} ] || gcc '"${F[*]@Q}"' -c {} -o $o || echo FAILED {}'
 gcc "${F[@]}" -Itests -include build/redesign-shots/rgb.h build/redesign-shots/old/${n}_shot.c $O/*.o -o $O/$n.exe "${LB[@]}" -lGLESv2 -lEGL -lws2_32 -ladvapi32 -pthread -lm -Wl,--stack,8388608
