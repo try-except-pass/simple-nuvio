@@ -56,8 +56,19 @@ static void a_string_cut_in_the_middle_of_a_character_loses_only_the_broken_part
   CHECK_EQ(strcmp(utf8_limpo("\xc3\xa7" "\xc3", out, sizeof out), "\xc3\xa7"), 0);
 }
 
+static void a_string_too_long_for_the_buffer_is_cut_at_a_character_and_marked(void) {
+  char out[16];
+  // Invalid (the first byte), so it is copied; far too long for 16 bytes.
+  const char *r = utf8_limpo("\xff" "aaaaaaaa" "\xc3\xa7" "\xc3\xa7" "\xc3\xa7" "zzzz", out, sizeof out);
+  CHECK(r == out);
+  CHECK(strlen(out) < sizeof out);
+  CHECK_EQ(strcmp(out + strlen(out) - 3, "\xe2\x80\xa6"), 0);   // "..." as one character at the end, not a silent cut
+  { char again[16]; CHECK(utf8_limpo(out, again, sizeof again) == out); }   // what came out is valid UTF-8
+}
+
 int main(void) {
   RUN(no_source_file_holds_double_encoded_text);
   RUN(a_string_cut_in_the_middle_of_a_character_loses_only_the_broken_part);
+  RUN(a_string_too_long_for_the_buffer_is_cut_at_a_character_and_marked);
   return T_END("encoding");
 }

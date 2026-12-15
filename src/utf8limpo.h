@@ -18,12 +18,13 @@ static inline const char *utf8_limpo(const char *s, char *out, size_t cap) {
   if (!s || !cap) return s;
   for (const unsigned char *q = p; *q; ) { int n = utf8_passo(q); if (!n) { ok = 0; break; } q += n; }
   if (ok) return s;
-  while (*p && o + 4 < cap) {
+  while (*p && o + 4 + 3 < cap) {   // room for a whole character, the ellipsis and the end
     int n = utf8_passo(p);
     if (!n) { p++; continue; }
     for (int i = 0; i < n; i++) out[o++] = (char)p[i];
     p += n;
   }
+  if (*p) { out[o++] = (char)0xE2; out[o++] = (char)0x80; out[o++] = (char)0xA6; }   // too long for `out`: cut at a character, marked with "…"
   out[o] = 0;
   return out;
 }
