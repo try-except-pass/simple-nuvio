@@ -22,6 +22,7 @@ typedef struct {
   long tmdb;
   char tipo[8];          // "movie" ou "tv"
   double pop;
+  int ord;               // posicao no TMDB: desempata a popularidade
 } Credito;
 static Credito cred[PES_MAX];
 static int nCred;
@@ -158,6 +159,72 @@ static const char *traduzArea(const char *s) {
   return s;
 }
 
+// `combined_credits.cast` -> `ach`: duplicates out (the same title can be listed twice), most popular
+// first (the web's order; TMDB's own is chronological and buries what the person is known for).
+// The array comes after the key and js_array finds the first "cast": the root has no other one.
+static int comparaPop(const void *a, const void *b) {
+  const Credito *x = a, *y = b;
+  if (x->pop != y->pop) return x->pop < y->pop ? 1 : -1;
+  return x->ord - y->ord;
+}
+static int lerCreditos(const char *corpo, Credito *ach, int max) {
+  int k = 0;
+  const char *p = js_array(corpo, NULL, "cast");
+  while (p && k < max) {
+    const char *fim = js_fim(p);
+    char data[16] = "", caminho[128] = "";
+    Credito *c = &ach[k];
+    int j;
+    memset(c, 0, sizeof *c);
+    // Filme tem "title"/"release_date"; serie tem "name"/"first_air_date".
+    if (!js_texto(p, fim, "title", c->t, sizeof c->t)) js_texto(p, fim, "name", c->t, sizeof c->t);
+    js_texto(p, fim, "character", c->p, sizeof c->p);
+    if (!js_texto(p, fim, "release_date", data, sizeof data)) js_texto(p, fim, "first_air_date", data, sizeof data);
+    if (strlen(data) >= 4) { memcpy(c->y, data, 4); c->y[4] = 0; }
+    if (js_texto(p, fim, "poster_path", caminho, sizeof caminho) && caminho[0] == '/')
+      snprintf(c->po, sizeof c->po, "https://image.tmdb.org/t/p/w342%s", caminho);
+    js_texto(p, fim, "imdb_id", c->im, sizeof c->im);
+    c->tmdb = (long)js_num(p, fim, "id", 0.0);
+    js_texto(p, fim, "media_type", c->tipo, sizeof c->tipo);
+    c->pop = js_num(p, fim, "popularity", 0.0);
+    for (j = 0; j < k && c->tmdb > 0; j++) if (ach[j].tmdb == c->tmdb && !strcmp(ach[j].tipo, c->tipo)) break;
+    if (c->t[0] && j == k) { c->ord = k; k++; }   // else untitled or already listed: the slot is reused
+    p = js_prox(fim);
+  }
+  qsort(ach, (size_t)k, sizeof *ach, comparaPop);
+  return k;
+}
+
+int pessoa_ler_creditos(const char *corpo) {
+  Credito *ach = malloc(PES_MAX * sizeof *ach);
+  int k;
+  if (!ach || !corpo) { free(ach); return 0; }
+  k = lerCreditos(corpo, ach, PES_MAX);
+  pthread_mutex_lock(&trava);
+  memcpy(cred, ach, (size_t)k * sizeof *ach);
+  nCred = k;
+  pthread_mutex_unlock(&trava);
+  free(ach);
+  return k;
+}
+
+void pessoa_amostra(int n) {
+  pthread_mutex_lock(&trava);
+  geracao++;   // a request still in flight cannot publish over the sample
+  idPedido = 0;
+  snprintf(nome, sizeof nome, "%s", "Sample Actor With A Long Name");
+  foto[0] = 0; bio[0] = 0; area[0] = 0;
+  nCred = n < 0 ? 0 : n > PES_MAX ? PES_MAX : n;
+  for (int i = 0; i < nCred; i++) {
+    memset(&cred[i], 0, sizeof cred[i]);
+    snprintf(cred[i].t, sizeof cred[i].t, "Sample film %d", i + 1);
+    snprintf(cred[i].y, sizeof cred[i].y, "%d", 2026 - i);
+    snprintf(cred[i].tipo, sizeof cred[i].tipo, "movie");
+  }
+  pronta = 1; falhou = 0;
+  pthread_mutex_unlock(&trava);
+}
+
 static void buscarPedido(const Pedido *pedido) {
   char url[400], *corpo;
   long id = pedido->id;
@@ -183,8 +250,9 @@ static void buscarPedido(const Pedido *pedido) {
 
   {
     char n[80] = "", f[160] = "", b[1400] = "", a[24] = "";
-    Credito ach[PES_MAX];
+    Credito *ach = malloc(PES_MAX * sizeof *ach);   // 600 credits: too big for a thread's stack
     int k = 0;
+    if (!ach) { free(corpo); return; }
 
     js_texto(corpo, NULL, "name", n, sizeof n);
     js_texto(corpo, NULL, "biography", b, sizeof b);
@@ -194,43 +262,7 @@ static void buscarPedido(const Pedido *pedido) {
           caminho[0] == '/')
         snprintf(f, sizeof f, "https://image.tmdb.org/t/p/w342%s", caminho); }
 
-    // `combined_credits.cast` — o array vem depois da chave, e js_array acha o
-    // primeiro "cast" do documento. O objeto raiz nao tem outro "cast", entao
-    // e este.
-    { const char *p = js_array(corpo, NULL, "cast");
-      while (p && k < PES_MAX) {
-        const char *fim = js_fim(p);
-        char data[16] = "", caminho[128] = "";
-        ach[k].t[0] = ach[k].p[0] = ach[k].y[0] = ach[k].po[0] = ach[k].im[0] = 0;
-        // Filme tem "title"/"release_date"; serie tem "name"/"first_air_date".
-        if (!js_texto(p, fim, "title", ach[k].t, sizeof ach[k].t))
-          js_texto(p, fim, "name", ach[k].t, sizeof ach[k].t);
-        js_texto(p, fim, "character", ach[k].p, sizeof ach[k].p);
-        if (!js_texto(p, fim, "release_date", data, sizeof data))
-          js_texto(p, fim, "first_air_date", data, sizeof data);
-        if (strlen(data) >= 4) { memcpy(ach[k].y, data, 4); ach[k].y[4] = 0; }
-        if (js_texto(p, fim, "poster_path", caminho, sizeof caminho) &&
-            caminho[0] == '/')
-          snprintf(ach[k].po, sizeof ach[k].po,
-                   "https://image.tmdb.org/t/p/w342%s", caminho);
-        js_texto(p, fim, "imdb_id", ach[k].im, sizeof ach[k].im);
-        ach[k].tmdb = (long)js_num(p, fim, "id", 0.0);
-        ach[k].tipo[0] = 0;
-        js_texto(p, fim, "media_type", ach[k].tipo, sizeof ach[k].tipo);
-        ach[k].pop = js_num(p, fim, "popularity", 0.0);
-        if (ach[k].t[0]) k++;
-        p = js_prox(fim);
-      } }
-
-    // Por POPULARIDADE, como o web (`right.popularity - left.popularity`). A
-    // ordem que o TMDB devolve e cronologica, e com ela os trabalhos pelos
-    // quais a pessoa e conhecida ficam no fim da lista.
-    { int i, j;
-      for (i = 1; i < k; i++) {
-        Credito tmp = ach[i];
-        for (j = i; j > 0 && ach[j-1].pop < tmp.pop; j--) ach[j] = ach[j-1];
-        ach[j] = tmp;
-      } }
+    k = lerCreditos(corpo, ach, PES_MAX);
 
     pthread_mutex_lock(&trava);
     if (pedido->geracao == geracao && n[0]) {
@@ -240,20 +272,13 @@ static void buscarPedido(const Pedido *pedido) {
       snprintf(foto, sizeof foto, "%s", f[0] ? f : pedido->foto);
       snprintf(bio,  sizeof bio,  "%s", b);
       snprintf(area, sizeof area, "%s", a[0] ? traduzArea(a) : "");
-      for (i = 0; i < k; i++) {
-        snprintf(cred[i].t, sizeof cred[i].t, "%s", ach[i].t);
-        snprintf(cred[i].p,  sizeof cred[i].p,  "%s", ach[i].p);
-        snprintf(cred[i].y,    sizeof cred[i].y,    "%s", ach[i].y);
-        snprintf(cred[i].po, sizeof cred[i].po, "%s", ach[i].po);
-        snprintf(cred[i].im,   sizeof cred[i].im,   "%s", ach[i].im);
-        cred[i].tmdb = ach[i].tmdb;
-        snprintf(cred[i].tipo, sizeof cred[i].tipo, "%s", ach[i].tipo);
-      }
+      for (i = 0; i < k; i++) cred[i] = ach[i];
       nCred = k;
       pronta = 1;
     }
     pthread_mutex_unlock(&trava);
     printf("[pessoa] %ld %s -> %d creditos\n", id, n, k); fflush(stdout);
+    free(ach);
   }
   free(corpo);
 }

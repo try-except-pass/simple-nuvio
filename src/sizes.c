@@ -62,6 +62,8 @@ static const Entry LIST[SIZE_COUNT] = {
   [SIZE_SIDE_PANELS]    = { "side_panels",    { 0, 0, 0 }, { 0, 0, 0 }, { 30, 16, 36 },  25, 0 },
   [SIZE_MENU]           = { "menu",           { 0, 0, 0 }, { 0, 0, 0 }, { 33.75f, 16, 45 }, 25, 0 },
   [SIZE_MENU_ICONS]     = { "menu_icons",     { 0, 0, 0 }, { 0, 0, 0 }, { 28.8f, 14, 40 },  24, 0 },
+  [SIZE_ACTOR]          = { "actor",          { 0, 0, 0 }, { 0, 0, 0 }, { 212, 120, 320 }, 212, 0 },   // the poster width
+  [SIZE_EPISODE_CAST]   = { "episode_cast",   { 0, 0, 0 }, { 0, 0, 0 }, { 25, 14, 40 },  25, 0 },
 };
 
 static struct { float w, h, row; } chosen[SIZE_COUNT];   // 0 = the default

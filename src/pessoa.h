@@ -7,7 +7,8 @@
 #ifndef NV_PESSOA_H
 #define NV_PESSOA_H
 
-#define PES_MAX 24
+// A busy actor has a few hundred credits in TMDB: all of them are kept (it was 24, the most popular only).
+#define PES_MAX 600
 
 // Pede a ficha de `tmdbId`. Nao bloqueia. Reuses a completed matching id.
 // Com `tmdbId` 0, chame pessoa_contexto_titulo antes: resolve pelo TMDB
@@ -35,5 +36,11 @@ const char *pessoa_credito_imdb(int i);
 // imdb_id; e por estes dois que se chega ao id que o Cinemeta entende.
 long pessoa_credito_tmdb(int i);
 const char *pessoa_credito_tipo(int i);
+
+// Reads `combined_credits.cast` from a /person/<id> body into the filmography: duplicates out, most
+// popular first. Returns how many were kept. Public for the logic test and the guide sample.
+int  pessoa_ler_creditos(const char *corpo);
+// The removal guide's sample: a made-up actor with `n` credits, nothing from the network.
+void pessoa_amostra(int n);
 
 #endif

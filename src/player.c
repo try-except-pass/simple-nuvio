@@ -2386,12 +2386,13 @@ int player_recarregar_fonte(unsigned contexto) {
 }
 
 // NESTE EPISODIO: painel da ilha com o elenco convidado (TMDB), sem sincronia.
-static int nesteAberto, nesteT, nesteE;
+static int nesteAberto, nesteT, nesteE, amostraNeste;   // amostraNeste: the guide's sample draws the bubble open
 static char nesteImdb[16];
 static void corpoNeste(GfxRect r, float a, void *u) {
   NesteElenco el;
   float x = r.x + 36.0f, w = r.w - 72.0f, y = r.y + 18.0f;
-  NesteEstado st = neste_estado(nesteImdb, nesteT, nesteE, &el);
+  NesteEstado st = NESTE_PRONTO;
+  if (amostraNeste) neste_amostra(&el); else st = neste_estado(nesteImdb, nesteT, nesteE, &el);
   (void)u;
   if (st != NESTE_PRONTO) {
     txt_bloco_corta(TXT_ILHA_TEXTO, i18n(st == NESTE_CARREGANDO || st == NESTE_NADA ? "Carregando…" : "Sem elenco convidado listado."),
@@ -2400,7 +2401,8 @@ static void corpoNeste(GfxRect r, float a, void *u) {
   }
   for (int i = 0; i < el.n; i++) {
     y += txt_bloco_corta(TXT_ILHA_PERGUNTA, el.p[i].nome, 243, 242, 239, x, y, w * 0.5f - 12.0f, 30.0f, a, 1);
-    txt_bloco_corta(TXT_ILHA_TEXTO, el.p[i].personagem, 158, 157, 155, x + w * 0.5f, y - 30.0f + 3.0f, w * 0.5f, 30.0f, a, 1);
+    if (piece_on(PIECE_NESTE_ROLE))
+      txt_bloco_corta(TXT_ILHA_TEXTO, el.p[i].personagem, 158, 157, 155, x + w * 0.5f, y - 30.0f + 3.0f, w * 0.5f, 30.0f, a, 1);
     y += 4.0f;
   }
 }
@@ -4983,13 +4985,15 @@ void player_desenhar(Uint32 agora) {
     plrilha_pedir(&pd);
   }
 
+  if (amostraNeste) { nesteAberto = 1; nesteT = epT; nesteE = epE; }
   if (nesteAberto && (epT != nesteT || epE != nesteE || !aberto || saindo)) nesteAberto = 0;
   if (nesteAberto) {
     PlrIlhaPedido pd;
     const CatItem *c = item();
     snprintf(nesteImdb, sizeof nesteImdb, "%s", c ? c->imdb : "");
-    neste_pedir(nesteImdb, nesteT, nesteE);
+    if (!amostraNeste) neste_pedir(nesteImdb, nesteT, nesteE);
     memset(&pd, 0, sizeof pd);
+    pd.tam = SIZE_EPISODE_CAST;
     pd.icone = "pl_users"; pd.texto = i18n("Neste episódio");
     pd.semFim = 1; pd.aberta = 1; pd.video = 1;
     pd.w = 640.0f; pd.h = 36.0f + 34.0f * NESTE_MAX; pd.corpo = corpoNeste;
@@ -5575,6 +5579,7 @@ float player_osd_brilho(void) {
 
 // The size guide's player: a still of the title, with or without the controls. It is only "open"
 // while it draws, so nothing outside ever sees it (no pipeline, no progress, no network).
+void player_amostra_neste(int on) { amostraNeste = !!on; }
 void player_amostra_desenhar(Uint32 agora, int indice, int controles) {
   if (aberto) return;
   aberto = 1; saindo = 0; idx = indice; temFixo = 0; comVideo = 0; esperandoFonte = 0; erroFonte = 0;
@@ -5586,5 +5591,6 @@ void player_amostra_desenhar(Uint32 agora, int indice, int controles) {
   amostraFmt = 1;
   player_desenhar(agora);
   amostraFmt = 0;
+  if (amostraNeste) nesteAberto = 0;
   aberto = 0; visivel = 0; anim = 0.0f; entrada = 0.0f;
 }

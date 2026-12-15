@@ -33,7 +33,8 @@
 #include <stdlib.h>
 
 enum { SHOW_PILL, SHOW_SOURCES, SHOW_SEARCH, SHOW_HOME, SHOW_GALLERY, SHOW_TITLE, SHOW_EPTITLE,
-       SHOW_TRACKS, SHOW_EPISODES, SHOW_WINDOW, SHOW_PAUSEPILL, SHOW_PLAYER, SHOW_NEXT, SHOW_PAUSED, SHOW_MENUS, SHOW_SIDE };
+       SHOW_TRACKS, SHOW_EPISODES, SHOW_WINDOW, SHOW_PAUSEPILL, SHOW_PLAYER, SHOW_NEXT, SHOW_PAUSED, SHOW_MENUS, SHOW_SIDE,
+       SHOW_ACTOR, SHOW_NESTE };   // appended: the actor page (over the title page) and the "in this episode" bubble
 enum { G_ALL, G_HOME, G_GALLERY, G_SEARCH, G_TITLE, G_PLAYER, G_PILL, G_MENU, G_COUNT };
 // on: the step is offered only while the element is switched on (NULL = always).
 typedef struct { SizeId id; int screen, box, group; const char *name; int (*on)(void); } Item;   // box: 0 size only, 1 width+row, 2 width+height+row
@@ -90,10 +91,12 @@ static const Item ITEMS[] = {
   { SIZE_SOURCES,         SHOW_SOURCES,    2, G_TITLE,   "Painel de fontes", 0 },
   { SIZE_POPUPS,          SHOW_MENUS,      0, G_TITLE,   "Menus de opções", 0 },
   { SIZE_SIDE_PANELS,     SHOW_SIDE,       0, G_TITLE,   "Painéis laterais", 0 },
+  { SIZE_ACTOR,           SHOW_ACTOR,      0, G_TITLE,   "Página do ator: cartazes", 0 },
   { SIZE_PLAYER,          SHOW_PLAYER,     0, G_PLAYER,  "Controles do player", 0 },
   { SIZE_TRACKS,          SHOW_TRACKS,     2, G_PLAYER,  "Painel de áudio e legendas", 0 },
   { SIZE_EPISODES,        SHOW_EPISODES,   2, G_PLAYER,  "Painel de episódios", 0 },
   { SIZE_NEXT_EPISODE,    SHOW_NEXT,       2, G_PLAYER,  "Próximo episódio", 0 },
+  { SIZE_EPISODE_CAST,    SHOW_NESTE,      0, G_PLAYER,  "Neste episódio: painel", 0 },
   { SIZE_PAUSE_PILL,      SHOW_PAUSEPILL,  0, G_PLAYER,  "Pílula de pausa", ajustes_pausa_overlay },
   { SIZE_PAUSE_SCREEN,    SHOW_PAUSED,     0, G_PLAYER,  "Tela de pausa", ajustes_pausa_overlay },
   { SIZE_CLOCK,           SHOW_PILL,       0, G_PILL,    "Pílula do relógio", ajustes_relogio_ligado },
@@ -198,7 +201,7 @@ static void amostra_catalogo(void) {
     cat_amostra_episodios(ep, 24); }
 }
 
-static int sobreTitulo(int tela) { return tela == SHOW_SOURCES || tela == SHOW_MENUS || tela == SHOW_SIDE; }   // opened from the title page
+static int sobreTitulo(int tela) { return tela == SHOW_SOURCES || tela == SHOW_MENUS || tela == SHOW_SIDE || tela == SHOW_ACTOR; }   // opened from the title page
 static int noTitulo(int tela) { return tela == SHOW_TITLE || tela == SHOW_EPTITLE || sobreTitulo(tela); }
 // Panels of the player and of the pill, drawn over a still of a sample title.
 static int sobreArte(int tela) { return tela >= SHOW_TRACKS && !sobreTitulo(tela); }
@@ -210,6 +213,7 @@ static void desmontar(void) {
   if (amostra == SHOW_EPISODES) episodios_amostra(-1);
   if (amostra == SHOW_WINDOW) ilha_amostra(NULL);
   if (amostra == SHOW_NEXT) posplay_amostra(-1);
+  if (amostra == SHOW_NESTE) player_amostra_neste(0);
   if (amostra == SHOW_PAUSED || amostra == SHOW_PAUSEPILL) pausao_amostra(-1);
   if (amostra == SHOW_MENUS) ctx_amostra_fechar();
   if (amostra == SHOW_SIDE) sinopse_fechar();
@@ -240,6 +244,7 @@ static void montar(int tela) {
                     .titulo = c->titulo, .genero = c->genero, .meta = c->meta };
     detail_abrir(&hi);
   }
+  if (tela == SHOW_NESTE) player_amostra_neste(1);
   if (tela == SHOW_TRACKS) faixas_amostra(1);
   if (tela == SHOW_EPISODES) episodios_amostra(0);
   if (tela == SHOW_NEXT) posplay_amostra(0);
@@ -415,6 +420,7 @@ void sizeguide_update(float dt, Uint32 now) {
         parte = pecaAmostra == PIECE_TITLE_RELATED ? 4 : pecaAmostra == PIECE_TITLE_TRAILERS ? 5 :
                 pecaAmostra == PIECE_TITLE_STUDIOS ? 6 : pecaAmostra == PIECE_TITLE_COLLECTION ? 7 : 2;
       detail_amostra_foco(parte); }
+    if (amostra == SHOW_ACTOR) detail_amostra_pessoa(1);
     detail_atualizar(dt, now);
   }
   aplicarPeca();
@@ -431,7 +437,7 @@ static void linha(TxtEstilo estilo, const char *s, int cinza, float x, float y, 
 
 // What lies under a panel: a still of the sample film, and the panel's own drawing over it.
 static void painel(Uint32 now) {
-  int tocando = amostra == SHOW_PLAYER || amostra == SHOW_NEXT || amostra == SHOW_PAUSED || amostra == SHOW_PAUSEPILL;
+  int tocando = amostra == SHOW_PLAYER || amostra == SHOW_NEXT || amostra == SHOW_NESTE || amostra == SHOW_PAUSED || amostra == SHOW_PAUSEPILL;
   player_amostra_desenhar(now, amostra == SHOW_NEXT ? 0 : 8, amostra == SHOW_PLAYER);
   if (!tocando) gfx_cor((GfxRect){ 0, 0, NV_TELA_BASE_W, NV_TELA_BASE_H }, 0, 0, 0, 0, .35f);
   if (amostra == SHOW_TRACKS) faixas_desenhar(now);
@@ -445,7 +451,8 @@ static void cartao(void) {
   float w = 680.0f, h = item < 0 ? 104.0f + (n + 1) * 52.0f : 160.0f;
   int alto = item >= 0 && (daHome(ITEMS[item].screen) || ITEMS[item].screen == SHOW_TITLE || ITEMS[item].screen == SHOW_EPTITLE ||   // these sit at the bottom
                            ITEMS[item].screen == SHOW_PLAYER || ITEMS[item].screen == SHOW_NEXT || ITEMS[item].screen == SHOW_PAUSED ||
-                           ITEMS[item].screen == SHOW_MENUS);
+                           ITEMS[item].screen == SHOW_MENUS ||
+                           ITEMS[item].screen == SHOW_ACTOR || ITEMS[item].screen == SHOW_NESTE);
   float x = alto ? NV_TELA_BASE_W - w - 32.0f : 430.0f, y = alto ? 32.0f : NV_TELA_BASE_H - h - 32.0f, ty = y + 24.0f;
   char b[200];
   ajustes_ui_ilha((GfxRect){ x, y, w, h }, 28.0f, 1);
@@ -484,7 +491,7 @@ void sizeguide_draw(Uint32 now) {
     else if (amostra == SHOW_SEARCH) busca_desenhar(now);
     else if (daHome(amostra)) { home_desenhar(now); menu_desenhar(now); }
     else if (noTitulo(amostra) && detail_aberto()) detail_desenhar(now);
-    if (sobreTitulo(amostra)) gfx_cor((GfxRect){ 0, 0, NV_TELA_BASE_W, NV_TELA_BASE_H }, 0, 0, 0, 0, .35f);
+    if (sobreTitulo(amostra) && amostra != SHOW_ACTOR) gfx_cor((GfxRect){ 0, 0, NV_TELA_BASE_W, NV_TELA_BASE_H }, 0, 0, 0, 0, .35f);
     if (amostra == SHOW_MENUS) ctx_desenhar(now);
     if (amostra == SHOW_SIDE) sinopse_desenhar();
     if (amostra == SHOW_SOURCES) stream_folha_desenhar(now);
