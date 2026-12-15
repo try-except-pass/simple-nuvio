@@ -358,7 +358,7 @@ static void lgCartao(void) {
   ajustes_ui_ilha((GfxRect){ x, y, w, h }, 28.0f, 1);
   if (lg.grupo < 0) lgTexto(TXT_PAINEL_TITULO, i18n("Guia de layout"), 245, x + 32, y + 24, w - 64);
   else {
-    snprintf(b, sizeof b, "%s Â· %s", i18n(LG_PAGINAS[LG[lg.grupo].pagina].nome), i18n(lg.fim ? "Pronto" : LG[lg.grupo].titulo));
+    snprintf(b, sizeof b, "%s · %s", i18n(LG_PAGINAS[LG[lg.grupo].pagina].nome), i18n(lg.fim ? "Pronto" : LG[lg.grupo].titulo));
     lgTexto(TXT_PAINEL_TITULO, b, 245, x + 32, y + 24, w - 64);
   }
   for (int i = 0; i < n; i++) {

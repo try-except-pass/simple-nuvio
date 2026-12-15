@@ -5182,7 +5182,7 @@ static float fileiraFormato(Uint32 agora, float x, float y, float ac, int medir,
   const char *rotAudio = rotuloAudioOsd();
   if (amostraFmt) {
     nSelos = 0; selos[nSelos++] = FMT_4K; selos[nSelos++] = FMT_HDR10; selos[nSelos++] = FMT_ATMOS;
-    rotAudio = ajustes_plr_codec() ? "English Â· E-AC-3 5.1 Atmos" : "English 5.1";
+    rotAudio = ajustes_plr_codec() ? "English · E-AC-3 5.1 Atmos" : "English 5.1";
   }
   if (!nSelos && !rotAudio[0]) return 0.0f;
   // SELOS: os do pacote que o dono configurou (Ajustes > Selos), a mesma arte
