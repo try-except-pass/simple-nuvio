@@ -4,6 +4,7 @@
 #include "pieces.h"
 #include "ajustes.h"
 #include "removeguide.h"
+#include "sizeguide.h"
 #include "guiafatos.h"
 #include "fileiras.h"
 #include "t.h"
@@ -128,6 +129,19 @@ static void a_top10_ai_and_see_all_are_offered_only_when_such_a_row_exists(void)
   removeguide_fatos(NULL);
 }
 
+static void in_all_a_piece_only_the_gallery_has_shows_on_the_gallery_sample(void) {
+  GuideFacts f = base_facts();
+  int i = step_of(PIECE_HOME_HEADINGS);
+  f.gallery = 1;
+  removeguide_fatos(&f);   // rows on the Home too: the Home sample
+  CHECK_EQ(removeguide_step_look_in(i, GRP_ALL), SIZE_HOME_HEADINGS);
+  f.rows[0] = 0; f.rows[1] = 3;   // rows only in the Gallery
+  removeguide_fatos(&f);
+  CHECK_EQ(offered_in(PIECE_HOME_HEADINGS, GRP_ALL), 1);
+  CHECK_EQ(removeguide_step_look_in(i, GRP_ALL), SIZE_GALLERY_HEADINGS);
+  removeguide_fatos(NULL);
+}
+
 static void a_hidden_piece_stays_offered_but_a_missing_host_does_not(void) {
   GuideFacts f = base_facts();
   removeguide_fatos(&f);
@@ -213,6 +227,7 @@ int main(void) {
   RUN(keys_are_unique_and_every_piece_has_a_name);
   RUN(the_new_pieces_that_have_a_setting_flip_it);
   RUN(a_top10_ai_and_see_all_are_offered_only_when_such_a_row_exists);
+  RUN(in_all_a_piece_only_the_gallery_has_shows_on_the_gallery_sample);
   RUN(a_hidden_piece_stays_offered_but_a_missing_host_does_not);
   RUN(layout_and_switch_classes_follow_the_settings);
   RUN(home_and_gallery_are_one_step_that_exists_in_both_views);

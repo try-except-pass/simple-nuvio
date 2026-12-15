@@ -19,6 +19,7 @@ int  removeguide_card_top(void);   // the card sits at the top right (else botto
 int  removeguide_step_piece(int i);
 int  removeguide_step_offered(int i);   // offered under the current settings and content
 int  removeguide_step_offered_in(int i, int group);
+int  removeguide_step_look_in(int i, int group);   // the size-guide sample the step shows in that scope
 int  removeguide_step_twin(int i);      // the Gallery copy of the step's setting that the step flips too, or -1
 // Tests and the picture walk: judge relevance from these facts (NULL = read the real layout again); or
 // count every row-borne element as present, as the sample world can show them all.

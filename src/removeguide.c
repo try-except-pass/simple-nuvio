@@ -206,7 +206,12 @@ static int offered(int i, int g) {
   if (g == G_GALLERY) return present(s->cls, &F, 1);
   return present(s->cls, &F, 0) || (g == G_ALL && s->lookGal && present(s->cls, &F, 1));
 }
-static SizeId lookOf(const Step *s) { return scope == G_GALLERY && s->lookGal ? s->lookGal : s->look; }
+// In "Tudo" a piece that only the Gallery view has is shown on the Gallery's sample, not on the Home's.
+static SizeId lookIn(const Step *s, int g) {
+  int gal = g == G_GALLERY || (g == G_ALL && s->lookGal && !present(s->cls, &F, 0) && present(s->cls, &F, 1));
+  return gal && s->lookGal ? s->lookGal : s->look;
+}
+static SizeId lookOf(const Step *s) { return lookIn(s, scope); }
 static int next(int from, int d, int g) {
   for (int i = from + d; i >= 0 && i < N; i += d) if (offered(i, g)) return i;
   return -1;
@@ -225,6 +230,7 @@ int removeguide_steps(void) { return N; }
 int removeguide_piece_now(void) { return step < 0 ? -1 : (int)STEPS[step].id; }
 int removeguide_step_offered(int i) { readFacts(); return i >= 0 && i < N && offered(i, G_ALL); }
 int removeguide_step_offered_in(int i, int g) { readFacts(); return i >= 0 && i < N && offered(i, g); }
+int removeguide_step_look_in(int i, int g) { readFacts(); return i >= 0 && i < N ? (int)lookIn(&STEPS[i], g) : -1; }
 int removeguide_step_twin(int i) { return i >= 0 && i < N ? STEPS[i].twin : -1; }
 int removeguide_step_piece(int i) { return i >= 0 && i < N ? (int)STEPS[i].id : -1; }
 
