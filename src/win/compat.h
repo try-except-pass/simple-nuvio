@@ -47,5 +47,7 @@ static inline int readlink(const char *p, char *b, size_t n) { (void)p; (void)b;
 
 // Process setup (compat.c): data folder, log file and device id defaults.
 void nv_win_paths(void);
+// 1 = this process owns the data folder; 0 = another copy already runs on it (shown to the person).
+int nv_win_instance_lock(int quiet);
 void nv_win_slashes(char *path);
 #endif

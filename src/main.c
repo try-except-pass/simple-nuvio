@@ -734,6 +734,7 @@ int main(int argc, char **argv) {
 #endif
 #ifdef NV_WINDOWS
   nv_win_paths();   // data folder, log file and device id, before anything reads them
+  if (!nv_win_instance_lock(0)) return 0;   // a second copy would overwrite the first one's data
 #endif
   { const char *log = registro_arquivo();
     // O LOG DA SESSAO ANTERIOR SOBREVIVE UMA VOLTA: renomeado antes de o novo

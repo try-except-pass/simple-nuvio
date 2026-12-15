@@ -52,6 +52,11 @@ int main(void) {
   struct pollfd w = { p[0], POLLIN, 0 };
   assert(poll(&w, 1, 2000) == 1 && read(p[0], &c, 1) == 1 && c == 'k');
   close(p[0]); close(p[1]);
+  // One copy per data folder (a second lock is refused only from another handle: same process works too).
+  setenv("NUVIO_DADOS", "C:/x/Nuvio-test-lock", 1);
+  assert(nv_win_instance_lock(1) == 1 && nv_win_instance_lock(1) == 0);
+  setenv("NUVIO_DADOS", "C:/x/Nuvio-test-lock-other", 1);
+  assert(nv_win_instance_lock(1) == 1);
   puts("windows_compat: ok");
   return 0;
 }

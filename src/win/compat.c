@@ -216,6 +216,22 @@ int pipe(int fd[2]) {
 }
 
 // --- process defaults ---------------------------------------------------------
+// One copy per data folder: two would overwrite each other's settings, progress and log.
+// The mutex is named after the folder, so copies on other folders (tests, preview) still run.
+int nv_win_instance_lock(int quiet) {
+  const char *dir = getenv("NUVIO_DADOS");
+  char name[64];
+  unsigned long long h = 1469598103934665603ull;   // FNV-1a over the folder, ignoring case and slash style
+  for (const char *c = dir ? dir : ""; *c; c++) h = (h ^ (unsigned char)(*c == '\\' ? '/' : tolower((unsigned char)*c))) * 1099511628211ull;
+  snprintf(name, sizeof name, "Local\\Nuvio-%016llx", h);
+  HANDLE m = CreateMutexA(NULL, FALSE, name);   // lives until the process ends
+  if (m && GetLastError() != ERROR_ALREADY_EXISTS) return 1;
+  if (!m) return 1;   // cannot tell: do not block the app
+  if (!quiet)
+    MessageBoxW(NULL, L"Nuvio is already running.", L"Nuvio", MB_OK | MB_ICONINFORMATION);
+  return 0;
+}
+
 void nv_win_paths(void) {
   char path[512];
   const char *data = getenv("NUVIO_DADOS");
