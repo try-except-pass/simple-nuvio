@@ -40,7 +40,9 @@ static void one_ok_on_the_page_list_starts_the_first_page(void) {
 static void the_performance_guide_opens_on_its_page_and_closes(void) {
   layoutguide_open(7);   // LGP_PERF
   CHECK_EQ(layoutguide_open_now(), 1);
-  key(SDLK_ESCAPE); key(SDLK_ESCAPE);
+  key(SDLK_ESCAPE);      // closing the performance guide brings back the layout guide's page list
+  CHECK_EQ(layoutguide_open_now(), 1);
+  key(SDLK_ESCAPE);
   CHECK_EQ(layoutguide_open_now(), 0);
 }
 
