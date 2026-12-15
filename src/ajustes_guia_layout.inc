@@ -349,11 +349,51 @@ static void lgLinha(int i, const int *l, const char **rotulo, const char **val, 
   } else *rotulo = i == lgNOps() ? "Desfazer esta página" : "Continuar";
 }
 
+// WHERE THE CARD GOES: not over what is being edited. Each preview screen has a region that matters (the banner,
+// the rows, the subtitle...); the card takes the screen corner that overlaps it least and slides there.
+// shortcut: the regions are fixed guesses per screen and layout, upgrade if a preview ever reports its real rect.
+static GfxRect lgAlvo(void) {
+  int pad = ajustes_home_layout() == HOME_LAYOUT_PADRAO;
+  switch (lg.tela) {
+    case LGT_BANNER: case LGT_STAGE: return pad ? (GfxRect){ 0, 0, NV_TELA_BASE_W, 540 } : (GfxRect){ 0, 0, NV_TELA_BASE_W, 880 };
+    case LGT_ROWS: case LGT_POSTERS: return pad ? (GfxRect){ 0, 544, NV_TELA_BASE_W, 536 } : (GfxRect){ 0, 620, NV_TELA_BASE_W, 460 };
+    case LGT_GALLERY: return (GfxRect){ 0, 160, NV_TELA_BASE_W, 920 };
+    case LGT_TITLE: return (GfxRect){ 0, 420, NV_TELA_BASE_W, 660 };
+    case LGT_PLAYER_SUB: return (GfxRect){ 0, 760, NV_TELA_BASE_W, 320 };
+    case LGT_PLAYER: return (GfxRect){ 0, 820, NV_TELA_BASE_W, 260 };
+    case LGT_MENU: return ajustes_menu_topo() ? (GfxRect){ 0, 0, NV_TELA_BASE_W, 130 } : (GfxRect){ 0, 0, 160, NV_TELA_BASE_H };
+    case LGT_SEARCH: return (GfxRect){ 0, 0, 1250, NV_TELA_BASE_H };
+    default: return (GfxRect){ 0, 0, NV_TELA_BASE_W, NV_TELA_BASE_H };
+  }
+}
+static float lgSobra(GfxRect a, GfxRect b) {   // overlap area
+  float w = fminf(a.x + a.w, b.x + b.w) - fmaxf(a.x, b.x), h = fminf(a.y + a.h, b.y + b.h) - fmaxf(a.y, b.y);
+  return w > 0 && h > 0 ? w * h : 0;
+}
+static void lgLugar(float w, float h, float *x, float *y) {
+  static float cx, cy;
+  static Uint32 antes;
+  static int pronto;
+  Uint32 agora = SDL_GetTicks();
+  float m = 32.0f, tx = NV_TELA_BASE_W - w - m, ty = m, melhor = 1e30f, k;
+  if (lg.grupo >= 0) {
+    GfxRect alvo = lgAlvo();
+    const float cand[4][2] = { { NV_TELA_BASE_W - w - m, m }, { NV_TELA_BASE_W - w - m, NV_TELA_BASE_H - h - m }, { m, m }, { m, NV_TELA_BASE_H - h - m } };
+    for (int i = 0; i < 4; i++) {
+      float o = lgSobra((GfxRect){ cand[i][0], cand[i][1], w, h }, alvo);
+      if (o < melhor - 1.0f) { melhor = o; tx = cand[i][0]; ty = cand[i][1]; }   // ties keep the earlier corner
+    }
+  }
+  if (!pronto || !lg.aberto || agora - antes > 400 || ajustes_animacoes_reduzidas()) { cx = tx; cy = ty; }
+  else { k = 1.0f - expf(-(float)(agora - antes) * 0.016f); cx += (tx - cx) * k; cy += (ty - cy) * k; }
+  antes = agora; pronto = 1;
+  *x = cx; *y = cy;
+}
+
 static void lgCartao(void) {
   const float passo = 50.0f, margem = 32.0f;
   int n = lgTotalLinhas(), l[4] = { 0 };
   float h = 150.0f + n * passo + (lg.grupo < 0 ? 44.0f : 0.0f), w = 700.0f, colNome = 0, colVal = 0, x, y, meio;
-  int embaixo = lg.grupo >= 0 && (LG[lg.grupo].tela == LGT_MENU || LG[lg.grupo].tela == LGT_SEARCH);
   char b[200];
   if (lg.grupo >= 0) lgFimLinhas(l);
   // The card grows to the longest name and the longest value, so none is cut.
@@ -364,7 +404,11 @@ static void lgCartao(void) {
     if (v[0]) colVal = fmaxf(colVal, (float)txt_largura(TXT_PAINEL_ITEM, i18n(v)));
   }
   if (colNome + colVal + 2 * margem + 48.0f > w) w = fminf(colNome + colVal + 2 * margem + 48.0f, NV_TELA_BASE_W - 64.0f);
-  x = NV_TELA_BASE_W - w - 32.0f; y = embaixo ? NV_TELA_BASE_H - h - 32.0f : 32.0f;
+  if (lg.grupo >= 0) {   // and to the title ("Page · Group"), which used to be cut
+    snprintf(b, sizeof b, "%s · %s", i18n(LG_PAGINAS[LG[lg.grupo].pagina].nome), i18n(lg.fim ? "Pronto" : LG[lg.grupo].titulo));
+    w = guia_cartao_larg(w, TXT_PAINEL_TITULO, b);
+  }
+  lgLugar(w, h, &x, &y);
   meio = x + margem + colNome + 24.0f;
   ponteiro_camada();
   ajustes_ui_ilha((GfxRect){ x, y, w, h }, 28.0f, 1);

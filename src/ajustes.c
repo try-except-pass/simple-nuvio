@@ -10,6 +10,7 @@
 #include "bibclean.h"
 #include "sizeguide.h"
 #include "guiaok.h"
+#include "guiacartao.h"
 #include "layoutguide.h"
 static float galeriaOu(SizeId home, SizeId galeria);   // Home or Gallery entry
 #include "ajweb.h"
