@@ -1,4 +1,5 @@
 #include "sizes.h"
+#include "pessoascroll.h"
 #include "pieces.h"
 #include "imdbnota.h"
 // Tela de detalhe do titulo, no layout do APP WEB (sessao LOGADA).
@@ -245,6 +246,7 @@ static int  pessoaFoco;
 // Primeira LINHA visivel da filmografia. A grade tem 6 por linha e cabem duas
 // linhas na tela; sem isto o resto dos creditos era cortado sem aviso.
 static int  pessoaLinha;
+static int  pessoaVis = 2;   // rows that fit, measured by the last draw (pessoascroll.h)
 static int  pedAbrir = -1;
 // DE ONDE SE VEIO, quando um titulo e aberto de dentro de outro (Recomendacoes,
 // filmografia, colecao). Sem isto o Voltar fechava a pagina e caia na Home em
@@ -1274,24 +1276,7 @@ int detail_arte_titulo(const CatItem *titulo, char *saida, size_t tam, int *post
   return 1;
 }
 
-// O CANTO: a faixa da arte do destaque (home.c), onde a arte recua ao rolar a pagina para o elenco (dono, 2026-10-28).
-static GfxRect arteCanto(void) {
-  GfxRect r;
-  home_hero_rect_faixa(&r.x, &r.y, &r.w, &r.h);
-  return r;
-}
-// O retangulo da arte a `pg` (0 = tela cheia no alto da pagina, 1 = recuada no canto superior direito) e rolagem
-// `rolagem`: o canto e o do ALTO da pagina, entao ao rolar ele sobe com o conteudo e sai da tela; ao voltar, a arte
-// desce do canto e cresce ate a tela cheia. A mesma mola (pg) leva o tamanho e o apagar da vinheta.
-static GfxRect arteNaPagina(GfxRect cheia, float pg, float rolagem) {
-  float e = anim_suave(pg);
-  GfxRect f = arteCanto(), r;
-  if (e < 0.001f) return cheia;
-  r.x = cheia.x + (f.x - cheia.x) * e; r.y = cheia.y + (f.y - cheia.y) * e;
-  r.w = cheia.w + (f.w - cheia.w) * e; r.h = cheia.h + (f.h - cheia.h) * e;
-  r.y -= rolagem * e;
-  return r;
-}
+// A arte do titulo NAO se move com o foco: ao descer para o elenco ela so se apaga (fade simples, sem canto nem escala).
 static int epFuros(GfxRect *holes);
 static void desenhaArteDetalhe(GfxRect alvo, GLuint tex, const char *arte,
                                int poster, float alpha, float pg) {
@@ -1318,10 +1303,7 @@ static void desenhaArteDetalhe(GfxRect alvo, GLuint tex, const char *arte,
     } else {
       GfxRect holes[N_ITENS * 2];
       int n = epFuros(holes);
-      // `alvo` ja vem encolhido e rolado por arteNaPagina; no canto vale a faixa do destaque (GFX_HERO, com as rampas de borda)
-      if (alvo.y + alvo.h <= 0.0f) { /* o canto saiu da tela: nada a desenhar */ }
-      else if (anim_suave(pg) < 0.5f) gfx_rect_furos(alvo, tex, GFX_DETALHE, veu, 0, 0, 0, 0, 0, 0, alpha, holes, n);
-      else gfx_rect(alvo, tex, GFX_HERO, 0, 0, 0, 0, 0, 0, 0, alpha);
+      gfx_rect_furos(alvo, tex, GFX_DETALHE, veu, 0, 0, 0, 0, 0, 0, alpha * (1.0f - anim_suave(pg)), holes, n);
     }
   } else {
     float ap = gfx_tex_aspect_atual > 0.05f ? gfx_tex_aspect_atual : (2.0f / 3.0f);
@@ -2196,6 +2178,8 @@ static int secaoN(int r) {
     // nem ao Wikidata nem ao Wikiquote, e a frase de vazio seria sobre uma
     // consulta que nunca aconteceu.
     case SEC_FRASES:
+      // titlepage fix: depois da consulta, sem frase nem ficha a secao some (nada de painel vazio).
+      if (frasesAberta && !seriefrases_carregando() && seriefrases_n() == 0 && seriefrases_n_fatos() == 0) return 0;
       return (ci && ci->imdb[0]) ? 1 : 0;
     // Sem nenhuma nota a secao nao existe (nada de painel vazio).
     // UMA PARADA SO: o numero grande. Os blocos por fonte nao tomam foco
@@ -2515,20 +2499,16 @@ static void detail_evento_(const SDL_Event *e) {
         case SDLK_LEFT:
           if (pessoaFoco % pessoaColunas() == 0) pediuMenu = 1;
           else pessoaFoco--;
-          return;
-        case SDLK_RIGHT: if (pessoaFoco + 1 < n) pessoaFoco++; return;
+          break;
+        case SDLK_RIGHT: if (pessoaFoco + 1 < n) pessoaFoco++; break;
         case SDLK_UP:
           if (pessoaFoco >= pessoaColunas()) pessoaFoco -= pessoaColunas();
           else pediuRelogio = 1;
-          if (pessoaFoco / pessoaColunas() < pessoaLinha) pessoaLinha--;
-          return;
+          break;
         case SDLK_DOWN:
           if (pessoaFoco + pessoaColunas() < n) pessoaFoco += pessoaColunas();
           else if (pessoaFoco / pessoaColunas() < (n - 1) / pessoaColunas()) pessoaFoco = n - 1;   // a short last row: its last card
-          // A grade ROLA quando o foco passa da segunda linha visivel. Duas
-          // linhas cabem na tela; a terceira em diante entra empurrando.
-          if (pessoaFoco / pessoaColunas() > pessoaLinha + 1) pessoaLinha++;
-          return;
+          break;
         case SDLK_ESCAPE:
         case SDLK_BACKSPACE:
         case SDLK_DELETE:
@@ -2536,7 +2516,8 @@ static void detail_evento_(const SDL_Event *e) {
         case SDLK_RETURN:
         case SDLK_KP_ENTER: abrirCredito(); return;
         default: break;
-      } }
+      }
+      pessoaLinha = pes_primeira_linha(pessoaFoco, pessoaColunas(), pessoaLinha, n, pessoaVis); }
     if (e->key.keysym.scancode == NV_SCANCODE_BACK) pessoaAberta = 0;
     return;
   }
@@ -6318,6 +6299,11 @@ static void desenhaPessoa(float a) {
       int col = i % pessoaColunas(), lin = i / pessoaColunas();
       float x = x0 + col * (PES_CARD_W + PES_CARD_GAP);
       float y = 96.0f + ltH + 28.0f + (lin - pessoaLinha) * (PES_CARD_H + 92.0f);
+      if (i == 0) {
+        pessoaVis = pes_linhas_visiveis(NV_TELA_H, 96.0f + ltH + 28.0f, PES_CARD_H, 92.0f);
+        pessoaLinha = pes_primeira_linha(pessoaFoco, pessoaColunas(), pessoaLinha, n, pessoaVis);
+        y = 96.0f + ltH + 28.0f - pessoaLinha * (PES_CARD_H + 92.0f);
+      }
       if (lin < pessoaLinha) continue;
       GfxRect r = { x, y, PES_CARD_W, PES_CARD_H };
       // dono (2026-10-26): o cartaz do addon do catalogo quando o titulo esta nele; senao o de sempre.
@@ -6526,7 +6512,6 @@ static void detalheFundo(float s) {
   // Os tres levam o veu de leitura por cima (veuLeitura, fora daqui).
   GfxRect alvo; float aEntrada;
   backdropRect(&alvo, &aEntrada);
-  alvo = arteNaPagina(alvo, pg, scrollY);   // a arte recua para o canto e sobe com a pagina (e volta ao rolar para cima)
   const char *arte = arteDe(idx);
   if (carDesenhaFundo()) { carFundo(); return; }
   int artePoster = arteDetalheEhPoster(idx);
@@ -6568,10 +6553,7 @@ static void detalheFundo(float s) {
     // ~30 fps, clr 22 ms + swap 21 ms). O teto de 0,998 que havia aqui
     // obrigava o caminho misturado; sem fundo intacto o caminho continua o
     // misturado (o "vazar"), com alfa 1 em vez de 0,998.
-    if (alvo.y + alvo.h > 0.0f) {
-      if (anim_suave(pg) < 0.5f) gfx_rect(alvo, tex, GFX_DETALHE, 1.0f, 0, 0, 0.0f, 0, 0, 0, aEntrada);
-      else gfx_rect(alvo, tex, GFX_HERO, 0, 0, 0, 0, 0, 0, 0, aEntrada);
-    }
+    gfx_rect(alvo, tex, GFX_DETALHE, 1.0f, 0, 0, 0.0f, 0, 0, 0, aEntrada * (1.0f - anim_suave(pg)));
     gfx_tex_aspect_atual = 0.0f;
     nv_ambiente_forca = salva;
   }
