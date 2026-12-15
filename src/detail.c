@@ -3468,6 +3468,7 @@ static void detail_atualizar_(float dt, Uint32 agora) {
     if (alvoY > maxY) alvoY = maxY;
     if (alvoY < 0.0f) alvoY = 0.0f;
   }
+  if (getenv("TP_DEBUG")) printf("[tp] alvoY %.0f docFim %.0f scrollY %.0f nivel %d fil %d\n", alvoY, docFim, scrollY, nivel, foco.fileira);
   scrollY = anim_mola2(&velY, scrollY, alvoY, dt, NV_MOLA2_SCROLL);
 }
 

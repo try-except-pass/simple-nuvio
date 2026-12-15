@@ -14,7 +14,7 @@ O=build/redesign-shots/obj-win; [ "$n" = removeguide ] || O=$O-$n; mkdir -p $O
 [ "$n" = settings ] && F+=(-DAJUSTES_TESTE -include build/redesign-shots/ajt.h)   # its own object folder: ajustes.c with the test doors
 for s in src/*.c src/dts/*.c src/win/*.c; do [ "$s" = src/main.c ] || echo "$s"; done |
   xargs -P"$(nproc)" -I{} sh -c 'o='$O'/$(echo {} | tr / _).o; [ $o -nt {} ] || gcc '"${F[*]@Q}"' -c {} -o $o || echo FAILED {}'
-gcc "${F[@]}" -Itests -include build/redesign-shots/rgb.h build/redesign-shots/old/${n}_shot.c $O/*.o -o $O/$n.exe "${LB[@]}" -lGLESv2 -lEGL -lws2_32 -ladvapi32 -pthread -lm -Wl,--stack,8388608
+gcc "${F[@]}" -Itests -include build/redesign-shots/rgb.h build/redesign-shots/old/${n}_shot.c $(ls $O/*.o | grep -v "${EXCLUDE:-^$}") -o $O/$n.exe "${LB[@]}" -lGLESv2 -lEGL -lws2_32 -ladvapi32 -pthread -lm -Wl,--stack,8388608
 D=$(mktemp -d); [ -d build/redesign-shots/old/user ] && cp build/redesign-shots/old/user/* $D/
 rm -rf "$OUT"; mkdir -p "$OUT"; cp -u build/windows/*.dll $O/ 2>/dev/null || true
 ANGLE_DEFAULT_PLATFORM=gl WALK_ONLY="${WALK_ONLY:-}" NUVIO_DADOS=$D NUVIO_TESTE_DIR=$D $O/$n.exe "$OUT/$n"
