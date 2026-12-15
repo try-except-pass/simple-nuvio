@@ -123,7 +123,7 @@ static int bandeira(const unsigned char *p, char *dst) {
 // escrevem no `name`/`description` e que uma pessoa notaria trocada.
 //
 // "dublado" vira DUB e nao POR: dublado diz que HA dublagem, nao em que
-// idioma. "nacional", no jargao de lancamento em portugues, diz o idioma.
+// idioma. "nacional" (jargao brasileiro) diz o idioma: POB.
 //
 // TUDO SEM ACENTO de proposito: o texto da fonte passa por normalizar() antes,
 // que rebaixa "Portugues"/"Português"/"PORTUGUÊS" a uma forma so. Sem isso a
@@ -134,10 +134,11 @@ static const struct { const char *termo; const char *cod; } TERMOS[] = {
   { "multi audio", "MULTI" }, { "multi-audio", "MULTI" }, { "multiaudio", "MULTI" },
   { "multi-subs",  "MULTI" },
   { "dublado",     "DUB"  }, { "dublagem",  "DUB" }, { "dubbed", "DUB" },
-  { "nacional",    "POR"  },
+  // "POR" = portugues de Portugal; "POB" = brasileiro. Nunca o mesmo codigo.
+  { "pt-pt",       "POR"  }, { "ptpt", "POR" }, { "pt_pt", "POR" },
   { "portuguese",  "POR"  }, { "portugues", "POR" },
-  { "brazilian",   "POR"  }, { "brasileiro", "POR" },
-  { "pt-br",       "POR"  }, { "ptbr", "POR" }, { "pt_br", "POR" },
+  { "nacional",    "POB"  }, { "brazilian", "POB" }, { "brasileiro", "POB" },
+  { "pt-br",       "POB"  }, { "ptbr", "POB" }, { "pt_br", "POB" },
   { "english",     "ENG"  }, { "ingles", "ENG" },
   { "spanish",     "SPA"  }, { "espanol", "SPA" },
   { "latino",      "SPA"  }, { "castellano", "SPA" },

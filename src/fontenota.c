@@ -25,8 +25,12 @@ static const Lingua LINGUAS[] = {
   // "JAP"/"JP" (anime: "JAP+Sub", "Eng Jap"): amostra 2026-10-27, titulos japoneses com fonte etiquetada
   // 26 -> 35 de 35; 0 mudancas nas outras linguas (nenhum titulo nao japones tem o token).
   { "ja", { "japanese", "jpn", "japones", "japonês", "jap", "jp", NULL }, { "JP", NULL } },
-  { "pt", { "portuguese", "português", "portugues", "pt-br", "ptbr", "brazilian", "nacional", "dublado", NULL },
-          { "BR", "PT", NULL } },
+  // Portugal e Brasil sao linhas separadas: preferencia "pt" (= Portugal) nao
+  // aceita fonte "pt-br"/"dublado"/bandeira BR como audio em portugues.
+  { "pt-pt", { "portuguese", "português", "portugues", "pt-pt", "ptpt", "european portuguese", NULL },
+          { "PT", NULL } },
+  { "pt-br", { "portuguese", "português", "portugues", "pt-br", "ptbr", "brazilian", "nacional", "dublado", NULL },
+          { "BR", NULL } },
   { "es", { "spanish", "español", "espanol", "castellano", "latino", "doblado", "spa", NULL }, { "ES", "MX", NULL } },
   { "fr", { "french", "français", "francais", "truefrench", "vff", "fre", NULL }, { "FR", NULL } },
   { "de", { "german", "deutsch", "ger", NULL }, { "DE", NULL } },

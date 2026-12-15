@@ -307,7 +307,6 @@ static void aj2RodapeA3(GfxRect fr, const AjDica *d, int nd, float a, int desenh
   float x = fr.x + 34.0f, w = fr.w - 68.0f, yc = fr.y + fr.h - AJ_A3_RODAPE * 0.5f - 6.0f;
   float wd = aj2DicasLinha(d, nd, x, yc, TXT_V2_KBD18, 34, 38, 10, TXT_V2_24, 8, 22, 0, a), wa = 0;
   int dicas = 1;
-  if (desenha == 1) gfx_cor((GfxRect){ fr.x + 28.0f, fr.y + fr.h - AJ_A3_RODAPE, fr.w - 56.0f, 1 }, 0, 1, 1, 1, 0.07f * a);
   if (uxAviso[0] && !(uxEditor && (uxRestaurar || uxAvisoRisco || uxEditor == 2))) {
     TxtLinha t = ajTxtC(TXT_V2_24, uxAviso, w - 34.0f);
     wa = t.w + 34.0f;
@@ -315,7 +314,7 @@ static void aj2RodapeA3(GfxRect fr, const AjDica *d, int nd, float a, int desenh
     if (desenha == 1) { ajIcone("aj_check", x + w - wa, yc - 11.0f, 22.0f, 0.7f * a);
       txt_desenhar_alpha(t, x + w - t.w, yc - t.h * 0.5f, 0.75f * a); }
   }
-  if (dicas) aj2DicasLinha(d, nd, x, yc, TXT_V2_KBD18, 34, 38, 10, TXT_V2_24, 8, 22, desenha, a);
+  (void)dicas; (void)d; (void)nd;   // as dicas de teclas do rodape saíram; fica so o aviso de salvo
 }
 // PONTEIRO (#99) NA LISTA DA CATEGORIA. A linha sob o cursor ganha o foco
 // pelo mesmo focar() das setas (com o foco saindo do indice); o OK do clique
@@ -543,22 +542,12 @@ static void desenhaRiscoFolha(void) {
 // esquerda e a previa (520) a direita. Rodape: "Restaurar padrão" (64) e as
 // dicas 22.
 static int aj2EdVisto;
+// So o nome da opcao: o caminho (categoria · bloco) e a linha "escopo · padrao" saíram do topo.
 static float aj2CabecalhoEditor(GfxRect m) {
-  char k[200], linha[320], padrao[160];
-  const char *b = uxBloco(uxOp);
   float x = m.x + 52, y = m.y + 40;
-  if (b[0]) snprintf(k, sizeof k, "%s · %s", i18n(uxCaminho(uxOp)), i18n(b));
-  else snprintf(k, sizeof k, "%s", i18n(uxCaminho(uxOp)));
-  ajCaps(TXT_V2_KICK, k, 2.52f, x, y + (21.8f - 19.0f * 1.21f) * 0.5f, 0.45f);
-  y += 21.8f + 4.0f;
   { TxtLinha t = ajTxtC(TXT_V2_TIT, rotuloOpcao(uxOp), m.w - 104);
     txt_desenhar(t, x, y + (62.9f - t.h) * 0.5f); y += 62.9f + 8.0f; }
-  if (ajPadraoVisual(uxOp) >= 0) uxValorTexto(uxOp, ajPadraoVisual(uxOp), padrao, sizeof padrao);
-  if (ajPadraoVisual(uxOp) >= 0) snprintf(linha, sizeof linha, i18n("%s · Padrão: %s"), i18n(uxEscopoValor(uxOp, uxPendente)), padrao);
-  else snprintf(linha, sizeof linha, "%s", i18n(uxEscopoValor(uxOp, uxPendente)));
-  { TxtLinha t = ajTxtC(TXT_V2_26, linha, m.w - 104);
-    txt_desenhar_alpha(t, x, y + (29.0f - t.h) * 0.5f, 0.55f); }
-  return y + 29.0f + 30.0f;
+  return y + 30.0f;
 }
 // PONTEIRO (#99) NO EDITOR (o painel do 3o degrau). So com ele assentado
 // (ajDesenharTela: sem escala nem deslize). Escolha: o valor sob o cursor vira
@@ -594,8 +583,7 @@ static void aj2RodapeEditor(GfxRect m, float colW, const AjDica *d, int n) {
     else ajIcone("aj_rotate-ccw-clock", m.x + 52 + 24, y + 20, 24, 0.85f);
     txt_desenhar_alpha(t, m.x + 52 + 58, y + (64 - t.h) * 0.5f, uxRodape ? 1.0f : 0.85f);
   }
-  { float w = aj2DicasLinha(d, n, 0, 0, TXT_V2_KBD18, 36, 40, 11, TXT_V2_24, 10, 24, 0, 1);
-    aj2DicasLinha(d, n, m.x + 52 + colW - w, y + 32, TXT_V2_KBD18, 36, 40, 11, TXT_V2_24, 10, 24, 1, 1); }
+  (void)d; (void)n; (void)colW;   // as dicas de teclas do rodape saíram
 }
 // A ordem real da Home ao lado do limite (gr-wrap: padding 20 24, linhas de
 // 44, nome 22, posicao 17, cartazes 24 x 36).
@@ -648,7 +636,7 @@ static float aj2EditorBase(GfxRect m) {
 }
 static void aj2EditorNumero(GfxRect m) {
   const Opcao *o = &OPCOES[uxOp];
-  float y, lx, lw, ar, ag, ab, pw = 520.0f;
+  float y, lx, lw, ar, ag, ab, pw = 0.0f;   // sem coluna de previa
   char v[64], salvo[64], uni[64];
   // Android: sem faixa vigiada no trilho (a folha de memoria virou dica).
   int risco = uxOp == AJ_FIL_LIMITE && fil_limite_pede_aviso(FIL_LIMITE_MIN, FIL_LIMITE_MAX) ? FIL_LIMITE_SEGURO : -1;
@@ -725,9 +713,6 @@ static void aj2EditorNumero(GfxRect m) {
     snprintf(t, sizeof t, i18n("Mais fileiras usam mais memória e rede: em TV com 1 GB a Home pode ficar lenta ou fechar. Acima de %d a TV pede confirmação."), FIL_LIMITE_SEGURO);
     y += 22; y += aj2Ef("aj_triangle-alert", t, lx, y, lw, 1);
   }
-  { const char *ef = uxOp == AJ_FIL_LIMITE ? NULL : efeitoOpcao(uxOp);
-    if (ef && ef[0] && y + 12 + 80 <= aj2EditorBase(m) + 4.0f) {
-      y += 12; y += aj2Ef("aj_info", i18n(ef), lx, y, lw, 1); } }
   if (pw > 0) aj2PreviaPendente(m.x + m.w - 52 - pw, aj2CabecalhoEditor(m), pw);
   { AjDica d[4] = { { "← →", "Ajustar" }, { "OK", "Confirmar" }, { "Voltar", "Cancelar" },
                     { "0–9", "Digitar" } };
@@ -736,7 +721,7 @@ static void aj2EditorNumero(GfxRect m) {
 static void aj2EditorEscolha(GfxRect m) {
   const Opcao *o = &OPCOES[uxOp];
   int n = nValores(uxOp), i, primeiro, vis;
-  float y, lx, lw, pw = 520.0f, y0;
+  float y, lx, lw, pw = 0.0f, y0;   // sem coluna de previa
   float passo=100.0f;
   y = aj2CabecalhoEditor(m);
   y0 = y;
@@ -955,7 +940,6 @@ static void ajDesenharTela(void) {
   if (filAberta) return;   // a folha de fileiras ocupa a tela (desenhada depois)
   if (modal) gfx_opacidade_grupo = 0.16f;
   g0 = gfx_opacidade_grupo;
-  aj2DesenharMenu(&p);
   if (p.rA > 0.003f) aj2DesenharGrade(p.rA);
   if (p.rA < 0.997f && uxIndice >= 1) aj2DesenharPagina(1.0f - p.rA);
   // O inspetor antes da lista: na transicao a lista desliza por cima dele.
@@ -1076,8 +1060,8 @@ static void ajSubCabecalho(const char *ic, const char *kick, const char *titulo,
     if (valor[0]) txt_desenhar_alpha(lv, direita - lv.w, h.y + h.h * 0.5f - lv.h - (sub[0] ? 0 : -lv.h * 0.5f), 0.85f);
     if (sub[0]) txt_desenhar_alpha(lq, direita - lq.w, h.y + h.h * 0.5f + 4.0f, 0.5f);
     direita -= (lv.w > lq.w ? lv.w : lq.w) + 40.0f; }
-  ajKickerAcento(kick, x + 2.0f, h.y + h.h * 0.5f - 44.0f, 1);
-  { TxtLinha tt = ajTxtC(TXT_V2_TIT, titulo, direita - x); txt_desenhar(tt, x, h.y + h.h * 0.5f - 18.0f); }
+  (void)kick;   // o caminho no alto saiu
+  { TxtLinha tt = ajTxtC(TXT_V2_TIT, titulo, direita - x); txt_desenhar(tt, x, h.y + h.h * 0.5f - 31.0f); }
 }
 #define AJ_SUB_PASSO 96.0f
 // PONTEIRO (#99) NAS SUBLISTAS (Addons, Plugins): a linha sob o cursor ganha o

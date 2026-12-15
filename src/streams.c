@@ -1737,7 +1737,7 @@ static const char *idiomaDa(const Stream *s) {
   // Uma secao de legendas em portugues nao anuncia audio em portugues.
   if (podePt && (s->audioIdiomas[0] || !s->legendaIdiomas[0]) &&
       (temNoTexto(s, "portuguese") || temNoTexto(s, "português") ||
-       temNoTexto(s, "pt-br") || temNoTexto(s, "ptbr"))) return "Dual áudio";
+       temNoTexto(s, "pt-pt") || temNoTexto(s, "ptpt"))) return "Dual áudio";   // pt-br nao e portugues aqui
   if (temNoTexto(s, "legendado") || temNoTexto(s, "leg")) return "Legendado";
   return NULL;
 }

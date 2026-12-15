@@ -439,10 +439,13 @@ int teclado_resultado(void) {
 // O contexto da modal ("Contas e serviços · Chaves"), consumido pela proxima
 // abertura: quem chama poe antes de teclado_abrir_com, e a seguinte nasce sem.
 // Vale por um instante: quem pos e nao abriu nao contamina a proxima modal.
+// Os teclados dos Ajustes (teclado_contexto) abrem sem o caminho no alto nem as dicas de teclas na base.
 static char kickerPend[120], kickerAtual[120];
+static int limpoPend, limpoAtual;
 static Uint32 kickerQuando;
 void teclado_contexto(const char *kicker) {
-  snprintf(kickerPend, sizeof kickerPend, "%s", kicker ? kicker : "");
+  (void)kicker;
+  kickerPend[0] = 0; limpoPend = 1;
   kickerQuando = SDL_GetTicks();
 }
 #ifdef AJUSTES_TESTE
@@ -514,7 +517,8 @@ void teclado_abrir_com(const char *titulo, const char *dica, int max,
   snprintf(tituloAtual, sizeof tituloAtual, "%s", titulo ? titulo : "");
   snprintf(dicaAtual,   sizeof dicaAtual,   "%s", dica   ? dica   : "");
   snprintf(kickerAtual, sizeof kickerAtual, "%s", SDL_GetTicks() - kickerQuando < 1000u ? kickerPend : "");
-  kickerPend[0] = 0;
+  limpoAtual = SDL_GetTicks() - kickerQuando < 1000u && limpoPend;
+  kickerPend[0] = 0; limpoPend = 0;
   memset(focoAnim, 0, sizeof focoAnim);
   memset(animBarra, 0, sizeof animBarra);
   celRecebido = 0;
@@ -1156,13 +1160,13 @@ static void teDesenhar(Uint32 agora) {
     } else if (fileira < 0) {
       const char *ks[3] = { "OK", "→", "Voltar" };
       const char *ls[3] = { coluna == TE_B_CEL ? "Digitar pelo celular" : coluna == TE_B_FALAR ? "Falar" : "Teclado da TV", "Teclado", "Cancelar" };
-      teDicas(ks, ls, 3, x, by, ew, a);
+      if (!limpoAtual) teDicas(ks, ls, 3, x, by, ew, a);
     } else {
       const char *ks[3] = { "Setas", "OK", "Voltar" };
       const char *ls[3] = { "Navegar", "Digitar", "Cancelar" };
       // Na tecla das maiusculas o OK diz o que ela e: a tecla so tem a seta.
       if (ehCamadas(fileira) && teclaCam[coluna < nTeclasCam ? coluna : 0] == TE_K_CAIXA) ls[1] = "Maiúsculas";
-      teDicas(ks, ls, 3, x, by, ew, a);
+      if (!limpoAtual) teDicas(ks, ls, 3, x, by, ew, a);
     } }
 
   // COLUNA DA DIREITA: a grade.

@@ -143,6 +143,8 @@ const char *desc_tmdb_idioma(void);
 // O modulo `pessoa` precisa dela para a filmografia, e ler o arquivo duas vezes
 // daria duas fontes de verdade para o mesmo segredo.
 const char *desc_chave_tmdb(void);
+void desc_tmdb_propria(const char *chave);   // chave digitada nos Ajustes (vazio = esquecer)
+int desc_tmdb_origem(void);                   // 0 nenhuma, 1 pacote/conta, 2 propria
 const char *desc_chave_tmdb_reserva(void);   // para artereserva.c: ignora o ajuste "TMDB"
 
 // "2026-07-29" -> "29 de julho de 2026". Vive aqui porque a descoberta ja

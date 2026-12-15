@@ -398,6 +398,7 @@ int         fil_aceita_tipo(int i);
 
 // --- mutacao (tela de Ajustes) ----------------------------------------------
 void fil_alternar(int i);
+void fil_biblioteca(int ligada, const char *titulo);   // the Library row's line: on Home (below Continue Watching) or off
 // Numa colecao o ciclo e so o das formas dela (fil_estilos).
 void fil_ciclar_tipo(int i);
 
