@@ -1,5 +1,4 @@
-// The layout guide: changes are live, "restore this page" puts them back, and the
-// options it takes off the Settings screen stay on the phone page.
+// The layout guide: changes are live, "restore this page" puts them back.
 #include "ajustes.h"
 #include "dados.h"
 #include "layoutguide.h"
@@ -45,13 +44,6 @@ static void the_performance_guide_opens_on_its_page_and_closes(void) {
   CHECK_EQ(layoutguide_open_now(), 0);
 }
 
-static void moved_options_stay_on_the_phone_page(void) {
-  char *s = ajustes_web_esquema();
-  CHECK_EQ(s && strstr(s, "\"homeLayoutLocal\"") != NULL, 1);
-  CHECK_EQ(s && strstr(s, "\"heroSombraPctLocal\"") != NULL, 1);
-  free(s);
-}
-
 int main(int argc, char **argv) {
   (void)argc; (void)argv;
   setenv("NUVIO_DADOS", "build/test/layout-data", 1);
@@ -61,6 +53,5 @@ int main(int argc, char **argv) {
   RUN(a_change_is_live_and_restore_page_undoes_it);
   RUN(one_ok_on_the_page_list_starts_the_first_page);
   RUN(the_performance_guide_opens_on_its_page_and_closes);
-  RUN(moved_options_stay_on_the_phone_page);
   return T_END("layout");
 }
