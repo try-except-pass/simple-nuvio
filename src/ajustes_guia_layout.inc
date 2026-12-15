@@ -104,7 +104,21 @@ static void lgRecalc(void) {
 }
 static int lgOpVis(int k) { return k >= 0 && k < lg.nvis ? lg.vis[k] : -1; }   // the k-th listed option, -1 past the end
 static int lgNOps(void) { return lg.nvis; }
-static int lgPrimeiro(int pagina) { for (int g = 0; g < LG_N; g++) if (LG[g].pagina == pagina) return g; return 0; }
+// A group whose options are all unlisted right now has nothing to show: the guide steps over it.
+static int lgGrupoVazio(int g) {
+  for (int i = 0; i < LG_MAX && LG[g].ops[i] >= 0; i++) if (!lgOculta(LG[g].ops[i])) return 0;
+  return 1;
+}
+// The nearest group in direction dir (+1/-1) with something to show, within the guide's range; -1 = none.
+static int lgVizinho(int g, int dir) {
+  for (g += dir; g >= 0 && g < lgLimite(); g += dir) if (!lgGrupoVazio(g)) return g;
+  return -1;
+}
+static int lgPrimeiro(int pagina) {
+  for (int g = 0; g < LG_N; g++) if (LG[g].pagina == pagina && !lgGrupoVazio(g)) return g;
+  for (int g = 0; g < LG_N; g++) if (LG[g].pagina == pagina) return g;
+  return 0;
+}
 
 static void lgFotografar(int pagina) {
   if (lg.snapPagina == pagina) return;
@@ -217,18 +231,21 @@ static int lgFimLinhas(int l[4]) {
 static void lgSeguir(void) {
   int pagina = LG[lg.grupo].pagina;
   if (lg.fim) {
-    if (lg.escopo < 0 && lg.grupo + 1 < lgLimite()) lgEntrar(lg.grupo + 1, 0);
+    int nx = lg.escopo < 0 ? lgVizinho(lg.grupo, 1) : -1;
+    if (nx >= 0) lgEntrar(nx, 0);
     else lgFecharEVoltar();
     return;
   }
-  if (lg.grupo + 1 < lgLimite() && LG[lg.grupo + 1].pagina == pagina) lgEntrar(lg.grupo + 1, 0);
-  else { lg.fim = 1; lg.linha = 0; }
+  { int nx = lgVizinho(lg.grupo, 1);
+    if (nx >= 0 && LG[nx].pagina == pagina) lgEntrar(nx, 0);
+    else { lg.fim = 1; lg.linha = 0; } }
 }
 static void lgVoltar(void) {
   if (lg.grupo < 0) { lgFechar(); return; }
   if (lg.fim) { lg.fim = 0; lg.linha = 0; return; }
-  if (lg.grupo > 0 && (lg.escopo < 0 || LG[lg.grupo - 1].pagina == lg.escopo)) lgEntrar(lg.grupo - 1, 0);
-  else if (lg.escopo == LGP_PERF) lgFechar();   // Back leaves the guide; only finishing it brings the page list back
+  { int pv = lgVizinho(lg.grupo, -1);
+    if (pv >= 0 && (lg.escopo < 0 || LG[pv].pagina == lg.escopo)) { lgEntrar(pv, 0); return; } }
+  if (lg.escopo == LGP_PERF) lgFechar();   // Back leaves the guide; only finishing it brings the page list back
   else { lg.linha = lg.escopo < 0 ? 0 : lg.escopo + 1; lg.grupo = -1; }
 }
 
@@ -265,7 +282,7 @@ static void lgMudar(int dir) {
 // OK on the focused line.
 static void lgOk(void) {
   if (lg.grupo < 0) {
-    if (lg.linha == 0) { lg.escopo = -1; lgEntrar(0, 0); }
+    if (lg.linha == 0) { lg.escopo = -1; lgEntrar(lgPrimeiro(LG[0].pagina), 0); }
     else { lg.escopo = lg.linha - 1; lgEntrar(lgPrimeiro(lg.escopo), 0); }
     return;
   }
