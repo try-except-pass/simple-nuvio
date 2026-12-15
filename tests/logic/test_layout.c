@@ -46,6 +46,17 @@ static void the_performance_guide_opens_on_its_page_and_closes(void) {
   CHECK_EQ(layoutguide_open_now(), 0);
 }
 
+// Left/right on the layout guide's page list changes how see-through the bubbles are.
+static void left_and_right_on_the_page_list_change_the_bubble_transparency(void) {
+  layoutguide_open(-1);
+  CHECK_EQ((int)(ajustes_bolha_opacidade() * 100.0f + 0.5f), 100);
+  key(SDLK_RIGHT);
+  CHECK_EQ((int)(ajustes_bolha_opacidade() * 100.0f + 0.5f), 90);
+  key(SDLK_LEFT);
+  CHECK_EQ((int)(ajustes_bolha_opacidade() * 100.0f + 0.5f), 100);
+  key(SDLK_ESCAPE);
+}
+
 int main(int argc, char **argv) {
   (void)argc; (void)argv;
   setenv("NUVIO_DADOS", "build/test/layout-data", 1);
@@ -55,5 +66,6 @@ int main(int argc, char **argv) {
   RUN(a_change_is_live_and_restore_page_undoes_it);
   RUN(one_ok_on_the_page_list_starts_the_first_page);
   RUN(the_performance_guide_opens_on_its_page_and_closes);
+  RUN(left_and_right_on_the_page_list_change_the_bubble_transparency);
   return T_END("layout");
 }

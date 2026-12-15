@@ -34,8 +34,8 @@
 #include <stdlib.h>
 
 enum { SHOW_PILL, SHOW_SOURCES, SHOW_SEARCH, SHOW_HOME, SHOW_GALLERY, SHOW_TITLE, SHOW_EPTITLE,
-       SHOW_TRACKS, SHOW_EPISODES, SHOW_WINDOW, SHOW_PAUSEPILL, SHOW_PLAYER, SHOW_NEXT, SHOW_PAUSED, SHOW_MENUS, SHOW_SIDE };
-enum { G_ALL, G_HOME, G_GALLERY, G_SEARCH, G_TITLE, G_PLAYER, G_PILL, G_MENU, G_COUNT };
+       SHOW_TRACKS, SHOW_EPISODES, SHOW_WINDOW, SHOW_PAUSEPILL, SHOW_PLAYER, SHOW_NEXT, SHOW_PAUSED, SHOW_MENUS, SHOW_SIDE, SHOW_SETTINGS };
+enum { G_ALL, G_HOME, G_GALLERY, G_SEARCH, G_TITLE, G_PLAYER, G_PILL, G_MENU, G_SETTINGS, G_COUNT };
 // on: the step is offered only while the element is switched on (NULL = always).
 typedef struct { SizeId id; int screen, box, group; const char *name; int (*on)(void); } Item;   // box: 0 size only, 1 width+row, 2 width+height+row
 static int heroOn(void)    { return ajustes_hero_ligado(); }
@@ -101,12 +101,13 @@ static const Item ITEMS[] = {
   { SIZE_WINDOW,          SHOW_WINDOW,     0, G_PILL,    "Janelas que abrem da pílula", 0 },
   { SIZE_MENU,            SHOW_HOME,       0, G_MENU,    "Menu lateral", 0 },
   { SIZE_MENU_ICONS,      SHOW_HOME,       0, G_MENU,    "Menu lateral: ícones", 0 },
+  { SIZE_SETTINGS,        SHOW_SETTINGS,   0, G_SETTINGS, "Ajustes: elementos e texto", 0 },
 };
 #define N (int)(sizeof ITEMS / sizeof *ITEMS)
 
 // The first screen of the guide: what to size.
 static const char *const GROUPS[G_COUNT] = {
-  "Tudo", "Início", "Galeria", "Busca", "Página do título", "Player", "Pílula", "Menu lateral",
+  "Tudo", "Início", "Galeria", "Busca", "Página do título", "Player", "Pílula", "Menu lateral", "Ajustes",
 };
 
 static int offered(int i, int g) { return (g == G_ALL || ITEMS[i].group == g) && (!ITEMS[i].on || ITEMS[i].on()); }
@@ -202,7 +203,7 @@ static void amostra_catalogo(void) {
 static int sobreTitulo(int tela) { return tela == SHOW_SOURCES || tela == SHOW_MENUS || tela == SHOW_SIDE; }   // opened from the title page
 static int noTitulo(int tela) { return tela == SHOW_TITLE || tela == SHOW_EPTITLE || sobreTitulo(tela); }
 // Panels of the player and of the pill, drawn over a still of a sample title.
-static int sobreArte(int tela) { return tela >= SHOW_TRACKS && !sobreTitulo(tela); }
+static int sobreArte(int tela) { return tela >= SHOW_TRACKS && tela != SHOW_SETTINGS && !sobreTitulo(tela); }
 
 static void desmontar(void) {
   if (daHome(amostra)) home_definir_vista(vistaAntes);
@@ -363,6 +364,8 @@ void sizeguide_event(const SDL_Event *e) {
     if (k == SDLK_UP && escolha > 0) escolha--;
     int g[G_COUNT];
     if (k == SDLK_DOWN && escolha < menu(g)) escolha++;
+    if (k == SDLK_LEFT) ajustes_bolha_passo(-1);
+    if (k == SDLK_RIGHT) ajustes_bolha_passo(1);
   }
   else if (k == SDLK_LEFT) ajustar(-1, 0);
   else if (k == SDLK_RIGHT) ajustar(1, 0);
@@ -420,6 +423,7 @@ void sizeguide_update(float dt, Uint32 now) {
   }
   aplicarPeca();
   if (amostra == SHOW_EPISODES) episodios_atualizar(dt);
+  if (amostra == SHOW_SETTINGS) ajustes_atualizar(dt, now);
   if (amostra == SHOW_WINDOW) ilha_modal_abrir();   // opens once the pill has taken the card
   if (amostra == SHOW_MENUS) ctx_atualizar(dt, now);
   // Also over the panels: a closed sources panel still has to finish fading, or it hides the player's controls.
@@ -443,7 +447,7 @@ static void painel(Uint32 now) {
 
 static void cartao(void) {
   int g[G_COUNT], n = menu(g);
-  float w = 680.0f, h = item < 0 ? 104.0f + (n + 1) * 52.0f : 160.0f;
+  float w = 680.0f, h = item < 0 ? 148.0f + (n + 1) * 52.0f : 160.0f;   // the first screen also holds the bubble line
   int alto = item >= 0 && (daHome(ITEMS[item].screen) || ITEMS[item].screen == SHOW_TITLE || ITEMS[item].screen == SHOW_EPTITLE ||   // these sit at the bottom
                            ITEMS[item].screen == SHOW_PLAYER || ITEMS[item].screen == SHOW_NEXT || ITEMS[item].screen == SHOW_PAUSED ||
                            ITEMS[item].screen == SHOW_MENUS);
@@ -457,6 +461,8 @@ static void cartao(void) {
       if (i == escolha) plrui_linha_foco((GfxRect){ x + 16, ry, w - 32, 48 }, 16.0f, 1.0f);
       linha(TXT_PAINEL_ITEM, i18n(i < n ? GROUPS[g[i]] : "Voltar ao padrão"), 235, x + 32, ry + 10, w - 64);
     }
+    snprintf(b, sizeof b, "‹ ›  %s: %s", i18n("Transparência das bolhas"), ajustes_bolha_texto());
+    linha(TXT_PG_FIM, b, 190, x + 32, y + h - 44.0f, w - 64);
     return;
   }
   { const Item *it = &ITEMS[item];
@@ -484,6 +490,7 @@ void sizeguide_draw(Uint32 now) {
     const Item *it = &ITEMS[item];
     if (sobreArte(amostra)) painel(now);
     else if (amostra == SHOW_SEARCH) busca_desenhar(now);
+    else if (amostra == SHOW_SETTINGS) ajustes_desenhar(now);
     else if (daHome(amostra)) { home_desenhar(now); menu_desenhar(now); }
     else if (noTitulo(amostra) && detail_aberto()) detail_desenhar(now);
     if (sobreTitulo(amostra)) gfx_cor((GfxRect){ 0, 0, NV_TELA_BASE_W, NV_TELA_BASE_H }, 0, 0, 0, 0, .35f);

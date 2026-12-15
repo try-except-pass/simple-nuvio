@@ -386,3 +386,4 @@
   0, /* performance guide (action) */
   0, /* TMDB key (action) */
   0, /* UI frame rate: Automatic */
+  0, /* bubble transparency (0 = solid) */

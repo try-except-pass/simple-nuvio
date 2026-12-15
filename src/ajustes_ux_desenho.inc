@@ -143,6 +143,7 @@ static GfxRect ajIlhaMiolo0(GfxRect r, float raioPx) {
 static void ajIlhaMaterial(GfxRect r, float raioPx, float a, int modal, int pagina) {
   if (pagina) raioPx = 0.0f;
   float raio = raioPx / r.h;
+  a *= ajustes_bolha_opacidade();   // Ajustes > Transparencia das bolhas
   if (a <= 0.003f) return;
   // Solido e opaco: o Frost pendente nao e pintado embaixo do miolo.
   if (!ajVid() && a * gfx_opacidade_grupo >= 0.999f) {

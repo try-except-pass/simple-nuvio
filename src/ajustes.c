@@ -177,7 +177,8 @@ static float ajTopoLista(void);
 #define AJ_TOPO        ajTopoLista()
 // 2.0.2: o cabecalho da pagina da categoria (o cartao da grade crescido), acima
 // da arte e da lista; o titulo saiu de dentro da ilha da lista.
-#define AJ_CAB_PAGINA  (ajRetrato() && !telefoneui_ativo() ? 224.0f : 136.0f)
+// No page title card any more (the header was only the category name and its value): 22 px of air above the content.
+#define AJ_CAB_PAGINA  22.0f
 #define AJ_BASE        (NV_VTELA_H - ajPaginaMargem() - AJ_A3_RODAPE)
 #define AJ_A3_CAB       28.0f
 #define AJ_A3_RODAPE    72.0f
@@ -724,6 +725,7 @@ typedef enum {
   AJ_DESEMPENHO_GUIA,    // action: opens the performance guide (the layout guide's performance page)
   AJ_TMDB_CHAVE,         // action: key status, OK types an own TMDB key (tmdb.txt, this TV only)
   AJ_FPS_UI,             // UI frame rate: Automatic (monitor) / 30 / 60 / 120 / 144 / 180. LOCAL, append-only
+  AJ_BOLHA_TRANSP,       // How see-through the bubbles (panels, guide cards) are, percent. LOCAL
   AJ_N
 } OpcaoId;
 
@@ -1841,6 +1843,7 @@ static const Opcao OPCOES[AJ_N] = {
   ACAO("Guia de desempenho"),
   ACAO("Chave do TMDB"),
   ESC("Taxa de quadros da interface", V_FPS_UI, 6),   // local: fpsInterfaceLocal
+  NUM("Transparência das bolhas", 0, 70, 10, "%"),   // local: bolhaTranspLocal
 };
 
 // Nome de cada opcao no arquivo. O formato era POSICIONAL — uma linha por
@@ -2170,7 +2173,7 @@ static const char *CHAVE[] = {
   "sinopseCompletaLocal",
   "sombraFocoLocal",
   "ajustesWebLocal",
-  "bordaFocoBuscaLocal", "menuTamPctLocal", "menuEspacoPctLocal", "menuSoIconesLocal", "buscaEspacoPctLocal", "filTitulosLocal", "menuGaleriaLocal", "heroDetalhesPctLocal", "cwTamPctLocal", "relogioPctLocal", "menuIconePctLocal", "buscaCartazGapPctLocal", "galeriaLandscapeLocal", "galeriaItensFileiraLocal", "galeriaEspacoFileirasLocal", "galeriaEspacoTitulosLocal", "galeriaFilTitulosLocal", "galeriaNotasHomeLocal", "galeriaSeloVistoLocal", "galeriaAbasEstiloLocal", "galeriaOcultarFilmesVistosLocal", "galeriaAmigosEstiloLocal", "galeriaColecaoExibicaoLocal", "galeriaBordaFocoLocal", "galeriaSombraFocoLocal", "galeriaHomeLayoutLocal", "pausaIlhaPctLocal", "heroSombraPctLocal", "-tamanhos", "-elementos", "-layout", "-layoutDestaque", "-layoutFileiras", "-layoutGaleria", "-layoutMenu", "-desempenho", "-tmdbChave", "fpsInterfaceLocal",
+  "bordaFocoBuscaLocal", "menuTamPctLocal", "menuEspacoPctLocal", "menuSoIconesLocal", "buscaEspacoPctLocal", "filTitulosLocal", "menuGaleriaLocal", "heroDetalhesPctLocal", "cwTamPctLocal", "relogioPctLocal", "menuIconePctLocal", "buscaCartazGapPctLocal", "galeriaLandscapeLocal", "galeriaItensFileiraLocal", "galeriaEspacoFileirasLocal", "galeriaEspacoTitulosLocal", "galeriaFilTitulosLocal", "galeriaNotasHomeLocal", "galeriaSeloVistoLocal", "galeriaAbasEstiloLocal", "galeriaOcultarFilmesVistosLocal", "galeriaAmigosEstiloLocal", "galeriaColecaoExibicaoLocal", "galeriaBordaFocoLocal", "galeriaSombraFocoLocal", "galeriaHomeLayoutLocal", "pausaIlhaPctLocal", "heroSombraPctLocal", "-tamanhos", "-elementos", "-layout", "-layoutDestaque", "-layoutFileiras", "-layoutGaleria", "-layoutMenu", "-desempenho", "-tmdbChave", "fpsInterfaceLocal", "bolhaTranspLocal",
 };
 // QUATRO VETORES PARALELOS indexados pelo mesmo enum AJ_*: OPCOES, CHAVE,
 // valor e as secoes. OPCOES ja e declarado [AJ_N], e `valor` aceita inicializacao
@@ -2989,6 +2992,12 @@ int ajustes_borda_foco_busca(void) { return lig(AJ_BORDA_FOCO_BUSCA); }
 float ajustes_menu_tamanho(void) { return size_factor(SIZE_MENU); }
 float ajustes_cw_tamanho(void) { return size_factor(SIZE_HOME_CONTINUE); }
 float ajustes_hero_sombra(void) { return pctEntre(AJ_HERO_SOMBRA_PCT, 0, 100); }
+float ajustes_bolha_opacidade(void) { return 1.0f - pctEntre(AJ_BOLHA_TRANSP, 0, 70); }
+const char *ajustes_bolha_texto(void) {
+  static char b[8];
+  snprintf(b, sizeof b, "%d%%", (int)(100.0f - ajustes_bolha_opacidade() * 100.0f + 0.5f));
+  return b;
+}
 float ajustes_pausa_ilha_escala(void) { return pctEntre(AJ_PAUSA_ILHA_PCT, 70, 300); }
 float ajustes_relogio_escala(void) { return pctEntre(AJ_RELOGIO_PCT, 70, 200); }
 float ajustes_menu_icone(void) { return size_factor(SIZE_MENU_ICONS); }
@@ -3021,7 +3030,7 @@ float ajustes_tamanho_ajustes(void) {
 #ifdef AJUSTES_TESTE
   if (ajEscalaTestePct) return ajEscalaTestePct / 100.0f;
 #endif
-  float s = v >= 0 && v < 3 ? F[v] : 1.0f;
+  float s = (v >= 0 && v < 3 ? F[v] : 1.0f) * size_factor(SIZE_SETTINGS);   // the size guide
   if (gfx_escala_ui_base() < 1) s *= gfx_escala_ui_base();
   s *= gfx_escala_txt();
   return ajRetrato() ? s * 1.25f : s;
@@ -4980,6 +4989,7 @@ static int somenteDesteAparelho(int op) {
     case AJ_CW_PROXIMO:
     case AJ_BORDA_FOCO:
     case AJ_SOMBRA_FOCO:
+    case AJ_BOLHA_TRANSP:
     case AJ_BORDA_FOCO_BUSCA: case AJ_MENU_TAM_PCT: case AJ_MENU_ESPACO_PCT: case AJ_MENU_SO_ICONES:
     case AJ_BUSCA_ESPACO_PCT: case AJ_FIL_TITULOS: case AJ_MENU_GALERIA: case AJ_HERO_DETALHES_PCT: case AJ_BUSCA_CARTAZ_GAP_PCT: case AJ_GAL_LANDSCAPE: case AJ_GAL_ITENS_FILEIRA: case AJ_GAL_ESPACO_FILEIRAS: case AJ_GAL_ESPACO_TITULOS: case AJ_GAL_FIL_TITULOS: case AJ_GAL_NOTAS_HOME: case AJ_GAL_SELO_VISTO: case AJ_GAL_ABAS_ESTILO: case AJ_GAL_OCULTAR_FILMES_VISTOS: case AJ_GAL_AMIGOS_ESTILO: case AJ_GAL_COLECAO_EXIBICAO: case AJ_GAL_BORDA_FOCO: case AJ_GAL_SOMBRA_FOCO: case AJ_GAL_HOME_LAYOUT: case AJ_PAUSA_ILHA_PCT: case AJ_HERO_SOMBRA_PCT: case AJ_CW_TAM_PCT: case AJ_RELOGIO_PCT: case AJ_MENU_ICONE_PCT:
     case AJ_FONTE_UI:
@@ -6477,6 +6487,7 @@ static const char *ajudaOpcaoBase(int op) {
     case AJ_FIL_TITULOS: return i18n("Mostra ou esconde os títulos acima das fileiras da Home.");
     case AJ_CW_TAM_PCT: return i18n("Tamanho dos cartões da fileira Continuar assistindo. 100% é o padrão.");
     case AJ_HERO_SOMBRA_PCT: return i18n("Força da sombra escura no canto inferior esquerdo do destaque, atrás do título. 0% desliga; 75% é o padrão.");
+    case AJ_BOLHA_TRANSP: return i18n("Quanto dá para ver através das bolhas: o painel dos Ajustes e os cartões dos guias. 0% é opaco, o padrão.");
     case AJ_PAUSA_ILHA_PCT: return i18n("Tamanho da bolha do canto superior direito quando o vídeo está em pausa. 150% é o padrão.");
     case AJ_RELOGIO_PCT: return i18n("Tamanho do relógio e dos avisos que saem dele. 100% é o padrão.");
     case AJ_MENU_ICONE_PCT: return i18n("Tamanho dos ícones da barra lateral, sem mudar o resto da barra. 100% é o padrão.");
@@ -8088,6 +8099,8 @@ static void mudarValor(int op, int dir) {
   riscoNotar(op, riscoOrigem[op]);
 }
 
+void ajustes_bolha_passo(int dir) { riscoSemFolha = 1; mudarValor(AJ_BOLHA_TRANSP, dir); riscoSemFolha = 0; }
+
 // Interruptor = escolha entre Ligado e Desligado. E o `renderToggleRow` do web:
 // OK troca, e o desenho e a pilula do guia, nao um valor em texto.
 static int ehInterruptor(int op) {
@@ -8883,6 +8896,9 @@ void ajustes_teste_ux_captura(int cenario) {
   }
   if (cenario == 7) { focarOpcao(AJ_LARGURA_DP); uxAbrirEditor(AJ_LARGURA_DP); uxEvento(SDLK_DOWN); }
   if (cenario == 8) { focarSecao(0); uxIndice = 1; focoIndice = 1; uxChipAv = 1; }
+  if (cenario == 40) ajustes_teste_focar_opcao(AJ_TMDB_LIGADO);   // the Settings page "Cartazes e conteudo"
+  if (cenario == 41) ajustes_teste_focar_opcao(AJ_BOLHA_TRANSP);
+  if (getenv("SHOT_TRANSP")) valor[AJ_BOLHA_TRANSP] = atoi(getenv("SHOT_TRANSP"));
   if (cenario == 9) { valor[AJ_IDIOMA] = IDIOMA_EN + 1; focarOpcao(AJ_HOME_LAYOUT); uxAbrirEditor(AJ_HOME_LAYOUT); }
   if (cenario >= 30 && cenario <= 36) {   // 2.1: ajustes por perfil
     static const char *const NOMES[3] = { "Henrique", "Ana", "Davi" };
