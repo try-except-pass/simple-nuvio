@@ -87,6 +87,7 @@ int main(int argc, char **argv) {
   gfx_icones_dir("deploy/app/art");
   ajustes_dir(dir); ajustes_iniciar();
   for (int i = 0; i < PIECE_COUNT; i++) piece_set((PieceId)i, 1);
+  removeguide_todos(1);   // the sample world draws every row-borne element
   removeguide_open();
   foto("00-menu");
   tecla(SDLK_RETURN);   // all

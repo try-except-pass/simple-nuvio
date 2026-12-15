@@ -3,6 +3,7 @@
 #include "removeguide.h"
 #include "sizeguide.h"
 #include "pieces.h"
+#include "guiafatos.h"
 #include "sizes.h"
 #include "ajustes.h"
 #include "fileiras.h"
@@ -19,137 +20,164 @@ static const char *const GROUPS[G_COUNT] = {
   "Tudo", "Início", "Galeria", "Busca", "Página do título", "Fontes", "Player", "Pausa", "Menus e relógio", "Limpar biblioteca",
 };
 
-static int hero(void)    { return ajustes_hero_ligado(); }
-static int cw(void)      { return ajustes_cw_ligado(); }
-static int gallery(void) { return ajustes_menu_galeria(); }
-// Only the Gallery's Continue row draws these, and it is there only if the user put it there.
-static int galleryCw(void) { return gallery() && cw() && fil_na_vista("continue_watching", 1); }
-static int sidebar(void) { return !ajustes_menu_topo(); }
-static int pause(void)   { return ajustes_pausa_overlay(); }
-static int episodes(void) { int l = ajustes_home_layout(); return l == HOME_LAYOUT_MODERNA || l == HOME_LAYOUT_DINAMICA; }
+// ---- Elements are classes. Each class says what must exist for its pieces to be worth offering; a derived class
+// asks its base first. Relevance reads GuideFacts (what the user's layout and rows really hold), so the guide
+// never offers a Top 10 number to someone with no Top 10 row. A piece that is hidden still counts as present: it
+// can be shown again. Settings and layout rules apply in the sample world too; content rules do not (`tudo`).
+//   Element .................. always there (title page, player, search, menus)
+//     HomeView ............... the Home (view 0) or the Gallery tab (view 1) exists
+//       Rows ................. at least one row is in that view
+//         Continue ........... + the Continue watching row is on and in that view
+//         Top10 / Ai / SeeAll  + such a row exists in that view
+//       Hero ................. Home only, banner on
+//     TitleEpisodes ......... layouts that draw episode cards
+//     SideMenu / PauseScreen  those switches are on
+typedef struct ElemClass {
+  const struct ElemClass *base;
+  int (*here)(const GuideFacts *f, int view);   // this class' own condition
+} ElemClass;
+static int yes(const GuideFacts *f, int v) { (void)f; (void)v; return 1; }
+static int viewOn(const GuideFacts *f, int v) { return v == 0 || f->gallery; }
+static int hasRows(const GuideFacts *f, int v) { return f->tudo || f->rows[v] > 0; }
+static int hasContinue(const GuideFacts *f, int v) { return f->cw && (f->tudo || f->continuar[v]); }
+static int hasTop10(const GuideFacts *f, int v) { return f->tudo || f->top10[v]; }
+static int hasAi(const GuideFacts *f, int v) { return f->tudo || f->ai[v]; }
+static int hasSeeAll(const GuideFacts *f, int v) { return f->tudo || f->verTudo[v]; }
+static int hasHero(const GuideFacts *f, int v) { return v == 0 && f->hero; }
+static int hasEpisodes(const GuideFacts *f, int v) { (void)v; return f->layout == HOME_LAYOUT_MODERNA || f->layout == HOME_LAYOUT_DINAMICA; }
+static int hasSide(const GuideFacts *f, int v) { (void)v; return f->sidebar; }
+static int hasPause(const GuideFacts *f, int v) { (void)v; return f->pause; }
+static const ElemClass C_Element = { 0, yes };
+static const ElemClass C_HomeView = { &C_Element, viewOn };
+static const ElemClass C_Rows = { &C_HomeView, hasRows };
+static const ElemClass C_Continue = { &C_Rows, hasContinue };
+static const ElemClass C_Top10 = { &C_Rows, hasTop10 };
+static const ElemClass C_Ai = { &C_Rows, hasAi };
+static const ElemClass C_SeeAll = { &C_Rows, hasSeeAll };
+static const ElemClass C_Hero = { &C_HomeView, hasHero };
+static const ElemClass C_TitleEpisodes = { &C_Element, hasEpisodes };
+static const ElemClass C_SideMenu = { &C_Element, hasSide };
+static const ElemClass C_PauseScreen = { &C_Element, hasPause };
+static int present(const ElemClass *c, const GuideFacts *f, int view) {
+  for (; c; c = c->base) if (!c->here(f, view)) return 0;
+  return 1;
+}
 
-// look: the size-guide element whose sample screen shows the piece.
-typedef struct { PieceId id; SizeId look; int group; int (*on)(void); } Step;
+// look: the size-guide element whose sample screen shows the piece. A step with a Gallery `lookGal` also exists
+// in the Gallery scope; `twin` is the Gallery's own copy of the setting: one step flips both (no twin: one shared setting).
+typedef struct { PieceId id; SizeId look; int group; const ElemClass *cls; int twin; SizeId lookGal; } Step;
 static const Step STEPS[] = {
-  { PIECE_HOME_HEADINGS, SIZE_HOME_HEADINGS,  G_HOME, 0 },
-  { PIECE_HOME_TYPE,     SIZE_HOME_HEADINGS,  G_HOME, 0 },
-  { PIECE_POSITION,      SIZE_HOME_HEADINGS,  G_HOME, 0 },
-  { PIECE_CARD_NAMES,    SIZE_HOME_CARD_TEXT, G_HOME, 0 },
-  { PIECE_HOME_RATINGS,  SIZE_HOME_CONTINUE,  G_HOME, 0 },
-  { PIECE_CW_BADGE,      SIZE_HOME_CONTINUE,  G_HOME, cw },
-  { PIECE_CW_EPISODE,    SIZE_HOME_CONTINUE,  G_HOME, cw },
-  { PIECE_CW_NUMBER,     SIZE_HOME_CONTINUE,  G_HOME, cw },
-  { PIECE_CW_BAR,        SIZE_HOME_CONTINUE,  G_HOME, cw },
-  { PIECE_HERO_LOGO,     SIZE_HOME_SYNOPSIS,  G_HOME, hero },
-  { PIECE_HERO_STATUS,   SIZE_HOME_SYNOPSIS,  G_HOME, hero },
-  { PIECE_HERO_GENRE,    SIZE_HOME_SYNOPSIS,  G_HOME, hero },
-  { PIECE_HERO_YEAR,     SIZE_HOME_SYNOPSIS,  G_HOME, hero },
-  { PIECE_HERO_DURATION, SIZE_HOME_SYNOPSIS,  G_HOME, hero },
-  { PIECE_HERO_AGE,      SIZE_HOME_HEADINGS,  G_HOME, hero },   // a banner that is not a continue item
-  { PIECE_HERO_RATING,   SIZE_HOME_SYNOPSIS,  G_HOME, hero },
-  { PIECE_HERO_SYNOPSIS, SIZE_HOME_SYNOPSIS,  G_HOME, hero },
-  { PIECE_HERO_DOTS,     SIZE_HOME_SYNOPSIS,  G_HOME, hero },
-  { PIECE_HOME_AI,       SIZE_HOME_HEADINGS,  G_HOME, 0 },
-  { PIECE_HOME_SEEALL,   SIZE_HOME_HEADINGS,  G_HOME, 0 },
-  { PIECE_HOME_TOP10,    SIZE_HOME_CARD_TEXT, G_HOME, 0 },
-  { PIECE_HOME_HOLDHINT, SIZE_HOME_CARD_TEXT, G_HOME, 0 },
-  { PIECE_WATCHED_BADGE, SIZE_HOME_CARD_TEXT, G_HOME, 0 },
-  { PIECE_GAL_HEADINGS,     SIZE_GALLERY_HEADINGS,  G_GALLERY, gallery },
-  { PIECE_POSITION_GAL,     SIZE_GALLERY_HEADINGS,  G_GALLERY, gallery },
-  { PIECE_CARD_NAMES,       SIZE_GALLERY_CARD_TEXT, G_GALLERY, gallery },
-  { PIECE_GAL_RATINGS,      SIZE_GALLERY_POSTERS,   G_GALLERY, galleryCw },
-  { PIECE_CW_BADGE_GAL,     SIZE_GALLERY_POSTERS,   G_GALLERY, galleryCw },
-  { PIECE_CW_EPISODE_GAL,   SIZE_GALLERY_POSTERS,   G_GALLERY, galleryCw },
-  { PIECE_CW_NUMBER_GAL,    SIZE_GALLERY_POSTERS,   G_GALLERY, galleryCw },
-  { PIECE_CW_BAR_GAL,       SIZE_GALLERY_POSTERS,   G_GALLERY, galleryCw },
-  { PIECE_SEARCH_HEADINGS,    SIZE_SEARCH,      G_SEARCH, 0 },
-  { PIECE_SEARCH_ORIGIN,      SIZE_SEARCH,      G_SEARCH, 0 },
-  { PIECE_SEARCH_TITLE,       SIZE_SEARCH_CARD_TEXT, G_SEARCH, 0 },
-  { PIECE_SEARCH_MIC,         SIZE_SEARCH_KEYS, G_SEARCH, 0 },
-  { PIECE_SEARCH_PLACEHOLDER, SIZE_SEARCH_KEYS, G_SEARCH, 0 },
-  { PIECE_SEARCH_EMPTY,       SIZE_SEARCH_KEYS, G_SEARCH, 0 },
-  { PIECE_TITLE_LOGO,      SIZE_TITLE_LOGO,     G_TITLE, 0 },
-  { PIECE_TITLE_SYNOPSIS,  SIZE_TITLE_SYNOPSIS, G_TITLE, 0 },
-  { PIECE_TITLE_GENRE,     SIZE_TITLE_INFO,     G_TITLE, 0 },
-  { PIECE_TITLE_YEAR,      SIZE_TITLE_INFO,     G_TITLE, 0 },
-  { PIECE_TITLE_DURATION,  SIZE_TITLE_INFO,     G_TITLE, 0 },
-  { PIECE_TITLE_RATINGS,   SIZE_TITLE_INFO,     G_TITLE, 0 },
-  { PIECE_TITLE_CAST,      SIZE_TITLE_CAST,     G_TITLE, 0 },
-  { PIECE_TITLE_DETAILS,   SIZE_TITLE_SECTIONS, G_TITLE, 0 },
-  { PIECE_EPCARD_SYNOPSIS, SIZE_TITLE_EPISODES, G_TITLE, episodes },
-  { PIECE_TITLE_SEASONSUM, SIZE_TITLE_EPISODES, G_TITLE, episodes },
-  { PIECE_EP_LABEL,        SIZE_TITLE_EPISODES, G_TITLE, episodes },
-  { PIECE_EP_DURATION,     SIZE_TITLE_EPISODES, G_TITLE, episodes },
-  { PIECE_EP_DATE,         SIZE_TITLE_EPISODES, G_TITLE, episodes },
-  { PIECE_EP_UNAIRED,      SIZE_TITLE_EPISODES, G_TITLE, episodes },
-  { PIECE_EP_WATCHED,      SIZE_TITLE_EPISODES, G_TITLE, episodes },
-  { PIECE_EP_PROGRESS,     SIZE_TITLE_EPISODES, G_TITLE, episodes },
-  { PIECE_TITLE_TRAILERS,  SIZE_TITLE_SECTIONS, G_TITLE, 0 },
-  { PIECE_TITLE_RELATED,   SIZE_TITLE_SECTIONS, G_TITLE, 0 },
-  { PIECE_TITLE_STUDIOS,   SIZE_TITLE_SECTIONS, G_TITLE, 0 },
-  { PIECE_TITLE_COLLECTION,SIZE_TITLE_SECTIONS, G_TITLE, 0 },
-  { PIECE_TITLE_QUOTES,    SIZE_TITLE_SECTIONS, G_TITLE, 0 },
-  { PIECE_ACTOR_PHOTO,     SIZE_ACTOR,          G_TITLE, 0 },
-  { PIECE_ACTOR_NAME,      SIZE_ACTOR,          G_TITLE, 0 },
-  { PIECE_ACTOR_TITLE,     SIZE_ACTOR,          G_TITLE, 0 },
-  { PIECE_SRC_SIZE,  SIZE_SOURCES, G_STREAMS, 0 },
-  { PIECE_SRC_LANGS, SIZE_SOURCES, G_STREAMS, 0 },
-  { PIECE_SRC_TABS,  SIZE_SOURCES, G_STREAMS, 0 },
-  { PIECE_SRC_CACHE, SIZE_SOURCES, G_STREAMS, 0 },
-  { PIECE_SRC_BEST,  SIZE_SOURCES, G_STREAMS, 0 },
-  { PIECE_SRC_PACK,  SIZE_SOURCES, G_STREAMS, 0 },
-  { PIECE_PLAYER_FORMAT, SIZE_PLAYER, G_PLAYER, 0 },
-  { PIECE_PLAYER_CODEC,  SIZE_PLAYER, G_PLAYER, 0 },
-  { PIECE_PLR_TITLE,    SIZE_PLAYER, G_PLAYER, 0 },
-  { PIECE_PLR_EPLINE,   SIZE_PLAYER, G_PLAYER, 0 },
-  { PIECE_PLR_TIME,     SIZE_PLAYER, G_PLAYER, 0 },
-  { PIECE_PLR_BUFFER,   SIZE_PLAYER, G_PLAYER, 0 },
-  { PIECE_PLR_CAPS,     SIZE_PLAYER, G_PLAYER, 0 },
-  { PIECE_PLR_BTNLABEL, SIZE_PLAYER, G_PLAYER, 0 },
-  { PIECE_PLR_SKIP,     SIZE_PLAYER, G_PLAYER, 0 },
-  { PIECE_TRK_VOLUME,   SIZE_TRACKS, G_PLAYER, 0 },
-  { PIECE_TRK_SPEED,    SIZE_TRACKS, G_PLAYER, 0 },
-  { PIECE_TRK_FACE,     SIZE_TRACKS, G_PLAYER, 0 },
-  { PIECE_TRK_COUNT,    SIZE_TRACKS, G_PLAYER, 0 },
-  { PIECE_EPL_PROGRESS, SIZE_EPISODES, G_PLAYER, 0 },
-  { PIECE_EPL_WATCHED,  SIZE_EPISODES, G_PLAYER, 0 },
-  { PIECE_EPL_KICKER,   SIZE_EPISODES, G_PLAYER, 0 },
-  { PIECE_EPL_PLAYING,  SIZE_EPISODES, G_PLAYER, 0 },
-  { PIECE_EPL_TITLE,    SIZE_EPISODES, G_PLAYER, 0 },
-  { PIECE_EPL_SEASONS,  SIZE_EPISODES, G_PLAYER, 0 },
-  { PIECE_EPL_HINT,     SIZE_EPISODES, G_PLAYER, 0 },
-  { PIECE_NESTE_ROLE,   SIZE_EPISODE_CAST, G_PLAYER, 0 },
-  { PIECE_NX_CHIP,      SIZE_NEXT_EPISODE, G_PLAYER, 0 },
-  { PIECE_NX_COUNTDOWN, SIZE_NEXT_EPISODE, G_PLAYER, 0 },
-  { PIECE_NX_HINT,      SIZE_NEXT_EPISODE, G_PLAYER, 0 },
-  { PIECE_TRACK_DETAIL,      SIZE_TRACKS,       G_PLAYER, 0 },
-  { PIECE_EPISODES_DATE,     SIZE_EPISODES,     G_PLAYER, 0 },
-  { PIECE_EPISODES_SYNOPSIS, SIZE_EPISODES,     G_PLAYER, 0 },
-  { PIECE_EPISODES_COUNT,    SIZE_EPISODES,     G_PLAYER, 0 },
-  { PIECE_NEXT_DATE,         SIZE_NEXT_EPISODE, G_PLAYER, 0 },
-  { PIECE_NEXT_SYNOPSIS,     SIZE_NEXT_EPISODE, G_PLAYER, 0 },
-  { PIECE_PAUSE_OVERLAY, SIZE_PAUSE_SCREEN, G_PAUSE, 0 },
-  { PIECE_PAUSE_KICKER,  SIZE_PAUSE_SCREEN, G_PAUSE, pause },
-  { PIECE_PAUSE_EPISODE, SIZE_PAUSE_SCREEN, G_PAUSE, pause },
-  { PIECE_PAUSE_META,    SIZE_PAUSE_SCREEN, G_PAUSE, pause },
-  { PIECE_PAUSE_BAR,     SIZE_PAUSE_SCREEN, G_PAUSE, pause },
-  { PIECE_PAUSE_RATING,  SIZE_PAUSE_SCREEN, G_PAUSE, pause },
-  { PIECE_MENU_META,      SIZE_POPUPS, G_MENUS, 0 },
-  { PIECE_PROFILE_ACTION, SIZE_MENU,   G_MENUS, sidebar },
-  { PIECE_CLOCK,          SIZE_CLOCK,  G_MENUS, 0 },
-  { PIECE_CTX_GENRE,      SIZE_POPUPS, G_MENUS, 0 },
-  { PIECE_CTX_RATING,     SIZE_POPUPS, G_MENUS, 0 },
-  { PIECE_CTX_SYNOPSIS,   SIZE_POPUPS, G_MENUS, 0 },
-  { PIECE_SIDE_HEADER,    SIZE_SIDE_PANELS, G_MENUS, 0 },
-  { PIECE_MENU_NAME,      SIZE_MENU,   G_MENUS, sidebar },
-  { PIECE_PILL_END,       SIZE_EPISODES, G_MENUS, 0 },
-  { PIECE_PILL_SPEED,     SIZE_EPISODES, G_MENUS, 0 },
-  { PIECE_WIN_LINE,       SIZE_WINDOW, G_MENUS, 0 },
-  { PIECE_WIN_REMAIN,     SIZE_WINDOW, G_MENUS, 0 },
-  { PIECE_WIN_BAR,        SIZE_WINDOW, G_MENUS, 0 },
-  { PIECE_LIB_NAMES,      SIZE_LIBCLEAN, G_LIBRARY, 0 },
-  { PIECE_LIB_COUNT,      SIZE_LIBCLEAN, G_LIBRARY, 0 },
-  { PIECE_LIB_HINT,       SIZE_LIBCLEAN, G_LIBRARY, 0 },
+  { PIECE_HOME_HEADINGS, SIZE_HOME_HEADINGS, G_HOME, &C_Rows, PIECE_GAL_HEADINGS, SIZE_GALLERY_HEADINGS },
+  { PIECE_HOME_TYPE, SIZE_HOME_HEADINGS, G_HOME, &C_Rows, -1, 0 },
+  { PIECE_POSITION, SIZE_HOME_HEADINGS, G_HOME, &C_Rows, PIECE_POSITION_GAL, SIZE_GALLERY_HEADINGS },
+  { PIECE_CARD_NAMES, SIZE_HOME_CARD_TEXT, G_HOME, &C_Rows, -1, SIZE_GALLERY_CARD_TEXT },
+  { PIECE_HOME_RATINGS, SIZE_HOME_CONTINUE, G_HOME, &C_Rows, PIECE_GAL_RATINGS, SIZE_GALLERY_POSTERS },
+  { PIECE_CW_BADGE, SIZE_HOME_CONTINUE, G_HOME, &C_Continue, PIECE_CW_BADGE_GAL, SIZE_GALLERY_POSTERS },
+  { PIECE_CW_EPISODE, SIZE_HOME_CONTINUE, G_HOME, &C_Continue, PIECE_CW_EPISODE_GAL, SIZE_GALLERY_POSTERS },
+  { PIECE_CW_NUMBER, SIZE_HOME_CONTINUE, G_HOME, &C_Continue, PIECE_CW_NUMBER_GAL, SIZE_GALLERY_POSTERS },
+  { PIECE_CW_BAR, SIZE_HOME_CONTINUE, G_HOME, &C_Continue, PIECE_CW_BAR_GAL, SIZE_GALLERY_POSTERS },
+  { PIECE_HERO_LOGO, SIZE_HOME_SYNOPSIS, G_HOME, &C_Hero, -1, 0 },
+  { PIECE_HERO_STATUS, SIZE_HOME_SYNOPSIS, G_HOME, &C_Hero, -1, 0 },
+  { PIECE_HERO_GENRE, SIZE_HOME_SYNOPSIS, G_HOME, &C_Hero, -1, 0 },
+  { PIECE_HERO_YEAR, SIZE_HOME_SYNOPSIS, G_HOME, &C_Hero, -1, 0 },
+  { PIECE_HERO_DURATION, SIZE_HOME_SYNOPSIS, G_HOME, &C_Hero, -1, 0 },
+  { PIECE_HERO_AGE, SIZE_HOME_HEADINGS, G_HOME, &C_Hero, -1, 0 },
+  { PIECE_HERO_RATING, SIZE_HOME_SYNOPSIS, G_HOME, &C_Hero, -1, 0 },
+  { PIECE_HERO_SYNOPSIS, SIZE_HOME_SYNOPSIS, G_HOME, &C_Hero, -1, 0 },
+  { PIECE_HERO_DOTS, SIZE_HOME_SYNOPSIS, G_HOME, &C_Hero, -1, 0 },
+  { PIECE_HOME_AI, SIZE_HOME_HEADINGS, G_HOME, &C_Ai, -1, 0 },
+  { PIECE_HOME_SEEALL, SIZE_HOME_HEADINGS, G_HOME, &C_SeeAll, -1, 0 },
+  { PIECE_HOME_TOP10, SIZE_HOME_CARD_TEXT, G_HOME, &C_Top10, -1, 0 },
+  { PIECE_HOME_HOLDHINT, SIZE_HOME_CARD_TEXT, G_HOME, &C_Rows, -1, 0 },
+  { PIECE_WATCHED_BADGE, SIZE_HOME_CARD_TEXT, G_HOME, &C_Rows, -1, 0 },
+  { PIECE_SEARCH_HEADINGS, SIZE_SEARCH, G_SEARCH, &C_Element, -1, 0 },
+  { PIECE_SEARCH_ORIGIN, SIZE_SEARCH, G_SEARCH, &C_Element, -1, 0 },
+  { PIECE_SEARCH_TITLE, SIZE_SEARCH_CARD_TEXT, G_SEARCH, &C_Element, -1, 0 },
+  { PIECE_SEARCH_MIC, SIZE_SEARCH_KEYS, G_SEARCH, &C_Element, -1, 0 },
+  { PIECE_SEARCH_PLACEHOLDER, SIZE_SEARCH_KEYS, G_SEARCH, &C_Element, -1, 0 },
+  { PIECE_SEARCH_EMPTY, SIZE_SEARCH_KEYS, G_SEARCH, &C_Element, -1, 0 },
+  { PIECE_TITLE_LOGO, SIZE_TITLE_LOGO, G_TITLE, &C_Element, -1, 0 },
+  { PIECE_TITLE_SYNOPSIS, SIZE_TITLE_SYNOPSIS, G_TITLE, &C_Element, -1, 0 },
+  { PIECE_TITLE_GENRE, SIZE_TITLE_INFO, G_TITLE, &C_Element, -1, 0 },
+  { PIECE_TITLE_YEAR, SIZE_TITLE_INFO, G_TITLE, &C_Element, -1, 0 },
+  { PIECE_TITLE_DURATION, SIZE_TITLE_INFO, G_TITLE, &C_Element, -1, 0 },
+  { PIECE_TITLE_RATINGS, SIZE_TITLE_INFO, G_TITLE, &C_Element, -1, 0 },
+  { PIECE_TITLE_CAST, SIZE_TITLE_CAST, G_TITLE, &C_Element, -1, 0 },
+  { PIECE_TITLE_DETAILS, SIZE_TITLE_SECTIONS, G_TITLE, &C_Element, -1, 0 },
+  { PIECE_EPCARD_SYNOPSIS, SIZE_TITLE_EPISODES, G_TITLE, &C_TitleEpisodes, -1, 0 },
+  { PIECE_TITLE_SEASONSUM, SIZE_TITLE_EPISODES, G_TITLE, &C_TitleEpisodes, -1, 0 },
+  { PIECE_EP_LABEL, SIZE_TITLE_EPISODES, G_TITLE, &C_TitleEpisodes, -1, 0 },
+  { PIECE_EP_DURATION, SIZE_TITLE_EPISODES, G_TITLE, &C_TitleEpisodes, -1, 0 },
+  { PIECE_EP_DATE, SIZE_TITLE_EPISODES, G_TITLE, &C_TitleEpisodes, -1, 0 },
+  { PIECE_EP_UNAIRED, SIZE_TITLE_EPISODES, G_TITLE, &C_TitleEpisodes, -1, 0 },
+  { PIECE_EP_WATCHED, SIZE_TITLE_EPISODES, G_TITLE, &C_TitleEpisodes, -1, 0 },
+  { PIECE_EP_PROGRESS, SIZE_TITLE_EPISODES, G_TITLE, &C_TitleEpisodes, -1, 0 },
+  { PIECE_TITLE_TRAILERS, SIZE_TITLE_SECTIONS, G_TITLE, &C_Element, -1, 0 },
+  { PIECE_TITLE_RELATED, SIZE_TITLE_SECTIONS, G_TITLE, &C_Element, -1, 0 },
+  { PIECE_TITLE_STUDIOS, SIZE_TITLE_SECTIONS, G_TITLE, &C_Element, -1, 0 },
+  { PIECE_TITLE_COLLECTION, SIZE_TITLE_SECTIONS, G_TITLE, &C_Element, -1, 0 },
+  { PIECE_TITLE_QUOTES, SIZE_TITLE_SECTIONS, G_TITLE, &C_Element, -1, 0 },
+  { PIECE_ACTOR_PHOTO, SIZE_ACTOR, G_TITLE, &C_Element, -1, 0 },
+  { PIECE_ACTOR_NAME, SIZE_ACTOR, G_TITLE, &C_Element, -1, 0 },
+  { PIECE_ACTOR_TITLE, SIZE_ACTOR, G_TITLE, &C_Element, -1, 0 },
+  { PIECE_SRC_SIZE, SIZE_SOURCES, G_STREAMS, &C_Element, -1, 0 },
+  { PIECE_SRC_LANGS, SIZE_SOURCES, G_STREAMS, &C_Element, -1, 0 },
+  { PIECE_SRC_TABS, SIZE_SOURCES, G_STREAMS, &C_Element, -1, 0 },
+  { PIECE_SRC_CACHE, SIZE_SOURCES, G_STREAMS, &C_Element, -1, 0 },
+  { PIECE_SRC_BEST, SIZE_SOURCES, G_STREAMS, &C_Element, -1, 0 },
+  { PIECE_SRC_PACK, SIZE_SOURCES, G_STREAMS, &C_Element, -1, 0 },
+  { PIECE_PLAYER_FORMAT, SIZE_PLAYER, G_PLAYER, &C_Element, -1, 0 },
+  { PIECE_PLAYER_CODEC, SIZE_PLAYER, G_PLAYER, &C_Element, -1, 0 },
+  { PIECE_PLR_TITLE, SIZE_PLAYER, G_PLAYER, &C_Element, -1, 0 },
+  { PIECE_PLR_EPLINE, SIZE_PLAYER, G_PLAYER, &C_Element, -1, 0 },
+  { PIECE_PLR_TIME, SIZE_PLAYER, G_PLAYER, &C_Element, -1, 0 },
+  { PIECE_PLR_BUFFER, SIZE_PLAYER, G_PLAYER, &C_Element, -1, 0 },
+  { PIECE_PLR_CAPS, SIZE_PLAYER, G_PLAYER, &C_Element, -1, 0 },
+  { PIECE_PLR_BTNLABEL, SIZE_PLAYER, G_PLAYER, &C_Element, -1, 0 },
+  { PIECE_PLR_SKIP, SIZE_PLAYER, G_PLAYER, &C_Element, -1, 0 },
+  { PIECE_TRK_VOLUME, SIZE_TRACKS, G_PLAYER, &C_Element, -1, 0 },
+  { PIECE_TRK_SPEED, SIZE_TRACKS, G_PLAYER, &C_Element, -1, 0 },
+  { PIECE_TRK_FACE, SIZE_TRACKS, G_PLAYER, &C_Element, -1, 0 },
+  { PIECE_TRK_COUNT, SIZE_TRACKS, G_PLAYER, &C_Element, -1, 0 },
+  { PIECE_EPL_PROGRESS, SIZE_EPISODES, G_PLAYER, &C_Element, -1, 0 },
+  { PIECE_EPL_WATCHED, SIZE_EPISODES, G_PLAYER, &C_Element, -1, 0 },
+  { PIECE_EPL_KICKER, SIZE_EPISODES, G_PLAYER, &C_Element, -1, 0 },
+  { PIECE_EPL_PLAYING, SIZE_EPISODES, G_PLAYER, &C_Element, -1, 0 },
+  { PIECE_EPL_TITLE, SIZE_EPISODES, G_PLAYER, &C_Element, -1, 0 },
+  { PIECE_EPL_SEASONS, SIZE_EPISODES, G_PLAYER, &C_Element, -1, 0 },
+  { PIECE_EPL_HINT, SIZE_EPISODES, G_PLAYER, &C_Element, -1, 0 },
+  { PIECE_NESTE_ROLE, SIZE_EPISODE_CAST, G_PLAYER, &C_Element, -1, 0 },
+  { PIECE_NX_CHIP, SIZE_NEXT_EPISODE, G_PLAYER, &C_Element, -1, 0 },
+  { PIECE_NX_COUNTDOWN, SIZE_NEXT_EPISODE, G_PLAYER, &C_Element, -1, 0 },
+  { PIECE_NX_HINT, SIZE_NEXT_EPISODE, G_PLAYER, &C_Element, -1, 0 },
+  { PIECE_TRACK_DETAIL, SIZE_TRACKS, G_PLAYER, &C_Element, -1, 0 },
+  { PIECE_EPISODES_DATE, SIZE_EPISODES, G_PLAYER, &C_Element, -1, 0 },
+  { PIECE_EPISODES_SYNOPSIS, SIZE_EPISODES, G_PLAYER, &C_Element, -1, 0 },
+  { PIECE_EPISODES_COUNT, SIZE_EPISODES, G_PLAYER, &C_Element, -1, 0 },
+  { PIECE_NEXT_DATE, SIZE_NEXT_EPISODE, G_PLAYER, &C_Element, -1, 0 },
+  { PIECE_NEXT_SYNOPSIS, SIZE_NEXT_EPISODE, G_PLAYER, &C_Element, -1, 0 },
+  { PIECE_PAUSE_OVERLAY, SIZE_PAUSE_SCREEN, G_PAUSE, &C_Element, -1, 0 },
+  { PIECE_PAUSE_KICKER, SIZE_PAUSE_SCREEN, G_PAUSE, &C_PauseScreen, -1, 0 },
+  { PIECE_PAUSE_EPISODE, SIZE_PAUSE_SCREEN, G_PAUSE, &C_PauseScreen, -1, 0 },
+  { PIECE_PAUSE_META, SIZE_PAUSE_SCREEN, G_PAUSE, &C_PauseScreen, -1, 0 },
+  { PIECE_PAUSE_BAR, SIZE_PAUSE_SCREEN, G_PAUSE, &C_PauseScreen, -1, 0 },
+  { PIECE_PAUSE_RATING, SIZE_PAUSE_SCREEN, G_PAUSE, &C_PauseScreen, -1, 0 },
+  { PIECE_MENU_META, SIZE_POPUPS, G_MENUS, &C_Element, -1, 0 },
+  { PIECE_PROFILE_ACTION, SIZE_MENU, G_MENUS, &C_SideMenu, -1, 0 },
+  { PIECE_CLOCK, SIZE_CLOCK, G_MENUS, &C_Element, -1, 0 },
+  { PIECE_CTX_GENRE, SIZE_POPUPS, G_MENUS, &C_Element, -1, 0 },
+  { PIECE_CTX_RATING, SIZE_POPUPS, G_MENUS, &C_Element, -1, 0 },
+  { PIECE_CTX_SYNOPSIS, SIZE_POPUPS, G_MENUS, &C_Element, -1, 0 },
+  { PIECE_SIDE_HEADER, SIZE_SIDE_PANELS, G_MENUS, &C_Element, -1, 0 },
+  { PIECE_MENU_NAME, SIZE_MENU, G_MENUS, &C_SideMenu, -1, 0 },
+  { PIECE_PILL_END, SIZE_EPISODES, G_MENUS, &C_Element, -1, 0 },
+  { PIECE_PILL_SPEED, SIZE_EPISODES, G_MENUS, &C_Element, -1, 0 },
+  { PIECE_WIN_LINE, SIZE_WINDOW, G_MENUS, &C_Element, -1, 0 },
+  { PIECE_WIN_REMAIN, SIZE_WINDOW, G_MENUS, &C_Element, -1, 0 },
+  { PIECE_WIN_BAR, SIZE_WINDOW, G_MENUS, &C_Element, -1, 0 },
+  { PIECE_LIB_NAMES, SIZE_LIBCLEAN, G_LIBRARY, &C_Element, -1, 0 },
+  { PIECE_LIB_COUNT, SIZE_LIBCLEAN, G_LIBRARY, &C_Element, -1, 0 },
+  { PIECE_LIB_HINT, SIZE_LIBCLEAN, G_LIBRARY, &C_Element, -1, 0 },
 };
 #define N (int)(sizeof STEPS / sizeof *STEPS)
 
@@ -157,7 +185,27 @@ static int shown, choice, step = -1, scope;   // step -1 = the first screen
 static Uint32 okSince;
 static int okHeld;
 
-static int offered(int i, int g) { return (g == G_ALL || STEPS[i].group == g) && (!STEPS[i].on || STEPS[i].on()); }
+// What the user's layout and rows hold: read when the guide opens (the sample then takes the screens over) and,
+// outside the guide, on every question (removeguide_has).
+static GuideFacts F;
+static int factsFixed, factsTudo, factsSnap;
+static void readFacts(void) {
+  if (factsFixed || factsSnap) return;
+  guiafatos_ler(&F);
+  F.tudo = factsTudo;
+}
+void removeguide_fatos(const GuideFacts *f) { factsFixed = f != NULL; if (f) F = *f; }
+void removeguide_todos(int on) { factsTudo = on; }
+
+static int inScope(const Step *s, int g) { return g == G_ALL || s->group == g || (s->lookGal && g == G_GALLERY); }
+// In a group the step is judged in that group's view; in "Tudo" it counts once, if either view has it.
+static int offered(int i, int g) {
+  const Step *s = &STEPS[i];
+  if (!inScope(s, g)) return 0;
+  if (g == G_GALLERY) return present(s->cls, &F, 1);
+  return present(s->cls, &F, 0) || (g == G_ALL && s->lookGal && present(s->cls, &F, 1));
+}
+static SizeId lookOf(const Step *s) { return scope == G_GALLERY && s->lookGal ? s->lookGal : s->look; }
 static int next(int from, int d, int g) {
   for (int i = from + d; i >= 0 && i < N; i += d) if (offered(i, g)) return i;
   return -1;
@@ -174,23 +222,25 @@ int removeguide_open_now(void) { return shown; }
 // the step on screen (-1 on the first screen), and whether it is the last one.
 int removeguide_steps(void) { return N; }
 int removeguide_piece_now(void) { return step < 0 ? -1 : (int)STEPS[step].id; }
-int removeguide_step_offered(int i) { return i >= 0 && i < N && offered(i, G_ALL); }
+int removeguide_step_offered(int i) { readFacts(); return i >= 0 && i < N && offered(i, G_ALL); }
+int removeguide_step_offered_in(int i, int g) { readFacts(); return i >= 0 && i < N && offered(i, g); }
+int removeguide_step_twin(int i) { return i >= 0 && i < N ? STEPS[i].twin : -1; }
 int removeguide_step_piece(int i) { return i >= 0 && i < N ? (int)STEPS[i].id : -1; }
 
 static void show(void) {
-  sizeguide_show(step < 0 ? SIZE_NONE : STEPS[step].look);
+  sizeguide_show(step < 0 ? SIZE_NONE : lookOf(&STEPS[step]));
   sizeguide_peca(step < 0 ? -1 : (int)STEPS[step].id);
 }
 
-void removeguide_open(void) { sizeguide_open(); shown = 1; step = -1; choice = 0; okHeld = 0; show(); }
+void removeguide_open(void) { factsSnap = 0; readFacts(); factsSnap = 1; sizeguide_open(); shown = 1; step = -1; choice = 0; okHeld = 0; scope = G_ALL; show(); }
 
-int removeguide_has(int group) { return next(-1, 1, group) >= 0; }
+int removeguide_has(int group) { readFacts(); return next(-1, 1, group) >= 0; }
 void removeguide_open_group(int group) {
   removeguide_open();
   scope = group; step = next(-1, 1, group); show();
 }
 
-static void close_guide(void) { shown = 0; sizeguide_close(); }
+static void close_guide(void) { shown = 0; factsSnap = 0; sizeguide_close(); }
 
 static void forward(void) {
   if (step < 0) {
@@ -228,7 +278,11 @@ void removeguide_event(const SDL_Event *e) {
     if (k == SDLK_DOWN && choice < n - 1) choice++;
     if (k == SDLK_LEFT) ajustes_bolha_passo(-1);
     if (k == SDLK_RIGHT) ajustes_bolha_passo(1);
-  } else if (k == SDLK_UP || k == SDLK_DOWN) piece_set(STEPS[step].id, !piece_on(STEPS[step].id));
+  } else if (k == SDLK_UP || k == SDLK_DOWN) {
+    int v = !piece_on(STEPS[step].id);
+    piece_set(STEPS[step].id, v);
+    if (STEPS[step].twin >= 0) piece_set((PieceId)STEPS[step].twin, v);   // Home and Gallery change together
+  }
 }
 
 static void line(TxtEstilo style, const char *s, int grey, float x, float y, float w) {

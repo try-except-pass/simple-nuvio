@@ -17,6 +17,13 @@ int  removeguide_steps(void);
 int  removeguide_piece_now(void);
 int  removeguide_card_top(void);   // the card sits at the top right (else bottom left)
 int  removeguide_step_piece(int i);
-int  removeguide_step_offered(int i);   // offered under the current settings
+int  removeguide_step_offered(int i);   // offered under the current settings and content
+int  removeguide_step_offered_in(int i, int group);
+int  removeguide_step_twin(int i);      // the Gallery copy of the step's setting that the step flips too, or -1
+// Tests and the picture walk: judge relevance from these facts (NULL = read the real layout again); or
+// count every row-borne element as present, as the sample world can show them all.
+struct GuideFacts;
+void removeguide_fatos(const struct GuideFacts *f);
+void removeguide_todos(int on);
 
 #endif
