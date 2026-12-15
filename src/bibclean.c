@@ -81,7 +81,7 @@ int bibclean_confirmar(void) {
     snprintf(ci.titulo, sizeof ci.titulo, "%s", it[i].titulo);
     snprintf(ci.poster, sizeof ci.poster, "%s", it[i].poster);
     salvos_definir(&ci, 0);
-    cat_definir_na_lista_imdb(it[i].id, 0);
+    cat_definir_na_lista_titulo(it[i].id, 0);
     q++;
   }
   if (q) desc_remontar_fileiras();

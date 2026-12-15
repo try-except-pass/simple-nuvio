@@ -336,6 +336,9 @@ int cat_mesclar_listas(const CatItem *v, int qtd);
 void cat_definir_na_lista(int i, int naLista);
 // Por TITULO, em todas as copias do catalogo (ver catalogo.c).
 int  cat_definir_na_lista_imdb(const char *imdb, int naLista);
+// The same for every row of one TITLE (episode ids "tt..:3:5" count as that title): a series saved through its
+// Continue-watching row sits in the catalogue under an episode id, which the exact match above never reaches.
+int  cat_definir_na_lista_titulo(const char *titulo, int naLista);
 int  cat_imdb_na_lista(const char *imdb);   // alguma copia do titulo esta salva
 // Membership using the caller's captured effective source.
 int  cat_imdb_na_lista_na_fonte(const char *imdb, int fonte);

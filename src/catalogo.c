@@ -1,6 +1,7 @@
 #define NV_DUBLE_SESSAO
 #define NV_DUBLE_CONTAPEND
 #include "catalogo.h"
+#include "salvos.h"
 #include "idbase.h"
 #include "tendencia.h"
 #include "artereserva.h"
@@ -2007,6 +2008,20 @@ int cat_definir_na_lista_imdb(const char *imdb, int naLista) {
   catTravar();
   for (i = 0; itens && i < n; i++)
     if (!strcmp(itens[i].imdb, id)) { definir_na_lista(i, naLista); k++; }
+  pthread_mutex_unlock(&pubTrava);
+  return k;
+}
+int cat_definir_na_lista_titulo(const char *titulo, int naLista) {
+  int i, k = 0;
+  char id[64], t[64];
+  if (!titulo || !titulo[0]) return 0;
+  salvos_id_titulo(titulo, id, sizeof id);
+  CAT_TESTE_ANTES_TRAVA();
+  catTravar();
+  for (i = 0; itens && i < n; i++) {
+    salvos_id_titulo(itens[i].imdb, t, sizeof t);
+    if (!strcmp(t, id)) { definir_na_lista(i, naLista); k++; }
+  }
   pthread_mutex_unlock(&pubTrava);
   return k;
 }
