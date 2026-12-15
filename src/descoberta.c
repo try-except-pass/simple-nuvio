@@ -1,3 +1,4 @@
+#include "video.h"
 #include "enfeitar.h"
 #include "arteurl.h"
 #include "descoberta.h"
@@ -4116,10 +4117,13 @@ static void esperarConta(unsigned minhaGeracao) {
 #define HERO_POOL_DEPTH 2000   // first guess; doubles while pages stay full
 #define HERO_PAGE_MAX   512
 typedef struct { char base[NV_ADDON_URL_MAX], tipo[8], id[96]; unsigned fonte; int paginavel; } HeroSrc;
-typedef struct { NvPerfilSessao sessao; unsigned ger, seed; int ns; HeroSrc src[HERO_POOL_REQ]; } HeroPedido;
+typedef struct { NvPerfilSessao sessao; unsigned ger, seed, assin; int ns; HeroSrc src[HERO_POOL_REQ]; } HeroPedido;
 static unsigned heroGer, heroAssin;      // newest request; session + selection it was made for
 static NvPerfilSessao heroDeclsSessao;   // session whose declsMontagem/filsMontadas are complete
 static int heroPausaMs = 100;            // between requests (tests set 0)
+static unsigned heroTentAssin;           // selection whose empty draws are being counted
+static int heroTent;                     // empty draws of that selection; a few retries, not a loop
+#define HERO_TENT_MAX 3
 
 static unsigned heroRand(unsigned *x) {
   unsigned a;
@@ -4128,6 +4132,15 @@ static unsigned heroRand(unsigned *x) {
 }
 static int heroCancelado(const HeroPedido *p) {
   return p->ger != __atomic_load_n(&heroGer, __ATOMIC_ACQUIRE) || !descSessaoAtual();
+}
+// Playback starting or running: the draw yields the network and CPU to it, and its next request waits.
+static int heroEsperaVideo(const HeroPedido *p) {
+  int i;
+  for (i = 0; i < 600 && (video_ativo() || video_tocando()); i++) {   // up to 5 min, then gives up
+    if (heroCancelado(p)) return 1;
+    nanosleep(&(struct timespec){ 0, 500000000L }, NULL);
+  }
+  return heroCancelado(p);
 }
 
 // Fills `pool` (HERO_POOL_MAX slots) and returns how many; *pedidos = requests made,
@@ -4150,7 +4163,7 @@ static int heroColher(const HeroPedido *p, CatItem *pool, int *pedidos, int fund
       char url[NV_ADDON_PEDIDO_MAX], extra[32] = "", *corpo;
       const char *metas[HERO_PAGE_MAX], *m;
       int i, k, raw = 0, skip = 0, quer, pegou = 0, passo = pagina ? pagina : 100;
-      if (heroCancelado(p)) { *pedidos = req; return n; }
+      if (heroEsperaVideo(p)) { *pedidos = req; return n; }
       // Two empty answers in a row, or the last turn with nothing yet: first page.
       if (f->paginavel && vazias < 2 && !(r && r == orc - 1 && !meu))
         skip = (int)(heroRand(&x) % (unsigned)hi) / passo * passo;
@@ -4211,11 +4224,20 @@ static void *fioHeroSortear(void *arg) {
   int i, n = 0, req = 0, entrou = 0, comSkip = 0, fundo[2];
   if (descSessaoVincular(p->sessao) && (pool = malloc(sizeof *pool * HERO_POOL_MAX))) {
     n = heroColher(p, pool, &req, fundo);
-    if (n && !heroCancelado(p) && nv_perfil_sessao_travar(p->sessao)) {
+    // No sources left (n == 0, ns == 0): publish an empty list so a removed add-on's picks go.
+    if ((n || !p->ns) && !heroCancelado(p) && nv_perfil_sessao_travar(p->sessao)) {
       entrou = cat_definir_reserva(pool, n);
       nv_perfil_sessao_destravar();
     }
     free(pool);
+    // Offline or all requests failed: let the next Home rebuild draw again, a few times.
+    if (!n && p->ns && !heroCancelado(p)) {
+      if (heroTentAssin != p->assin) { heroTentAssin = p->assin; heroTent = 0; }
+      if (++heroTent <= HERO_TENT_MAX) {
+        unsigned igual = p->assin;
+        __atomic_compare_exchange_n(&heroAssin, &igual, 0u, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE);
+      }
+    }
     for (i = 0; i < p->ns; i++) comSkip += p->src[i].paginavel;
     printf("[desc] destaque: %d sorteados (%d novos) de %d catalogo(s), %d com skip, em %d pedido(s); "
            "%d alem da 1a pagina, skip max %d\n", n, entrou, p->ns, comSkip, req, fundo[0], fundo[1]);
@@ -4236,14 +4258,13 @@ static void heroAmostrar(void) {
   snprintf(sel, sizeof sel, "%s", fil_hero_fonte());
   todas = !sel[0] || !strcmp(sel, "*");
   assin = (unsigned)nv_perfil_sessao_ler() * 2654435761u + cat_chave_hash(todas ? "*" : sel);
-  if (assin == __atomic_load_n(&heroAssin, __ATOMIC_ACQUIRE)) return;
   pthread_mutex_lock(&listaTrava);
   // While montar() runs it owns declsMontagem; it calls this again when done.
   if (buscando || !nDeclsMontagem || heroDeclsSessao != nv_perfil_sessao_ler()) goto fim;
   for (i = 0; i < nDeclsMontagem && ns < DECL_MAX; i++) {
     const Decl *d = &declsMontagem[i];
     int quer = 0;
-    if (!d->base[0] || d->exigeParam) continue;
+    if (!d->base[0] || d->exigeParam || addons_base_desligada(d->base)) continue;
     if (todas) {
       for (k = 0; k < nFileirasMontadas && !quer; k++) quer = !strcmp(filsMontadas[k].chave, d->chave);
     } else {
@@ -4259,9 +4280,17 @@ static void heroAmostrar(void) {
     if (!quer) continue;
     idx[ns++] = i;
   }
-  if (!ns || !(p = malloc(sizeof *p))) goto fim;
+  // The sources are part of the signature: an add-on added, removed or switched off draws again.
+  for (i = 0; i < ns; i++) {
+    const Decl *d = &declsMontagem[idx[i]];
+    assin = assin * 31u + cat_chave_hash(d->base) + cat_chave_hash(d->chave);
+  }
+  if (!assin) assin = 1;
+  if (assin == __atomic_load_n(&heroAssin, __ATOMIC_ACQUIRE)) goto fim;
+  if (!(p = malloc(sizeof *p))) goto fim;
   seed = (unsigned)time(NULL) * 2654435761u ^ (unsigned)descAgoraMs();
   p->seed = seed;
+  p->assin = assin;
   p->sessao = heroDeclsSessao;
   p->ns = ns > HERO_POOL_REQ ? HERO_POOL_REQ : ns;
   for (i = 0; i < p->ns; i++) {   // random order: with more catalogues than requests, others next launch

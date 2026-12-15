@@ -1063,14 +1063,22 @@ int cat_gravar_cache_se_sessao(const char *dirArte, const char *donoEsperado,
   // A copia custa um memcpy do catalogo (o mesmo de cada troca de bloco) e
   // tira a codificacao de dentro da trava. tests/catcachecorrida.sh.
   catTravar();
-  qtd = inicioReserva(itens, n, fils, nFils); qf = nFils;   // new mix each launch: no pool on disk
+  // New mix each launch: no pool on disk. Only the picks are left out; titles added after the first pick stay.
+  { int ini = inicioReserva(itens, n, fils, nFils), i;
+    qtd = ini;
+    for (i = ini; i < n; i++) if (!itens[i].heroPool) qtd++;
+  }
+  qf = nFils;
   copia = malloc(sizeof(CatItem) * (size_t)(qtd > 0 ? qtd : 1));
   copiaFils = malloc(sizeof(CatFileira) * (size_t)(qf > 0 ? qf : 1));
   if (!copia || !copiaFils) {
     pthread_mutex_unlock(&pubTrava); nv_perfil_sessao_destravar();
     free(copia); free(copiaFils); return 0;
   }
-  if (qtd > 0) memcpy(copia, itens, sizeof(CatItem) * (size_t)qtd);
+  { int ini = inicioReserva(itens, n, fils, nFils), i, m = ini;   // same lock: same value as above
+    if (ini > 0) memcpy(copia, itens, sizeof(CatItem) * (size_t)ini);
+    for (i = ini; i < n; i++) if (!itens[i].heroPool) copia[m++] = itens[i];
+  }
   if (qf > 0) memcpy(copiaFils, fils, sizeof(CatFileira) * (size_t)qf);
   pthread_mutex_unlock(&pubTrava);
   nv_perfil_sessao_destravar();
@@ -2340,8 +2348,8 @@ int cat_definir_reserva(CatItem *lista, int qtd) {
   CatItem *novo;
   ProgRegistro *regs;
   int i, k, q, m = 0, ini, moveu = 0, entrou = 0;
-  if (!lista || qtd < 1) return 0;
-  pedirIdiomas(lista, qtd);
+  if (qtd < 0 || (qtd > 0 && !lista)) return 0;   // qtd 0 = drop the picks (every source is gone)
+  // No idiomaorig lookup here: up to 300 picks would each cost a request; the one on screen asks for itself (home.c).
   regs = lerProgresso(&k);
   aplicarProgressoEm(lista, qtd, regs, k);
   free(regs);
@@ -2351,6 +2359,7 @@ int cat_definir_reserva(CatItem *lista, int qtd) {
     return 0;
   }
   ini = inicioReserva(itens, n, fils, nFils);
+  if (!qtd && ini >= n) { free(novo); pthread_mutex_unlock(&pubTrava); return 0; }   // nothing to drop
   for (i = 0; i < n; i++) {
     if (i >= ini && itens[i].heroPool) continue;
     if (i != m) moveu = 1;
@@ -2513,7 +2522,8 @@ void cat_definir_tudo(const CatItem *lista, int qtd,
       int i, k = 0, ini = inicioReserva(itens, n, fils, nFils);
       CatItem *maior;
       for (i = ini; i < n; i++) if (itens[i].heroPool) k++;
-      if (k > CAT_MAX - novoN) k = CAT_MAX - novoN;
+      if (k > CAT_MAX - CAT_RESERVA_FOLGA - novoN) k = CAT_MAX - CAT_RESERVA_FOLGA - novoN;   // keep the free slots
+      if (k < 0) k = 0;
       if (k > 0 && (maior = realloc(novo, sizeof *novo * (size_t)(novoN + k)))) {
         novo = maior;
         for (i = ini; i < n && k > 0; i++)

@@ -482,7 +482,7 @@ void cat_trocar_continuar(const CatItem *lista, int qtd);
 
 // Featured pool: deep picks (CatItem.heroPool != 0) kept after every row. A later
 // cat_definir_tudo carries them over; an empty one (profile switch) drops them.
-// Replaces the previous pool, skips titles already published, returns how many entered.
+// Replaces the previous pool (qtd 0 drops it), skips titles already published, returns how many entered.
 int cat_definir_reserva(CatItem *lista, int qtd);
 unsigned cat_revisao_reserva(void);   // bumps on every cat_definir_reserva
 // FNV-1a of a row key, never 0: what CatItem.heroPool holds.
