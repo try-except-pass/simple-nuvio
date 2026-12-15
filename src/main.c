@@ -239,6 +239,7 @@ static void entregarCh(SDL_Event *e) {
   app_evento(e);
 }
 
+#ifdef NUVIO_TEST_HOOKS
 // Teclas injetadas por arquivo, para conferir a UI sem alguem no sofa com o
 // controle: escreva "down", "ok", "back"... em /tmp/nuvio-key e o app processa
 // como se viesse do D-pad. Uma tecla por linha, o arquivo e consumido.
@@ -324,6 +325,7 @@ static int consomeOuBloqueia(const char *caminho, time_t *bloqueado) {
 // KEYUP adiado de uma tecla segurada.
 static Uint32 soltarEm = 0;
 static SDL_Keycode soltarTecla = 0;
+#endif
 
 // RELOGIO DO QUADRO (row 30 do mapa): `pior=` e `swap=` mediam o tempo entre
 // dois quadros pelo relogio de alta resolucao. Quando o app suspende, o laco
@@ -334,6 +336,7 @@ static SDL_Keycode soltarTecla = 0;
 static QuadroRelogio quadroRel = { 0, 0, 0, 0.0 };
 
 // BUTTONUP adiado de um "clicar:x,y:hold".
+#ifdef NUVIO_TEST_HOOKS
 static Uint32 soltarMouseEm = 0;
 static SDL_Event soltarMouse;
 
@@ -455,6 +458,7 @@ static void teclasInjetadas(void (*entregar)(const SDL_Event *)) {
   fclose(f);
   consomeOuBloqueia("/tmp/nuvio-key", &bloqueadoKey);
 }
+#endif
 
 // Tamanho do buffer de onde a captura le. Definido no arranque, junto com o
 // viewport.
@@ -473,6 +477,7 @@ static int resolucaoTvJanela(Uint32 agora, Uint32 inicio, int w, int h, int pedi
   return 1;
 }
 
+#ifdef NUVIO_TEST_HOOKS
 // No Android nao ha /tmp: o pedido mora na pasta de dados (adb run-as).
 static const char *pedidoVideo(void) {
   return "/tmp/nuvio-video";
@@ -593,6 +598,7 @@ static void capturaSeSolicitado(void) {
   free(px);
 }
 
+#endif
 
 #define NV_ETAPA(n) ((void)0)
 static int nvPrimeiroQuadroFeito;
@@ -1504,7 +1510,9 @@ int main(int argc, char **argv) {
       app_evento(&e);
     }
     central_tecla_quadro(SDL_GetTicks(), entregarCh);
+#ifdef NUVIO_TEST_HOOKS
     teclasInjetadas(app_evento);
+#endif
     texto_sistema_quadro();
     fEv = NV_DT(tEv);
 
@@ -1755,8 +1763,10 @@ int main(int argc, char **argv) {
     gpuFillSoma += gfx_fill_gpu; gpuFillN++;
     if (gfx_fill_gpu > gpuFillPico) gpuFillPico = gfx_fill_gpu;
     t0 = NV_T0();
+#ifdef NUVIO_TEST_HOOKS
     videoSeSolicitado();
     capturaSeSolicitado();
+#endif
     fAux = NV_DT(t0);
     gputempo_quadro_fim();
     t0 = NV_T0();
@@ -1975,8 +1985,14 @@ int main(int argc, char **argv) {
       // Instrumento de campo (gfx.h, gfx_modos_desligados): a lista em
       // /tmp/nuvio-gfx-off desliga modos de desenho; e o preenchimento do
       // ultimo quadro por modo, para saber quem pesa sem recompilar.
+#ifdef NUVIO_TEST_HOOKS
       { FILE *fq = fopen("/tmp/nuvio-quadros", "r"); rastroQuadros = fq != NULL; if (fq) fclose(fq); }
+#endif
+#ifdef NUVIO_TEST_HOOKS
       { FILE *fo = fopen("/tmp/nuvio-gfx-off", "r");
+#else
+      { FILE *fo = NULL;
+#endif
         unsigned long long m = 0; int n;
         if (fo) { while (fscanf(fo, "%d", &n) == 1) if (n >= 0 && n < GFX_NMODOS) m |= 1ull << n; fclose(fo); }
         if (m != gfx_modos_desligados) { printf("[gpu-modos] desligados=%llx\n", m); gfx_modos_desligados = m; }
@@ -2030,6 +2046,7 @@ int main(int argc, char **argv) {
       // ler, e rodar o binario a mao nao funciona (sem a identidade do app o
       // compositor recusa a superficie e ele morre em silencio). Sem isto nao
       // ha como MEDIR quadro no aparelho — so olhar e achar.
+#ifdef NUVIO_TEST_HOOKS
       { FILE *fp = fopen("/tmp/nuvio-fps.txt", "w");
         if (fp) {
           fprintf(fp, "drawable=%dx%d FPS=%.1f pior=%.1fms janks=%d"
@@ -2045,6 +2062,7 @@ int main(int argc, char **argv) {
                   txt_despejos);
           fclose(fp);
         } }
+#endif
       qjRelatar();
       quadros = 0; ultRelato = agora; pior = 0; janks = 0; piorTxtMs = 0; piorTxtN = 0;
       txt_despejos = 0;

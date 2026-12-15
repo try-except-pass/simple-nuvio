@@ -2,7 +2,8 @@
 # Native Windows 11 build (MSYS2 UCRT64 shell). Video plays through libmpv.
 #   bash tools/windows.sh           # build and run
 #   bash tools/windows.sh --build   # build only
-#   bash tools/windows.sh --preview # browse UI without an account
+#   bash tools/windows.sh --preview # browse UI without an account (test build)
+#   bash tools/windows.sh --hooks   # test build: /tmp doors (key, video, shot). Output build/windows-test
 #   bash tools/windows.sh --check   # self-check of src/win/compat.c
 #   bash tools/windows.sh --video-test   # playback self-test (needs ffmpeg, mkvtoolnix-cli, python)
 # build/windows/ is self-contained: Nuvio.exe, DLLs and assets (double-click it).
@@ -18,11 +19,13 @@ fi
 
 BUILD_ONLY=0
 VIDEO_TEST=0
+HOOKS=0   # NUVIO_TEST_HOOKS: the /tmp key/video/shot doors; never in the release build
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --build) BUILD_ONLY=1; shift ;;
-    --video-test) BUILD_ONLY=1; VIDEO_TEST=1; shift ;;
-    --preview) export NUVIO_UI_PREVIEW=1; shift ;;
+    --video-test) BUILD_ONLY=1; VIDEO_TEST=1; HOOKS=1; shift ;;
+    --preview) export NUVIO_UI_PREVIEW=1; HOOKS=1; shift ;;
+    --hooks) HOOKS=1; shift ;;
     *) break ;;
   esac
 done
@@ -37,6 +40,7 @@ ENVF=$(mktemp)
 trap 'rm -f "$ENVF"' EXIT
 bash tools/env.sh --env-file "$ENVF"
 DEFINES=(-DNV_WINDOWS -D_POSIX_THREAD_SAFE_FUNCTIONS -D_FILE_OFFSET_BITS=64 -D_CRT_RAND_S)
+[ "$HOOKS" = 0 ] || DEFINES+=(-DNUVIO_TEST_HOOKS)
 while IFS='=' read -r name value; do
   # Pass each definition as one argument, including literal C string quotes.
   value=${value//\\/\\\\}
@@ -47,7 +51,7 @@ read -r -a DEP_CFLAGS <<< "$(pkg-config --cflags "${DEPS[@]}")"
 read -r -a DEP_LIBS <<< "$(pkg-config --libs "${DEPS[@]}")"
 OUT=build/windows
 # The test builds apart: Windows cannot replace an exe that is running.
-[ "$VIDEO_TEST" = 0 ] || OUT=build/windows-test
+[ "$HOOKS" = 0 ] || OUT=build/windows-test
 mkdir -p "$OUT"
 windres src/win/nuvio.rc "$OUT/manifest.o"
 FLAGS=(-std=gnu17 -Isrc -isystem src/win/posix -include src/win/compat.h -O2 -g "${DEFINES[@]}" "${DEP_CFLAGS[@]}")

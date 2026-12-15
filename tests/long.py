@@ -7,7 +7,7 @@
                                        # default); no setting is changed
     python tests/long.py --self-test   # the redaction filter
 
-Each case starts build/windows/Nuvio.exe muted, opens a title through the app's
+Each case starts build/windows-test/Nuvio.exe muted, opens a title through the app's
 key door (/tmp/nuvio-key, main.c) and reads the app's log. It plays for real:
 the titles land in the account's history. The stream and subtitle memory files
 are put back afterwards, so every run ranks afresh. The raw log holds add-on links, so it
@@ -23,7 +23,7 @@ import threading
 import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-APP = os.path.join(ROOT, "build", "windows", "Nuvio.exe")
+APP = os.path.join(ROOT, "build", "windows-test", "Nuvio.exe")
 OUT = os.path.join(ROOT, "build", "longtest")
 RAW = os.path.join(OUT, "raw.log")
 # fopen("/tmp/nuvio-key") in the app is <drive of its folder>:\tmp\nuvio-key
