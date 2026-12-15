@@ -10,6 +10,7 @@
 #include "bibclean.h"
 #include "sizeguide.h"
 #include "guiaok.h"
+#include "guiacartao.h"
 #include "layoutguide.h"
 static float galeriaOu(SizeId home, SizeId galeria);   // Home or Gallery entry
 #include "ajweb.h"
@@ -6061,8 +6062,11 @@ static int inativa(int op) {
     case AJ_PROXIMO_CONTAGEM: return !lig(AJ_PROXIMO_AUTO);
     case AJ_TAMANHO_UI_PCT: return valor[AJ_TAMANHO_UI] != UI_SIZE_CUSTOM;
     case AJ_ESCALA_TEXTO_PCT: return valor[AJ_ESCALA_TEXTO] != ESCALA_TEXTO_PERSONALIZADA;
+    // The text of the banner (genre, synopsis, ratings, year, runtime, sizes) is drawn by every layout.
     case AJ_HERO_GENERO: case AJ_HERO_SINOPSE: case AJ_HERO_NOTAS: case AJ_HERO_ANO: case AJ_HERO_DURACAO:
-    case AJ_HERO_TAMANHO: case AJ_HERO_DETALHES_PCT: case AJ_HERO_SOMBRA_PCT: case AJ_HERO_SINOPSE_TAM:
+    case AJ_HERO_TAMANHO: case AJ_HERO_DETALHES_PCT: case AJ_HERO_SINOPSE_TAM: return !ajustes_hero_ligado();
+    // Only the Moderna hero modes use the corner shadow shader; the stage backdrop is Moderna/Dinamica.
+    case AJ_HERO_SOMBRA_PCT: return !ajustes_hero_ligado() || ajustes_home_layout() != HOME_LAYOUT_MODERNA;
     case AJ_PALCO_FUNDO: return !ajustes_hero_ligado() || (ajustes_home_layout() != HOME_LAYOUT_MODERNA && ajustes_home_layout() != HOME_LAYOUT_DINAMICA);
     case AJ_HERO_TRANSICAO: case AJ_HERO_FUNDO: case AJ_HERO_ARTE_DIF: case AJ_HERO_TRAILER:
       return !ajustes_hero_ligado();
@@ -6494,7 +6498,7 @@ static const char *ajudaOpcaoBase(int op) {
     case AJ_FIL_TITULOS: return i18n("Mostra ou esconde os títulos acima das fileiras da Home.");
     case AJ_CW_TAM_PCT: return i18n("Tamanho dos cartões da fileira Continuar assistindo. 100% é o padrão.");
     case AJ_HERO_SOMBRA_PCT: return i18n("Força da sombra escura no canto inferior esquerdo do destaque, atrás do título. 0% desliga; 75% é o padrão.");
-    case AJ_BOLHA_TRANSP: return i18n("Quanto dá para ver através das bolhas: o painel dos Ajustes e os cartões dos guias. 0% é opaco, o padrão.");
+    case AJ_BOLHA_TRANSP: return i18n("Quanto dá para ver através das bolhas do app: a pílula, os cartões de janela e os menus. 0% é opaco, o padrão.");
     case AJ_BIB_ESPACO: return i18n("Espaço entre os cartazes na página Limpar biblioteca.");
     case AJ_PAUSA_ILHA_PCT: return i18n("Tamanho da bolha do canto superior direito quando o vídeo está em pausa. 150% é o padrão.");
     case AJ_RELOGIO_PCT: return i18n("Tamanho do relógio e dos avisos que saem dele. 100% é o padrão.");

@@ -264,7 +264,7 @@ float ajustes_cw_tamanho(void);
 float ajustes_relogio_escala(void);
 float ajustes_pausa_ilha_escala(void);
 float ajustes_hero_sombra(void);
-float ajustes_bolha_opacidade(void);       // 1 = solid; the bubbles (Settings panel, guide cards) multiply their alpha by it
+float ajustes_bolha_opacidade(void);       // 1 = solid; the app's bubbles (pill, window cards, menus; NOT the Settings panel or guide cards) multiply their alpha by it
 void  ajustes_bolha_passo(int dir);        // one step less/more see-through, saved (the guides use it)
 const char *ajustes_bolha_texto(void);     // "30%"
 int   ajustes_bib_espaco(void);   // gap between posters on "Limpar biblioteca", px

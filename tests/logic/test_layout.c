@@ -16,7 +16,7 @@ static void a_change_is_live_and_restore_page_undoes_it(void) {
   layoutguide_open(0);   // Home banner page, first group, on "show banner"
   key(SDLK_RIGHT);
   CHECK_EQ(ajustes_hero_ligado() != hero, 1);
-  for (int i = 0; i < 5; i++) key(SDLK_DOWN);   // past the five options: restore
+  for (int i = 0; i < 4; i++) key(SDLK_DOWN);   // past the four listed options (the dead "full-screen backdrop" is hidden): restore
   key(SDLK_RETURN);
   CHECK_EQ(ajustes_hero_ligado(), hero);
   key(SDLK_ESCAPE); key(SDLK_ESCAPE);
@@ -38,11 +38,9 @@ static void one_ok_on_the_page_list_starts_the_first_page(void) {
 // The performance page is its own guide (Settings > Guia de desempenho): it opens straight on the page
 // and is not among the pages of the layout guide.
 static void the_performance_guide_opens_on_its_page_and_closes(void) {
-  layoutguide_open(7);   // LGP_PERF
+  layoutguide_open(8);   // LGP_PERF (7 is the library page)
   CHECK_EQ(layoutguide_open_now(), 1);
-  key(SDLK_ESCAPE);      // closing the performance guide brings back the layout guide's page list
-  CHECK_EQ(layoutguide_open_now(), 1);
-  key(SDLK_ESCAPE);
+  key(SDLK_ESCAPE);      // Esc leaves the guide for good; only finishing it brings the page list back
   CHECK_EQ(layoutguide_open_now(), 0);
 }
 

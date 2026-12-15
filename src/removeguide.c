@@ -11,6 +11,7 @@
 #include "layout.h"
 #include "plrui.h"
 #include "guiaok.h"
+#include "guiacartao.h"
 #include "text.h"
 #include <stdio.h>
 
@@ -300,8 +301,14 @@ void removeguide_card(void) {
   int g[G_COUNT], n = menu(g);
   float w = 680.0f, h = step < 0 ? 164.0f + n * 52.0f : 190.0f;
   int top = cardTop();
-  float x = top ? NV_TELA_BASE_W - w - 32.0f : 430.0f, y = top ? 32.0f : NV_TELA_BASE_H - h - 32.0f, ty = y + 24.0f;
-  char b[200];
+  char b[200], titulo[200] = "";
+  if (step >= 0) {   // the card grows to the whole title
+    int pos = 0, total = 0;
+    for (int i = 0; i < N; i++) if (offered(i, scope)) { total++; pos += i <= step; }
+    snprintf(titulo, sizeof titulo, "%d / %d · %s", pos, total, i18n(piece_name(STEPS[step].id)));
+    w = guia_cartao_larg(w, TXT_PAINEL_TITULO, titulo);
+  }
+  float x = top ? NV_TELA_BASE_W - w - 32.0f : fminf(430.0f, NV_TELA_BASE_W - w - 32.0f), y = top ? 32.0f : NV_TELA_BASE_H - h - 32.0f, ty = y + 24.0f;
   ajustes_ui_ilha((GfxRect){ x, y, w, h }, 28.0f, 1);
   if (step < 0) {
     line(TXT_PAINEL_TITULO, i18n("Guia de elementos"), 245, x + 32, ty, w - 64);
@@ -315,10 +322,7 @@ void removeguide_card(void) {
     return;
   }
   { PieceId id = STEPS[step].id;
-    int pos = 0, total = 0;
-    for (int i = 0; i < N; i++) if (offered(i, scope)) { total++; pos += i <= step; }
-    snprintf(b, sizeof b, "%d / %d · %s", pos, total, i18n(piece_name(id)));
-    line(TXT_PAINEL_TITULO, b, 245, x + 32, ty, w - 64);
+    line(TXT_PAINEL_TITULO, titulo, 245, x + 32, ty, w - 64);
     line(TXT_PAINEL_ITEM, i18n(piece_on(id) ? "Mostrando" : "Escondido"), 235, x + 32, ty + 56, w - 64);
     line(TXT_PG_FIM, i18n("OK longo termina"), 150, x + 32, ty + 108, w - 64);
     guiaok_barra(x + 32, ty + 140, w - 64, okHeld, okSince);

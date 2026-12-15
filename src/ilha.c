@@ -2030,7 +2030,7 @@ static void ilha_desenharCorpo_(Uint32 agora) {
     // dono (2026-10-26): o relogio em repouso usa o mesmo frost da barra lateral (vidro), nao o cromado da barra do topo.
     // gfx_vidro_camada: sobre vidro de pagina (botoes, abas) o relogio tambem pega o frost do fundo,
     // como a barra do topo; sem isso ele virava uma pilula chapada escura (dono, 2026-10-26).
-    if (repouso && !ajustes_vidro()) gfx_chrome(R, raio, A);
+    if (repouso && !ajustes_vidro()) gfx_chrome(R, raio, A * ajustes_bolha_opacidade());
     else if (ajustes_vidro()) {
       gfx_vidro_camada = 1;
       if (repouso) gfx_vidro_material(R, raio, 0.60f, A);   // dono (2026-10-26): o frost da barra lateral, bem mais transparente
@@ -2046,7 +2046,7 @@ static void ilha_desenharCorpo_(Uint32 agora) {
       float mk = modalT > corpoT ? modalT : corpoT;
       float em = mk > 0.0f ? 1.0f - (mk > 1.0f ? 1.0f : mk) : 1.0f;
       float c0 = 0.055f + 0.065f * em, c1 = 0.058f + 0.066f * em, c2 = 0.068f + 0.075f * em;
-      gfx_cor(R, raio, c0, c1, c2, (solido + 0.06f * em) * A);
+      gfx_cor(R, raio, c0, c1, c2, (solido + 0.06f * em) * A * ajustes_bolha_opacidade());
       if (em > 0.01f) gfx_anel(R, raio, 1.5f, 1.0f, 1.0f, 1.0f, 0.085f * em * A);
     }
     // dono (2026-10-26): aberta (modal ou painel de Salvos/Continuar) a ilha fica bem mais opaca, quase neutra
