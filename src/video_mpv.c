@@ -148,12 +148,16 @@ typedef struct {
   int n, nCaps;
 } Sonda;
 static void *sondaPronta;      // Sonda *, handed from the thread to the main loop
+static pthread_mutex_t sondaTrava = PTHREAD_MUTEX_INITIALIZER;   // one slot: a slow old probe must not replace a newer result
 static unsigned sondaSessao;   // session of the probe still running, 0 = none
 
 static void *sondar(void *u) {
   Sonda *s = u;
   s->n = mkvLerFaixas(s->url, s->fx, s->caps, &s->nCaps);
-  free(SDL_AtomicSetPtr(&sondaPronta, s));
+  pthread_mutex_lock(&sondaTrava);
+  if (sondaPronta && (int)(((Sonda *)sondaPronta)->sessao - s->sessao) > 0) free(s);   // the slot holds a newer session
+  else { free(sondaPronta); sondaPronta = s; }
+  pthread_mutex_unlock(&sondaTrava);
   return NULL;
 }
 
@@ -177,8 +181,11 @@ void video_sondar_mkv_agora(void) {
 }
 
 static void aplicarSonda(void) {
-  Sonda *s = SDL_AtomicSetPtr(&sondaPronta, NULL);
+  Sonda *s;
   int i;
+  pthread_mutex_lock(&sondaTrava);
+  s = sondaPronta; sondaPronta = NULL;
+  pthread_mutex_unlock(&sondaTrava);
   if (!s) return;
   if (s->sessao == sessao) {
     sondaSessao = 0;
@@ -782,7 +789,9 @@ void video_encerrar(void) {
   if (vtex) glDeleteTextures(1, &vtex);
   vfbo = vtex = 0;
   ativo = 0;
-  free(SDL_AtomicSetPtr(&sondaPronta, NULL));
+  pthread_mutex_lock(&sondaTrava);
+  free(sondaPronta); sondaPronta = NULL;
+  pthread_mutex_unlock(&sondaTrava);
 }
 
 // --- webOS-only features -----------------------------------------------------
