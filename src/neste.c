@@ -43,6 +43,15 @@ int neste_interpretar(const char *json, NesteElenco *out) {
   return out->n;
 }
 
+void neste_amostra(NesteElenco *out) {
+  memset(out, 0, sizeof *out);
+  out->n = 5;
+  for (int i = 0; i < out->n; i++) {
+    snprintf(out->p[i].nome, sizeof out->p[i].nome, "Sample Guest Actor %d", i + 1);
+    snprintf(out->p[i].personagem, sizeof out->p[i].personagem, "Character %d", i + 1);
+  }
+}
+
 static void chaveDe(char *dst, unsigned tam, const char *imdb, int t, int e) {
   snprintf(dst, tam, "%s:%d:%d", imdb, t, e);
 }

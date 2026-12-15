@@ -18,6 +18,7 @@ typedef enum {
   SIZE_TITLE_LOGO, SIZE_TITLE_SYNOPSIS, SIZE_TITLE_BUTTONS, SIZE_TITLE_INFO, SIZE_TITLE_CAST, SIZE_TITLE_SECTIONS,
   SIZE_PLAYER, SIZE_NEXT_EPISODE, SIZE_PAUSE_SCREEN, SIZE_POPUPS, SIZE_SIDE_PANELS, SIZE_MENU, SIZE_MENU_ICONS,
   SIZE_SETTINGS,   // the Settings page: its text and elements (ajustes_tamanho_ajustes)
+  SIZE_ACTOR, SIZE_EPISODE_CAST,   // appended: saved sizes.txt files are keyed by name
   SIZE_COUNT
 } SizeId;
 

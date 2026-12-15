@@ -16,5 +16,7 @@ void        neste_pedir(const char *imdb, int temp, int ep);
 NesteEstado neste_estado(const char *imdb, int temp, int ep, NesteElenco *out);
 // Interpreta a resposta do TMDB (guest_stars); devolve quantos nomes achou.
 int         neste_interpretar(const char *json, NesteElenco *out);
+// Made-up guests for the removal guide's sample screen.
+void        neste_amostra(NesteElenco *out);
 
 #endif

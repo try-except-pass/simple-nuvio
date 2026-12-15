@@ -135,6 +135,10 @@ static const Piece LIST[PIECE_COUNT] = {
   [PIECE_WIN_LINE] = { "win_line", 0, 0, "Janela do player: linha do episódio" },
   [PIECE_WIN_REMAIN] = { "win_remain", 0, 0, "Janela do player: minutos restantes" },
   [PIECE_WIN_BAR] = { "win_bar", 0, 0, "Janela do player: barra de progresso" },
+  [PIECE_ACTOR_PHOTO] = { "actor_photo", 0, 0, "Página do ator: foto" },
+  [PIECE_ACTOR_NAME] = { "actor_name", 0, 0, "Página do ator: nome" },
+  [PIECE_ACTOR_TITLE] = { "actor_title", 0, 0, "Página do ator: título em foco" },
+  [PIECE_NESTE_ROLE] = { "neste_role", 0, 0, "Neste episódio: personagem" },
 };
 
 static char file[600], other[2048];   // other: lines of a newer build, kept

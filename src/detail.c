@@ -271,13 +271,15 @@ static int  ratSinc;
 #define PES_FOTO_W   (280.0f * gfx_poster_k())
 #define PES_FOTO_H   (420.0f * gfx_poster_k())
 #define PES_COL_X    (ANC(NV_DETP_X) + PES_FOTO_W + 56.0f)
-#define PES_CARD_W   (212.0f * gfx_poster_k())
-#define PES_CARD_H   (318.0f * gfx_poster_k())
+#define PES_CARD_W   (212.0f * gfx_poster_k() * size_factor(SIZE_ACTOR))   // the size guide: "Ator: cartazes"
+#define PES_CARD_H   (318.0f * gfx_poster_k() * size_factor(SIZE_ACTOR))
 #define PES_CARD_GAP  32.0f
 #define PES_POR_LINHA  6
 static int pessoaColunas(void) {
-  if (!detalheRetrato()) return PES_POR_LINHA;
-  int n = (int)((NV_TELA_W - ANC(NV_DETP_X) - PES_COL_X + PES_CARD_GAP) / (PES_CARD_W + PES_CARD_GAP));
+  // Landscape keeps its 6 at the default size; bigger posters give columns up (24 px kept at the right).
+  int n = detalheRetrato()
+        ? (int)((NV_TELA_W - ANC(NV_DETP_X) - PES_COL_X + PES_CARD_GAP) / (PES_CARD_W + PES_CARD_GAP))
+        : (int)((NV_TELA_W - 24.0f - PES_COL_X + PES_CARD_GAP) / (PES_CARD_W + PES_CARD_GAP) + 0.01f);
   return n < 1 ? 1 : n > PES_POR_LINHA ? PES_POR_LINHA : n;
 }
 
@@ -1539,6 +1541,13 @@ void detail_fechar_seco(void) {
   t = 0.0f;
 }
 
+// The removal guide's sample: the actor page open on a made-up actor (on = 0 closes it).
+void detail_amostra_pessoa(int on) {
+  if (!aberto || pessoaAberta == !!on) return;
+  pessoaAberta = !!on; pessoaFoco = 0; pessoaLinha = 0;
+  if (on) pessoa_amostra(18);
+}
+
 void detail_mostrar_pessoa(long tmdb, const char *nome, const char *foto) {
   pediuRelogio = 0;
   if (!aberto || (tmdb <= 0 && !(nome && nome[0]))) return;
@@ -2515,6 +2524,7 @@ static void detail_evento_(const SDL_Event *e) {
           return;
         case SDLK_DOWN:
           if (pessoaFoco + pessoaColunas() < n) pessoaFoco += pessoaColunas();
+          else if (pessoaFoco / pessoaColunas() < (n - 1) / pessoaColunas()) pessoaFoco = n - 1;   // a short last row: its last card
           // A grade ROLA quando o foco passa da segunda linha visivel. Duas
           // linhas cabem na tela; a terceira em diante entra empurrando.
           if (pessoaFoco / pessoaColunas() > pessoaLinha + 1) pessoaLinha++;
@@ -6278,6 +6288,7 @@ static void desenhaPessoa(float a) {
   // Foto pedida pela largura com que desenha (PES_FOTO_W=280, cap 352) — o
   // 640 unico decodificava o retrato inteiro para 280 de cartao. Ver
   // tests/artemenor.c.
+  if (piece_on(PIECE_ACTOR_PHOTO))
   { GLuint t = pessoa_foto()[0] ? tex_obter_larg(pessoa_foto(), PES_FOTO_W) : 0;
     GfxRect r = { ANC(NV_DETP_X), 96.0f, PES_FOTO_W, PES_FOTO_H };
     if (t) {
@@ -6289,6 +6300,7 @@ static void desenhaPessoa(float a) {
     } }
 
   // dono (2026-10-26): so o nome, inteiro (quebra em linhas), sem area nem biografia.
+  if (piece_on(PIECE_ACTOR_NAME))
   { float y = 96.0f + PES_FOTO_H + 32.0f;
     float lh = (float)txt_linha(TXT_TITULO3, "Ag", 245, 248, 255, 255).h;
     txt_bloco(TXT_TITULO3, pessoa_nome(), 245, 248, 255, ANC(NV_DETP_X), y, PES_FOTO_W, lh, a, 0);
@@ -6301,7 +6313,7 @@ static void desenhaPessoa(float a) {
     const char *ft = (pessoaFoco >= 0 && pessoaFoco < n && pessoa_credito_titulo(pessoaFoco)[0])
                    ? pessoa_credito_titulo(pessoaFoco) : "Filmografia";
     TxtLinha lt = txt_linha_corta(TXT_TITULO2, ft, 245, 248, 255, 255, NV_TELA_W - x0 - 96.0f);
-    txt_desenhar_alpha(lt, x0, 48.0f, a);
+    if (piece_on(PIECE_ACTOR_TITLE)) txt_desenhar_alpha(lt, x0, 48.0f, a);
     for (i = 0; i < n; i++) {
       int col = i % pessoaColunas(), lin = i / pessoaColunas();
       float x = x0 + col * (PES_CARD_W + PES_CARD_GAP);
