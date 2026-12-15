@@ -750,7 +750,7 @@ static int consultarTmdb(ArfPedido *p, int alt, char *valor, size_t n) {
   char base[3] = "";
   if (!chave[0]) return -2;
   // So o idioma que nao e o ingles entra na lista (o ingles ja esta nela).
-  if (strncmp(desc_tmdb_idioma(), "en", 2)) snprintf(base, sizeof base, "%.2s", desc_tmdb_idioma());
+  if (strncmp(desc_tmdb_idioma(), "en", 2)) snprintf(base, sizeof base, "%s", desc_tmdb_arte_idioma());
   snprintf(chaveMem, sizeof chaveMem, "tmdbid/%s", p->id);
   if (id <= 0 && arfLer(chaveMem, tid, sizeof tid) > 0 && (tid[0] == 'm' || tid[0] == 't')) {
     tipo = tid[0]; id = atol(tid + 1);

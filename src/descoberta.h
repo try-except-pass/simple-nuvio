@@ -138,6 +138,9 @@ int desc_tmdb_pos_creditos(const char *json);
 // "pt-BR" ou "en-US", conforme o idioma da interface: sinopse, biografia e nome
 // de colecao vem do TMDB ja traduzidos, e em ingles vinham em portugues.
 const char *desc_tmdb_idioma(void);
+// Language to ask TMDB for title art ("pt", "ja"), "" for none. pt-PT asks for none: TMDB tags
+// art only "pt", no region, and nearly all of it is Brazilian, so Portugal gets English or text-free art.
+const char *desc_tmdb_arte_idioma(void);
 
 // A chave do TMDB ja carregada. Devolve "" quando art/tmdb.txt nao existe.
 // O modulo `pessoa` precisa dela para a filmografia, e ler o arquivo duas vezes

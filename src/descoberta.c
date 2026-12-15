@@ -553,8 +553,8 @@ static void fotosDoElenco(CatItem *d, const char *imdbSerie, int serie, int mant
     if (ajustes_tmdb_arte())
       // include_image_language aceita a lista; "%.2s" de "pt-BR" da "pt".
       snprintf(incImg, sizeof incImg,
-               "&append_to_response=images%s&include_image_language=%.2s,null,en",
-               serie ? "" : ",keywords", desc_tmdb_idioma());
+               "&append_to_response=images%s&include_image_language=%s%snull,en",
+               serie ? "" : ",keywords", desc_tmdb_arte_idioma(), desc_tmdb_arte_idioma()[0] ? "," : "");
     else if (!serie) snprintf(incImg, sizeof incImg, "&append_to_response=keywords");
     snprintf(url, sizeof url, "%s/%s/%ld?api_key=%s&language=%s%s",
              TMDB, serie ? "tv" : "movie", idTmdb, chave, desc_tmdb_idioma(),
@@ -605,7 +605,7 @@ static void fotosDoElenco(CatItem *d, const char *imdbSerie, int serie, int mant
         const char *imObj = im ? strchr(im, '{') : NULL;
         const char *imFim = imObj ? js_fim(imObj) : NULL;
         char base[3] = "", esc[160] = "", escIso[8] = "";
-        snprintf(base, sizeof base, "%.2s", desc_tmdb_idioma());
+        snprintf(base, sizeof base, "%s", desc_tmdb_arte_idioma());
         if (imObj && imFim) {
           size_t tam = (size_t)(imFim - imObj) + 1;
           char *imCopia = (char *)malloc(tam + 1);
@@ -5913,8 +5913,8 @@ static int textoDoTmdb(const char *tipo, const char *id, char *tit, size_t nt,
   { char incImg[80] = "";
     if (querLogo)
       snprintf(incImg, sizeof incImg,
-               "&append_to_response=images&include_image_language=%.2s",
-               desc_tmdb_idioma());
+               "&append_to_response=images&include_image_language=%s%snull,en",
+               desc_tmdb_arte_idioma(), desc_tmdb_arte_idioma()[0] ? "," : "");
     snprintf(url, sizeof url, "%s/%s/%ld?api_key=%s&language=%s%s",
              TMDB, serie ? "tv" : "movie", idT, chave, desc_tmdb_idioma(), incImg); }
   c = rede_baixar(url, 8);
@@ -5930,13 +5930,13 @@ static int textoDoTmdb(const char *tipo, const char *id, char *tit, size_t nt,
     const char *imFim = imObj ? js_fim(imObj) : NULL;
     const char *p = (imObj && imFim) ? js_array(imObj, imFim, "logos") : NULL;
     char base[3];
-    snprintf(base, sizeof base, "%.2s", desc_tmdb_idioma());
+    snprintf(base, sizeof base, "%s", desc_tmdb_arte_idioma());
     while (p && !logo[0]) {
       const char *f = js_fim(p);
       char iso[8] = "", fp[160] = "";
       js_texto(p, f, "iso_639_1", iso, sizeof iso);
       js_texto(p, f, "file_path", fp, sizeof fp);
-      if (fp[0] == '/' && !ehSvg(fp) && !strcmp(iso, base))
+      if (fp[0] == '/' && !ehSvg(fp) && (!strcmp(iso, base) || (!base[0] && !strcmp(iso, "en"))))
         snprintf(logo, nl, "https://image.tmdb.org/t/p/w500%s", fp);
       p = js_prox(f);
     }
@@ -9451,6 +9451,13 @@ int desc_titulo_buscando(void) { return sobFioVivo; }
 // conta pode escolher outro em Ajustes -> Integracoes (tmdb_language), e
 // "Da interface" continua sendo o padrao — ver ajustes_tmdb_idioma().
 const char *desc_tmdb_idioma(void) { return ajustes_tmdb_idioma(); }
+const char *desc_tmdb_arte_idioma(void) {
+  static _Thread_local char b[3];
+  const char *l = ajustes_tmdb_idioma();
+  b[0] = 0;
+  if (strncasecmp(l, "pt-PT", 5)) snprintf(b, sizeof b, "%.2s", l);
+  return b;
+}
 
 // The epoch was advanced before this hook. No network mutex or job join here.
 void desc_abrir_sessao(void) {

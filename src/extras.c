@@ -431,11 +431,13 @@ static int parsearVideos(const char *v, int serie, const char *idioma, const cha
       snprintf(o->nome, sizeof o->nome, "%s", nm[0] ? nm : "Trailer");
       js_texto(v, vf, "published_at", o->pub, sizeof o->pub);
       // peso: 8 idioma-alvo, +4 a regiao (pt-BR sobre pt-PT), +1 Trailer
-      // (desempate da serie).
-      o->peso = (!strcmp(lg, iso) ? 8 + (reg[0] && !strcmp(rg, reg) ? 4 : 0) : ((!PREF_AUDIO()[0] && original && original[0] && !strcmp(lg, original)) ? 4 :
+      // (desempate da serie). Alvo Portugal: um video marcado Brasil NAO e o idioma-alvo (cai
+      // para o original/ingles), pois "pt" = Portugal e o Brasil so existe como "pt-br".
+      int alvoOk = !strcmp(lg, iso) && !(!strcmp(iso, "pt") && !strcmp(reg, "PT") && !strcmp(rg, "BR"));
+      o->peso = (alvoOk ? 8 + (reg[0] && !strcmp(rg, reg) ? 4 : 0) : ((!PREF_AUDIO()[0] && original && original[0] && !strcmp(lg, original)) ? 4 :
                         !strcmp(lg, "en") ? 2 : 0)) +
                 (serie && !strcmp(tipo, "Trailer") ? 1 : 0);
-      o->idiomaPreferido = strcmp(iso, "en") && !strcmp(lg, iso);
+      o->idiomaPreferido = strcmp(iso, "en") && alvoOk;
       o->ordem = n;
       o->serie = serie;
       n++;
