@@ -6061,8 +6061,11 @@ static int inativa(int op) {
     case AJ_PROXIMO_CONTAGEM: return !lig(AJ_PROXIMO_AUTO);
     case AJ_TAMANHO_UI_PCT: return valor[AJ_TAMANHO_UI] != UI_SIZE_CUSTOM;
     case AJ_ESCALA_TEXTO_PCT: return valor[AJ_ESCALA_TEXTO] != ESCALA_TEXTO_PERSONALIZADA;
+    // The text of the banner (genre, synopsis, ratings, year, runtime, sizes) is drawn by every layout.
     case AJ_HERO_GENERO: case AJ_HERO_SINOPSE: case AJ_HERO_NOTAS: case AJ_HERO_ANO: case AJ_HERO_DURACAO:
-    case AJ_HERO_TAMANHO: case AJ_HERO_DETALHES_PCT: case AJ_HERO_SOMBRA_PCT: case AJ_HERO_SINOPSE_TAM:
+    case AJ_HERO_TAMANHO: case AJ_HERO_DETALHES_PCT: case AJ_HERO_SINOPSE_TAM: return !ajustes_hero_ligado();
+    // Only the Moderna hero modes use the corner shadow shader; the stage backdrop is Moderna/Dinamica.
+    case AJ_HERO_SOMBRA_PCT: return !ajustes_hero_ligado() || ajustes_home_layout() != HOME_LAYOUT_MODERNA;
     case AJ_PALCO_FUNDO: return !ajustes_hero_ligado() || (ajustes_home_layout() != HOME_LAYOUT_MODERNA && ajustes_home_layout() != HOME_LAYOUT_DINAMICA);
     case AJ_HERO_TRANSICAO: case AJ_HERO_FUNDO: case AJ_HERO_ARTE_DIF: case AJ_HERO_TRAILER:
       return !ajustes_hero_ligado();

@@ -92,7 +92,14 @@ int layoutguide_open_now(void) { return lg.aberto; }
 void layoutguide_open(int page) { lgAbrir(page); }
 
 static int lgModal(void) { return teclado_aberto() || riscoFolha || hcAberta || filAberta; }
-static int lgNOps(void) { int n = 0; while (n < LG_MAX && LG[lg.grupo].ops[n] >= 0) n++; return n; }
+// An option that cannot do anything in the layout in use (the stage backdrop and the hero shadow in Padrao) is not
+// listed, instead of sitting there greyed out; options that are grey for any other reason stay listed.
+static int lgOculta(int op) { return op == AJ_HERO_CHEIO || ((op == AJ_HERO_SOMBRA_PCT || op == AJ_PALCO_FUNDO) && ajustes_hero_ligado() && inativa(op)); }   // AJ_HERO_CHEIO: no effect since 2026-10-28
+static int lgOpVis(int g, int k) {   // the k-th listed option of group g, -1 past the end
+  for (int i = 0; i < LG_MAX && LG[g].ops[i] >= 0; i++) if (!lgOculta(LG[g].ops[i]) && k-- == 0) return LG[g].ops[i];
+  return -1;
+}
+static int lgNOps(void) { int n = 0; while (lgOpVis(lg.grupo, n) >= 0) n++; return n; }
 static int lgPrimeiro(int pagina) { for (int g = 0; g < LG_N; g++) if (LG[g].pagina == pagina) return g; return 0; }
 
 static void lgFotografar(int pagina) {
@@ -240,7 +247,7 @@ static void lgMudar(int dir) {
   int op;
   if (lg.grupo < 0) { ajustes_bolha_passo(dir); return; }   // the page list: the bubble transparency
   if (lg.fim || lg.linha >= lgNOps()) return;
-  op = LG[lg.grupo].ops[lg.linha];
+  op = lgOpVis(lg.grupo, lg.linha);
   if (lgAcao(op)) { if (dir > 0) lgAbrirAcao(op); return; }
   if (inativa(op)) return;
   if (op == AJ_BRILHO_PLAYER) dir = -dir;   // the list runs 100% down to 50%: right is brighter
@@ -266,7 +273,7 @@ static void lgOk(void) {
     return;
   }
   { int n = lgNOps();
-    if (lg.linha < n && lgAcao(LG[lg.grupo].ops[lg.linha])) lgAbrirAcao(LG[lg.grupo].ops[lg.linha]);
+    if (lg.linha < n && lgAcao(lgOpVis(lg.grupo, lg.linha))) lgAbrirAcao(lgOpVis(lg.grupo, lg.linha));
     else if (lg.linha == n) lgRestaurar();
     else lgSeguir(); }
 }
@@ -335,7 +342,7 @@ static void lgLinha(int i, const int *l, const char **rotulo, const char **val, 
                              l[i] == LGF_RESTAURAR ? "Desfazer esta página" :
                              lg.escopo < 0 && lg.grupo + 1 < LG_N ? "Próxima página" : "Terminar";
   else if (i < lgNOps()) {
-    int op = LG[lg.grupo].ops[i];
+    int op = lgOpVis(lg.grupo, i);
     *rotulo = rotuloOpcao(op);
     *val = lgAcao(op) ? "OK ›" : textoValor(op);
     if (inativa(op)) *cinza = 110;

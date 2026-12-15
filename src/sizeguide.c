@@ -25,6 +25,7 @@
 #include "plrilha.h"
 #include "plrui.h"
 #include "guiaok.h"
+#include "guiacartao.h"
 #include "posplay.h"
 #include "sinopse.h"
 #include "streams.h"
@@ -463,8 +464,14 @@ static void cartao(void) {
                            ITEMS[item].screen == SHOW_PLAYER || ITEMS[item].screen == SHOW_NEXT || ITEMS[item].screen == SHOW_PAUSED ||
                            ITEMS[item].screen == SHOW_MENUS ||
                            ITEMS[item].screen == SHOW_ACTOR || ITEMS[item].screen == SHOW_NESTE || ITEMS[item].screen == SHOW_LIBCLEAN);
-  float x = alto ? NV_TELA_BASE_W - w - 32.0f : 430.0f, y = alto ? 32.0f : NV_TELA_BASE_H - h - 32.0f, ty = y + 24.0f;
-  char b[200];
+  char b[200], titulo[200] = "";
+  if (item >= 0) {   // the card grows to the whole title
+    int pos = 0, total = 0;
+    for (int i = 0; i < N; i++) if (offered(i, escopo)) { total++; pos += i <= item; }
+    snprintf(titulo, sizeof titulo, "%d / %d · %s", pos, total, i18n(ITEMS[item].name));
+    w = guia_cartao_larg(w, TXT_PAINEL_TITULO, titulo);
+  }
+  float x = alto ? NV_TELA_BASE_W - w - 32.0f : fminf(430.0f, NV_TELA_BASE_W - w - 32.0f), y = alto ? 32.0f : NV_TELA_BASE_H - h - 32.0f, ty = y + 24.0f;
   ajustes_ui_ilha((GfxRect){ x, y, w, h }, 28.0f, 1);
   if (item < 0) {
     linha(TXT_PAINEL_TITULO, i18n("Guia de tamanhos"), 245, x + 32, ty, w - 64);
@@ -481,10 +488,7 @@ static void cartao(void) {
     float bw, bh, row;
     const char *que = it->box && passo == 0 ? "Tamanho do painel" : it->box ? "Tamanho das linhas e do texto" : "Tamanho";
     size_get(it->id, &bw, &bh, &row);
-    int pos = 0, total = 0;
-    for (int i = 0; i < N; i++) if (offered(i, escopo)) { total++; pos += i <= item; }
-    snprintf(b, sizeof b, "%d / %d · %s", pos, total, i18n(it->name));
-    linha(TXT_PAINEL_TITULO, b, 245, x + 32, ty, w - 64);
+    linha(TXT_PAINEL_TITULO, titulo, 245, x + 32, ty, w - 64);
     if (it->box == 2 && passo == 0) snprintf(b, sizeof b, "%s: %.0f x %.0f", i18n(que), bw, bh);
     else snprintf(b, sizeof b, "%s: %.0f", i18n(que), it->box && passo == 0 ? bw : row);
     linha(TXT_PAINEL_ITEM, b, 235, x + 32, ty + 56, w - 64);
