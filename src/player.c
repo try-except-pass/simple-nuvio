@@ -5151,6 +5151,7 @@ static void fmtPecaDesenhar(const FmtPeca *p, float x, float yy, float H, float 
   else if (p->tipo == 2) stream_selos_medidos(txtPac, x, yy + (H - hPac) * 0.5f, wPac + 1.0f, hPac, 0.953f, a, 0);
   else marca_formato(p->f, x, yy + (H - mh) * 0.5f, mh, 0.953f, 0.949f, 0.937f, a);
 }
+static int amostraFmt;   // the guide's sample screen: no video is playing, so the format row is made up
 static float fileiraFormato(Uint32 agora, float x, float y, float ac, int medir, float *larg) {
   const float mh = 34.0f;
   const int estilo = ajustes_plr_formato(), pil = estilo == PLR_FMT_PILULA;
@@ -5179,6 +5180,10 @@ static float fileiraFormato(Uint32 agora, float x, float y, float ac, int medir,
   if (video_tem_atmos())        selos[nSelos++] = FMT_ATMOS;
   if (marcaDtsAtual() >= 0)     selos[nSelos++] = (FormatoMarca)marcaDtsAtual();
   const char *rotAudio = rotuloAudioOsd();
+  if (amostraFmt) {
+    nSelos = 0; selos[nSelos++] = FMT_4K; selos[nSelos++] = FMT_HDR10; selos[nSelos++] = FMT_ATMOS;
+    rotAudio = ajustes_plr_codec() ? "English Â· E-AC-3 5.1 Atmos" : "English 5.1";
+  }
   if (!nSelos && !rotAudio[0]) return 0.0f;
   // SELOS: os do pacote que o dono configurou (Ajustes > Selos), a mesma arte
   // da folha de Fontes, casados com o que foi MEDIDO (o codec da faixa entra
@@ -5578,6 +5583,8 @@ void player_amostra_desenhar(Uint32 agora, int indice, int controles) {
   memset(focoB, 0, sizeof focoB); focoB[PLR_PLAY] = 1.0f;
   visivel = controles; anim = controles ? 1.0f : 0.0f; entrada = 1.0f; ultimoInput = agora;
   memset(&cine, 0, sizeof cine);
+  amostraFmt = 1;
   player_desenhar(agora);
+  amostraFmt = 0;
   aberto = 0; visivel = 0; anim = 0.0f; entrada = 0.0f;
 }

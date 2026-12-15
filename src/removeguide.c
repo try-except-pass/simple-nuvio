@@ -94,7 +94,8 @@ static const Step STEPS[] = {
   { PIECE_SRC_CACHE, SIZE_SOURCES, G_STREAMS, 0 },
   { PIECE_SRC_BEST,  SIZE_SOURCES, G_STREAMS, 0 },
   { PIECE_SRC_PACK,  SIZE_SOURCES, G_STREAMS, 0 },
-  // Not offered: title ratings section, player format and codec (the samples draw none).
+  { PIECE_PLAYER_FORMAT, SIZE_PLAYER, G_PLAYER, 0 },
+  { PIECE_PLAYER_CODEC,  SIZE_PLAYER, G_PLAYER, 0 },
   { PIECE_PLR_TITLE,    SIZE_PLAYER, G_PLAYER, 0 },
   { PIECE_PLR_EPLINE,   SIZE_PLAYER, G_PLAYER, 0 },
   { PIECE_PLR_TIME,     SIZE_PLAYER, G_PLAYER, 0 },

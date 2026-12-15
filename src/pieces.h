@@ -50,6 +50,7 @@ int  piece_on(PieceId id);
 static inline int piece_on_view(PieceId id, int gallery) { return piece_on((PieceId)(id + (gallery ? 1 : 0))); }
 void piece_set(PieceId id, int on);   // saved at once
 const char *piece_name(PieceId id);   // Portuguese: goes through i18n()
+const char *piece_key(PieceId id);    // the name in hidden.txt, or the setting's key
 void pieces_load(const char *dir);    // forgets what was hidden, then reads <dir>/hidden.txt
 
 #endif

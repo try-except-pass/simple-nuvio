@@ -255,6 +255,7 @@ static void montar(int tela) {
     snprintf(k.logo, sizeof k.logo, "%s", c->logo);
     snprintf(k.arte, sizeof k.arte, "%s", c->backdrop);
     k.progresso = .4f; k.restanteMin = 72;
+    if (removeguide_open_now()) { k.serie = 1; k.t = 1; k.e = 4; snprintf(k.epNome, sizeof k.epNome, "An episode with a long name"); }   // the episode line
     ilha_amostra(&k);
   }
   if (tela == SHOW_MENUS && cat_em_amostra())

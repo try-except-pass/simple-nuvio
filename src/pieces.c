@@ -143,6 +143,7 @@ static int before[PIECE_COUNT];       // a setting's value + 1 before the guide 
 static int noSave;
 
 const char *piece_name(PieceId id) { return LIST[id].name; }
+const char *piece_key(PieceId id) { return LIST[id].key; }
 
 int piece_on(PieceId id) {
   const Piece *p = &LIST[id];
