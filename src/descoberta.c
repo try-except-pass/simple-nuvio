@@ -9145,6 +9145,8 @@ void desc_vertudo_fonte_desde(const ColSource *s, int pagina) {
   vtProvedor = 1;
   vtBase[0] = 0;
   vtN = 0; vtPagina = pagina; vtFim = 0; vtErro = 0; vtGeracao++;
+  // Only TMDB folders are served here; a "trakt" one is an error card, never a TMDB request.
+  if (strcmp(copia.prov, "tmdb")) { vtFim = 1; vtErro = 1; pthread_mutex_unlock(&vtTrava); return; }
   pthread_mutex_unlock(&vtTrava);
   vtDisparar();
 }
