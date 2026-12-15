@@ -360,6 +360,8 @@ int  gfx_veu_card_por(float fracao, float alfa);
 void gfx_veu_card_limpar(void);
 // Opacidade de grupo: deve voltar a 1 ao terminar o grupo.
 extern float gfx_opacidade_grupo;
+// Settings panel and guide cards draw solid: 1 while they draw, so the bubble transparency leaves them alone.
+extern int gfx_bolha_solida;
 // Opt-in for axis-aligned card rows; restores legacy submission elsewhere.
 extern int gfx_cortar_invisiveis;
 // Transformacao de grupo (Ajustes v2: a lista que cresce por cima do menu):

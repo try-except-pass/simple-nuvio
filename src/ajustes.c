@@ -6498,7 +6498,7 @@ static const char *ajudaOpcaoBase(int op) {
     case AJ_FIL_TITULOS: return i18n("Mostra ou esconde os títulos acima das fileiras da Home.");
     case AJ_CW_TAM_PCT: return i18n("Tamanho dos cartões da fileira Continuar assistindo. 100% é o padrão.");
     case AJ_HERO_SOMBRA_PCT: return i18n("Força da sombra escura no canto inferior esquerdo do destaque, atrás do título. 0% desliga; 75% é o padrão.");
-    case AJ_BOLHA_TRANSP: return i18n("Quanto dá para ver através das bolhas: o painel dos Ajustes e os cartões dos guias. 0% é opaco, o padrão.");
+    case AJ_BOLHA_TRANSP: return i18n("Quanto dá para ver através das bolhas do app: a pílula, os cartões de janela e os menus. 0% é opaco, o padrão.");
     case AJ_BIB_ESPACO: return i18n("Espaço entre os cartazes na página Limpar biblioteca.");
     case AJ_PAUSA_ILHA_PCT: return i18n("Tamanho da bolha do canto superior direito quando o vídeo está em pausa. 150% é o padrão.");
     case AJ_RELOGIO_PCT: return i18n("Tamanho do relógio e dos avisos que saem dele. 100% é o padrão.");

@@ -143,7 +143,6 @@ static GfxRect ajIlhaMiolo0(GfxRect r, float raioPx) {
 static void ajIlhaMaterial(GfxRect r, float raioPx, float a, int modal, int pagina) {
   if (pagina) raioPx = 0.0f;
   float raio = raioPx / r.h;
-  a *= ajustes_bolha_opacidade();   // Ajustes > Transparencia das bolhas
   if (a <= 0.003f) return;
   // Solido e opaco: o Frost pendente nao e pintado embaixo do miolo.
   if (!ajVid() && a * gfx_opacidade_grupo >= 0.999f) {
@@ -153,7 +152,9 @@ static void ajIlhaMaterial(GfxRect r, float raioPx, float a, int modal, int pagi
   if (!pagina) ajIlhaSombra(r, raioPx, (ajVid() ? 0.36f : 0.45f) * a, !ajVid() && a >= 0.999f);
   if (ajVid()) {
     // Teste do vidro: opacidade (78% = 0.80/0.86 de sempre) e fosco.
+    gfx_bolha_solida = 1;   // the panel and guide cards ignore the bubble transparency (it is for the app's bubbles)
     gfx_vidro_material(r, raio, modal ? GFX_VIDRO_DENS_MODAL : GFX_VIDRO_DENS, a);
+    gfx_bolha_solida = 0;
   } else {
     gfx_cor_painel(r, raio, 0.082f, 0.086f, 0.102f, a);
   }
@@ -170,7 +171,9 @@ static void ajIlhaMiolo(GfxRect r, float raioPx, float miolo) {
   float raio = raioPx / r.h;
   if (!ajTelaCheia()) ajIlhaSombra(r, raioPx, ajVid() ? 0.36f : 0.45f, !ajVid());
   if (ajVid()) {
+    gfx_bolha_solida = 1;
     gfx_vidro_material(r, raio, miolo, 1);
+    gfx_bolha_solida = 0;
   } else gfx_cor_painel(r, raio, 0.082f, 0.086f, 0.102f, 1);
 }
 // Superficie de FOCO de linha: um degrau mais clara (vidro 12%, solido #2B2D34).
