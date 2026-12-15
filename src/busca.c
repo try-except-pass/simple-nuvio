@@ -469,15 +469,17 @@ static void redeDisparar(void) {
 }
 
 // The size guide's results: the sample rows as they are. Nothing is sent anywhere.
+static int amostraModo;   // removal guide: 1 = an empty field (hint and "nothing yet" texts)
 static void resultadosAmostra(void) {
-  snprintf(consulta, sizeof consulta, "sample");
+  snprintf(consulta, sizeof consulta, "%s", amostraModo ? "" : "sample");
   nConsulta = (int)strlen(consulta);
   snprintf(consultaFiltrada, sizeof consultaFiltrada, "%s", consulta);
   sugestao = 0; redePend = 0; nVelho = 0; nFil = 0; nPess = 0;
-  for (int r = 0; r < cat_n_fileiras() && nFil < BU_MAX_FILEIRAS; r++) {
+  for (int r = 0; !amostraModo && r < cat_n_fileiras() && nFil < BU_MAX_FILEIRAS; r++) {
     const CatFileira *cf = cat_fileira(r);
     memset(&fil[nFil], 0, sizeof fil[nFil]);
     fil[nFil].titulo = cf->titulo;
+    fil[nFil].origem = "Sample add-on";
     for (int i = 0; i < cf->n && i < BU_MAX_POR_FIL; i++) fil[nFil].itens[fil[nFil].n++] = cf->ini + i;
     nFil++;
   }
@@ -1478,7 +1480,7 @@ static void buCabecalho(int r, float y, float larg) {
   int comTit = piece_on(PIECE_SEARCH_HEADINGS);
   float kw = comTit ? (float)tk.w : -16.0f;
   if (comTit) txt_desenhar_alpha(tk, BU_RES_X, y, 0.9f);
-  if (!fil[r].melhor && fil[r].origem) {
+  if (!fil[r].melhor && fil[r].origem && (!cat_em_amostra() || ajustes_busca_origem())) {
     char org[96];
     snprintf(org, sizeof org, i18n("de %s"), fil[r].origem);
     TxtLinha ts = txt_linha_corta(TXT_ILHA_APOIO, org, BU_TX, larg - kw - 16.0f);
@@ -1527,7 +1529,7 @@ static void desenhaCampo(Uint32 agora) {
   float ar, ag, ab;
   ajustes_acento(&ar, &ag, &ab);
   ajustes_ui_ilha(c, 38.0f, 0);
-  { int temIme = st_ime_disponivel(), temVoz = st_voz_disponivel(), temCel = celb_disponivel();
+  { int temIme = st_ime_disponivel(), temVoz = cat_em_amostra() ? ajustes_mic_busca() != 2 : st_voz_disponivel(), temCel = celb_disponivel();
     float d = c.h - 20.0f, my = c.y + 10.0f;
     float cx = c.x + c.w - 10.0f - d;
     float mx = temCel ? cx - 10.0f - d : cx;
@@ -1929,6 +1931,7 @@ static void busca_desenhar_(Uint32 agora) {
 void busca_evento(const SDL_Event *e) { ELEM_INI(SIZE_SEARCH); busca_evento_(e); ELEM_FIM(); }
 void busca_atualizar(float dt, Uint32 agora) { ELEM_INI(SIZE_SEARCH); busca_atualizar_(dt, agora); ELEM_FIM(); }
 void busca_desenhar(Uint32 agora) { ELEM_INI(SIZE_SEARCH); busca_desenhar_(agora); ELEM_FIM(); }
+void busca_amostra_modo(int vazio) { amostraModo = vazio; resultadosAmostra(); }
 void busca_amostra_foco(int resultado) {   // size guide: show a focused result
   painel = resultado && nFil > 0 ? 1 : 0;
   focoRes.fileira = 0; focoRes.coluna = 0;

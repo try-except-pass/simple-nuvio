@@ -18,5 +18,6 @@ void sizeguide_draw(Uint32 now);   // the sample screen and the instruction card
 // the first screen), and leave.
 void sizeguide_show(SizeId id);
 void sizeguide_close(void);
+void sizeguide_peca(int piece);   // the removal guide: put the sample in the state this piece needs
 
 #endif

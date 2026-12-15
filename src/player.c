@@ -52,6 +52,8 @@
 #include "layout.h"
 #include "telefoneui.h"
 #include "catalogo.h"
+#include "removeguide.h"
+#define AMOSTRA_RG (cat_em_amostra() && removeguide_open_now())
 #include "artehero.h"
 #include "detail.h"
 #include "logotitulo.h"
@@ -4290,6 +4292,7 @@ static void desenharAcoesEpisodioCorpo(void){
   if (!skipDisponivel()) { skipFoco = 0; return; }
   intro_definir_duracao(duracaoReal ? (double)duracaoSeg : 0.0, epE <= 0);
   int trecho=intro_botao(posSeg,monoSeg(),visivel,skipFoco&&visivel,&fim,&tipo);
+  if (AMOSTRA_RG) { trecho=1; tipo=0; }   // removal guide sample: the button is always there
   // A CAIXA DE "Próximo episódio" QUE FICAVA AQUI FOI APAGADA. Era um retangulo
   // de posicao fixa em {420,720} que caia por cima da barra de tempo, sem foco
   // e sem parecer clicavel — o dono fotografou. O proximo episodio agora e um
@@ -5311,7 +5314,7 @@ static void desenharOsdCorpo(Uint32 agora, float a, float ac, const CatItem *c) 
     ponteiro_alvo(bx, yBarra - folga, bw, 6.0f + folga * 2.0f, ponteiroBarra, ponteiroBuscar, 0, 0);
     ponteiro_alvo_arrastavel();
   }
-  { float bufFrac = (duracaoSeg > 0.0f && piece_on(PIECE_PLR_BUFFER)) ? anim_clamp(video_buffer_fim() / duracaoSeg, 0.0f, 1.0f) : 0.0f;
+  { float bufFrac = (duracaoSeg > 0.0f && piece_on(PIECE_PLR_BUFFER)) ? anim_clamp((AMOSTRA_RG ? duracaoSeg * 0.55f : video_buffer_fim()) / duracaoSeg, 0.0f, 1.0f) : 0.0f;
     // OS CORTES DO TheIntroDB (abertura, resumo, creditos) que o player ja
     // tem: onde cada trecho comeca e acaba, discretos sobre o trilho.
     float caps[16];
@@ -5319,6 +5322,11 @@ static void desenharOsdCorpo(Uint32 agora, float a, float ac, const CatItem *c) 
     if (duracaoSeg > 0.0f && piece_on(PIECE_PLR_CAPS)) {
       IntroTrecho tr[8];
       int nt = intro_trechos(tr, 8), i;
+      if (AMOSTRA_RG) {   // removal guide sample: an opening and the credits
+        tr[0] = (IntroTrecho){ duracaoSeg * 0.06, duracaoSeg * 0.10, 0, 0 };
+        tr[1] = (IntroTrecho){ duracaoSeg * 0.93, 0, 0, 0 };
+        nt = 2;
+      }
       for (i = 0; i < nt && nCaps < 15; i++) {
         caps[nCaps++] = (float)(tr[i].inicio / duracaoSeg);
         if (tr[i].fim > 0.0) caps[nCaps++] = (float)(tr[i].fim / duracaoSeg);

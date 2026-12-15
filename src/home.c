@@ -185,6 +185,8 @@ typedef struct {
   // que a conta deu a pasta (`forma`).
   TipoFileira estiloCol;
 } Fileira;
+// The "See all" card of a row: only if the row has one and the piece is shown (removal guide).
+static int vtOn(const Fileira *f) { return f->verTudo && piece_on(PIECE_HOME_SEEALL); }
 
 static int fileiraItemIndice(const Fileira *f, int coluna) {
   if (!f || coluna < 0 || coluna >= (f->stackN ? f->stackN : f->n)) return -1;
@@ -401,6 +403,8 @@ static int okPressionando = 0;
 static int okLongDisparado = 0;
 static int okConsumirSoltura = 0;
 static float okHold = 0.0f;
+static int amostraSegurar;   // removal guide sample: draw the "hold for options" hint as if OK were held
+void home_amostra_segurar(int on) { amostraSegurar = on; }
 static float okDip = 1.0f;   // escala do card sob o OK apertado (pressdip.h)
 
 // --- hero-carrossel ---
@@ -1652,7 +1656,7 @@ static int foco_pode_pressao_longa(void) {
   // Pilha fechada: so o estilo da fileira, entao so quando ela aceita forma.
   if (s->tipo == FILEIRA_TOP10 && s->stackN)
     return fil_estilos(s->chave, NULL, NULL, FIL_TIPO_N) > 0;
-  if (s->verTudo && foco.coluna == s->n) return 0;
+  if (vtOn(s) && foco.coluna == s->n) return 0;
   return foco.coluna >= 0 && foco.coluna < s->n;
 }
 
@@ -2109,7 +2113,7 @@ static float alvoScrollFil(int r, int col, float atual, float abre) {
   // PALCO: a ficha a direita do foco entra na tela junto com ele.
   if (fileiras[r].tipo == FILEIRA_PALCO) {
     dir += NV_PALCO_INFO_VAO + NV_PALCO_INFO_W;
-    if (fileiras[r].verTudo && col == fileiras[r].n - 1)
+    if (vtOn(&fileiras[r]) && col == fileiras[r].n - 1)
       dir += larguraFil(r) * NV_PALCO_VIZ + gapDe(FILEIRA_PALCO);
   }
   float folga = sobraDireitaFoco(r, abre);
@@ -2420,7 +2424,7 @@ int home_iniciar(const char *dirArte) {
   focoHero = 1;
   int cols[MAX_FIL];
   for (int i = 0; i < nFileiras; i++)
-    cols[i] = fileiras[i].n + (fileiras[i].verTudo ? 1 : 0);
+    cols[i] = fileiras[i].n + (vtOn(&fileiras[i]) ? 1 : 0);
   focus_iniciar(&foco, nFileiras, cols);
   // NADA E LIDO DO DISCO AQUI (#95). A home abre no destaque e cada fileira
   // abre no primeiro cartaz; o que a sessao lembra nasce em posCapturar, na
@@ -2525,7 +2529,7 @@ static void home_evento_(const SDL_Event *e) {
         return;
       }
       int noVerTudo = (foco.fileira >= 0 && foco.fileira < nFileiras &&
-                       fileiras[foco.fileira].verTudo &&
+                       vtOn(&fileiras[foco.fileira]) &&
                        foco.coluna == fileiras[foco.fileira].n);
       okDesde = 0;
       okPressionando = 0;
@@ -3013,7 +3017,7 @@ static void sincronizarFileiras(void) {
     // Um catalogo pode responder vazio validamente. Mantemos o titulo da
     // fileira como estado visivel, mas nao inventamos um card "Ver tudo" sem
     // nenhum item para representar a consulta.
-    fileiras[destino].verTudo = (cf->n > 0 && cf->base[0] && cf->catId[0] && piece_on(PIECE_HOME_SEEALL)) ? 1 : 0;
+    fileiras[destino].verTudo = (cf->n > 0 && cf->base[0] && cf->catId[0]) ? 1 : 0;
     snprintf(fileiras[destino].base,  sizeof fileiras[destino].base,  "%s", cf->base);
     snprintf(fileiras[destino].catId, sizeof fileiras[destino].catId, "%s", cf->catId);
     snprintf(fileiras[destino].catTipo, sizeof fileiras[destino].catTipo, "%s", cf->tipo);
@@ -3458,7 +3462,7 @@ static void sincronizarFileiras(void) {
     // fileira nova pode entrar no meio (a ordem vem de art/fileiras.txt), e o
     // indice antigo passaria a apontar para outra coisa.
     for (k = 0; k < nFileiras; k++)
-      cols[k] = fileiras[k].n + (fileiras[k].verTudo ? 1 : 0);
+      cols[k] = fileiras[k].n + (vtOn(&fileiras[k]) ? 1 : 0);
     focus_iniciar(&foco, nFileiras, cols);
     posAplicarTabela(posViva, nPosViva, posVivaFoco, posVivaCol);
   }
@@ -3879,7 +3883,7 @@ static void home_atualizar_(float dt, Uint32 agora) {
   // meio de qualquer teste.
 
   for (int r = 0; r < nFileiras; r++) {
-    int nAnim = fileiras[r].n + (fileiras[r].verTudo ? 1 : 0);
+    int nAnim = fileiras[r].n + (vtOn(&fileiras[r]) ? 1 : 0);
     if (nAnim > MAX_CARDS) nAnim = MAX_CARDS;
     for (int c = 0; c < nAnim; c++) {
       // UM FOCO POR VEZ. Com o destaque em foco, o card que ficou para tras
@@ -7467,7 +7471,7 @@ static float desenhaTituloFil(int r, float y, const char *rot, int cr, int cg, i
     GfxRect b = { bx, cy - bh * 0.5f, bw, bh };
     gfx_cor((GfxRect){ b.x - 2, b.y - 2, b.w + 4, b.h + 4 }, 0.5f, 0, 0, 0, 0.45f);
     gfx_cor(b, 0.5f, ar, ag, ab, 1.0f);
-    if (k > 0.02f && f->verTudo) {
+    if (k > 0.02f && vtOn(f)) {
       TxtLinha lv = txt_linha(TXT_HERO_META, "Ver tudo", (int)(ar * 255), (int)(ag * 255), (int)(ab * 255), 255);
       float vx = bx + bw + 16.0f - (1.0f - k) * 10.0f, vy = cy - lv.h * 0.5f;
       txt_desenhar_alpha(lv, vx, vy, k);
@@ -7714,7 +7718,7 @@ static void home_desenhar_(Uint32 agora) {
       // MEDIDO no web (.home-seeall-card-inner): moldura de 2 px em
       // rgba(255,255,255,0.12) sobre rgba(255,255,255,0.06), seta e rotulo
       // empilhados e centrados. Focado, a moldura acende.
-      if (fileiras[r].verTudo) {
+      if (vtOn(&fileiras[r])) {
         int c = fileiras[r].n;
         float f = animFoco[r][c];
         float esc = 1.0f + escalaDe(tipo) * f;
@@ -7979,14 +7983,14 @@ static void home_desenhar_(Uint32 agora) {
           // atingido o limiar, ctxmenu ja foi aberto e a soltura e consumida.
           // Mesma guarda: segurar o OK no destaque desenhava a barra de
           // progresso no primeiro card, que nao e o item sob pressao.
-          if (!focoHero && okPressionando && okHold > 0.0f &&
+          if (!focoHero && ((okPressionando && okHold > 0.0f) || amostraSegurar) &&
               foco_pode_pressao_longa() && focus_indice(&foco, r, c)) {
             float bx = px + NV_HOME_TEXT_GUTTER;
             float bw = w - NV_HOME_TEXT_GUTTER * 2.0f;
             GfxRect trilho = { bx, py + h - 12.0f, bw, 4.0f };
             if (ajustes_vidro()) gfx_vidro_chip(trilho, 0.5f, 0.92f, 1.0f);
             else gfx_cor(trilho, 0.5f, 0.18f, 0.19f, 0.22f, 0.92f);
-            gfx_cor((GfxRect){ bx, trilho.y, bw * okHold, trilho.h },
+            gfx_cor((GfxRect){ bx, trilho.y, bw * (okPressionando ? okHold : 0.4f), trilho.h },
                     0.5f, 0.92f, 0.93f, 0.96f, 1.0f);
             TxtLinha dica = txt_linha(TXT_MINI,
                                       okHold >= 1.0f ? "Solte para abrir opções"
@@ -8387,6 +8391,12 @@ int home_cartao_foco_por_cima(int indice) {
   int r;
   ELEM_INI(homeTam()); r = home_cartao_foco_por_cima_(indice); ELEM_FIM();
   return r;
+}
+// Removal guide sample: put the focus on row r (the row of the piece being shown).
+void home_amostra_fileira(int r) {
+  if (r < 0 || r >= nFileiras) return;
+  focoHero = 0;
+  foco.fileira = r; foco.coluna = 0;
 }
 void home_amostra_foco(int banner, int continuar) {
   int r = 0;

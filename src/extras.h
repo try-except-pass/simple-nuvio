@@ -177,6 +177,7 @@ int         extras_agenda_episodio(void);
 
 // Titulos relacionados, para a aba "Mais como este".
 int  extras_n_relacionados(void);
+void extras_amostra(void);   // removal guide sample only (see extras.c)
 const char *extras_relacionado_titulo(int i);
 const char *extras_relacionado_ano(int i);
 const char *extras_relacionado_imdb(int i);

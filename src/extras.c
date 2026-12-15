@@ -1631,6 +1631,40 @@ void extras_shot_relacionados_ids(const char *const *titulo, const char *const *
 }
 #endif
 
+// Removal guide sample: made-up recommendations, collection, studios and next-to-air
+// episode, so the sections and badges they draw can be shown. Called every frame
+// while the sample is up (a real request would clear them).
+void extras_amostra(void) {
+  static const char *const TIT[] = { "Sample film", "Another sample", "A third sample", "Fourth", "Fifth", "Sixth" };
+  int i;
+  pthread_mutex_lock(&trava);
+  nRel = 6;
+  for (i = 0; i < nRel; i++) {
+    snprintf(rel[i].titulo, sizeof rel[i].titulo, "%s", TIT[i]);
+    snprintf(rel[i].ano, sizeof rel[i].ano, "%d", 2020 + i);
+    snprintf(rel[i].imdb, sizeof rel[i].imdb, "tt%07d", 900 + i);
+    rel[i].poster[0] = 0;
+  }
+  nCol = 3;
+  snprintf(colNome, sizeof colNome, "Sample collection");
+  for (i = 0; i < nCol; i++) {
+    snprintf(col[i].titulo, sizeof col[i].titulo, "%s", TIT[i]);
+    snprintf(col[i].ano, sizeof col[i].ano, "%d", 2018 + i);
+    col[i].poster[0] = 0; col[i].sinopse[0] = 0; col[i].tmdb = 900 + i; col[i].nota = 70;
+  }
+  nEstudio = 4;
+  for (i = 0; i < nEstudio; i++) {
+    snprintf(estudio[i].nome, sizeof estudio[i].nome, "Sample Studio %d", i + 1);
+    estudio[i].logo[0] = 0; estudio[i].tmdb = 900 + i; estudio[i].rede = 0;
+  }
+  agTemp = 1; agEp = 3;   // episodes 3 and later of season 1 have not aired
+  nTrailer = 1;
+  snprintf(trailer[0].yt, sizeof trailer[0].yt, "nvsample0000");
+  snprintf(trailer[0].nome, sizeof trailer[0].nome, "Official trailer");
+  trailer[0].mini[0] = 0; trailer[0].idiomaPreferido = 0;
+  pthread_mutex_unlock(&trava);
+}
+
 // --- RESUMO PARA O MENU DO CARTAZ ---------------------------------------------
 //
 // A extensao de informacoes do menu (ctxinfo.c) quer as notas de um titulo QUE

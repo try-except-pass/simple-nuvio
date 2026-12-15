@@ -26,6 +26,8 @@
 #include "posplay.h"
 #include "sinopse.h"
 #include "streams.h"
+#include "extras.h"
+#include "imdbnota.h"
 #include "text.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -164,8 +166,8 @@ static void amostra_catalogo(void) {
     snprintf(c->direcao, sizeof c->direcao, "Sample Director");
     snprintf(c->pais, sizeof c->pais, "Sample Country");
     c->progresso = i < 8 ? 40 : 0; c->restanteMin = i < 8 ? 32 : 0;
-    c->temporada = i < 8 ? 2 : 0; c->episodio = i < 8 ? 5 : 0;
-    snprintf(c->nomeEpisodio, sizeof c->nomeEpisodio, "%s", i < 8 ? "The longest episode name" : "");
+    c->temporada = i < 8 ? (removeguide_open_now() ? 1 : 2) : 0; c->episodio = i < 8 ? (removeguide_open_now() ? 2 : 5) : 0;   // the guide: episode 2 of season 1 has progress
+    snprintf(c->nomeEpisodio, sizeof c->nomeEpisodio, "%s", i < 8 ? (removeguide_open_now() ? "Pilot" : "The longest episode name") : "");
   }
   for (int r = 0; r < AM_FILS; r++) {
     snprintf(fl[r].chave, sizeof fl[r].chave, "%s", r ? "" : "continue_watching");
@@ -173,6 +175,16 @@ static void amostra_catalogo(void) {
     snprintf(fl[r].titulo, sizeof fl[r].titulo, r == 1 && removeguide_open_now() ? "%s - %s" : "%s", LINHAS[r], i18n("Filme"));   // a type suffix to hide
     snprintf(fl[r].tipo, sizeof fl[r].tipo, "movie");
     fl[r].ini = r ? 8 + (r - 1) * 13 : 0; fl[r].n = r ? 13 : 8;
+    fl[r].base[0] = fl[r].catId[0] = 0;
+    if (removeguide_open_now()) {   // what the removal guide's pieces need to be drawn
+      if (r == 1) snprintf(fl[r].catId, sizeof fl[r].catId, "ai_sample");   // the "AI" tag
+      if (r == 2) snprintf(fl[r].titulo, sizeof fl[r].titulo, "Top 10 samples");   // rank numbers
+      if (r == 3) {   // a short row with a "See all" card at its end
+        fl[r].n = 3;
+        snprintf(fl[r].base, sizeof fl[r].base, "https://x.invalid/c");
+        snprintf(fl[r].catId, sizeof fl[r].catId, "sample.3");
+      }
+    }
   }
   cat_amostra(amostraItens, AM_N, fl, AM_FILS);
   { static CatEp ep[24];
@@ -255,6 +267,13 @@ static void montar(int tela) {
       "{\"url\":\"https://x.invalid/3.mkv\",\"name\":\"Sample 720p\",\"description\":\"720p WEB\"}]}";
     Stream *v = NULL;
     int n = stream_extrair(JSON, "Sample add-on with a long name", &v);
+    if (removeguide_open_now() && n >= 2) {   // languages, and a torrent with seeders
+      snprintf(v[0].audioIdiomas, sizeof v[0].audioIdiomas, "English, French");
+      snprintf(v[0].legendaIdiomas, sizeof v[0].legendaIdiomas, "English, Portuguese");
+      v[1].url[0] = 0;
+      snprintf(v[1].infoHash, sizeof v[1].infoHash, "0123456789abcdef0123456789abcdef01234567");
+      v[1].semeadores = 42; v[1].temSemeadores = 1;
+    }
     stream_definir_alvo("");
     stream_definir_lista(v, n);
     stream_folha_nome("Sample show");
@@ -349,6 +368,28 @@ void sizeguide_event(const SDL_Event *e) {
   else if (k == SDLK_DOWN) ajustar(0, -1);
 }
 
+// The removal guide asks for the sample to be in the state its piece needs (an empty search
+// field, OK held, a film on the pause screen). Idempotent: it runs every frame.
+static int pecaAmostra = -1;
+void sizeguide_peca(int piece) { pecaAmostra = piece; }
+static void aplicarPeca(void) {
+  static int modoBusca = -1, pausaFilme = -1;
+  int vazio, filme;
+  if (!removeguide_open_now() || pecaAmostra < 0) return;
+  vazio = pecaAmostra == PIECE_SEARCH_PLACEHOLDER || pecaAmostra == PIECE_SEARCH_EMPTY;
+  if (amostra == SHOW_SEARCH && vazio != modoBusca) busca_amostra_modo(modoBusca = vazio);
+  if (amostra != SHOW_SEARCH) modoBusca = -1;
+  home_amostra_segurar(pecaAmostra == PIECE_HOME_HOLDHINT);
+  if (noTitulo(amostra)) extras_amostra();
+  filme = pecaAmostra == PIECE_PAUSE_RATING;
+  if (amostra == SHOW_PAUSED && filme != pausaFilme) {
+    imdbnota_publicar("nvsample8", 78);
+    pausao_amostra(filme ? 8 : 0);
+    pausaFilme = filme;
+  }
+  if (amostra != SHOW_PAUSED) pausaFilme = -1;
+}
+
 void sizeguide_update(float dt, Uint32 now) {
   if (item >= 0) montar(ITEMS[item].screen);
   else desmontar();
@@ -361,13 +402,21 @@ void sizeguide_update(float dt, Uint32 now) {
     { SizeId id = ITEMS[item].id;
       home_amostra_foco(id == SIZE_HOME_BUTTON || id == SIZE_HOME_SYNOPSIS || id == SIZE_HOME_LOGO || id == SIZE_HOME_DETAILS,
                         id == SIZE_HOME_CONTINUE || (id == SIZE_HOME_CARD_TEXT && ajustes_cw_ligado())); }
+    { int fr = removeguide_open_now() ? ( pecaAmostra == PIECE_HOME_AI || pecaAmostra == PIECE_WATCHED_BADGE || pecaAmostra == PIECE_HOME_HOLDHINT || pecaAmostra == PIECE_CARD_NAMES ? 1 :
+                                          pecaAmostra == PIECE_HOME_TOP10 ? 2 : pecaAmostra == PIECE_HOME_SEEALL ? 3 : -1) : -1;
+      if (fr >= 0) home_amostra_fileira(fr); }
     home_atualizar(dt, now); menu_atualizar(dt, now);
   }
   if (noTitulo(amostra) && detail_aberto()) {
-    detail_amostra_foco(ITEMS[item].id == SIZE_TITLE_CAST ? 1 : ITEMS[item].id == SIZE_TITLE_SECTIONS ? 2 :
-                        ITEMS[item].id == SIZE_TITLE_EPISODES ? 3 : 0);
+    { int parte = ITEMS[item].id == SIZE_TITLE_CAST ? 1 : ITEMS[item].id == SIZE_TITLE_SECTIONS ? 2 :
+                  ITEMS[item].id == SIZE_TITLE_EPISODES ? 3 : 0;
+      if (removeguide_open_now() && parte == 2)   // the section the piece belongs to
+        parte = pecaAmostra == PIECE_TITLE_RELATED ? 4 : pecaAmostra == PIECE_TITLE_TRAILERS ? 5 :
+                pecaAmostra == PIECE_TITLE_STUDIOS ? 6 : pecaAmostra == PIECE_TITLE_COLLECTION ? 7 : 2;
+      detail_amostra_foco(parte); }
     detail_atualizar(dt, now);
   }
+  aplicarPeca();
   if (amostra == SHOW_EPISODES) episodios_atualizar(dt);
   if (amostra == SHOW_WINDOW) ilha_modal_abrir();   // opens once the pill has taken the card
   if (amostra == SHOW_MENUS) ctx_atualizar(dt, now);
@@ -386,6 +435,7 @@ static void painel(Uint32 now) {
   if (!tocando) gfx_cor((GfxRect){ 0, 0, NV_TELA_BASE_W, NV_TELA_BASE_H }, 0, 0, 0, 0, .35f);
   if (amostra == SHOW_TRACKS) faixas_desenhar(now);
   if (amostra == SHOW_EPISODES) episodios_desenhar();
+  plrilha_velocidade(removeguide_open_now() ? 150 : 0);   // the guide shows the speed label
   if (amostra != SHOW_WINDOW) plrilha_desenhar(now);
 }
 

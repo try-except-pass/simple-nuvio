@@ -447,6 +447,7 @@ int cat_historico_definir_se_geracao(const char *imdb, const char *tipo,
 int cat_visto(const CatItem *c) {
   int h;
   if (!c) return 0;
+  if (!strncmp(c->imdb, "nvsample", 8)) return atoi(c->imdb + 8) % 3 == 1;   // the size guide's made-up titles: some are watched
   h = c->imdb[0] ? cat_historico_estado_id(c->imdb, c->tipo) : -1;
   if (h >= 0) return h;
   // SERIE sem historico: nao visto. O progresso de um item de serie e de UM

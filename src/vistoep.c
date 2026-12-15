@@ -132,6 +132,7 @@ static int estado(const char *imdb, int temporada, int episodio) {
 }
 int vistoep_estado(const char *imdb, int temporada, int episodio) {
   int r;
+  if (imdb && !strncmp(imdb, "nvsample", 8)) return episodio == 1 || episodio == 4 ? 1 : -1;   // the size guide's made-up titles: episodes 1 and 4 are watched
   pthread_mutex_lock(&trava);
   r = estado(imdb, temporada, episodio);
   pthread_mutex_unlock(&trava);

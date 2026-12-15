@@ -51,7 +51,6 @@ static const Step STEPS[] = {
   { PIECE_HOME_SEEALL,   SIZE_HOME_HEADINGS,  G_HOME, 0 },
   { PIECE_HOME_TOP10,    SIZE_HOME_CARD_TEXT, G_HOME, 0 },
   { PIECE_HOME_HOLDHINT, SIZE_HOME_CARD_TEXT, G_HOME, 0 },
-  { PIECE_HOME_CUTNOTE,  SIZE_HOME_HEADINGS,  G_HOME, 0 },
   { PIECE_WATCHED_BADGE, SIZE_HOME_CARD_TEXT, G_HOME, 0 },
   { PIECE_GAL_HEADINGS,     SIZE_GALLERY_HEADINGS,  G_GALLERY, gallery },
   { PIECE_POSITION_GAL,     SIZE_GALLERY_HEADINGS,  G_GALLERY, gallery },
@@ -78,7 +77,6 @@ static const Step STEPS[] = {
   { PIECE_EPCARD_SYNOPSIS, SIZE_TITLE_EPISODES, G_TITLE, episodes },
   { PIECE_TITLE_SEASONSUM, SIZE_TITLE_EPISODES, G_TITLE, episodes },
   { PIECE_EP_LABEL,        SIZE_TITLE_EPISODES, G_TITLE, episodes },
-  { PIECE_EP_REMAINING,    SIZE_TITLE_EPISODES, G_TITLE, episodes },
   { PIECE_EP_DURATION,     SIZE_TITLE_EPISODES, G_TITLE, episodes },
   { PIECE_EP_DATE,         SIZE_TITLE_EPISODES, G_TITLE, episodes },
   { PIECE_EP_UNAIRED,      SIZE_TITLE_EPISODES, G_TITLE, episodes },
@@ -89,14 +87,10 @@ static const Step STEPS[] = {
   { PIECE_TITLE_STUDIOS,   SIZE_TITLE_SECTIONS, G_TITLE, 0 },
   { PIECE_TITLE_COLLECTION,SIZE_TITLE_SECTIONS, G_TITLE, 0 },
   { PIECE_TITLE_QUOTES,    SIZE_TITLE_SECTIONS, G_TITLE, 0 },
-  { PIECE_TITLE_CHART,     SIZE_TITLE_SECTIONS, G_TITLE, 0 },
-  { PIECE_TITLE_AUDIENCE,  SIZE_TITLE_SECTIONS, G_TITLE, 0 },
-  { PIECE_TITLE_COMMENTS,  SIZE_TITLE_SECTIONS, G_TITLE, 0 },
   { PIECE_SRC_SIZE,  SIZE_SOURCES, G_STREAMS, 0 },
   { PIECE_SRC_LANGS, SIZE_SOURCES, G_STREAMS, 0 },
   { PIECE_SRC_TABS,  SIZE_SOURCES, G_STREAMS, 0 },
   { PIECE_SRC_CACHE, SIZE_SOURCES, G_STREAMS, 0 },
-  { PIECE_SRC_SEEDS, SIZE_SOURCES, G_STREAMS, 0 },
   { PIECE_SRC_BEST,  SIZE_SOURCES, G_STREAMS, 0 },
   { PIECE_SRC_PACK,  SIZE_SOURCES, G_STREAMS, 0 },
   // Not offered: title ratings section, player format and codec (the samples draw none).
@@ -107,15 +101,10 @@ static const Step STEPS[] = {
   { PIECE_PLR_CAPS,     SIZE_PLAYER, G_PLAYER, 0 },
   { PIECE_PLR_BTNLABEL, SIZE_PLAYER, G_PLAYER, 0 },
   { PIECE_PLR_SKIP,     SIZE_PLAYER, G_PLAYER, 0 },
-  { PIECE_PLR_SEEKR,    SIZE_PLAYER, G_PLAYER, 0 },
-  { PIECE_OPEN_EPISODE, SIZE_PLAYER, G_PLAYER, 0 },
-  { PIECE_OPEN_ADDON,   SIZE_PLAYER, G_PLAYER, 0 },
-  { PIECE_OPEN_WAIT,    SIZE_PLAYER, G_PLAYER, 0 },
   { PIECE_TRK_VOLUME,   SIZE_TRACKS, G_PLAYER, 0 },
   { PIECE_TRK_SPEED,    SIZE_TRACKS, G_PLAYER, 0 },
   { PIECE_TRK_FACE,     SIZE_TRACKS, G_PLAYER, 0 },
   { PIECE_TRK_COUNT,    SIZE_TRACKS, G_PLAYER, 0 },
-  { PIECE_TRK_HINTS,    SIZE_TRACKS, G_PLAYER, 0 },
   { PIECE_EPL_PROGRESS, SIZE_EPISODES, G_PLAYER, 0 },
   { PIECE_EPL_WATCHED,  SIZE_EPISODES, G_PLAYER, 0 },
   { PIECE_EPL_KICKER,   SIZE_EPISODES, G_PLAYER, 0 },
@@ -146,8 +135,8 @@ static const Step STEPS[] = {
   { PIECE_CTX_SYNOPSIS,   SIZE_POPUPS, G_MENUS, 0 },
   { PIECE_SIDE_HEADER,    SIZE_SIDE_PANELS, G_MENUS, 0 },
   { PIECE_MENU_NAME,      SIZE_MENU,   G_MENUS, sidebar },
-  { PIECE_PILL_END,       SIZE_CLOCK,  G_MENUS, 0 },
-  { PIECE_PILL_SPEED,     SIZE_CLOCK,  G_MENUS, 0 },
+  { PIECE_PILL_END,       SIZE_EPISODES, G_MENUS, 0 },
+  { PIECE_PILL_SPEED,     SIZE_EPISODES, G_MENUS, 0 },
   { PIECE_WIN_LINE,       SIZE_WINDOW, G_MENUS, 0 },
   { PIECE_WIN_REMAIN,     SIZE_WINDOW, G_MENUS, 0 },
   { PIECE_WIN_BAR,        SIZE_WINDOW, G_MENUS, 0 },
@@ -175,9 +164,13 @@ int removeguide_open_now(void) { return shown; }
 // the step on screen (-1 on the first screen), and whether it is the last one.
 int removeguide_steps(void) { return N; }
 int removeguide_piece_now(void) { return step < 0 ? -1 : (int)STEPS[step].id; }
+int removeguide_step_offered(int i) { return i >= 0 && i < N && offered(i, G_ALL); }
 int removeguide_step_piece(int i) { return i >= 0 && i < N ? (int)STEPS[i].id : -1; }
 
-static void show(void) { sizeguide_show(step < 0 ? SIZE_NONE : STEPS[step].look); }
+static void show(void) {
+  sizeguide_show(step < 0 ? SIZE_NONE : STEPS[step].look);
+  sizeguide_peca(step < 0 ? -1 : (int)STEPS[step].id);
+}
 
 void removeguide_open(void) { sizeguide_open(); shown = 1; step = -1; choice = 0; okHeld = 0; show(); }
 
@@ -224,12 +217,17 @@ static void line(TxtEstilo style, const char *s, int grey, float x, float y, flo
   txt_desenhar_alpha(txt_linha_corta(style, s, grey, grey, grey, 255, w), x, y, 1.0f);
 }
 
+// Home, title page, player and menus have their content at the bottom.
+static int cardTop(void) {
+  return step >= 0 && (STEPS[step].group == G_HOME || STEPS[step].group == G_TITLE || STEPS[step].group == G_PAUSE ||
+                       STEPS[step].look == SIZE_PLAYER || STEPS[step].look == SIZE_NEXT_EPISODE || STEPS[step].look == SIZE_POPUPS);
+}
+int removeguide_card_top(void) { return cardTop(); }
+
 void removeguide_card(void) {
   int g[G_COUNT], n = menu(g);
   float w = 680.0f, h = step < 0 ? 120.0f + n * 52.0f : 190.0f;
-  // Home, title page, player and menus have their content at the bottom.
-  int top = step >= 0 && (STEPS[step].group == G_HOME || STEPS[step].group == G_TITLE || STEPS[step].group == G_PAUSE ||
-                          STEPS[step].look == SIZE_PLAYER || STEPS[step].look == SIZE_NEXT_EPISODE || STEPS[step].look == SIZE_POPUPS);
+  int top = cardTop();
   float x = top ? NV_TELA_BASE_W - w - 32.0f : 430.0f, y = top ? 32.0f : NV_TELA_BASE_H - h - 32.0f, ty = y + 24.0f;
   char b[200];
   ajustes_ui_ilha((GfxRect){ x, y, w, h }, 28.0f, 1);
