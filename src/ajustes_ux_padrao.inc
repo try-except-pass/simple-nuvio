@@ -385,3 +385,4 @@
   0, 0, 0, 0, 0, /* layout guide lines (actions) */
   0, /* performance guide (action) */
   0, /* TMDB key (action) */
+  0, /* UI frame rate: Automatic */

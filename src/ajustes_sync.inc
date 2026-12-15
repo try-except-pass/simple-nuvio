@@ -8,7 +8,7 @@ static int ajustePortavel(int op) {
   switch (op) {
     // Experimental DV7 conversion stays on this TV, outside account sync.
     case AJ_DV7: return 0;
-    case AJ_AMPLIAR_UI: case AJ_RESOLUCAO: case AJ_TEX_MB: case AJ_QUALIDADE_IMG:
+    case AJ_AMPLIAR_UI: case AJ_RESOLUCAO: case AJ_TEX_MB: case AJ_QUALIDADE_IMG: case AJ_FPS_UI:
     case AJ_GPU_EFEITOS: case AJ_ITENS_FILEIRA:
     case AJ_TAMANHO_UI: case AJ_TAMANHO_AJUSTES: case AJ_ESCALA_TEXTO:
     case AJ_TAMANHO_UI_PCT: case AJ_ESCALA_TEXTO_PCT: case AJ_BUSCA_TECLADO_PCT: case AJ_BUSCA_CARTAZ_PCT: case AJ_SINOPSE_COMPLETA:

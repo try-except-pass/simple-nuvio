@@ -126,6 +126,7 @@ int ajustes_plr_formato(void);
 int ajustes_plr_formato_pos(void);
 // Mostra o codec do audio (E-AC-3, DTS-HD MA...) na fileira de formato. Ligado de fabrica.
 int ajustes_plr_codec(void);
+int ajustes_fps_ui(void);   // 0 Automatic (monitor), else index into fpslimit.h
 // #329: pula abertura/resumo sozinho quando ha marcador (desligado de fabrica).
 int ajustes_pular_abertura(void);
 int ajustes_pular_resumo(void);
