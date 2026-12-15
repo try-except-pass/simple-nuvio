@@ -313,6 +313,7 @@ void layoutguide_event(const SDL_Event *e) {
 
 void layoutguide_update(float dt, Uint32 now) {
   lgRecalc();
+  if (lg.grupo >= 0 && !lg.fim && lg.linha >= lgNOps() + 2) lg.linha = lgNOps() + 1;   // a setting hid options under the focus
   if (lg.grupo < 0) { lgDesmontar(); return; }
   lgMontar(LG[lg.grupo].tela);
   if (lg.tela == LGT_SEARCH) { busca_amostra_foco(1); busca_atualizar(dt, now); }

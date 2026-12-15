@@ -6558,7 +6558,8 @@ static void detalheFundo(float s) {
     // ~30 fps, clr 22 ms + swap 21 ms). O teto de 0,998 que havia aqui
     // obrigava o caminho misturado; sem fundo intacto o caminho continua o
     // misturado (o "vazar"), com alfa 1 em vez de 0,998.
-    gfx_rect(alvo, tex, GFX_DETALHE, 1.0f, 0, 0, 0.0f, 0, 0, 0, aEntrada * (1.0f - anim_suave(pg)));
+    if (aEntrada * (1.0f - anim_suave(pg)) >= 0.003f)   // scrolled to the cast: the art is gone, no draw call
+      gfx_rect(alvo, tex, GFX_DETALHE, 1.0f, 0, 0, 0.0f, 0, 0, 0, aEntrada * (1.0f - anim_suave(pg)));
     gfx_tex_aspect_atual = 0.0f;
     nv_ambiente_forca = salva;
   }

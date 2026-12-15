@@ -8,6 +8,7 @@
 static inline int utf8_passo(const unsigned char *p) {   // bytes of the valid character at p, 0 when invalid
   int n = p[0] < 0x80 ? 1 : p[0] >= 0xC2 && p[0] <= 0xDF ? 2 : p[0] >= 0xE0 && p[0] <= 0xEF ? 3 : p[0] >= 0xF0 && p[0] <= 0xF4 ? 4 : 0;
   for (int i = 1; i < n; i++) if ((p[i] & 0xC0) != 0x80) return 0;   // also stops at the end of the string
+  if (n >= 3 && ((p[0] == 0xE0 && p[1] < 0xA0) || (p[0] == 0xED && p[1] >= 0xA0) || (p[0] == 0xF0 && p[1] < 0x90) || (p[0] == 0xF4 && p[1] >= 0x90))) return 0;   // overlong, surrogate, past U+10FFFF
   return n;
 }
 static inline const char *utf8_limpo(const char *s, char *out, size_t cap) {
