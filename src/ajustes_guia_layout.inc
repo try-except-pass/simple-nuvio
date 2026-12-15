@@ -170,6 +170,13 @@ static void lgFechar(void) {
     uxNotificar("Feche e abra o Nuvio para ver mais itens por fileira.");
 }
 
+// Closing the performance guide brings back the layout guide's page list (the guides run in that order).
+static void lgFecharEVoltar(void) {
+  int perf = lg.escopo == LGP_PERF;
+  lgFechar();
+  if (perf) lgAbrir(-1);
+}
+
 static void lgEntrar(int grupo, int linha) {
   lg.grupo = grupo; lg.linha = linha; lg.fim = 0;
   lgFotografar(LG[grupo].pagina);
@@ -182,11 +189,11 @@ static void lgAbrir(int pagina) {
 }
 
 // Closing card lines: adjust sizes (when the page has any), next page or finish, restore.
-enum { LGF_TAMANHOS, LGF_ELEMENTOS, LGF_SEGUIR, LGF_RESTAURAR };
+enum { LGF_ELEMENTOS, LGF_TAMANHOS, LGF_SEGUIR, LGF_RESTAURAR };
 static int lgFimLinhas(int l[4]) {
   int n = 0, el = LG_PAGINAS[LG[lg.grupo].pagina].elementos;
-  if (LG_PAGINAS[LG[lg.grupo].pagina].tamanhos >= 0) l[n++] = LGF_TAMANHOS;
   if (el >= 0 && removeguide_has(el)) l[n++] = LGF_ELEMENTOS;
+  if (LG_PAGINAS[LG[lg.grupo].pagina].tamanhos >= 0) l[n++] = LGF_TAMANHOS;
   l[n++] = LGF_SEGUIR; l[n++] = LGF_RESTAURAR;
   return n;
 }
@@ -195,7 +202,7 @@ static void lgSeguir(void) {
   int pagina = LG[lg.grupo].pagina;
   if (lg.fim) {
     if (lg.escopo < 0 && lg.grupo + 1 < lgLimite()) lgEntrar(lg.grupo + 1, 0);
-    else lgFechar();
+    else lgFecharEVoltar();
     return;
   }
   if (lg.grupo + 1 < lgLimite() && LG[lg.grupo + 1].pagina == pagina) lgEntrar(lg.grupo + 1, 0);
@@ -205,6 +212,7 @@ static void lgVoltar(void) {
   if (lg.grupo < 0) { lgFechar(); return; }
   if (lg.fim) { lg.fim = 0; lg.linha = 0; return; }
   if (lg.grupo > 0 && (lg.escopo < 0 || LG[lg.grupo - 1].pagina == lg.escopo)) lgEntrar(lg.grupo - 1, 0);
+  else if (lg.escopo == LGP_PERF) lgFecharEVoltar();
   else { lg.linha = lg.escopo < 0 ? 0 : lg.escopo + 1; lg.grupo = -1; }
 }
 
@@ -273,7 +281,7 @@ void layoutguide_event(const SDL_Event *e) {
     if (e->type == SDL_KEYDOWN) { if (!lg.okSegurado) { lg.okSegurado = 1; lg.okDesde = SDL_GetTicks(); } return; }
     if (!lg.okSegurado) return;   // the release of the press that opened the guide
     lg.okSegurado = 0;
-    if (SDL_GetTicks() - lg.okDesde >= NV_HOLD_MS) lgFechar(); else lgOk();
+    if (SDL_GetTicks() - lg.okDesde >= NV_HOLD_MS) lgFecharEVoltar(); else lgOk();
     return;
   }
   if (e->type != SDL_KEYDOWN) return;
@@ -308,7 +316,6 @@ static void lgPonteiroClique(int linha, int b) {
   if (lg.grupo >= 0 && !lg.fim && linha < lgNOps()) lgMudar(1);
   else lgOk();
 }
-static void lgPonteiroVoltar(int a, int b) { (void)a; (void)b; lgVoltar(); }
 
 static void lgTexto(TxtEstilo estilo, const char *s, int cinza, float x, float y, float larg) {
   txt_desenhar_alpha(txt_linha_corta(estilo, s, cinza, cinza, cinza, 255, larg), x, y, 1.0f);
@@ -363,11 +370,8 @@ static void lgCartao(void) {
     ponteiro_alvo(x + 16, ry, w - 32, passo - 4, lgPonteiroFoco, lgPonteiroClique, i, 0);
   }
   if (uxAviso[0]) lgTexto(TXT_PG_FIM, i18n(uxAviso), 220, x + 32, y + h - 72, w - 64);
-  lgTexto(TXT_PG_FIM, i18n("OK longo termina"), 150, x + 32, y + h - 40, w - 200);
-  if (lg.grupo >= 0) {
-    lgTexto(TXT_PG_FIM, i18n("‹ Voltar"), 200, x + w - 150, y + h - 40, 130);
-    ponteiro_alvo(x + w - 165, y + h - 50, 150, 36, NULL, lgPonteiroVoltar, 0, 0);
-  }
+  lgTexto(TXT_PG_FIM, i18n("OK longo termina"), 150, x + 32, y + h - 40, w - 64);
+  guiaok_barra(x + 32, y + h - 12, w - 64, lg.okSegurado, lg.okDesde);
 }
 
 void layoutguide_draw(Uint32 now) {

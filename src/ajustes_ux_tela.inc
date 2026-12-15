@@ -18,8 +18,6 @@
 static const Item TELA[] = {
   // Os quatro guias: uma entrada cada, o OK abre o guia na hora (ajAbrirGuia). Cada um e uma "categoria" de
   // uma linha so, para morar na primeira coluna do painel.
-  SEC("Guia de tamanhos", "Tamanho de cada parte da tela", "aj_layout-dashboard"),
-    OPC(AJ_TAMANHOS),
   SEC("Guia de layout", "Início, Galeria, menu e aparência", "aj_layout-list"),
     OPC(AJ_LG_TUDO),
     // As opcoes que o guia de layout edita (lgMovida as tira da lista); ficam aqui so para constar em TELA, uma vez.
@@ -29,6 +27,8 @@ static const Item TELA[] = {
       OPC(AJ_FONTE_UI),
   SEC("Guia de elementos", "O que aparece em cada tela", "aj_eye"),
     OPC(AJ_ELEMENTOS),
+  SEC("Guia de tamanhos", "Tamanho de cada parte da tela", "aj_layout-dashboard"),
+    OPC(AJ_TAMANHOS),
   SEC("Guia de desempenho", "Resolução, efeitos e memória", "aj_gauge"),
     OPC(AJ_DESEMPENHO_GUIA),
     // Idem: as opcoes e o teste do aparelho moram no guia de desempenho.
@@ -88,17 +88,17 @@ static const Item TELA[] = {
     ROTS("Registro", "para quem faz o app"),
       OPC(AJ_LOG_REDE),
 };
-// A ordem dos SEC() acima: os quatro guias abrem direto, depois as categorias.
-enum { AJN_GUIA_TAMANHOS = 0, AJN_GUIA_LAYOUT, AJN_GUIA_ELEMENTOS, AJN_GUIA_DESEMPENHO,
+// A ordem dos SEC() acima: os quatro guias abrem direto (layout, elementos, tamanhos, desempenho), depois as categorias.
+enum { AJN_GUIA_LAYOUT = 0, AJN_GUIA_ELEMENTOS, AJN_GUIA_TAMANHOS, AJN_GUIA_DESEMPENHO,
        AJN_ADDONS, AJN_CARTAZES, AJN_IDIOMAS, AJN_REPRODUCAO, AJN_CONTA, AJN_N };
 #define AJ_N_TELA (int)(sizeof TELA / sizeof *TELA)
 #define AJ_MAX_SECOES 16
 
 // Texto exibido no painel ao selecionar uma categoria. Mesma ordem dos SECs.
 static const char *SECAO_AJUDA[] = {
-  "Muda o tamanho de cada parte da tela vendo o resultado.",
   "Muda o layout e a aparência vendo o resultado.",
   "Mostra ou esconde cada detalhe das telas vendo o resultado.",
+  "Muda o tamanho de cada parte da tela vendo o resultado.",
   "Resolução, efeitos e memória de imagens, com um teste do aparelho.",
   "Addons, debrid e como o Nuvio escolhe e confere a fonte.",
   "Cartaz em foco, arte, trailers e dados do título (TMDB).",

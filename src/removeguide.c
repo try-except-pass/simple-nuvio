@@ -9,6 +9,7 @@
 #include "idioma.h"
 #include "layout.h"
 #include "plrui.h"
+#include "guiaok.h"
 #include "text.h"
 #include <stdio.h>
 
@@ -255,5 +256,6 @@ void removeguide_card(void) {
     line(TXT_PAINEL_TITULO, b, 245, x + 32, ty, w - 64);
     line(TXT_PAINEL_ITEM, i18n(piece_on(id) ? "Mostrando" : "Escondido"), 235, x + 32, ty + 56, w - 64);
     line(TXT_PG_FIM, i18n("OK longo termina"), 150, x + 32, ty + 108, w - 64);
+    guiaok_barra(x + 32, ty + 140, w - 64, okHeld, okSince);
   }
 }

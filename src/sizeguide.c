@@ -23,6 +23,7 @@
 #include "player.h"
 #include "plrilha.h"
 #include "plrui.h"
+#include "guiaok.h"
 #include "posplay.h"
 #include "sinopse.h"
 #include "streams.h"
@@ -470,6 +471,7 @@ static void cartao(void) {
     else snprintf(b, sizeof b, "%s: %.0f", i18n(que), it->box && passo == 0 ? bw : row);
     linha(TXT_PAINEL_ITEM, b, 235, x + 32, ty + 56, w - 64);
     linha(TXT_PG_FIM, i18n("OK longo termina"), 150, x + 32, ty + 96, w - 64);
+    guiaok_barra(x + 32, ty + 128, w - 64, okSegurado, okDesde);
   }
 }
 
