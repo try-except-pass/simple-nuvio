@@ -1036,7 +1036,7 @@ static void teDesenhar(Uint32 agora) {
     if (ajustes_vidro()) {
       gfx_vidro_material(p, raio, GFX_VIDRO_DENS_MODAL, a);
       gfx_luz_canto(p, raio, p.w * 0.22f, -p.h * 0.40f, p.h * 0.62f, 1, 1, 1, 0.10f * a);
-    } else gfx_cor(p, raio, 0.082f, 0.086f, 0.102f, a); }
+    } else gfx_cor(p, raio, 0.082f, 0.086f, 0.102f, a * ajustes_bolha_opacidade()); }
 
   // COLUNA DA ESQUERDA
   x = teX() + TE_ILHA_PX; ew = teEsqW();

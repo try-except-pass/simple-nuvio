@@ -333,7 +333,7 @@ static void desenhaMaterial(const MenuGeo *g, float a) {
     gfx_vidro_material(r, raio, al, a);
     gfx_vidro_camada = 0;
   } else {
-    gfx_cor(r, raio, 21.0f / 255.0f, 22.0f / 255.0f, 26.0f / 255.0f, a);
+    gfx_cor(r, raio, 21.0f / 255.0f, 22.0f / 255.0f, 26.0f / 255.0f, a * ajustes_bolha_opacidade());
   }
 }
 

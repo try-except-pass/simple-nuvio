@@ -30,7 +30,7 @@ void plrui_material_s(GfxRect r, float raioPx, int modal, float a, int semSombra
   } else {
     if (!semSombra) gfx_sombra_sob((GfxRect){ r.x - 16.0f, r.y - 4.0f, r.w + 32.0f, r.h + 30.0f }, 1.0f, 0, 0.5f,
                    0, 0, 0, 0.45f * a, r, raio * r.h, a);
-    gfx_cor(r, raio, 0.082f, 0.086f, 0.102f, a);
+    gfx_cor(r, raio, 0.082f, 0.086f, 0.102f, a * ajustes_bolha_opacidade());
   }
 }
 
@@ -94,7 +94,7 @@ void plrui_material_video(GfxRect r, float raioPx, float a) {
   if (r.w <= 0.0f || r.h <= 0.0f || a <= 0.002f) return;
   gfx_sombra_sob((GfxRect){ r.x - 16.0f, r.y - 4.0f, r.w + 32.0f, r.h + 30.0f }, 1.0f, 0, 0.5f,
                  0, 0, 0, 0.45f * a, r, raio * r.h, a);
-  gfx_cor(r, raio, 0.082f, 0.086f, 0.102f, (0.30f + 0.45f * ajustes_vidro_opacidade()) * a);
+  gfx_cor(r, raio, 0.082f, 0.086f, 0.102f, (0.30f + 0.45f * ajustes_vidro_opacidade()) * a * ajustes_bolha_opacidade());
 }
 
 // The OSD discs float over the live video (hardware plane under an alpha-0
@@ -102,7 +102,7 @@ void plrui_material_video(GfxRect r, float raioPx, float a) {
 // uses there (gfx_vidro: 0.30 + 0.45 t), never the opaque #15161A, plus a rim.
 void plrui_disco_osd(GfxRect r, float a) {
   if (ajustes_vidro()) { gfx_vidro_material(r, 0.5f, 0.52f, a); return; }
-  gfx_cor(r, 0.5f, 0.082f, 0.086f, 0.102f, (0.30f + 0.45f * ajustes_vidro_opacidade()) * a);
+  gfx_cor(r, 0.5f, 0.082f, 0.086f, 0.102f, (0.30f + 0.45f * ajustes_vidro_opacidade()) * a * ajustes_bolha_opacidade());
   gfx_anel(r, 0.5f, 1.0f, 1.0f, 1.0f, 1.0f, 0.14f * a);
 }
 
