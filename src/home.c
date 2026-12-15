@@ -4514,6 +4514,9 @@ static float desenhaCopiaHero(const CatItem *ci, int principal, float x,
                               ? artehero_logo_sessao(ci)
                               : artehero_logo_sessao_observar(ci)) : NULL;
   float maxWLogo = heroLogoMaxW(lay, cheio);
+  // A title written in text may use the width of the synopsis column; only a logo image keeps the narrow cap
+  // (Padrao caps at 380 px, which cut every text title to "Sa...").
+  float maxWNome = lay == HOME_LAYOUT_MODERNA ? maxWLogo : fmaxf(maxWLogo, sinW);
   // Durante a promoção para o hero, entregar a textura menor já pronta evita
   // um quadro vazio; o cache continua reprocessando para o teto final.
   GLuint tlogo = urlLogo ? tex_obter_logo_larg_qualquer(urlLogo, maxWLogo) : 0;
@@ -4548,6 +4551,21 @@ static float desenhaCopiaHero(const CatItem *ci, int principal, float x,
   HeroCopyLayout copy = heroCopyLayout(base, hSin, metaLinha[0] != 0, temSecLay,
                                       captionH, logoH, btnH, btnGap, minTop, slot);
   TxtLinha tituloTelefone = {0};
+  // Padrao and Dinamica have a fixed banner: when the block does not fit (a "continue" line, a big
+  // details size) it used to climb over the top bar and squeeze the title to "Sa...". Below the bar,
+  // a usable logo comes first; the synopsis gives up lines to get there (never below one).
+  if (lay != HOME_LAYOUT_MODERNA && !heroCompactoTelefone() && !homeRetratoTelefone() && vitTeto <= 0.0f) {
+    float abaixoBarra = base - ANC(NV_PAD_BANNER_H - NV_PAD_TEXTO_BASE) + ANC(112.0f);
+    float logoMin = fminf(logoH, ANC(72.0f));
+    if (lay == HOME_LAYOUT_PADRAO && minTop < abaixoBarra) minTop = abaixoBarra;
+    while (copy.logo + copy.logoHeight - minTop < logoMin && sinopse[0] && sinLinhas > 1) {   // shortcut: only the synopsis gives way, upgrade if meta/secondary ever overflow alone
+      sinLinhas--;
+      hSin = heroSinopse(sinopse, 255, 255, 255, -1, 0, sinW, 0, sinLinhas);
+      hSin += heroSinUltima();
+      copy = heroCopyLayout(base, hSin, metaLinha[0] != 0, temSecLay,
+                            captionH, logoH, btnH, btnGap, minTop, slot);
+    }
+  }
   if (ajustes_hero_tamanho() && !heroCompactoTelefone()) {
     // Keep the enlarged block above the same row boundary and below the header.
     while (copy.logo + copy.logoHeight - minTop < logoH && sinopse[0] && sinLinhas > HOME_HERO_SIN_LINHAS) {   // nunca: a sinopse nao perde linhas
@@ -4564,7 +4582,7 @@ static float desenhaCopiaHero(const CatItem *ci, int principal, float x,
     // sinopse perde linhas.
     float minLogo = 88.0f;
     if (!tlogo && mostraNomeLogo && ci && ci->titulo[0])
-      minLogo = (float)txt_linha_corta(TXT_TITULO1, ci->titulo, 255, 255, 255, 255, maxWLogo).h;
+      minLogo = (float)txt_linha_corta(TXT_TITULO1, ci->titulo, 255, 255, 255, 255, maxWNome).h;
     while (copy.logo + copy.logoHeight - minTop < minLogo && hSin > 0.0f) {
       hSin = fmaxf(0.0f, hSin - heroSinEntrelinha());
       copy = heroCopyLayout(base, hSin, metaLinha[0] != 0, temSecLay,
@@ -4642,7 +4660,7 @@ static float desenhaCopiaHero(const CatItem *ci, int principal, float x,
     // basta, e o texto aparece quando o dado chegar.
     if (ci && ci->titulo[0]) {
       TxtLinha tit = heroCompactoTelefone() ? tituloTelefone
-                   : txt_linha_corta(TXT_TITULO1, ci->titulo, 255, 255, 255, 255, maxWLogo);
+                   : txt_linha_corta(TXT_TITULO1, ci->titulo, 255, 255, 255, 255, maxWNome);
       txt_desenhar_alpha(tit, x, logoY + logoH - (float)tit.h,
                          aTexto * (1.0f - cin));
       // Sem logo, o nome pequeno entra embaixo (o mesmo do detalhe).
