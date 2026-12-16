@@ -730,6 +730,7 @@ typedef enum {
   AJ_BOLHA_TRANSP,       // How see-through the bubbles (panels, guide cards) are, percent. LOCAL
   AJ_LIMPAR_BIB,         // action: opens "Limpar biblioteca" (bibclean.h)
   AJ_BIB_ESPACO,         // "Limpar biblioteca" page: gap between posters, px. LOCAL
+  AJ_PREVIA_TITULO,      // title preview over the row before the full page (every layout). LOCAL
   AJ_N
 } OpcaoId;
 
@@ -1342,7 +1343,7 @@ static const Opcao OPCOES[AJ_N] = {
   // aqui e um ESPELHO, sincronizado em ajustes_dir/ajustes_iniciar — duas
   // copias do mesmo numero divergem no primeiro caminho que esquecer uma.
   NUM("Limite de fileiras",         FIL_LIMITE_MIN, FIL_LIMITE_MAX, 1, NULL),
-  ACAO("Ordenar e ativar fileiras"),
+  ACAO("Editar fileiras de catálogo"),
   // LOCAL (#95): a home grava coluna/rolagem em home-pos.txt. Ligado = ao
   // reabrir, cada fileira comeca no primeiro tile (o pedido da issue).
 
@@ -1850,6 +1851,7 @@ static const Opcao OPCOES[AJ_N] = {
   NUM("Transparência das bolhas", 0, 70, 10, "%"),   // local: bolhaTranspLocal
   ACAO("Limpar biblioteca"),
   NUM("Espaço entre os cartazes", 8, 60, 4, " px"),   // local: bibEspacoLocal
+  ESC("Prévia ao abrir um título", V_LIGA, 2),   // local: previaTituloLocal
 };
 
 // Nome de cada opcao no arquivo. O formato era POSICIONAL — uma linha por
@@ -2179,7 +2181,7 @@ static const char *CHAVE[] = {
   "sinopseCompletaLocal",
   "sombraFocoLocal",
   "ajustesWebLocal",
-  "bordaFocoBuscaLocal", "menuTamPctLocal", "menuEspacoPctLocal", "menuSoIconesLocal", "buscaEspacoPctLocal", "filTitulosLocal", "menuGaleriaLocal", "heroDetalhesPctLocal", "cwTamPctLocal", "relogioPctLocal", "menuIconePctLocal", "buscaCartazGapPctLocal", "galeriaLandscapeLocal", "galeriaItensFileiraLocal", "galeriaEspacoFileirasLocal", "galeriaEspacoTitulosLocal", "galeriaFilTitulosLocal", "galeriaNotasHomeLocal", "galeriaSeloVistoLocal", "galeriaAbasEstiloLocal", "galeriaOcultarFilmesVistosLocal", "galeriaAmigosEstiloLocal", "galeriaColecaoExibicaoLocal", "galeriaBordaFocoLocal", "galeriaSombraFocoLocal", "galeriaHomeLayoutLocal", "pausaIlhaPctLocal", "heroSombraPctLocal", "-tamanhos", "-elementos", "-layout", "-layoutDestaque", "-layoutFileiras", "-layoutGaleria", "-layoutMenu", "-desempenho", "-tmdbChave", "fpsInterfaceLocal", "bolhaTranspLocal", "-limparBiblioteca", "bibEspacoLocal",
+  "bordaFocoBuscaLocal", "menuTamPctLocal", "menuEspacoPctLocal", "menuSoIconesLocal", "buscaEspacoPctLocal", "filTitulosLocal", "menuGaleriaLocal", "heroDetalhesPctLocal", "cwTamPctLocal", "relogioPctLocal", "menuIconePctLocal", "buscaCartazGapPctLocal", "galeriaLandscapeLocal", "galeriaItensFileiraLocal", "galeriaEspacoFileirasLocal", "galeriaEspacoTitulosLocal", "galeriaFilTitulosLocal", "galeriaNotasHomeLocal", "galeriaSeloVistoLocal", "galeriaAbasEstiloLocal", "galeriaOcultarFilmesVistosLocal", "galeriaAmigosEstiloLocal", "galeriaColecaoExibicaoLocal", "galeriaBordaFocoLocal", "galeriaSombraFocoLocal", "galeriaHomeLayoutLocal", "pausaIlhaPctLocal", "heroSombraPctLocal", "-tamanhos", "-elementos", "-layout", "-layoutDestaque", "-layoutFileiras", "-layoutGaleria", "-layoutMenu", "-desempenho", "-tmdbChave", "fpsInterfaceLocal", "bolhaTranspLocal", "-limparBiblioteca", "bibEspacoLocal", "previaTituloLocal",
 };
 // QUATRO VETORES PARALELOS indexados pelo mesmo enum AJ_*: OPCOES, CHAVE,
 // valor e as secoes. OPCOES ja e declarado [AJ_N], e `valor` aceita inicializacao
@@ -2383,6 +2385,7 @@ static const struct { int op, v; } PADROES_TV[] = {
   { AJ_DET_BLUR_NAO_VISTOS, 0 }, { AJ_EP_TAMANHO, 0 }, { AJ_TMDB_ARTE, 1 }, { AJ_EXPANDIR_ATRASO, 5 }, { AJ_BORDA_FOCO, 1 },
   { AJ_SOMBRA_FOCO, 1 }, { AJ_LARGURA_DP, 92 }, { AJ_HERO_FUNDO, 6 }, { AJ_HERO_ARTE_DIF, 0 }, { AJ_DET_TRAILER_AUTO, 1 },
   { AJ_HERO_TRAILER_SOM, 0 }, { AJ_LOGO_TRAILER, 0 }, { AJ_ADDON_FUNDO, 0 }, { AJ_HERO_TRAILER_ESPERA, 100 },
+  { AJ_GAL_NOTAS_HOME, 1 }, { AJ_GAL_SELO_VISTO, 1 }, { AJ_GAL_OCULTAR_FILMES_VISTOS, 1 },
   { AJ_NAV_RAPIDA, 0 }, { AJ_TEX_MB, 4 }, { AJ_AVANCADAS, 0 },   // V_LIGA: 0 = ligado (dono, 2026-10-28)
 };
 // Nuvio_GO (dono): opcoes que SAIRAM da tela e valem FIXAS. Aplicado depois de ler o arquivo, a conta e o perfil,
@@ -2417,9 +2420,10 @@ static const struct { int op, v; } FIXAS[] = {
   { AJ_ABERTURA_ESTILO, 0 }, { AJ_TITULO_FIL, 0 }, { AJ_FOCO_ACENTO, 0 }, { AJ_ARTE_TOM, 0 }, { AJ_NT_EP, 0 },
   { AJ_DV7, 1 }, { AJ_PLR_FORMATO, 4 }, { AJ_PAUSA_COMENTARIOS, 1 }, { AJ_PAUSA_NOTAS, 0 },
   { AJ_PAUSA_ELENCO, 1 }, { AJ_PLR_FORMATO_POS, 1 }, { AJ_PLR_CODEC, 0 }, { AJ_SUAVIZAR_DEGRADES, 0 },
-  { AJ_MENU_SO_ICONES, 0 }, { AJ_GAL_LANDSCAPE, 1 }, { AJ_GAL_NOTAS_HOME, 1 }, { AJ_GAL_SELO_VISTO, 1 },
-  { AJ_GAL_ABAS_ESTILO, 1 }, { AJ_GAL_OCULTAR_FILMES_VISTOS, 1 },
-  { AJ_GAL_COLECAO_EXIBICAO, 0 }, { AJ_GAL_BORDA_FOCO, 0 }, { AJ_GAL_SOMBRA_FOCO, 0 }, { AJ_GAL_HOME_LAYOUT, 1 },
+  { AJ_MENU_SO_ICONES, 0 }, { AJ_GAL_LANDSCAPE, 1 },
+  { AJ_GAL_ABAS_ESTILO, 1 },
+  { AJ_GAL_COLECAO_EXIBICAO, 0 }, { AJ_GAL_HOME_LAYOUT, 2 },
+  { AJ_LANDSCAPE, 1 },   // the card shape is chosen per row (Edit catalog rows); 1 = off
   // Settings redesign (2026-12-14): out of Settings for good.
   { AJ_BUSCA_NUVIO, 2 }, { AJ_TRAILER_QUAL, 0 }, { AJ_TRAILER_FONTE, 0 }, { AJ_LEG1_ATRASO, 0 },
   { AJ_LEG_SYNC_AUTO, 0 }, { AJ_WEB_AJUSTES, 1 },   // 0 = Ligado, 1 = Desligado (V_LIGA)
@@ -3342,7 +3346,7 @@ int ajustes_rail_moderna(void)        { return lig(AJ_RAIL_MODERNA); }
 // #461: a barra no topo nao existe no Dinamica (a pilula dela ja e o topo) nem
 // no telefone em retrato (nao cabe).
 int ajustes_menu_topo(void) {
-  return valor[AJ_MENU_TOPO] == 1 && ajustes_home_layout() != HOME_LAYOUT_DINAMICA && !ajRetrato();
+  return valor[AJ_MENU_TOPO] == 1 && !ajRetrato();
 }
 int ajustes_abas_estilo(void) { return valor[AJ_ABAS_ESTILO]; }
 void ajustes_definir_abas_estilo(int estilo) {
@@ -3364,13 +3368,16 @@ int ajustes_hero_notas(void)   { return lig(AJ_HERO_NOTAS); }
 int ajustes_hero_ano(void)     { return lig(AJ_HERO_ANO); }
 int ajustes_hero_duracao(void) { return lig(AJ_HERO_DURACAO); }
 int ajustes_hero_cheio(void)          { return lig(AJ_HERO_CHEIO); }
+int ajustes_previa_titulo(void)       { return lig(AJ_PREVIA_TITULO); }
 int ajustes_sinopse_resumida(void) { return valor[AJ_SINOPSE_COMPLETA] == 1; }
 int ajustes_hero_sinopse_grande(void) { return valor[AJ_HERO_SINOPSE_TAM] == 1 || ajustes_hero_tamanho() > 0; }
 float ajustes_hero_escala_logo(void) { return size_factor(SIZE_HOME_LOGO); }
 float ajustes_hero_escala_info(void) { return size_factor(SIZE_HOME_DETAILS); }
 int ajustes_hero_tamanho(void) { int v = valor[AJ_HERO_TAMANHO]; return v >= 0 && v <= 2 ? v : 0; }
+static int galVista;
+void ajustes_galeria_vista(int on) { galVista = on; }
 int ajustes_home_layout(void) {
-  int v = valor[AJ_HOME_LAYOUT];
+  int v = galVista ? HOME_LAYOUT_DINAMICA : valor[AJ_HOME_LAYOUT];
   return v >= 0 && v < HOME_LAYOUT_N ? v : HOME_LAYOUT_MODERNA;
 }
 int ajustes_hero_arte_diferente(void) { return lig(AJ_HERO_ARTE_DIF); }
@@ -4515,7 +4522,6 @@ static const int GAL_OPS[][2] = {
   { AJ_COLECAO_EXIBICAO, AJ_GAL_COLECAO_EXIBICAO },
   { AJ_BORDA_FOCO, AJ_GAL_BORDA_FOCO },
   { AJ_SOMBRA_FOCO, AJ_GAL_SOMBRA_FOCO },
-  { AJ_HOME_LAYOUT, AJ_GAL_HOME_LAYOUT },
 };
 #define GAL_N ((int)(sizeof GAL_OPS / sizeof *GAL_OPS))
 static int galAjTrocado, galAjRun;
@@ -4983,6 +4989,7 @@ static int somenteDesteAparelho(int op) {
     case AJ_AMPLIACAO_ALGO: /* upscaling algorithm: depends on GPU capabilities */
     case AJ_AMPLIACAO_NITIDEZ:
     case AJ_FPS_UI:         /* taxa do monitor desta maquina */
+    case AJ_PREVIA_TITULO:  /* escolha deste aparelho */
     case AJ_RESOLUCAO:      /* pedir superficie 4K: depende do painel */
     case AJ_TEX_MB:         /* teto de memoria de imagem: depende da RAM */
     case AJ_QUALIDADE_IMG:  /* resolucao da arte decodificada: idem */
@@ -6073,11 +6080,10 @@ static int inativa(int op) {
     case AJ_AMPLIAR_UI: return !gpun_upscale_suportado() || !ampliarUiVale();
     case AJ_VIDRO_CONTORNO: case AJ_FOCO_ACENTO: case AJ_VIDRO_OPAC: case AJ_VIDRO_FOSCO: case AJ_VIDRO_QUALIDADE: return !lig(AJ_VIDRO);
     case AJ_RAIL:         return ajustes_rail_moderna();
-    case AJ_MENU_TOPO:    return ajustes_home_layout() == HOME_LAYOUT_DINAMICA;
     case AJ_RAIL_BLUR:    return !ajustes_rail_moderna();
     // O fundo em tela cheia e da Moderna: no Padrao o destaque e um banner e na
     // Dinamica ele e sempre de ponta a ponta e rola junto com as fileiras.
-    case AJ_HERO_CHEIO:   return 1;   // 2026-10-28: sem efeito; a arte recua para o canto ao descer, sempre (home.c)
+    case AJ_HERO_CHEIO:   return !ajustes_hero_ligado() || ajustes_home_layout() != HOME_LAYOUT_PADRAO;   // the other layouts are always full page
     case AJ_EP_TAMANHO:   return ajustes_home_layout() != HOME_LAYOUT_MODERNA;
     // #162: o Descobrir do app web (navegar catalogos por tipo e genero) ainda
     // nao existe nesta TV — o "Explorar" daqui e outra tela. A escolha vem e
@@ -6276,10 +6282,8 @@ static const char *ajudaOpcaoBase(int op) {
     if (op == AJ_FOCO_ACENTO) return "Ative a interface de vidro para pintar o foco com a cor de destaque.";
     if (op == AJ_VIDRO_OPAC || op == AJ_VIDRO_FOSCO || op == AJ_VIDRO_QUALIDADE) return "Ative a interface de vidro para ajustar o vidro.";
     if (op == AJ_RAIL) return "Desative a barra lateral moderna para escolher entre recolhida e fixa.";
-    if (op == AJ_MENU_TOPO) return "No layout Dinâmica o menu já fica no alto da tela.";
     if (op == AJ_RAIL_BLUR) return "Ative a barra lateral moderna para usar o desfoque.";
     if (op == AJ_HERO_CATALOGOS) return "Ative Mostrar destaque para exibir os catálogos no topo da Home.";
-    if (op == AJ_HERO_CHEIO) return "Sem efeito: com o foco no destaque a arte ocupa a tela inteira e, ao descer para as fileiras, recua para o canto superior direito.";
     if (op == AJ_DTS_AC3) return "Não disponível nesta TV. Só a LG converte o DTS dentro do app.";
     if (op == AJ_CACHE_SEEK) return "Não disponível nesta TV. O player da LG e da Samsung não deixa o app guardar o vídeo em disco.";
     if (op == AJ_DESCOBRIR) return "A tela Descobrir do app web ainda não existe nesta TV. A escolha fica guardada na conta.";
@@ -6395,7 +6399,8 @@ static const char *ajudaOpcaoBase(int op) {
     case AJ_HERO_NOTAS: return "Mostra ou esconde a nota do IMDb no destaque.";
     case AJ_HERO_ANO: return "Mostra ou esconde o ano no destaque.";
     case AJ_HERO_DURACAO: return "Mostra ou esconde a duração no destaque.";
-    case AJ_HERO_CHEIO: return "Com o foco no destaque a arte ocupa a tela inteira; ao descer para as fileiras ela recua para o canto superior direito.";
+    case AJ_PREVIA_TITULO: return "Ao abrir um título de uma fileira, mostra primeiro uma prévia que passa pelos títulos vizinhos; Para baixo abre a página inteira.";
+    case AJ_HERO_CHEIO: return "Com o foco no destaque a arte ocupa a tela inteira; ao descer para as fileiras ela recua para o topo.";
     case AJ_HERO_FUNDO: return "De onde vem a arte de fundo do destaque, da página do título e dos cards deitados: catálogo/Cinemeta, IMDb/Metahub, TMDB, Trakt, Apple TV, fanart.tv (com chave) ou Anime (Kitsu/AniList). Automático usa a do catálogo. MDBList fornece notas, não imagens.";
     case AJ_HERO_ARTE_DIF: return "Desligado: card, destaque e página do título mostram a mesma imagem. Ligado: o card fica com a arte do catálogo e o destaque usa outra foto — TMDB vira outro fundo do TMDB; em Automático, ou se a escolhida repetir o card, usa Apple TV, outro fundo do TMDB, fanart.tv, anime ou Trakt.";
     case AJ_HERO_TRAILER: return "Com o foco parado no destaque do topo, o trailer do título toca no lugar da arte, sem som a menos que Som do trailer esteja ligado. Mover o foco volta para a arte.";

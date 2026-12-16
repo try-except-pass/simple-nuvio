@@ -541,7 +541,9 @@ static float heroEntra = 1.0f;
 // O CANTO (dono, 2026-10-28): 0 = a arte do destaque em tela cheia, 1 = recuada para a faixa do canto superior direito (a
 // Moderna, com o foco nas fileiras). Uma mola leva de um a outro: a arte encolhe e anda, em vez de aparecer e sumir.
 static float heroCantoK = 0.0f;
+static float heroVolta = 1.0f;   // 0..1: back on the banner the full-page art fades in instead of growing back
 static int heroNoCanto(void);   // o alvo da mola, mais abaixo
+static int heroPadCheio(void);   // Standard layout with the full-page banner
 // Stage switches fade through the base background, never stack fullscreen passes.
 static int palcoFundoModo = 1, palcoFundoAlvo = 1, palcoFundoItem = -1;
 static float palcoFundoT = 1.0f, palcoFundoInicio = 1.0f;
@@ -860,7 +862,7 @@ static float empurraHero(void) {
   int heroOn = heroLigado();
   if (homeRetratoTelefone() && !heroOn) return 0.0f;
   switch (layoutHome()) {
-    case HOME_LAYOUT_PADRAO:   return 0.0f;
+    case HOME_LAYOUT_PADRAO:   return heroPadCheio() ? ANC(NV_SHELF_TOP + NV_HOME_HERO_EMPURRA - NV_PAD_TOPO_FIL) : 0.0f;
     case HOME_LAYOUT_DINAMICA: return heroOn ? repousoFileirasDin() - ANC(NV_DIN_TOPO_FIL) : 0.0f;
     default:                   return empurraHeroModerna();
   }
@@ -2713,6 +2715,7 @@ static int assinaturaPrefs(void) {
        // Ligar/desligar o destaque decide se a primeira fileira vira vitrine
        // (vitrineNaPrimeira).
        | (heroLigado() ? 1 << 12 : 0)
+       | (ajustes_menu_topo() ? 1 << 15 : 0)
        | (ajustes_ocultar_filmes_vistos() ? 1 << 13 : 0)
        | (ajustes_bib_home() ? 1 << 14 : 0);
 }
@@ -3386,7 +3389,7 @@ static void sincronizarFileiras(void) {
   // (menu.c). Depois do corte acima de proposito: fileira que a pessoa
   // desligou em Ajustes nao reaparece na barra. Ordem = a da fileira.
   nStreamBarra = 0;
-  if (ajustes_home_layout() == HOME_LAYOUT_DINAMICA) {
+  if (ajustes_home_layout() == HOME_LAYOUT_DINAMICA && !ajustes_menu_topo()) {
     int q;
     for (q = 0; q < destino; q++) {
       if (fileiras[q].tipo != FILEIRA_CATALOGOS ||
@@ -3511,6 +3514,7 @@ void home_definir_vista(int v) {
   v = v ? 1 : 0;
   if (v == homeVista) return;
   homeVista = v;
+  ajustes_galeria_vista(v);
   heroSetRev = 0;      // o conjunto do destaque tambem depende da aba
   home_ir_topo();
   focoHero = heroLigado() ? 1 : 0;   // sem destaque (Galeria) o foco comeca na primeira fileira
@@ -3862,6 +3866,9 @@ static void home_atualizar_(float dt, Uint32 agora) {
   }
 
   { float alvoCanto = heroNoCanto() ? 1.0f : 0.0f;
+    // Down to the rows the art shrinks; back up it does not grow again, it fades in at full size.
+    if (alvoCanto == 0.0f && heroCantoK > 0.001f && focoHero && !motionReduzido) { heroCantoK = 0.0f; heroVolta = 0.0f; }
+    heroVolta = motionReduzido ? 1.0f : fminf(1.0f, heroVolta + dt * 1000.0f / 450.0f);
     heroCantoK = motionReduzido ? alvoCanto : anim_mola(heroCantoK, alvoCanto, dt, NV_MOLA_PAGINA);
     if (fabsf(heroCantoK - alvoCanto) < 0.002f) heroCantoK = alvoCanto;
     else gfx_vidro_movimento(); }   // vidro chapado enquanto a arte anda
@@ -4144,7 +4151,7 @@ static void desenhaFundoDin(Uint32 agora) {
 static GfxRect heroArteRect = { 0, 0, NV_TELA_BASE_W, NV_TELA_BASE_H };
 int home_streaming_barra(const int **pastas) {
   if (pastas) *pastas = streamBarra;
-  return ajustes_home_layout() == HOME_LAYOUT_DINAMICA ? nStreamBarra : 0;
+  return ajustes_home_layout() == HOME_LAYOUT_DINAMICA && !ajustes_menu_topo() ? nStreamBarra : 0;
 }
 
 // A pilula da barra (layout Dinamica, menu.c) so aparece com a pagina no
@@ -4152,7 +4159,7 @@ int home_streaming_barra(const int **pastas) {
 float home_topo_fracao(void) {
   float f;
   // Barra no topo (#461): so com o foco no destaque, como a pilula na pagina rolada.
-  if (ajustes_home_layout() != HOME_LAYOUT_DINAMICA) return ajustes_menu_topo() ? (float)(focoHero || !heroLigado()) : 1.0f;   // sem destaque nada recebe o foco la: a barra fica a vista
+  if (ajustes_home_layout() != HOME_LAYOUT_DINAMICA || ajustes_menu_topo()) return ajustes_menu_topo() ? (float)(focoHero || (!heroLigado() && (ajustes_home_layout() != HOME_LAYOUT_DINAMICA || foco.fileira == 0))) : 1.0f;   // sem destaque nada recebe o foco la: a barra fica a vista
   f = 1.0f + dinHeroY() / 140.0f;
   return f < 0.0f ? 0.0f : (f > 1.0f ? 1.0f : f);
 }
@@ -4751,9 +4758,12 @@ static void ponteiroHero(int a, int b);
 // A arte do destaque esta (ou vai para) o canto? So na Moderna, e so com o foco nas fileiras; a fileira de
 // colecoes mostram a arte em tela cheia. O mesmo teste que decide `cheio` mais abaixo, a favor do canto.
 static int heroNoCanto(void) {
-  if (layoutHome() != HOME_LAYOUT_MODERNA || homeRetratoTelefone()) return 0;
+  if ((layoutHome() != HOME_LAYOUT_MODERNA && !heroPadCheio()) || homeRetratoTelefone()) return 0;
   if (focoHero) return 0;
   return 1;
+}
+static int heroPadCheio(void) {
+  return layoutHome() == HOME_LAYOUT_PADRAO && heroLigado() && ajustes_hero_cheio() && !homeRetratoTelefone();
 }
 static GfxRect heroArtworkRect(int lay, int cheio) {
   if (lay == HOME_LAYOUT_PADRAO) return padBannerRect();
@@ -4770,7 +4780,8 @@ static GfxRect heroArtworkOverlayRect(GfxRect r, GfxRect hero) {
 }
 
 static float heroBaseCopia(int lay, GfxRect r, float empurra, float descida) {
-  if (lay == HOME_LAYOUT_PADRAO) return r.y + r.h - ANC(NV_PAD_TEXTO_BASE) + descida;
+  // full-page Standard: the text rides with the rows, above the first one, as in Modern
+  if (lay == HOME_LAYOUT_PADRAO) return (heroPadCheio() ? ANC(NV_PAD_BANNER_H) + empurra : r.y + r.h) - ANC(NV_PAD_TEXTO_BASE) + descida;
   if (lay == HOME_LAYOUT_DINAMICA) return r.y + alturaTextoHeroDin() - ANC(NV_DIN_TEXTO_BASE) + descida;
   return ANC(NV_SHELF_TOP - NV_HERO_COPY_GAP - 24.0f + 30.0f) + empurra + descida;   // dono (2026-10-26): titulo e detalhes um pouco mais abaixo
 }
@@ -4950,6 +4961,7 @@ static void desenhaHero(Uint32 agora, float saida) {
     r = (GfxRect){ a.x + (b.x - a.x) * e, a.y + (b.y - a.y) * e, a.w + (b.w - a.w) * e, a.h + (b.h - a.h) * e };
     modoHero = e < 0.5f ? GFX_HERO_CHEIO : GFX_HERO;
   }
+  if (lay == HOME_LAYOUT_MODERNA) aArte *= heroVolta;
   // LAYOUTS NOVOS. O destaque deles e sempre "de titulo" (a arte do titulo em
   // foco) e nunca o de colecao da Moderna, que sao telas cheias de
   // outro assunto. Medidas do bloco de texto: a Moderna as le das constantes
@@ -4964,6 +4976,12 @@ static void desenhaHero(Uint32 agora, float saida) {
     // borda a borda e do topo da tela e se DISSOLVE na base para o fundo, onde
     // comecam as fileiras (o texto fica no trecho ainda opaco, com o veu).
     cheio = 0; modoHero = GFX_VITRINE;
+    if (heroPadCheio()) {
+      GfxRect full = { 0, 0, NV_TELA_W, ANC(NV_HERO_CHEIO_H) };
+      float e = anim_suave(heroCantoK);
+      r.h = full.h + (r.h - full.h) * e;
+      aArte *= heroVolta;
+    }
     heroVeuLayout(lay, r.h);
     logoH = NV_PAD_LOGO_H; sinW = NV_PAD_SIN_W; sinLinhas = HOME_HERO_SIN_LINHAS;
     btnH = NV_HERO_BOTAO_COMPACTO_H * homeParteK(SIZE_HOME_BUTTON); btnGap = 22.0f;
@@ -8276,7 +8294,7 @@ int home_fileira_titulos(int *out, int max, int *pos) {
   const Fileira *fl;
   int c, n = 0;
   if (pos) *pos = -1;
-  if (layoutHome() != HOME_LAYOUT_DINAMICA || focoHero) return 0;
+  if (!ajustes_previa_titulo() || focoHero) return 0;
   if (foco.fileira < 0 || foco.fileira >= nFileiras) return 0;
   fl = &fileiras[foco.fileira];
   if (fl->tipo == FILEIRA_CATALOGOS) return 0;

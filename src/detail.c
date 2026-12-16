@@ -1613,7 +1613,7 @@ void detail_abrir(const HomeItem *it) {
   // (o item aberto e o focado na home). Trocar de titulo por dentro (credito,
   // "Mais como este") e os outros caminhos de abertura seguem como sempre.
   carro = 0;
-  if (!detalheRetrato() && !(aberto && !saindo) && it && ajustes_home_layout() == HOME_LAYOUT_DINAMICA)
+  if (!detalheRetrato() && !(aberto && !saindo) && it && ajustes_previa_titulo())
     n = home_fileira_titulos(carIdx, CAR_MAX, &pos);
   if (n > 0 && pos >= 0 && carIdx[pos] == it->indice) {
     carro = 1; carN = n; carPos = carAplicado = pos; carBotaoFim = 0; carFocou = 0; carEsperaRect = 0;

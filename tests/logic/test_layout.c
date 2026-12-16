@@ -55,6 +55,16 @@ static void left_and_right_on_the_page_list_change_the_bubble_transparency(void)
   key(SDLK_ESCAPE);
 }
 
+// The Gallery view is always the Dynamic layout, whatever the Home uses, and the top bar stays allowed there.
+static void the_gallery_view_is_the_dynamic_layout(void) {
+  int casa = ajustes_home_layout(), topo = ajustes_menu_topo();
+  ajustes_galeria_vista(1);
+  CHECK_EQ(ajustes_home_layout(), HOME_LAYOUT_DINAMICA);
+  CHECK_EQ(ajustes_menu_topo(), topo);
+  ajustes_galeria_vista(0);
+  CHECK_EQ(ajustes_home_layout(), casa);
+}
+
 int main(int argc, char **argv) {
   (void)argc; (void)argv;
   setenv("NUVIO_DADOS", "build/test/layout-data", 1);
@@ -65,5 +75,6 @@ int main(int argc, char **argv) {
   RUN(one_ok_on_the_page_list_starts_the_first_page);
   RUN(the_performance_guide_opens_on_its_page_and_closes);
   RUN(left_and_right_on_the_page_list_change_the_bubble_transparency);
+  RUN(the_gallery_view_is_the_dynamic_layout);
   return T_END("layout");
 }

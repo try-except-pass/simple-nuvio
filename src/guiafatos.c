@@ -1,5 +1,6 @@
 #include "guiafatos.h"
 #include "ajustes.h"
+#include "home.h"
 #include "fileiras.h"
 #include <ctype.h>
 #include <string.h>
@@ -19,7 +20,7 @@ int guiafatos_ai(const char *chave) {
 void guiafatos_ler(GuideFacts *f) {
   int i, v, n = fil_n();
   memset(f, 0, sizeof *f);
-  f->layout = ajustes_home_layout();
+  { int v = home_vista(); ajustes_galeria_vista(0); f->layout = ajustes_home_layout(); ajustes_galeria_vista(v); }
   f->hero = ajustes_hero_ligado();
   f->cw = ajustes_cw_ligado();
   f->gallery = ajustes_menu_galeria();

@@ -243,6 +243,8 @@ int   ajustes_abas_estilo(void);   // 0 Chips, 1 Menu suspenso, 2 Barra central,
 void  ajustes_definir_abas_estilo(int estilo);
 int   ajustes_rail_moderna(void);       // modernSidebar
 int   ajustes_rail_moderna_blur(void);  // modernSidebarBlur
+int   ajustes_previa_titulo(void);      // title preview before the full page
+void  ajustes_galeria_vista(int on);    // the Gallery view is the Dynamic layout
 int   ajustes_hero_ligado(void);        // heroSectionEnabled
 int   ajustes_hero_genero(void);        // heroGeneroLocal: genero sob o logo do destaque
 int   ajustes_hero_sinopse(void);       // heroSinopseLocal: sinopse do destaque

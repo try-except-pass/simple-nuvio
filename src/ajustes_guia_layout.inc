@@ -35,12 +35,12 @@ static const LgGrupo LG[] = {
   { LGP_BANNER, LGT_BANNER, "Imagem", { AJ_HERO_FUNDO, AJ_HERO_ARTE_DIF, AJ_ADDON_FUNDO, -1 } },
   { LGP_BANNER, LGT_STAGE, "Estilo do palco", { AJ_PALCO_FUNDO, -1 } },
   { LGP_BANNER, LGT_BANNER, "Trailer do destaque", { AJ_HERO_TRAILER, AJ_HERO_TRAILER_SOM, AJ_LOGO_TRAILER, AJ_HERO_TRAILER_ESPERA, -1 } },
-  { LGP_ROWS, LGT_POSTERS, "Layout", { AJ_HOME_LAYOUT, AJ_FUNDO_DIN, AJ_FUNDO_DIN_COR, AJ_LANDSCAPE, -1 } },
+  { LGP_ROWS, LGT_POSTERS, "Layout", { AJ_HOME_LAYOUT, AJ_FUNDO_DIN, AJ_FUNDO_DIN_COR, AJ_PREVIA_TITULO, -1 } },
   { LGP_ROWS, LGT_POSTERS, "Fileiras", { AJ_FIL_ORDEM, AJ_FIL_LIMITE, AJ_ITENS_FILEIRA, AJ_FIL_TITULOS, AJ_BIB_HOME, -1 } },
   { LGP_ROWS, LGT_POSTERS, "Nos cartazes", { AJ_OCULTAR_NLANC, AJ_OCULTAR_FILMES_VISTOS, AJ_NOTAS_HOME, AJ_SELO_VISTO, AJ_ROTULOS, AJ_COLECAO_EXIBICAO, -1 } },
   { LGP_ROWS, LGT_ROWS, "Continuar assistindo", { AJ_CW_LIGADO, AJ_CW_THUMB, AJ_CW_BLUR_PROX, -1 } },
-  { LGP_GALLERY, LGT_GALLERY, "Layout", { AJ_GAL_HOME_LAYOUT, AJ_GAL_LANDSCAPE, AJ_GAL_ABAS_ESTILO, -1 } },
-  { LGP_GALLERY, LGT_GALLERY, "Fileiras", { AJ_GAL_ITENS_FILEIRA, AJ_GAL_FIL_TITULOS, AJ_GAL_ESPACO_FILEIRAS, AJ_GAL_ESPACO_TITULOS, -1 } },
+  { LGP_GALLERY, LGT_GALLERY, "Layout", { AJ_FUNDO_DIN, AJ_FUNDO_DIN_COR, AJ_PREVIA_TITULO, -1 } },
+  { LGP_GALLERY, LGT_GALLERY, "Fileiras", { AJ_FIL_ORDEM, AJ_GAL_ITENS_FILEIRA, AJ_GAL_FIL_TITULOS, AJ_GAL_ESPACO_FILEIRAS, AJ_GAL_ESPACO_TITULOS, -1 } },
   { LGP_GALLERY, LGT_GALLERY, "Nos cartazes", { AJ_GAL_NOTAS_HOME, AJ_GAL_SELO_VISTO, AJ_GAL_OCULTAR_FILMES_VISTOS, AJ_GAL_BORDA_FOCO, AJ_GAL_SOMBRA_FOCO, -1 } },
   { LGP_TITLE, LGT_TITLE, "O que aparece", { AJ_DET_VEU, AJ_DET_BLUR_NAO_VISTOS, AJ_SINOPSE_COMPLETA, -1 } },
   { LGP_TITLE, LGT_TITLE, "Trailers", { AJ_DET_TRAILER_AUTO, AJ_DET_TRAILER, AJ_TRAILER_ASPECTO, -1 } },
@@ -86,16 +86,20 @@ static struct {
   int snapPagina, snap[AJ_N];         // "restore this page"
   char *snapFileiras;
   int res, itens, galItens;           // as the guide found them: restart notice
+  float snapEspaco[2];                // Gallery spacing, for "restore this page"
 } lg = { .tela = -1, .snapPagina = -1 };
 
 static int lgLimite(void) { return lg.escopo == LGP_PERF ? LG_N : LG_N_LAYOUT; }
 int layoutguide_open_now(void) { return lg.aberto; }
 void layoutguide_open(int page) { lgAbrir(page); }
 
+// The Gallery's two spacing lines edit the size guide's values (what the Home actually reads).
+static SizeId lgEspaco(int op) { return op == AJ_GAL_ESPACO_FILEIRAS ? SIZE_GALLERY_ROWS : op == AJ_GAL_ESPACO_TITULOS ? SIZE_GALLERY_TITLES : SIZE_NONE; }
+static float lgEspacoValor(SizeId id) { float v = 0; size_get(id, 0, 0, &v); return v; }
 static int lgModal(void) { return teclado_aberto() || riscoFolha || hcAberta || filAberta; }
 // An option that cannot do anything in the layout in use (the stage backdrop and the hero shadow in Padrao) is not
 // listed, instead of sitting there greyed out; options that are grey for any other reason stay listed.
-static int lgOculta(int op) { return op == AJ_HERO_CHEIO || ((op == AJ_HERO_SOMBRA_PCT || op == AJ_PALCO_FUNDO) && ajustes_hero_ligado() && inativa(op)); }   // AJ_HERO_CHEIO: no effect since 2026-10-28
+static int lgOculta(int op) { return (op == AJ_HERO_CHEIO && inativa(op)) || ((op == AJ_HERO_SOMBRA_PCT || op == AJ_PALCO_FUNDO) && ajustes_hero_ligado() && inativa(op)); }
 // The listed options of the group in use, built once per frame / group change / setting change (not per line).
 static void lgRecalc(void) {
   lg.nvis = 0;
@@ -126,6 +130,7 @@ static void lgFotografar(int pagina) {
   memcpy(lg.snap, valor, sizeof lg.snap);
   free(lg.snapFileiras);
   lg.snapFileiras = fil_copia();
+  lg.snapEspaco[0] = lgEspacoValor(SIZE_GALLERY_ROWS); lg.snapEspaco[1] = lgEspacoValor(SIZE_GALLERY_TITLES);
 }
 static void lgRestaurar(void) {
   char *agora;
@@ -137,7 +142,11 @@ static void lgRestaurar(void) {
       if (op != AJ_FIL_LIMITE && valor[op] != lg.snap[op]) definirValorDireto(op, lg.snap[op]);
     }
   }
-  if (lg.snapPagina == LGP_ROWS && lg.snapFileiras) {   // row order, banner catalogs, row limit
+  if (lg.snapPagina == LGP_GALLERY) {
+    size_set(SIZE_GALLERY_ROWS, 0, 0, lg.snapEspaco[0]); size_set(SIZE_GALLERY_TITLES, 0, 0, lg.snapEspaco[1]);
+    sizes_save();
+  }
+  if ((lg.snapPagina == LGP_ROWS || lg.snapPagina == LGP_GALLERY) && lg.snapFileiras) {   // row order, banner catalogs, row limit
     agora = fil_copia();
     if (!agora || strcmp(agora, lg.snapFileiras)) {
       fil_repor(lg.snapFileiras);
@@ -272,6 +281,13 @@ static void lgMudar(int dir) {
   op = lgOpVis(lg.linha);
   if (lgAcao(op)) { if (dir > 0) lgAbrirAcao(op); return; }
   if (inativa(op)) return;
+  if (lgEspaco(op) != SIZE_NONE) {
+    SizeId id = lgEspaco(op);
+    size_set(id, 0, 0, lgEspacoValor(id) + dir * (op == AJ_GAL_ESPACO_FILEIRAS ? 8 : 4));
+    size_set(id, 0, 0, lgEspacoValor(id));   // keep the stored value inside the limits
+    sizes_save();
+    return;
+  }
   if (op == AJ_BRILHO_PLAYER) dir = -dir;   // the list runs 100% down to 50%: right is brighter
   riscoSemFolha = 1;
   mudarValor(op, dir);
@@ -370,6 +386,12 @@ static void lgLinha(int i, const int *l, const char **rotulo, const char **val, 
     int op = lgOpVis(i);
     *rotulo = rotuloOpcao(op);
     *val = lgAcao(op) ? "OK ›" : textoValor(op);
+    if (lgEspaco(op) != SIZE_NONE) {
+      static char px[2][16];
+      char *b = px[op == AJ_GAL_ESPACO_TITULOS];
+      snprintf(b, sizeof px[0], "%d px", (int)(lgEspacoValor(lgEspaco(op)) + 0.5f));
+      *val = b;
+    }
     if (inativa(op)) *cinza = 110;
   } else *rotulo = i == lgNOps() ? "Desfazer esta página" : "Continuar";
 }
@@ -461,7 +483,7 @@ static void lgCartao(void) {
 }
 
 void layoutguide_draw(Uint32 now) {
-  if (lgModal()) { ajustes_desenhar(now); return; }
+  if (lgModal() && !(filAberta && lg.grupo >= 0 && !teclado_aberto())) { ajustes_desenhar(now); return; }
   if (lg.grupo < 0) {
     ajustes_desenhar(now);
     gfx_cor((GfxRect){ 0, 0, NV_TELA_BASE_W, NV_TELA_BASE_H }, 0, 0, 0, 0, .35f);
@@ -476,5 +498,6 @@ void layoutguide_draw(Uint32 now) {
       gfx_osd_mult = 1.0f;
     } else if (lg.tela >= 0) { home_desenhar(now); menu_desenhar(now); }
   }
+  if (filAberta) { ponteiro_camada(); ESCALA_REAL_INI(); desenhaFileiras(); ESCALA_REAL_FIM(); return; }
   lgCartao();
 }

@@ -893,7 +893,7 @@ static int assentado(void) {
 static float tvRolar = 0.0f, tvRolarV = 0.0f;
 static float tvPilAlfa = 1.0f, tvPilAlvo = 1.0f;
 
-static int tvAtivo(void) { return ajustes_home_layout() == HOME_LAYOUT_DINAMICA; }
+static int tvAtivo(void) { return ajustes_home_layout() == HOME_LAYOUT_DINAMICA && !ajustes_menu_topo(); }
 
 // Ordem do original: Inicio, Busca, Explorar... (o resto segue a ordem do app).
 static const int TV_ORDEM[MENU_N] = {
