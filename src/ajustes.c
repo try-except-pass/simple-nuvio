@@ -1330,7 +1330,7 @@ static const Opcao OPCOES[AJ_N] = {
 
   ESC("Pôsteres horizontais",       V_LIGA, 2),   // modernLandscapePostersEnabled
   ESC("Fundo em tela cheia",        V_LIGA, 2),   // modernHeroFullScreenBackdropEnabled
-  ESC("Background do hero",         V_HERO_FONTE, 8), // local: fonte real da arte
+  ESC("Imagem de fundo",         V_HERO_FONTE, 8), // local: fonte real da arte
   // Card e destaque com fotos diferentes (dono, 22/09: "tem que ter um toggle
   // de ter uma versao diferente do que mostra no card do que ta na hero").
   // DESLIGADO por padrao: a mesma foto nos dois e o pedido de 19/09 (ver
@@ -1339,7 +1339,7 @@ static const Opcao OPCOES[AJ_N] = {
   // Trailer mudo no destaque do topo, alguns segundos depois de o foco parar
   // nele (dono, 20/09/2026: "coloca para tocar no hero tb", "nos ajustes o de
   // tocar no hero separadamente"). Separado do da pagina de titulo.
-  ESC("Trailer no destaque",        V_LIGA, 2),
+  ESC("Reproduzir trailer",        V_LIGA, 2),
 
   // O limite NAO tem valor proprio em valor[]: ele mora em fileiras.c, que e
   // quem grava fileirasui.txt e quem a descoberta e a home consultam. A linha
@@ -1359,7 +1359,7 @@ static const Opcao OPCOES[AJ_N] = {
   // sempre e nao fazia nada. Agora mostra e troca a fonte real do destaque
   // (fil_hero_fonte), a mesma da folha de fileiras. A chave continua "-":
   // quem grava a escolha e fileiras.c.
-  ACAO("Catálogos do destaque"),                  // fil_hero_fonte
+  ACAO("Catálogos"),                  // fil_hero_fonte
   ESC("Fundo da escolha de perfil", V_PS_FUNDO, 5), // local: ver psfundo.c
   ESC("Local do Descobrir",         V_DESCOBRIR, 3), // discoverLocation
   ESC("Rótulos nos pôsteres",       V_LIGA, 2),   // posterLabelsEnabled
@@ -1367,7 +1367,7 @@ static const Opcao OPCOES[AJ_N] = {
   ESC("Tipo de conteúdo",           V_LIGA, 2),   // catalogTypeSuffixEnabled
   ESC("Ocultar não lançados",       V_LIGA, 2),   // hideUnreleasedContent
   ESC("Avaliações gerais",          V_NOTAS, 2),  // homeImdbRatingsVisibility
-  ESC("Gradiente de foco clássico", V_LIGA, 2),   // classicFocusGradientEnabled
+  ESC("Gradiente clássico", V_LIGA, 2),   // classicFocusGradientEnabled
 
   ESC("Mostrar \"Continuar assistindo\"", V_LIGA, 2), // continueWatchingEnabled
   ESC("OK no card",                     V_CW_OK, 3),  // local, ver V_CW_OK
@@ -1404,7 +1404,7 @@ static const Opcao OPCOES[AJ_N] = {
   ESC("Expandir pôster ao focar",   V_LIGA, 2),   // focusedPosterBackdropExpandEnabled
   NUM("Atraso da expansão",         0, 10, 1, " s"), // ...ExpandDelaySeconds
   ESC("Navegação horizontal rápida", V_LIGA, 2),  // fastHorizontalNavigationEnabled
-  ESC("Borda no cartaz em foco",    V_LIGA, 2),   // local: ver bordaFocoCartaz
+  ESC("Borda do cartaz",    V_LIGA, 2),   // local: ver bordaFocoCartaz
 
   ESC("Efeito de profundidade",     V_LIGA, 2),   // cardDepthEnabled
   NUM("Brilho da borda",            0, 100, 2, "%"), // cardDepthEdgeStrength
@@ -1502,7 +1502,7 @@ static const Opcao OPCOES[AJ_N] = {
   ESC("Guia TV na barra lateral",        V_LIGA, 2),   // local: menuGuiaLocal
   ESC("Agenda na barra lateral",         V_LIGA, 2),   // local: menuAgendaLocal
   ESC("Perfil e Stats na barra lateral", V_LIGA, 2),   // local: menuPerfilLocal
-  ESC("Trailer do cartaz em foco",       V_FOCO_TRAILER, 3),   // trailerCartazModo (conta: focusedPosterBackdropTrailerEnabled)
+  ESC("Trailer ao focar",       V_FOCO_TRAILER, 3),   // trailerCartazModo (conta: focusedPosterBackdropTrailerEnabled)
   ESC("Itens por fileira",               V_ITENS_FIL, 3), // local: itensFileiraLocal
   ESC("Fonte da interface", V_FONTE_UI, 7),
   ESC("Efeitos visuais", V_GPU_EF, 4),   // local: gpuEfeitosLocal; append values for compatibility
@@ -1549,17 +1549,17 @@ static const Opcao OPCOES[AJ_N] = {
   // escondida estando visivel.
   ESC("Perfil pesquisável",              V_LIGA, 2),
   ACAO("Meu perfil público"),
-  ESC("Contorno do vidro",               V_LIGA, 2),   // local: vidroContornoLocal
+  ESC("Contorno",               V_LIGA, 2),   // local: vidroContornoLocal
   ESC("Som do trailer",              V_LIGA, 2),   // local: trailerDestaqueSomLocal; #509: vale para todo trailer
   // Em DECIMOS de segundo (0,2 s a 10 s): textoValor escreve "2,2 s".
-  NUM("Espera do trailer no destaque",   2, 100, 2, " s"), // local: trailerDestaqueEsperaLocal
+  NUM("Espera do trailer",   2, 100, 2, " s"), // local: trailerDestaqueEsperaLocal
   // Era o 90 fixo de montarContinuar/home_registrar_retorno/proximo.h. Local:
   // o web nao tem a escolha.
   NUM("Percentual assistido",            70, 98, 1, "%"),  // local: cwConcluidoLocal
   ESC("Usar os addons do perfil principal", V_LIGA, 2), // local: addonsPrincipalLocal
-  ESC("Transição do destaque",   V_HERO_TRANSICAO, 2), // local: heroTransicaoLocal
+  ESC("Transição",   V_HERO_TRANSICAO, 2), // local: heroTransicaoLocal
   ESC("Pôsteres do addon",               V_LIGA, 2),   // local: posterAddonLocal
-  ESC("Fundo do destaque do addon",      V_LIGA, 2),   // local: fundoAddonLocal
+  ESC("Fundo do addon",      V_LIGA, 2),   // local: fundoAddonLocal
   ESC("Logo do addon",                   V_LIGA, 2),   // local: logoAddonLocal
   ESC("Arte das pastas da conta",        V_LIGA, 2),   // local: colArteContaLocal
   ESC("Selos coloridos",                 V_LIGA, 2),   // local: selosColoridosLocal
@@ -1572,7 +1572,7 @@ static const Opcao OPCOES[AJ_N] = {
   ESC("Proxy de TS da Live TV",          V_LIGA, 2),          // local: liveTvProxyLocal
   ESC("Relógio na tela",                 V_LIGA, 2),          // local: relogioTelaLocal
   ESC("Posição do relógio",              V_RELOGIO_POS, 3),   // local: relogioPosLocal
-  ESC("Selo de assistido nos pôsteres",  V_SELO_VISTO, 3),    // local: seloVistoLocal
+  ESC("Selo de assistido",  V_SELO_VISTO, 3),    // local: seloVistoLocal
   ESC("Miniaturas na barra de tempo",    V_LIGA, 2),          // local: seekrLocal
   ACAO("Chave do Seekr"),
   ACAO("Testar chave do Seekr"),
@@ -1589,7 +1589,7 @@ static const Opcao OPCOES[AJ_N] = {
   ACAO("Remover pacote"),
   ESC("Tamanho da interface",            V_TAMANHO_UI, 10),    // local: tamanhoUiLocal
   ESC("Fundo",                           V_FUNDO, 3),         // local: fundoLocal
-  ESC("Opacidade do vidro",              V_VIDRO_OPAC, 5),    // local: vidroOpacLocal
+  ESC("Opacidade",              V_VIDRO_OPAC, 5),    // local: vidroOpacLocal
   ESC("Vidro fosco",                     V_VIDRO_FOSCO, 3),   // local: vidroFoscoLocal
   ACAO("Ícone do app"),   // retired, never shown
   ACAO("Discord"),   // retired, never shown
@@ -1623,7 +1623,7 @@ static const Opcao OPCOES[AJ_N] = {
   ESC("Receber enquetes",                V_LIGA, 2),             // local: enquetesLocal (espelho do opt-out da conta)
   ESC("Buscar no Cinemeta",              V_LIGA, 2),             // local: buscaCinemetaLocal
   ESC("Tela de descanso",                V_ESMAECER, 6),         // local: esmaecerLocal
-  ESC("Brilho da interface no player",   V_BRILHO_PLAYER, 4),    // local: brilhoPlayerLocal
+  ESC("Brilho da interface",   V_BRILHO_PLAYER, 4),    // local: brilhoPlayerLocal
   ACAO("Novidades 2.0"),
   ESC("Manter o vídeo pronto ao sair",   V_LIGA, 2),             // local: manterVideoLocal
   ESC("Estilo do descanso",              V_DESCANSO_ESTILO, 3),  // local: descansoEstiloLocal
@@ -1696,12 +1696,12 @@ static const Opcao OPCOES[AJ_N] = {
   ESC("Ocultar filmes assistidos", V_LIGA, 2), // por perfil, local: hideWatchedMoviesLocal
   ESC("Lado das estatísticas", V_ESTAT_LADO, 2),   // local: estatLadoLocal
   ACAO("Dicas do controle"),
-  ESC("Mostrar gênero no destaque", V_LIGA, 2),   // local: heroGeneroLocal
+  ESC("Gênero", V_LIGA, 2),   // local: heroGeneroLocal
   ESC("Mostrar addon na abertura", V_LIGA, 2),   // local: aberturaAddonLocal (#205)
-  ESC("Mostrar sinopse no destaque", V_LIGA, 2),   // local: heroSinopseLocal
-  ESC("Mostrar notas no destaque",  V_LIGA, 2),   // local: heroNotasLocal
-  ESC("Mostrar ano no destaque",     V_LIGA, 2),   // local: heroAnoLocal
-  ESC("Mostrar duração no destaque", V_LIGA, 2),   // local: heroDuracaoLocal
+  ESC("Sinopse", V_LIGA, 2),   // local: heroSinopseLocal
+  ESC("Notas",  V_LIGA, 2),   // local: heroNotasLocal
+  ESC("Ano",     V_LIGA, 2),   // local: heroAnoLocal
+  ESC("Duração", V_LIGA, 2),   // local: heroDuracaoLocal
   // A curadoria da fileira Herói (#205, curadoria.h): a URL de um JSON com
   // uma recomendação de filme. ACAO porque é um endereço, não uma escolha.
   ACAO("Endereço da curadoria"),
@@ -1720,7 +1720,7 @@ static const Opcao OPCOES[AJ_N] = {
   NUM("Tamanho máximo da fonte", 0, 1000, 1, " GB"),
   ACAO("Grupos de lançamento excluídos"),
   NUM("Tamanho", TXT_LEG_PCT_MIN, TXT_LEG_PCT_MAX, 10, "%"),
-  ESC("Fonte da legenda", V_FONTE_UI, TXT_FAMILIA_N),
+  ESC("Tipo de letra", V_FONTE_UI, TXT_FAMILIA_N),
   ESC("Cor", V_LEG_COR, VIDEO_LEG_NCORES),
   ESC("Opacidade", V_LEG_OPAC, 4),
   ESC("Fundo", V_LEG_FUNDO, 5),
@@ -1730,21 +1730,21 @@ static const Opcao OPCOES[AJ_N] = {
   ESC("Negrito", V_LIGA, 2),
   ESC("Cor da borda", V_LEG_COR_BORDA, VIDEO_LEG_NCORES),
   ACAO("Restaurar padrão"),
-  ESC("Fonte da legenda", V_LEG2_FONTE, TXT_FAMILIA_N + 1),
+  ESC("Tipo de letra", V_LEG2_FONTE, TXT_FAMILIA_N + 1),
   ESC("Opacidade", V_LEG2_OPAC, 5),
   ESC("Posição", V_LEG2_POSICAO, 9),
   NUM("Atraso", -LEG_ATRASO_MANUAL_MAX, LEG_ATRASO_MANUAL_MAX, 100, " ms"),
   ESC("Negrito", V_LEG2_NEGRITO, 3),
   ESC("Cor da borda", V_LEG2_COR_BORDA, VIDEO_LEG_NCORES + 1),
   ACAO("Restaurar padrão"),
-  ESC("Exibição padrão das coleções", V_COLECAO_EXIBICAO, VT_LAY_N),
+  ESC("Exibição padrão", V_COLECAO_EXIBICAO, VT_LAY_N),
   ESC("Player", V_PLAYER_EXTERNO, 3),                    // local: playerExternoLocal
   ESC("Áudio do trailer", V_TRAUD, 2),   // n real em nValores
   ESC("Player para anime", V_PLAYER_EXTERNO, 3),        // n real em nValores; local: playerExternoAnimeLocal
   ESC("Estilo da tela de abertura", V_ABERTURA_ESTILO, 2),   // local: aberturaEstiloLocal
   ESC("Menu de contexto enriquecido", V_LIGA, 2),              // local: menuCartazLocal
   ESC("Título das fileiras", V_TITULO_FIL, 4),   // local: rowTitleStyleLocal
-  ESC("Qualidade do vidro", V_VIDRO_QUALIDADE, 3),   // local: vidroQualidadeLocal
+  ESC("Qualidade", V_VIDRO_QUALIDADE, 3),   // local: vidroQualidadeLocal
   ESC("Fundo da Dinâmica", V_FUNDO_DIN, 4),                  // local: fundoDinamicaLocal
   ESC("Cor do fundo", V_FUNDO_DIN_COR, 17),                  // local: fundoDinamicaCorLocal
   ESC("Escala de texto e componentes", V_ESCALA_TEXTO, 7),   // local: escalaTextoLocal
@@ -1810,16 +1810,16 @@ static const Opcao OPCOES[AJ_N] = {
   NUM("Tamanho personalizado do texto e dos componentes", 80, 300, 5, "%"), // local: escalaTextoPctLocal
   NUM("Tamanho do teclado da busca", 80, 300, 10, "%"),                  // local: buscaTecladoPctLocal
   NUM("Tamanho dos cartazes da busca", 80, 300, 10, "%"),                // local: buscaCartazPctLocal
-  ESC("Sinopse na página do título", V_SINOPSE_MODO, 2),                 // local: sinopseCompletaLocal
-  ESC("Sombra no cartaz em foco", V_LIGA, 2),                            // local: sombraFocoLocal
+  ESC("Extensão da sinopse", V_SINOPSE_MODO, 2),                 // local: sinopseCompletaLocal
+  ESC("Sombra do cartaz", V_LIGA, 2),                            // local: sombraFocoLocal
   ESC("Ajustar pelo navegador", V_LIGA, 2),                              // local: ajustesWebLocal
-  ESC("Anel de foco nos resultados da busca", V_LIGA, 2),                        // local: bordaFocoBuscaLocal
+  ESC("Anel de foco", V_LIGA, 2),                        // local: bordaFocoBuscaLocal
   NUM("Tamanho da barra lateral", 50, 200, 5, "%"),                                  // local: menuTamPctLocal
-  NUM("Espaço entre itens da barra lateral", 0, 400, 25, "%"),                          // local: menuEspacoPctLocal
+  NUM("Espaço entre itens", 0, 400, 25, "%"),                          // local: menuEspacoPctLocal
   ESC("Barra lateral só com ícones", V_LIGA, 2),                                  // local: menuSoIconesLocal
   NUM("Espaçamento da aba Pesquisar", 40, 150, 10, "%"),                           // local: buscaEspacoPctLocal
   ESC("Títulos das fileiras na Home", V_LIGA, 2),                                  // local: filTitulosLocal
-  ESC("Galeria na barra lateral", V_LIGA, 2),                            // local: menuGaleriaLocal
+  ESC("Item da Galeria", V_LIGA, 2),                            // local: menuGaleriaLocal
   NUM("Tamanho dos detalhes do destaque", 70, 200, 10, "%"),            // local: heroDetalhesPctLocal
   NUM("Tamanho dos cartões de Continuar assistindo", 60, 160, 10, "%"),   // local: cwTamPctLocal
   NUM("Tamanho do relógio", 70, 200, 10, "%"),                         // local: relogioPctLocal
@@ -1831,7 +1831,7 @@ static const Opcao OPCOES[AJ_N] = {
   NUM("Espaço entre títulos (Galeria)",            50, 300, 25, "%"),   // local: galeriaEspacoTitulosLocal
   ESC("Títulos das fileiras (Galeria)", V_LIGA, 2),   // local: galeriaFilTitulosLocal
   ESC("Avaliações gerais (Galeria)",          V_NOTAS, 2),   // local: galeriaNotasHomeLocal
-  ESC("Selo de assistido nos pôsteres (Galeria)",  V_SELO_VISTO, 3),   // local: galeriaSeloVistoLocal
+  ESC("Selo de assistido (Galeria)",  V_SELO_VISTO, 3),   // local: galeriaSeloVistoLocal
   ESC("Estilo das abas (Galeria)", V_ABAS_ESTILO, 5),   // local: galeriaAbasEstiloLocal
   ESC("Ocultar filmes assistidos (Galeria)", V_LIGA, 2),   // local: galeriaOcultarFilmesVistosLocal
   ESC("Estilo da fileira de amigos (Galeria)", V_AMIGOS_ESTILO, 6),   // local: galeriaAmigosEstiloLocal
@@ -1840,7 +1840,7 @@ static const Opcao OPCOES[AJ_N] = {
   ESC("Sombra no cartaz em foco (Galeria)", V_LIGA, 2),   // local: galeriaSombraFocoLocal
   ESC("Layout da home (Galeria)", V_HOME_LAYOUT, 3),   // local: galeriaHomeLayoutLocal
   NUM("Tamanho da bolha ao pausar", 70, 300, 10, "%"),   // local: pausaIlhaPctLocal
-  NUM("Sombra do destaque", 0, 100, 5, "%"),   // local: heroSombraPctLocal
+  NUM("Sombra", 0, 100, 5, "%"),   // local: heroSombraPctLocal
   ACAO("Guia de tamanhos"),
   ACAO("Guia de elementos"),
   ACAO("Guia de layout"),
@@ -5898,7 +5898,7 @@ int ajustes_pediu_relogio(void) { int v = pediuRelogio; pediuRelogio = 0; return
 // aparelho — um numero fixo aqui seria mentira e nunca mudaria.
 // O ROTULO DA LINHA. Quase todos sao fixos (OPCOES[]).
 // 2.0.3 (M2, estudo ajustes-ux): ROTULO EM LINGUAGEM COMUM. Onde o nome da
-// linha era jargao ou marca ("Coincidencia por regex", "Background do hero"), a
+// linha era jargao ou marca ("Coincidencia por regex", "Imagem de fundo"), a
 // linha passa a dizer o que faz. O nome antigo continua em OPCOES[] e aparece
 // no inspetor como "Nome tecnico", entra no indice da busca e nas trilhas do
 // guia; nada no disco ou na conta depende do rotulo.
@@ -7821,7 +7821,7 @@ static void frEvento(SDL_Keycode k) {
     uxNotificar("Ajuste salvo nesta TV.");
   }
 }
-// --- folha "Catálogos do destaque": busca, sugeridos e catálogos por addon ----
+// --- folha "Catálogos": busca, sugeridos e catálogos por addon ----
 // Linha 0 e a busca; depois as fontes fixas, "Sugeridos" (herocat_regras.h) e
 // os catálogos agrupados por addon. OK escolhe e fecha; a busca filtra por
 // nome do catálogo e do addon (ao confirmar o teclado).
