@@ -876,9 +876,14 @@ static float dinHeroY(void) {
   return y > 0.0f ? 0.0f : y;
 }
 static GfxRect padBannerRect(void) {
-  float y = ANC(NV_PAD_BANNER_Y);
-  return (GfxRect){ 0.0f, y, NV_TELA_W, ANC(NV_PAD_BANNER_H) };
+  float y = ANC(NV_PAD_BANNER_Y), h = ANC(NV_PAD_BANNER_H);
+  // A single row rests at the bottom of the screen: the banner grows down to meet it (it follows the row live).
+  if (nFileiras == 1 && heroLigado() && !homeRetratoTelefone())
+    h = fminf(fmaxf(h, topoFileiras() - scrollY - ANC(16.0f)), ANC(NV_HERO_CHEIO_H));
+  return (GfxRect){ 0.0f, y, NV_TELA_W, h };
 }
+// The text sits at the banner foot; with the hero focused (full page) it keeps the normal height, then follows the grown banner.
+static float padBannerHTexto(void) { float h0 = ANC(NV_PAD_BANNER_H); return h0 + (padBannerRect().h - h0) * padK; }
 // O numeral do Top 10 mora ANTES do cartaz: a fileira comeca deslocada por esta
 // faixa (e o passo dela ja a inclui, em gapDe).
 // HERÓI DIVIDIDO: o painel do foco mora na mesma faixa, a esquerda da fila.
@@ -3978,7 +3983,8 @@ static void home_atualizar_(float dt, Uint32 agora) {
       // in the middle of the space under the banner instead of being pushed to the bottom.
       float tot = 0.0f;
       for (int i = 0; i < nFileiras; i++) tot += NV_LEGACY_ROW_HEAD_H + alturaTotalFil(i) + fileiraGap();
-      if (nFileiras == 1) {
+      if (nFileiras == 1 && layoutHome() == HOME_LAYOUT_PADRAO) alvoY = -folgaUma;   // the row rests at the bottom; the banner grows to meet it
+      else if (nFileiras == 1) {
         GfxRect a = heroArtworkRect(layoutHome(), 0);
         float topo = a.y + a.h, h1 = tot - fileiraGap();
         alvoY = topoFileiras() - (topo + fmaxf(0.0f, NV_TELA_H - topo - h1) * 0.5f);
@@ -4567,7 +4573,7 @@ static float desenhaCopiaHero(const CatItem *ci, int principal, float x,
   // space when every real information line exists, including a caption.
   float minTop = 24.0f;
   if (lay == HOME_LAYOUT_PADRAO)
-    minTop = base - ANC(NV_PAD_BANNER_H - NV_PAD_TEXTO_BASE) + 24.0f;
+    minTop = base - (padBannerHTexto() - ANC(NV_PAD_TEXTO_BASE)) + 24.0f;
   else if (lay == HOME_LAYOUT_DINAMICA)
     minTop = base - ANC(NV_DIN_HERO_H - NV_DIN_TEXTO_BASE) + 54.0f;
   if (!heroCompactoTelefone() && !homeRetratoTelefone() && sinopse[0])
@@ -4580,7 +4586,7 @@ static float desenhaCopiaHero(const CatItem *ci, int principal, float x,
   // details size) it used to climb over the top bar and squeeze the title to "Sa...". Below the bar,
   // a usable logo comes first; the synopsis gives up lines to get there (never below one).
   if (lay != HOME_LAYOUT_MODERNA && !heroCompactoTelefone() && !homeRetratoTelefone() && vitTeto <= 0.0f) {
-    float abaixoBarra = base - ANC(NV_PAD_BANNER_H - NV_PAD_TEXTO_BASE) + ANC(112.0f);
+    float abaixoBarra = base - (padBannerHTexto() - ANC(NV_PAD_TEXTO_BASE)) + ANC(112.0f);
     float logoMin = fminf(logoH, ANC(72.0f));
     if (lay == HOME_LAYOUT_PADRAO && minTop < abaixoBarra) minTop = abaixoBarra;
     while (copy.logo + copy.logoHeight - minTop < logoMin && sinopse[0] && sinLinhas > 1) {   // shortcut: only the synopsis gives way, upgrade if meta/secondary ever overflow alone
@@ -4626,7 +4632,7 @@ static float desenhaCopiaHero(const CatItem *ci, int principal, float x,
     }
     minTop = 132.0f;
     if (lay == HOME_LAYOUT_PADRAO)
-      minTop += base - ANC(NV_PAD_BANNER_H - NV_PAD_TEXTO_BASE);
+      minTop += base - (padBannerHTexto() - ANC(NV_PAD_TEXTO_BASE));
     else if (lay == HOME_LAYOUT_DINAMICA)
       minTop += base - (alturaTextoHeroDin() - ANC(NV_DIN_TEXTO_BASE));
     copy = heroCopyTelefone(base, &hSin, metaLinha[0] != 0, temSecLay, &captionH,
@@ -4799,7 +4805,7 @@ static GfxRect heroArtworkOverlayRect(GfxRect r, GfxRect hero) {
 
 static float heroBaseCopia(int lay, GfxRect r, float empurra, float descida) {
   // full-page Standard: the text rides with the rows, above the first one, as in Modern
-  if (lay == HOME_LAYOUT_PADRAO) return (heroPadCheio() ? ANC(NV_PAD_BANNER_H) + empurra : r.y + r.h) - ANC(NV_PAD_TEXTO_BASE) + descida;
+  if (lay == HOME_LAYOUT_PADRAO) return (heroPadCheio() ? padBannerHTexto() + empurra : r.y + r.h) - ANC(NV_PAD_TEXTO_BASE) + descida;
   if (lay == HOME_LAYOUT_DINAMICA) return r.y + alturaTextoHeroDin() - ANC(NV_DIN_TEXTO_BASE) + descida;
   return ANC(NV_SHELF_TOP - NV_HERO_COPY_GAP - 24.0f + 30.0f) + empurra + descida;   // dono (2026-10-26): titulo e detalhes um pouco mais abaixo
 }
