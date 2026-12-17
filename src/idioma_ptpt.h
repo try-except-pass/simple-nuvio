@@ -3200,7 +3200,6 @@
   T("Mostra ou esconde a duração no destaque.", "Mostra ou esconde a duração do destaque."),
   T("Mostra ou esconde a nota do IMDb no destaque.", "Mostra ou esconde a nota do IMDb no destaque."),
   T("Mostra ou esconde a sinopse do destaque.", "Mostra ou esconde a sinopse do destaque."),
-  T("Mostra ou esconde cada detalhe das telas vendo o resultado.", "Mostra ou esconde cada detalhe dos ecrãs vendo o resultado."),
   T("Mostra ou esconde esta fonte na fileira de notas da página do título.", "Mostra ou esconde esta fonte na fila de classificações da página do título."),
   T("Mostra ou esconde o ano no destaque.", "Mostra ou esconde o ano no destaque."),
   T("Mostra ou esconde o gênero sob o logo do destaque e dos pôsteres grandes.", "Mostra ou esconde o género sob o logótipo do destaque e dos pósteres grandes."),

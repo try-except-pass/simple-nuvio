@@ -396,8 +396,6 @@ void sizeguide_event(const SDL_Event *e) {
     if (k == SDLK_UP && escolha > 0) escolha--;
     int g[G_COUNT];
     if (k == SDLK_DOWN && escolha < menu(g)) escolha++;
-    if (k == SDLK_LEFT) ajustes_bolha_passo(-1);
-    if (k == SDLK_RIGHT) ajustes_bolha_passo(1);
   }
   else if (k == SDLK_LEFT) ajustar(-1, 0);
   else if (k == SDLK_RIGHT) ajustar(1, 0);
@@ -409,20 +407,15 @@ void sizeguide_event(const SDL_Event *e) {
 // field, OK held, a film on the pause screen). Idempotent: it runs every frame.
 void sizeguide_peca(int piece) { pecaAmostra = piece; }
 static void aplicarPeca(void) {
-  static int modoBusca = -1, pausaFilme = -1;
-  int vazio, filme;
+  static int modoBusca = -1, pausaNota = 0;
+  int vazio;
   if (!removeguide_open_now() || pecaAmostra < 0) return;
   vazio = pecaAmostra == PIECE_SEARCH_PLACEHOLDER || pecaAmostra == PIECE_SEARCH_EMPTY;
   if (amostra == SHOW_SEARCH && vazio != modoBusca) busca_amostra_modo(modoBusca = vazio);
   if (amostra != SHOW_SEARCH) modoBusca = -1;
   if (noTitulo(amostra)) extras_amostra();
-  filme = pecaAmostra == PIECE_PAUSE_RATING;
-  if (amostra == SHOW_PAUSED && filme != pausaFilme) {
-    imdbnota_publicar("nvsample8", 78);
-    pausao_amostra(filme ? 8 : 0);
-    pausaFilme = filme;
-  }
-  if (amostra != SHOW_PAUSED) pausaFilme = -1;
+  if (amostra == SHOW_PAUSED && !pausaNota) { imdbnota_publicar("nvsample0", 78); pausaNota = 1; }
+  if (amostra != SHOW_PAUSED) pausaNota = 0;
 }
 
 void sizeguide_update(float dt, Uint32 now) {
@@ -470,7 +463,9 @@ static void linha(TxtEstilo estilo, const char *s, int cinza, float x, float y, 
 // What lies under a panel: a still of the sample film, and the panel's own drawing over it.
 static void painel(Uint32 now) {
   int tocando = amostra == SHOW_PLAYER || amostra == SHOW_NEXT || amostra == SHOW_NESTE || amostra == SHOW_PAUSED || amostra == SHOW_PAUSEPILL;
-  player_amostra_desenhar(now, amostra == SHOW_NEXT ? 0 : 8, amostra == SHOW_PLAYER);
+  // the pause screen draws the same title as the still under it (the layout guide's sample is an episode)
+  int pausa = amostra == SHOW_PAUSED || amostra == SHOW_PAUSEPILL;
+  player_amostra_desenhar(now, amostra == SHOW_NEXT || (pausa && removeguide_open_now()) ? 0 : 8, amostra == SHOW_PLAYER);
   if (!tocando) gfx_cor((GfxRect){ 0, 0, NV_TELA_BASE_W, NV_TELA_BASE_H }, 0, 0, 0, 0, .35f);
   if (amostra == SHOW_TRACKS) faixas_desenhar(now);
   if (amostra == SHOW_EPISODES) episodios_desenhar();
@@ -500,8 +495,6 @@ static void cartao(void) {
       if (i == escolha) plrui_linha_foco((GfxRect){ x + 16, ry, w - 32, 48 }, 16.0f, 1.0f);
       linha(TXT_PAINEL_ITEM, i18n(i < n ? GROUPS[g[i]] : "Voltar ao padrão"), 235, x + 32, ry + 10, w - 64);
     }
-    snprintf(b, sizeof b, "‹ ›  %s: %s", i18n("Transparência das bolhas"), ajustes_bolha_texto());
-    linha(TXT_PG_FIM, b, 190, x + 32, y + h - 44.0f, w - 64);
     return;
   }
   { const Item *it = &ITEMS[item];

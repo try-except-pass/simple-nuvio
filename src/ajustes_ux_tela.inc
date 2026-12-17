@@ -62,6 +62,15 @@ static const Item TELA[] = {
   SEC("Limpar biblioteca", "Tirar vários títulos da biblioteca de uma vez", "aj_library"),
     OPC(AJ_LIMPAR_BIB),
 
+  SEC("Reprodução", "O que o player faz durante e depois do vídeo", "aj_circle-play"),
+    ROT("Durante e depois"),
+      OPC(AJ_PULAR_ABERTURA), OPC(AJ_PULAR_RESUMO), OPC(AJ_PULAR_CREDITOS),
+      OPC(AJ_PROXIMO_AUTO), OPC(AJ_PROXIMO_CONTAGEM),
+      OPC(AJ_CW_CONCLUIDO), OPC(AJ_CW_MINIMO),
+      OPC(AJ_SAIDA_PLAYER), OPC(AJ_PROPORCAO_PADRAO), OPC(AJ_BRILHO_PLAYER), OPC(AJ_HDR_UI),
+    ROT("Miniatura ao avançar"),
+      OPC(AJ_SEEKR_LIGADO), OPC(AJ_SEEKR_CHAVE), OPC(AJ_SEEKR_TESTAR), OPC(AJ_SEEKR_FITA),
+
   SEC("Idiomas e legendas", "Idioma da interface, legenda e metadados", "aj_languages"),
 #ifdef NV_TECLADO_SIS
     OPC(AJ_TECLADO_ANDROID),
@@ -72,15 +81,6 @@ static const Item TELA[] = {
       OPC(AJ_LEG1_TAMANHO), OPC(AJ_LEG1_FONTE), OPC(AJ_LEG1_COR), OPC(AJ_LEG1_OPACIDADE),
       OPC(AJ_LEG1_FUNDO), OPC(AJ_LEG1_POSICAO), OPC(AJ_LEG1_BORDA), OPC(AJ_LEG1_COR_BORDA),
       OPC(AJ_LEG1_NEGRITO), OPC(AJ_LEG_CONTORNO_COR), OPC(AJ_LEG1_RESTAURAR),
-
-  SEC("Reprodução", "O que o player faz durante e depois do vídeo", "aj_circle-play"),
-    ROT("Durante e depois"),
-      OPC(AJ_PULAR_ABERTURA), OPC(AJ_PULAR_RESUMO), OPC(AJ_PULAR_CREDITOS),
-      OPC(AJ_PROXIMO_AUTO), OPC(AJ_PROXIMO_CONTAGEM),
-      OPC(AJ_CW_CONCLUIDO), OPC(AJ_CW_MINIMO),
-      OPC(AJ_SAIDA_PLAYER), OPC(AJ_PROPORCAO_PADRAO), OPC(AJ_BRILHO_PLAYER), OPC(AJ_HDR_UI),
-    ROT("Miniatura ao avançar"),
-      OPC(AJ_SEEKR_LIGADO), OPC(AJ_SEEKR_CHAVE), OPC(AJ_SEEKR_TESTAR), OPC(AJ_SEEKR_FITA),
 
   SEC("Conta e sobre", "Perfil, versão e registros", "aj_info"),
     ROT("Conta"),
@@ -93,23 +93,23 @@ static const Item TELA[] = {
     ROTS("Registro", "para quem faz o app"),
       OPC(AJ_LOG_REDE),
 };
-// A ordem dos SEC() acima: os quatro guias abrem direto (layout, elementos, tamanhos, desempenho), depois as categorias.
-enum { AJN_GUIA_LAYOUT = 0, AJN_GUIA_ELEMENTOS, AJN_GUIA_TAMANHOS, AJN_GUIA_DESEMPENHO,
-       AJN_ADDONS, AJN_CARTAZES, AJN_BIBLIOTECA, AJN_IDIOMAS, AJN_REPRODUCAO, AJN_CONTA, AJN_N };
+// A ordem dos SEC() acima: os tres guias abrem direto (layout, tamanhos, desempenho), depois as categorias.
+// Tres colunas: guias | addons, cartazes, biblioteca | reproducao, idiomas, conta.
+enum { AJN_GUIA_LAYOUT = 0, AJN_GUIA_TAMANHOS, AJN_GUIA_DESEMPENHO,
+       AJN_ADDONS, AJN_CARTAZES, AJN_BIBLIOTECA, AJN_REPRODUCAO, AJN_IDIOMAS, AJN_CONTA, AJN_N };
 #define AJ_N_TELA (int)(sizeof TELA / sizeof *TELA)
 #define AJ_MAX_SECOES 16
 
 // Texto exibido no painel ao selecionar uma categoria. Mesma ordem dos SECs.
 static const char *SECAO_AJUDA[] = {
   "Muda o layout e a aparência vendo o resultado.",
-  "Mostra ou esconde cada detalhe das telas vendo o resultado.",
   "Muda o tamanho de cada parte da tela vendo o resultado.",
   "Resolução, efeitos e memória de imagens, com um teste do aparelho.",
   "Addons, debrid e como o Nuvio escolhe e confere a fonte.",
   "Cartaz em foco, arte, trailers e dados do título (TMDB).",
   "Escolhe títulos da biblioteca e tira todos de uma vez.",
-  "Idioma do app, da legenda e dos metadados, e o estilo da legenda.",
   "Saltar abertura e créditos, próximo episódio, proporção e miniaturas.",
+  "Idioma do app, da legenda e dos metadados, e o estilo da legenda.",
   "Perfil, versão instalada, atualização e envio de registros.",
 };
 

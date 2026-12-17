@@ -9100,8 +9100,21 @@ void desc_vertudo_abrir(const char *base, const char *tipo, const char *catId) {
 void desc_vertudo_filtro(const char *base, const char *tipo, const char *catId,const char *genre) {
   desc_vertudo_filtro_desde(base, tipo, catId, genre, 0);
 }
+// The guides' made-up collection: the sample catalogue's titles, one finished page, no network.
+static void vtAmostra(void) {
+  pthread_mutex_lock(&vtTrava);
+  vtN = 0;
+  for (int i = 0; i < cat_n() && vtN < VT_MAX && vtN < 40; i++) {
+    const CatItem *c = cat_item(i);
+    if (c) vtItens[vtN++] = *c;
+  }
+  snprintf(vtBase, sizeof vtBase, "nvsample");
+  vtProvedor = 0; vtPagina = 0; vtFim = 1; vtErro = 0; vtGeracao++;
+  pthread_mutex_unlock(&vtTrava);
+}
 void desc_vertudo_filtro_desde(const char *base, const char *tipo, const char *catId, const char *genre, int pagina) {
   if (!base || !tipo || !catId) return;
+  if (cat_em_amostra()) { vtAmostra(); return; }
   pthread_mutex_lock(&vtTrava);
   // Mesmo catalogo que ja esta aberto: mantem o que ja foi lido em vez de
   // recomecar do zero (o dono pode ter voltado e entrado de novo).
@@ -9133,6 +9146,7 @@ void desc_vertudo_fonte(const ColSource *s) {
 void desc_vertudo_fonte_desde(const ColSource *s, int pagina) {
   ColSource copia;
   if (!s || !s->prov[0]) return;
+  if (cat_em_amostra()) { vtAmostra(); return; }
   memset(&copia, 0, sizeof copia); copia = *s;
   pthread_mutex_lock(&vtTrava);
   if (vtProvedor && !memcmp(&vtFonte, &copia, sizeof copia) && vtN > 0) {

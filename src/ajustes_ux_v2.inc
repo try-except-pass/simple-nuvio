@@ -69,7 +69,7 @@ static const char *aj2MenuIcone(int j) {
 // Os tres grupos do indice: so a apresentacao. As categorias seguem a ordem de
 // TELA[] (ajustes_ux_tela.inc, 2.0.3: Assistir = 0-2, Telas = 3-6, o resto em
 // Conta e sistema); nada aqui mexe em valor[] nem em CHAVE[].
-static int aj2Grupo(int s) { return s < AJN_ADDONS ? 0 : s < AJN_IDIOMAS ? 1 : 2; }
+static int aj2Grupo(int s) { return s < AJN_ADDONS ? 0 : s < AJN_REPRODUCAO ? 1 : 2; }
 static int aj2GrupoDe(int s) { return aj2Grupo(s); }
 static int aj2GrupoIni(int s) { return s == 0 || aj2Grupo(s) != aj2Grupo(s - 1); }
 // O VALOR VIVO DE CADA CATEGORIA no indice (2.0.2), como o Ajustes de um

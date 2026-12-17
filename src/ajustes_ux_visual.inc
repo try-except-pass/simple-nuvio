@@ -524,10 +524,10 @@ static const signed char ARTE_OP[AJ_N] = {
   [AJ_VER_REGISTRO] = 26, [AJ_ENVIAR_LOG] = 26, [AJ_ENVIO_AUTO] = 26, [AJ_LOG_REDE] = 26,
 };
 static const signed char FAMILIA_SEC[AJN_N] = {
-  AJS_N, AJS_N, AJS_N, AJS_N,   // os quatro guias: sem familia
+  AJS_N, AJS_N, AJS_N,   // os tres guias: sem familia
   AJS_FONTES, AJS_CARTAZES, AJS_CARTAZES,
-  AJS_IDIOMAS, AJS_REPRODUCAO, AJS_CONTAS };
-static const signed char ARTE_SEC_NOVA[AJN_N] = { 12, 12, 12, 12, 5, 13, 13, 21, 18, 23 };
+  AJS_REPRODUCAO, AJS_IDIOMAS, AJS_CONTAS };
+static const signed char ARTE_SEC_NOVA[AJN_N] = { 12, 12, 12, 5, 13, 13, 18, 21, 23 };
 static int ajFam(int sec, int op) {
   if (op >= 0 && op < AJ_N && FAMILIA_OP[op]) return FAMILIA_OP[op] - 1;
   return sec >= 0 && sec < AJN_N ? FAMILIA_SEC[sec] : sec;

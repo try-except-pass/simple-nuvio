@@ -221,7 +221,7 @@ static void pausao_desenharCorpo_(Uint32 agora, const PausaoCena *cena) {
     plrilha_pedir(&p); }
 
   // --- FICHA: medida antes, ancorada na base -----------------------------------
-  if (ajustes_pausa_notas() && epEp <= 0)
+  if (ajustes_pausa_notas() && (epEp <= 0 || cat_em_amostra()))   // the guides' sample is an episode and shows the rating
     notaImdb = imdbnota_obter(c->imdb, c->nota, !strcmp(c->tipo, "series"));
   marca = artehero_logo_sessao(c);
   logo = marca ? tex_obter_larg_qualquer(marca, 420) : 0;

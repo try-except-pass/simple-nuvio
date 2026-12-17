@@ -3199,7 +3199,6 @@
   { "Mostra ou esconde a duração no destaque.", "Shows or hides the runtime on the hero." },
   { "Mostra ou esconde a nota do IMDb no destaque.", "Shows or hides the IMDb rating on the hero." },
   { "Mostra ou esconde a sinopse do destaque.", "Shows or hides the hero synopsis." },
-  { "Mostra ou esconde cada detalhe das telas vendo o resultado.", "Shows or hides each detail of the screens while you watch the result." },
   { "Mostra ou esconde esta fonte na fileira de notas da página do título.", "Shows or hides this source in the ratings row of the title page." },
   { "Mostra ou esconde o ano no destaque.", "Shows or hides the year on the hero." },
   { "Mostra ou esconde o gênero sob o logo do destaque e dos pôsteres grandes.", "Shows or hides the genre under the logo on the hero and big posters." },

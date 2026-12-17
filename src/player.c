@@ -4294,7 +4294,7 @@ static void desenharAcoesEpisodioCorpo(void){
   if (!skipDisponivel()) { skipFoco = 0; return; }
   intro_definir_duracao(duracaoReal ? (double)duracaoSeg : 0.0, epE <= 0);
   int trecho=intro_botao(posSeg,monoSeg(),visivel,skipFoco&&visivel,&fim,&tipo);
-  if (AMOSTRA_RG) { trecho=1; tipo=0; }   // removal guide sample: the button is always there
+  if (AMOSTRA_RG) { trecho=visivel; tipo=0; }   // removal guide sample: the button is there with the controls only (not under the pause screen)
   // A CAIXA DE "Próximo episódio" QUE FICAVA AQUI FOI APAGADA. Era um retangulo
   // de posicao fixa em {420,720} que caia por cima da barra de tempo, sem foco
   // e sem parecer clicavel — o dono fotografou. O proximo episodio agora e um

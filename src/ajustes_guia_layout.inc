@@ -67,10 +67,10 @@ static const LgGrupo LG[] = {
   { LGP_PLAYER, LGT_AMOSTRA, "Próximo episódio", { P(PIECE_NX_CHIP), P(PIECE_NX_COUNTDOWN), P(PIECE_NX_HINT), P(PIECE_NEXT_DATE), P(PIECE_NEXT_SYNOPSIS), -1 } },
   { LGP_PLAYER, LGT_AMOSTRA, "Neste episódio", { P(PIECE_NESTE_ROLE), -1 } },
   { LGP_PLAYER, LGT_AMOSTRA, "Tela de pausa", { P(PIECE_PAUSE_OVERLAY), P(PIECE_PAUSE_KICKER), P(PIECE_PAUSE_EPISODE), P(PIECE_PAUSE_META), P(PIECE_PAUSE_BAR), P(PIECE_PAUSE_RATING), -1 } },
-  { LGP_MENU, LGT_MENU, "Menu lateral", { AJ_MENU_TOPO, AJ_MENU_GALERIA, AJ_MENU_ESPACO_PCT, AJ_RAIL_BLUR, P(PIECE_MENU_NAME), P(PIECE_PROFILE_ACTION), -1 } },
+  { LGP_MENU, LGT_MENU, "Menu lateral", { AJ_MENU_TOPO, AJ_MENU_GALERIA, AJ_MENU_ESPACO_PCT, P(PIECE_MENU_NAME), P(PIECE_PROFILE_ACTION), -1 } },
   { LGP_MENU, LGT_AMOSTRA, "Relógio e janelas", { P(PIECE_CLOCK), P(PIECE_WIN_LINE), P(PIECE_WIN_REMAIN), P(PIECE_WIN_BAR), P(PIECE_PILL_END), P(PIECE_PILL_SPEED), -1 } },
-  { LGP_LOOK, LGT_MENU, "Vidro", { AJ_VIDRO, AJ_VIDRO_CONTORNO, AJ_VIDRO_OPAC, AJ_VIDRO_FOSCO, AJ_VIDRO_QUALIDADE, -1 } },
-  { LGP_LOOK, LGT_BANNER, "Letra e profundidade", { AJ_FONTE_UI, AJ_PROF, AJ_PROF_BRILHO, -1 } },
+  { LGP_LOOK, LGT_ROWS, "Vidro", { AJ_VIDRO, AJ_VIDRO_CONTORNO, AJ_VIDRO_OPAC, AJ_VIDRO_FOSCO, AJ_VIDRO_QUALIDADE, -1 } },
+  { LGP_LOOK, LGT_ROWS, "Letra e profundidade", { AJ_FONTE_UI, AJ_PROF, AJ_PROF_BRILHO, -1 } },
   { LGP_LOOK, LGT_ROWS, "Cartaz em foco", { AJ_BORDA_FOCO, AJ_SOMBRA_FOCO, AJ_GRAD_CLASSICO, AJ_EXPANDIR, AJ_EXPANDIR_ATRASO, AJ_FOCO_TRAILER, AJ_MENU_CARTAZ, -1 } },
   { LGP_LOOK, LGT_SEARCH, "Busca", { AJ_BORDA_FOCO_BUSCA, P(PIECE_SEARCH_HEADINGS), P(PIECE_SEARCH_ORIGIN), P(PIECE_SEARCH_TITLE), P(PIECE_SEARCH_MIC), P(PIECE_SEARCH_PLACEHOLDER), P(PIECE_SEARCH_EMPTY), -1 } },
   { LGP_LOOK, LGT_ROWS, "Explorar e coleções", { AJ_MURAL_TITULOS, AJ_ADDON_LOGO, AJ_COL_ARTE_CONTA, -1 } },
@@ -219,7 +219,21 @@ static void lgMontar(int tela) {
   }
   if (tela == LGT_SEARCH) busca_iniciar();
   if (tela == LGT_LIBRARY) bibclean_amostra(1);
-  if (tela == LGT_COLECAO && col_n() > 0) vertudo_colecao(col_folder(0));   // the first collection: its page shows the default view
+  if (tela == LGT_COLECAO) {   // the first collection: its page shows the default view; with none, a made-up one over the sample titles
+    static ColFolder amostra;
+    static ColSource fontes[COL_SOURCE_MAX + 1];   // the block ends with a zeroed spare, as colecoes.c keeps it
+    if (col_n() > 0) vertudo_colecao(col_folder(0));
+    else {
+      memset(&amostra, 0, sizeof amostra); memset(fontes, 0, sizeof fontes);
+      snprintf(amostra.id, sizeof amostra.id, "nvsample"); snprintf(amostra.title, sizeof amostra.title, "Sample collection");
+      amostra.nSources = 1; amostra.sources = fontes;
+      snprintf(fontes[0].title, sizeof fontes[0].title, "Sample");
+      snprintf(fontes[0].base, sizeof fontes[0].base, "nvsample");
+      snprintf(fontes[0].type, sizeof fontes[0].type, "movie");
+      snprintf(fontes[0].catId, sizeof fontes[0].catId, "nvsample");
+      vertudo_colecao(&amostra);
+    }
+  }
   if (tela == LGT_PLAYER_SUB) { player_leg_estilo_carregar(); player_amostra_legenda(1); }
 }
 
@@ -309,13 +323,16 @@ static void lgAbrirAcao(int op) {
 
 static void lgMudar(int dir) {
   int op;
-  if (lg.grupo < 0) { ajustes_bolha_passo(dir); return; }   // the page list: the bubble transparency
+  if (lg.grupo < 0) return;   // the page list has nothing to change
   if (lg.fim || lg.linha >= lgNOps()) return;
   op = lgOpVis(lg.linha);
   if (lgPeca(op)) { PieceId p = lgPecaId(op, LG[lg.grupo].pagina); if (!lgSemTmdb(p)) { piece_set(p, !piece_on(p)); lgRecalc(); } return; }   // either arrow flips it
   if (lgAcao(op)) { if (dir > 0) lgAbrirAcao(op); return; }
   if (inativa(op)) return;
-  if (op == AJ_BRILHO_PLAYER) dir = -dir;   // the list runs 100% down to 50%: right is brighter
+  if (op == AJ_BRILHO_PLAYER) {   // the list runs 100% down to 50%: right is brighter; it stops at both ends instead of looping
+    int i = ajustes_brilho_player() + (dir = -dir);
+    if (i < 0 || i > 3) return;
+  }
   riscoSemFolha = 1;
   mudarValor(op, dir);
   riscoSemFolha = 0;
@@ -536,10 +553,6 @@ static void lgCartao(void) {
     lgTexto(TXT_PAINEL_ITEM, i18n(rotulo), cinza, x + 32, ry + 9, val[0] ? colNome + 8.0f : w - 64);
     if (val[0]) lgTexto(TXT_PAINEL_ITEM, i18n(val), cinza, meio, ry + 9, x + w - 32 - meio);
     ponteiro_alvo(x + 16, ry, w - 32, passo - 4, lgPonteiroFoco, lgPonteiroClique, i, 0);
-  }
-  if (lg.grupo < 0) {
-    snprintf(b, sizeof b, "‹ ›  %s: %s", i18n("Transparência das bolhas"), ajustes_bolha_texto());
-    lgTexto(TXT_PG_FIM, b, 190, x + 32, y + h - 76, w - 64);
   }
   if (uxAviso[0]) lgTexto(TXT_PG_FIM, i18n(uxAviso), 220, x + 32, y + h - 72, w - 64);
   lgTexto(TXT_PG_FIM, i18n("OK longo termina"), 150, x + 32, y + h - 40, w - 64);
