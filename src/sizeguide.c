@@ -7,6 +7,7 @@
 #include "removeguide.h"
 #include "ajustes.h"
 #include "bibclean.h"
+#include "vertudo.h"
 #include "busca.h"
 #include "catalogo.h"
 #include "ctxmenu.h"
@@ -37,8 +38,8 @@
 
 enum { SHOW_PILL, SHOW_SOURCES, SHOW_SEARCH, SHOW_HOME, SHOW_GALLERY, SHOW_TITLE, SHOW_EPTITLE,
        SHOW_TRACKS, SHOW_EPISODES, SHOW_WINDOW, SHOW_PAUSEPILL, SHOW_PLAYER, SHOW_NEXT, SHOW_PAUSED, SHOW_MENUS, SHOW_SIDE, SHOW_SETTINGS,
-       SHOW_ACTOR, SHOW_NESTE, SHOW_LIBCLEAN };   // appended: actor page, "in this episode" bubble, "Limpar biblioteca"
-enum { G_ALL, G_HERO, G_HOME, G_GALLERY, G_SEARCH, G_TITLE, G_PLAYER, G_PILL, G_MENU, G_SETTINGS, G_LIBRARY, G_CONTEXT, G_COUNT };
+       SHOW_ACTOR, SHOW_NESTE, SHOW_LIBCLEAN, SHOW_COLLECTION };   // appended: actor page, "in this episode" bubble, "Limpar biblioteca"
+enum { G_ALL, G_HERO, G_HOME, G_GALLERY, G_SEARCH, G_TITLE, G_PLAYER, G_PILL, G_MENU, G_SETTINGS, G_LIBRARY, G_CONTEXT, G_COLLECTION, G_COUNT };
 // on: the step is offered only while the element is switched on (NULL = always).
 typedef struct { SizeId id; int screen, box, group; const char *name; int (*on)(void); } Item;   // box: 0 size only, 1 width+row, 2 width+height+row
 static int heroOn(void)    { return ajustes_hero_ligado(); }
@@ -108,12 +109,13 @@ static const Item ITEMS[] = {
   { SIZE_MENU_ICONS,      SHOW_HOME,       0, G_MENU,    "Menu lateral: ícones", 0 },
   { SIZE_SETTINGS,        SHOW_SETTINGS,   0, G_SETTINGS, "Ajustes: elementos e texto", 0 },
   { SIZE_LIBCLEAN,        SHOW_LIBCLEAN,   0, G_LIBRARY, "Limpar biblioteca: cartazes", 0 },
+  { SIZE_COLLECTION,      SHOW_COLLECTION, 0, G_COLLECTION, "Coleções: cartazes", 0 },
 };
 #define N (int)(sizeof ITEMS / sizeof *ITEMS)
 
 // The first screen of the guide: what to size.
 static const char *const GROUPS[G_COUNT] = {
-  "Tudo", "Início: destaque", "Início: fileiras", "Galeria", "Busca", "Página do título", "Player", "Pílula", "Menu lateral", "Ajustes", "Limpar biblioteca", "Menu de contexto",
+  "Tudo", "Início: destaque", "Início: fileiras", "Galeria", "Busca", "Página do título", "Player", "Pílula", "Menu lateral", "Ajustes", "Limpar biblioteca", "Menu de contexto", "Coleções",
 };
 
 static int offered(int i, int g) { return (g == G_ALL || ITEMS[i].group == g) && (!ITEMS[i].on || ITEMS[i].on()); }
@@ -226,6 +228,7 @@ static void desmontar(void) {
   if (amostra == SHOW_MENUS) ctx_amostra_fechar();
   if (amostra == SHOW_SIDE) sinopse_fechar();
   if (amostra == SHOW_LIBCLEAN) bibclean_amostra(0);
+  if (amostra == SHOW_COLLECTION) vertudo_fechar_seco();
   cat_amostra_episodios(NULL, 0);
   cat_amostra(NULL, 0, NULL, 0);
   menu_fechar();
@@ -280,6 +283,7 @@ static void montar(int tela) {
   }
   if (tela == SHOW_NESTE) player_amostra_neste(1);
   if (tela == SHOW_LIBCLEAN) bibclean_amostra(1);
+  if (tela == SHOW_COLLECTION) vertudo_amostra_colecao();
   if (tela == SHOW_TRACKS) faixas_amostra(1);
   if (tela == SHOW_EPISODES) episodios_amostra(0);
   if (tela == SHOW_NEXT) posplay_amostra(0);
@@ -449,6 +453,7 @@ void sizeguide_update(float dt, Uint32 now) {
   if (amostra == SHOW_EPISODES) episodios_atualizar(dt);
   if (amostra == SHOW_SETTINGS) ajustes_atualizar(dt, now);
   if (amostra == SHOW_LIBCLEAN) bibclean_update(dt, now);
+  if (amostra == SHOW_COLLECTION && vertudo_aberta()) vertudo_atualizar(dt, now);
   if (amostra == SHOW_WINDOW) ilha_modal_abrir();   // opens once the pill has taken the card
   if (amostra == SHOW_MENUS) ctx_atualizar(dt, now);
   // Also over the panels: a closed sources panel still has to finish fading, or it hides the player's controls.
@@ -519,6 +524,7 @@ void sizeguide_draw(Uint32 now) {
     gfx_cor((GfxRect){ 0, 0, NV_TELA_BASE_W, NV_TELA_BASE_H }, 0, .05f, .05f, .06f, 1);
     const Item *it = &ITEMS[item];
     if (amostra == SHOW_LIBCLEAN) bibclean_amostra_desenhar(now);
+    else if (amostra == SHOW_COLLECTION) { if (vertudo_aberta()) vertudo_desenhar(now); }
     else if (sobreArte(amostra)) painel(now);
     else if (amostra == SHOW_SEARCH) busca_desenhar(now);
     else if (amostra == SHOW_SETTINGS) ajustes_desenhar(now);

@@ -31,6 +31,7 @@
 #include "rolagemtoque.h"
 #include "telefoneui.h"
 #include "escala.h"
+#include "sizes.h"
 #include "anos.h"
 #include "salvos.h"
 #include "dados.h"
@@ -56,7 +57,7 @@ static float vtCardLargura(void);
 static float vtCardAltura(void);
 #define VT_COLS      vtColunas()
 #define VT_COLS_MAX  5
-#define VT_CARD_BASE_W (248.0f / gfx_escala_txt())
+#define VT_CARD_BASE_W (248.0f * size_factor(SIZE_COLLECTION) / gfx_escala_txt())
 #define VT_CARD_W   vtCardLargura()
 #define VT_CARD_H   vtCardAltura()
 // .seeall-grid tinha 16; na TV o dono pediu mais ar entre os cartazes (13/10).
@@ -3446,4 +3447,21 @@ void vertudo_desenhar(Uint32 agora) {
 
   if (n > 0 && vtPainel()) { if (lay == VT_LAY_FLUXO) fluxoInfo(a, x0); else painel(a); }
   gfx_escala_sair(escalaAnterior);
+}
+
+// The first collection, or with none a made-up one over the sample titles (the guides' previews).
+void vertudo_amostra_colecao(void) {
+    static ColFolder amostra;
+    static ColSource fontes[COL_SOURCE_MAX + 1];   // the block ends with a zeroed spare, as colecoes.c keeps it
+    if (col_n() > 0) vertudo_colecao(col_folder(0));
+    else {
+      memset(&amostra, 0, sizeof amostra); memset(fontes, 0, sizeof fontes);
+      snprintf(amostra.id, sizeof amostra.id, "nvsample"); snprintf(amostra.title, sizeof amostra.title, "Sample collection");
+      amostra.nSources = 1; amostra.sources = fontes;
+      snprintf(fontes[0].title, sizeof fontes[0].title, "Sample");
+      snprintf(fontes[0].base, sizeof fontes[0].base, "nvsample");
+      snprintf(fontes[0].type, sizeof fontes[0].type, "movie");
+      snprintf(fontes[0].catId, sizeof fontes[0].catId, "nvsample");
+      vertudo_colecao(&amostra);
+    }
 }

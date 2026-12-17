@@ -65,6 +65,7 @@ static const Entry LIST[SIZE_COUNT] = {
   [SIZE_SETTINGS]       = { "settings",       { 0, 0, 0 }, { 0, 0, 0 }, { 30, 21, 36 },  30, 0 },
   [SIZE_ACTOR]          = { "actor",          { 0, 0, 0 }, { 0, 0, 0 }, { 212, 120, 320 }, 212, 0 },   // the poster width
   [SIZE_EPISODE_CAST]   = { "episode_cast",   { 0, 0, 0 }, { 0, 0, 0 }, { 25, 14, 40 },  25, 0 },
+  [SIZE_COLLECTION]     = { "collection",     { 0, 0, 0 }, { 0, 0, 0 }, { 248, 140, 340 }, 248, 0 },   // poster width
   [SIZE_LIBCLEAN]       = { "libclean",       { 0, 0, 0 }, { 0, 0, 0 }, { 210, 120, 330 }, 210, 0 },   // poster width
 };
 

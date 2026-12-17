@@ -27,7 +27,7 @@ static int lgEhHome(int t) { return t == LGT_ROWS || t == LGT_BANNER || t == LGT
 
 static const struct { const char *nome; int tamanhos; } LG_PAGINAS[LGP_N] = {   // size guide group, -1 = none
   { "Início: destaque", SIZEGUIDE_BANNER }, { "Início: fileiras", SIZEGUIDE_HOME },
-  { "Galeria", SIZEGUIDE_GALLERY }, { "Coleções", -1 }, { "Página do título", SIZEGUIDE_TITLE },
+  { "Galeria", SIZEGUIDE_GALLERY }, { "Coleções", SIZEGUIDE_COLLECTION }, { "Página do título", SIZEGUIDE_TITLE },
   { "Player e legendas", SIZEGUIDE_PLAYER }, { "Menu lateral", SIZEGUIDE_MENU },
   { "Aparência", -1 }, { "Limpar biblioteca", SIZEGUIDE_LIBRARY }, { "Guia de desempenho", -1 },
 };
@@ -219,21 +219,7 @@ static void lgMontar(int tela) {
   }
   if (tela == LGT_SEARCH) busca_iniciar();
   if (tela == LGT_LIBRARY) bibclean_amostra(1);
-  if (tela == LGT_COLECAO) {   // the first collection: its page shows the default view; with none, a made-up one over the sample titles
-    static ColFolder amostra;
-    static ColSource fontes[COL_SOURCE_MAX + 1];   // the block ends with a zeroed spare, as colecoes.c keeps it
-    if (col_n() > 0) vertudo_colecao(col_folder(0));
-    else {
-      memset(&amostra, 0, sizeof amostra); memset(fontes, 0, sizeof fontes);
-      snprintf(amostra.id, sizeof amostra.id, "nvsample"); snprintf(amostra.title, sizeof amostra.title, "Sample collection");
-      amostra.nSources = 1; amostra.sources = fontes;
-      snprintf(fontes[0].title, sizeof fontes[0].title, "Sample");
-      snprintf(fontes[0].base, sizeof fontes[0].base, "nvsample");
-      snprintf(fontes[0].type, sizeof fontes[0].type, "movie");
-      snprintf(fontes[0].catId, sizeof fontes[0].catId, "nvsample");
-      vertudo_colecao(&amostra);
-    }
-  }
+  if (tela == LGT_COLECAO) vertudo_amostra_colecao();
   if (tela == LGT_PLAYER_SUB) { player_leg_estilo_carregar(); player_amostra_legenda(1); }
 }
 

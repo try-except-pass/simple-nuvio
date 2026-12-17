@@ -23,6 +23,7 @@ typedef enum {
   VT_LAY_N
 } VtLayout;
 void vertudo_colecao(const ColFolder *folder);
+void vertudo_amostra_colecao(void);   // the guides' preview: the first collection, or a made-up one
 
 // Abre com o catalogo de uma fileira da home.
 void vertudo_abrir(const char *base, const char *tipo, const char *catId,

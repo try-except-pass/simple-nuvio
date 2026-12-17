@@ -20,6 +20,7 @@ typedef enum {
   SIZE_SETTINGS,   // the Settings page: its text and elements (ajustes_tamanho_ajustes)
   SIZE_ACTOR, SIZE_EPISODE_CAST,   // appended: saved sizes.txt files are keyed by name
   SIZE_LIBCLEAN,   // "Limpar biblioteca" page: poster width
+  SIZE_COLLECTION, // collection page: poster width
   SIZE_COUNT
 } SizeId;
 
