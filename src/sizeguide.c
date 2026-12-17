@@ -167,7 +167,7 @@ static void amostra_catalogo(void) {
     snprintf(c->sinopse, sizeof c->sinopse, "A sample synopsis, long enough to fill every line it is given. Two people cross a country "
              "looking for something neither of them can name, and find the other one instead. It goes on a little further.");
     snprintf(c->classificacao, sizeof c->classificacao, "14");
-    c->nota = 78; c->naLista = 1; c->listaFontes = ~0u;
+    c->nota = 78; c->naLista = removeguide_open_now() ? 0 : 1; c->listaFontes = ~0u;   // the layout guide's sample title is not saved
     c->nElenco = 8;
     if (i < 8) { c->nTemporadas = 2; c->temporadas[0] = 1; c->temporadas[1] = 2; }
     for (int e = 0; e < 8 && e < CAT_ELENCO_MAX; e++) {
@@ -238,6 +238,30 @@ static void desmontar(void) {
   amostra = -1;
 }
 
+static int nFontesAmostra;
+// The sample sources, set again whenever a live add-on answer replaces them (the guide shows made-up data, never the add-ons').
+static void amostraFontes(void) {
+    static const char *JSON = "{\"streams\":["
+      "{\"url\":\"https://x.invalid/1.mkv\",\"name\":\"[RD+] Sample 4K DV HDR10+ Atmos REMUX with a very long add-on name\",\"description\":\"Sample.Show.S02E05.The.Longest.Episode.Name.2160p.WEB-DL.DDP5.1.Atmos.DV.H.265.MULTI.SUBS.mkv\\n12.3 GB English French German Spanish\"},"
+      "{\"url\":\"https://x.invalid/2.mkv\",\"name\":\"Sample\\n1080p\",\"title\":\"Sample.Show.S02E05.1080p.WEB-DL.mkv\"},"
+      "{\"url\":\"https://x.invalid/3.mkv\",\"name\":\"Sample 720p\",\"description\":\"720p WEB\"}]}";
+    Stream *v = NULL;
+    int n = stream_extrair(JSON, "Sample add-on with a long name", &v);
+    if (removeguide_open_now() && n >= 2) {   // languages, and a torrent with seeders
+      snprintf(v[0].audioIdiomas, sizeof v[0].audioIdiomas, "English, French");
+      snprintf(v[0].legendaIdiomas, sizeof v[0].legendaIdiomas, "English, Portuguese");
+      v[1].url[0] = 0;
+      snprintf(v[1].infoHash, sizeof v[1].infoHash, "0123456789abcdef0123456789abcdef01234567");
+      v[1].semeadores = 42; v[1].temSemeadores = 1;
+    }
+    stream_definir_alvo("");
+    stream_definir_lista(v, n);
+    stream_folha_nome("Sample show");
+    stream_folha_contexto("S2:E5");
+    free(v);
+  nFontesAmostra = stream_n();
+}
+
 // Made-up content with long names. Nothing here is saved or sent anywhere.
 static void montar(int tela) {
   if (tela == amostra) return;
@@ -276,27 +300,7 @@ static void montar(int tela) {
   if (tela == SHOW_MENUS && cat_em_amostra())
     ctx_abrir_cartaz(8, (GfxRect){ 560, 240, 260, 390 }, cat_item(8)->poster);
   if (tela == SHOW_SIDE && cat_em_amostra()) sinopse_abrir(cat_item(8)->titulo, cat_item(8)->sinopse);
-  if (tela == SHOW_SOURCES) {
-    static const char *JSON = "{\"streams\":["
-      "{\"url\":\"https://x.invalid/1.mkv\",\"name\":\"[RD+] Sample 4K DV HDR10+ Atmos REMUX with a very long add-on name\",\"description\":\"Sample.Show.S02E05.The.Longest.Episode.Name.2160p.WEB-DL.DDP5.1.Atmos.DV.H.265.MULTI.SUBS.mkv\\n12.3 GB English French German Spanish\"},"
-      "{\"url\":\"https://x.invalid/2.mkv\",\"name\":\"Sample\\n1080p\",\"title\":\"Sample.Show.S02E05.1080p.WEB-DL.mkv\"},"
-      "{\"url\":\"https://x.invalid/3.mkv\",\"name\":\"Sample 720p\",\"description\":\"720p WEB\"}]}";
-    Stream *v = NULL;
-    int n = stream_extrair(JSON, "Sample add-on with a long name", &v);
-    if (removeguide_open_now() && n >= 2) {   // languages, and a torrent with seeders
-      snprintf(v[0].audioIdiomas, sizeof v[0].audioIdiomas, "English, French");
-      snprintf(v[0].legendaIdiomas, sizeof v[0].legendaIdiomas, "English, Portuguese");
-      v[1].url[0] = 0;
-      snprintf(v[1].infoHash, sizeof v[1].infoHash, "0123456789abcdef0123456789abcdef01234567");
-      v[1].semeadores = 42; v[1].temSemeadores = 1;
-    }
-    stream_definir_alvo("");
-    stream_definir_lista(v, n);
-    stream_folha_nome("Sample show");
-    stream_folha_contexto("S2:E5");
-    free(v);
-    stream_folha_abrir();
-  }
+  if (tela == SHOW_SOURCES) { amostraFontes(); stream_folha_abrir(); }
 }
 
 int sizeguide_open_now(void) { return aberto; }
@@ -454,6 +458,7 @@ void sizeguide_update(float dt, Uint32 now) {
   if (amostra == SHOW_WINDOW) ilha_modal_abrir();   // opens once the pill has taken the card
   if (amostra == SHOW_MENUS) ctx_atualizar(dt, now);
   // Also over the panels: a closed sources panel still has to finish fading, or it hides the player's controls.
+  if (amostra == SHOW_SOURCES && stream_n() != nFontesAmostra) amostraFontes();
   if (amostra == SHOW_SOURCES || sobreArte(amostra)) stream_folha_atualizar(dt, now);
 }
 

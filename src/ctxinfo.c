@@ -326,16 +326,10 @@ static float fazer(const CatItem *ci, const CtxInfoEstado *st, float x, float y,
   }
 
   // META + CLASSIFICACAO, e os generos embaixo.
-  { float cl = m.classif[0] ? badge_largura(m.classif) + 12.0f : 0.0f;
-    TxtLinha t = txt_linha_corta(TXT_ILHA_META, m.meta, 243, 242, 239, 255, cw - cl);
+  { TxtLinha t = txt_linha_corta(TXT_ILHA_META, m.meta, 243, 242, 239, 255, cw);   // no age rating here
     float h = (float)t.h > BADGE_H ? (float)t.h : BADGE_H;
-    if (m.meta[0] || m.classif[0]) {
-      if (desenhar) {
-        txt_desenhar_alpha(t, cx, y + (h - (float)t.h) * 0.5f, .78f * ca);
-        if (m.classif[0])
-          badge_desenhar(cx + (m.meta[0] ? (float)t.w + 12.0f : 0.0f), y + (h - BADGE_H) * 0.5f,
-                         m.classif, BADGE_NEUTRO, ca);
-      }
+    if (m.meta[0]) {
+      if (desenhar) txt_desenhar_alpha(t, cx, y + (h - (float)t.h) * 0.5f, .78f * ca);
       y += h + 6.0f;
     } }
   if (m.genero[0]) {

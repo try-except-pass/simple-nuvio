@@ -276,7 +276,7 @@ static int  ratSinc;
 #define PES_CARD_W   (212.0f * gfx_poster_k() * size_factor(SIZE_ACTOR))   // the size guide: "Ator: cartazes"
 #define PES_TOPO_Y     96.0f   // the filmography's top edge (the photo too)
 #define PES_TITULO_VAO 28.0f   // gap under the focused-title line
-#define PES_LINHA_VAO  92.0f   // gap between card rows (room for the name under each)
+#define PES_LINHA_VAO  36.0f   // gap between card rows (closer, so the top of a third row shows under the second)
 #define PES_CARD_H   (318.0f * gfx_poster_k() * size_factor(SIZE_ACTOR))
 #define PES_CARD_GAP  32.0f
 #define PES_POR_LINHA  6
@@ -6314,7 +6314,7 @@ static void desenhaPessoa(float a) {
       int col = i % pessoaColunas(), lin = i / pessoaColunas();
       float x = x0 + col * (PES_CARD_W + PES_CARD_GAP);
       float y = topo + (lin - pessoaLinha) * (PES_CARD_H + PES_LINHA_VAO);
-      if (y + PES_CARD_H > NV_TELA_H - 24.0f) break;   // past the visible rows
+      if (y > NV_TELA_H - 40.0f) break;   // past the visible rows (the next row may peek in from the bottom)
       GfxRect r = { x, y, PES_CARD_W, PES_CARD_H };
       // dono (2026-10-26): o cartaz do addon do catalogo quando o titulo esta nele; senao o de sempre.
       int ic = pessoa_credito_imdb(i)[0] ? cat_indice_por_imdb(pessoa_credito_imdb(i)) : -1;
