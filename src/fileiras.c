@@ -703,6 +703,11 @@ int fil_estado_chave(const char *chave) {
   return r;
 }
 
+int fil_tem_na_home(int tipo) {
+  for (int i = 0, n = fil_n(); i < n; i++)
+    if (fil_linha_tipo(i) == tipo && fil_estado_chave(fil_chave(i)) == FIL_NA_HOME) return 1;
+  return 0;
+}
 int fil_n_na_home(void) {
   int i, p = 0, livres = 0;
   pthread_mutex_lock(&trava);

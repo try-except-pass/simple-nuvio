@@ -243,6 +243,7 @@ int fil_conta_dono(const char *usuario);
 int  fil_linha_sem_addon(int i); // #327: nenhum addon ligado declara mais este catalogo
 int  fil_adicionada_na_tv(const char *chave); // #327: adicionada a mao, vence a colecao
 int  fil_estado_chave(const char *chave);   // -1 = desconhecida
+int  fil_tem_na_home(int tipo);   // some row of this card type (FIL_TIPO_*) is on Home
 int  fil_n_na_home(void);
 int  fil_n_fila(void);
 int  fil_n_capacidade(void); // catalogue slots used, excluding app/collections

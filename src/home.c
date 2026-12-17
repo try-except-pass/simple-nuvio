@@ -2971,8 +2971,8 @@ static void sincronizarFileiras(void) {
   memcpy(antigas, fileiras, sizeof antigas);
   int temDestaque = 0;
   int destaqueIndice = -1;
-  int bib = homeVista || ajustes_bib_home();
   fil_biblioteca(ajustes_bib_home(), i18n("Biblioteca"));   // the setting decides; the list shows the row
+  int bib = (homeVista || ajustes_bib_home()) && fil_na_vista("library", homeVista);   // the editor's Home/Gallery tag counts
   nProxHome = 0;
   for (r = 0; r < nCat && destino < MAX_FIL - 1; r++) {
     const CatFileira *cf = cat_fileira(r);
@@ -8444,8 +8444,8 @@ void home_amostra_fileira(int r) {
 }
 void home_amostra_foco(int banner, int continuar) {
   int r = 0;
-  for (int i = 0; i < nFileiras; i++)   // the Continue row, or else the first plain poster row with titles
-    if (continuar ? fileiras[i].tipo == FILEIRA_CONTINUE : fileiras[i].tipo == FILEIRA_NORMAL && fileiras[i].n > 0) { r = i; break; }
+  for (int i = 0; i < nFileiras; i++)   // the Continue row (1), the first Stage row (2), or else the first plain poster row with titles
+    if (continuar == 2 ? fileiras[i].tipo == FILEIRA_PALCO : continuar ? fileiras[i].tipo == FILEIRA_CONTINUE : fileiras[i].tipo == FILEIRA_NORMAL && fileiras[i].n > 0) { r = i; break; }
   focoHero = banner;
   // The poster previews need something watched to show the seal and the hide-watched switch.
   if (!banner && !continuar && r < nFileiras && fileiras[r].n > 1)
@@ -8453,23 +8453,6 @@ void home_amostra_foco(int banner, int continuar) {
   else cat_amostra_vistos(NULL, NULL);
   heroTrocaEm = SDL_GetTicks() + NV_HERO_INTERVALO_MS;   // the banner holds still while being sized
   if (!banner && r < nFileiras) { foco.fileira = r; foco.coluna = 0; }
-}
-static char palcoAmChave[64];
-static int  palcoAmTipo;
-void home_amostra_palco(int ligar) {
-  if (!ligar) {
-    for (int i = 0; i < nFileiras && palcoAmChave[0]; i++)
-      if (!strcmp(fileiras[i].chave, palcoAmChave)) { if (fileiras[i].tipo == FILEIRA_PALCO) fileiras[i].tipo = palcoAmTipo; }
-    palcoAmChave[0] = 0;
-    return;
-  }
-  if (!palcoAmChave[0]) {
-    if (focoHero || foco.fileira < 0 || foco.fileira >= nFileiras || fileiras[foco.fileira].tipo != FILEIRA_NORMAL) return;
-    snprintf(palcoAmChave, sizeof palcoAmChave, "%s", fileiras[foco.fileira].chave);
-    palcoAmTipo = fileiras[foco.fileira].tipo;
-  }
-  for (int i = 0; i < nFileiras; i++)
-    if (!strcmp(fileiras[i].chave, palcoAmChave)) fileiras[i].tipo = FILEIRA_PALCO;
 }
 int home_ancora_foco(GfxRect *out) {
   float u = homeUnidade();

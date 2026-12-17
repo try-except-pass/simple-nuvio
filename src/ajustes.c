@@ -6076,7 +6076,8 @@ static int inativa(int op) {
       return !ajustes_hero_ligado();
     // Only the Moderna hero modes use the corner shadow shader; the stage backdrop is Moderna/Dinamica.
     case AJ_HERO_SOMBRA_PCT: return !ajustes_hero_ligado() || ajustes_home_layout() != HOME_LAYOUT_MODERNA;
-    case AJ_PALCO_FUNDO: return !ajustes_hero_ligado() || (ajustes_home_layout() != HOME_LAYOUT_MODERNA && ajustes_home_layout() != HOME_LAYOUT_DINAMICA);
+    // Only a row set to the Stage card type uses it, and only on Modern and Dynamic.
+    case AJ_PALCO_FUNDO: return (ajustes_home_layout() != HOME_LAYOUT_MODERNA && ajustes_home_layout() != HOME_LAYOUT_DINAMICA) || !fil_tem_na_home(FIL_TIPO_PALCO);
     case AJ_AMPLIAR_UI: return !gpun_upscale_suportado() || !ampliarUiVale();
     case AJ_VIDRO_CONTORNO: case AJ_FOCO_ACENTO: case AJ_VIDRO_OPAC: case AJ_VIDRO_FOSCO: case AJ_VIDRO_QUALIDADE: return !lig(AJ_VIDRO);
     case AJ_RAIL:         return ajustes_rail_moderna();

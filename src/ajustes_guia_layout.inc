@@ -33,9 +33,8 @@ static const LgGrupo LG[] = {
   { LGP_BANNER, LGT_BANNER, "Destaque", { AJ_HERO, AJ_HERO_CHEIO, AJ_HERO_CATALOGOS, AJ_HERO_TRANSICAO, AJ_HERO_SOMBRA_PCT, -1 } },
   { LGP_BANNER, LGT_BANNER, "O que aparece", { AJ_HERO_GENERO, AJ_HERO_SINOPSE, AJ_HERO_NOTAS, AJ_HERO_ANO, AJ_HERO_DURACAO, -1 } },
   { LGP_BANNER, LGT_BANNER, "Imagem", { AJ_HERO_FUNDO, AJ_HERO_ARTE_DIF, AJ_ADDON_FUNDO, -1 } },
-  { LGP_BANNER, LGT_STAGE, "Estilo do palco", { AJ_PALCO_FUNDO, -1 } },
   { LGP_BANNER, LGT_BANNER, "Trailer do destaque", { AJ_HERO_TRAILER, AJ_HERO_TRAILER_SOM, AJ_LOGO_TRAILER, AJ_HERO_TRAILER_ESPERA, -1 } },
-  { LGP_ROWS, LGT_POSTERS, "Layout", { AJ_HOME_LAYOUT, AJ_FUNDO_DIN, AJ_FUNDO_DIN_COR, AJ_PREVIA_TITULO, -1 } },
+  { LGP_ROWS, LGT_POSTERS, "Layout", { AJ_HOME_LAYOUT, AJ_PALCO_FUNDO, AJ_FUNDO_DIN, AJ_FUNDO_DIN_COR, AJ_PREVIA_TITULO, -1 } },
   { LGP_ROWS, LGT_POSTERS, "Fileiras", { AJ_FIL_ORDEM, AJ_FIL_LIMITE, AJ_ITENS_FILEIRA, -1 } },
   { LGP_ROWS, LGT_POSTERS, "Nos cartazes", { AJ_OCULTAR_NLANC, AJ_OCULTAR_FILMES_VISTOS, AJ_NOTAS_HOME, AJ_SELO_VISTO, AJ_ROTULOS, AJ_COLECAO_EXIBICAO, -1 } },
   { LGP_ROWS, LGT_ROWS, "Continuar assistindo", { AJ_CW_LIGADO, AJ_CW_THUMB, AJ_CW_BLUR_PROX, -1 } },
@@ -99,7 +98,7 @@ static float lgEspacoValor(SizeId id) { float v = 0; size_get(id, 0, 0, &v); ret
 static int lgModal(void) { return teclado_aberto() || riscoFolha || hcAberta || filAberta; }
 // An option that cannot do anything in the layout in use (the stage backdrop and the hero shadow in Padrao) is not
 // listed, instead of sitting there greyed out; options that are grey for any other reason stay listed.
-static int lgOculta(int op) { return (op == AJ_HERO_CHEIO && inativa(op)) || ((op == AJ_HERO_SOMBRA_PCT || op == AJ_PALCO_FUNDO) && ajustes_hero_ligado() && inativa(op)); }
+static int lgOculta(int op) { return (op == AJ_HERO_CHEIO && inativa(op)) || (op == AJ_HERO_SOMBRA_PCT && ajustes_hero_ligado() && inativa(op)); }
 // The listed options of the group in use, built once per frame / group change / setting change (not per line).
 static void lgRecalc(void) {
   lg.nvis = 0;
@@ -160,7 +159,7 @@ static void lgRestaurar(void) {
 
 static void lgDesmontar(void) {
   if (lg.tela < 0) return;
-  if (lgEhHome(lg.tela)) { home_amostra_palco(0); cat_amostra_vistos(NULL, NULL); home_definir_vista(lg.vista); }
+  if (lgEhHome(lg.tela)) { cat_amostra_vistos(NULL, NULL); home_definir_vista(lg.vista); }
   if (lg.tela == LGT_TITLE) detail_fechar_seco();
   if (lg.tela == LGT_PLAYER_SUB) player_amostra_legenda(0);
   if (lg.tela == LGT_LIBRARY) bibclean_amostra(0);
@@ -177,6 +176,7 @@ static int lgFilme(void) {
 }
 static void lgMontar(int tela) {
   if (tela == lg.tela) return;
+  if ((tela == LGT_STAGE && lg.tela == LGT_POSTERS) || (tela == LGT_POSTERS && lg.tela == LGT_STAGE)) { lg.tela = tela; return; }   // same Home, only the focus differs
   lgDesmontar();
   lg.tela = tela;
   if (!cat_n()) sizeguide_amostra_catalogo();   // the user's content; made-up only when there is none
@@ -196,6 +196,10 @@ static void lgMontar(int tela) {
   if (tela == LGT_PLAYER_SUB) { player_leg_estilo_carregar(); player_amostra_legenda(1); }
 }
 
+// The preview in use: the stage backdrop line shows the Home focused on a Stage row, whatever the group's own screen.
+static int lgTela(void) {
+  return !lg.fim && lgOpVis(lg.linha) == AJ_PALCO_FUNDO && !inativa(AJ_PALCO_FUNDO) ? LGT_STAGE : LG[lg.grupo].tela;
+}
 static void lgFechar(void) {
   lgDesmontar();
   fil_confirmar_limite();
@@ -348,12 +352,11 @@ void layoutguide_update(float dt, Uint32 now) {
   lgRecalc();
   if (lg.grupo >= 0 && !lg.fim && lg.linha >= lgNOps() + 2) lg.linha = lgNOps() + 1;   // a setting hid options under the focus
   if (lg.grupo < 0) { lgDesmontar(); return; }
-  lgMontar(LG[lg.grupo].tela);
+  lgMontar(lgTela());
   if (lg.tela == LGT_SEARCH) { busca_amostra_foco(1); busca_atualizar(dt, now); }
   if (lgEhHome(lg.tela)) {
     if (lg.tela == LGT_MENU) menu_abrir(); else menu_fechar();
-    home_amostra_foco(lg.tela == LGT_BANNER, lg.tela == LGT_ROWS);
-    home_amostra_palco(lg.tela == LGT_STAGE);
+    home_amostra_foco(lg.tela == LGT_BANNER, lg.tela == LGT_ROWS ? 1 : lg.tela == LGT_STAGE ? 2 : 0);
     home_atualizar(dt, now);
     menu_atualizar(dt, now);
   }
