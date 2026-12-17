@@ -2278,6 +2278,7 @@ static int acoesAgrupadas(void) {
 }
 
 static int nBotoes(void) {
+  if (carro && !carCheia) return 1;   // preview card: Play only, so one arrow press reaches the neighbours
   return acoesAgrupadas() && !maisAcoes ? 2 + (temInicio() ? 1 : 0) : nBotoesTodos();
 }
 
@@ -2792,7 +2793,7 @@ static void detail_evento_(const SDL_Event *e) {
     pessoaBuscaCancelar();
     if (acoesAgrupadas() && maisAcoes && nivel == 0) { maisAcoes = 0; botao = temInicio() ? 1 : 0; }
     else if (nivel > 0) nivel = 0;
-    else if (carro && carCheia) carCheia = 0;   // tela cheia no topo -> cartao
+    else if (carro && carCheia) { carCheia = 0; botao = 0; }   // tela cheia no topo -> cartao
     else if (nVolta > 0) { pedAbrir = voltaPilha[--nVolta]; voltando = 1; }   // volta ao titulo de onde veio
     else { saindo = 1; pediuMenu = 0; }   // Voltar nao abre um menu pedido antes
     return;
@@ -4101,7 +4102,7 @@ static void heroWeb(float a, float desloc) {
     primarioPct = -1;   // os outros botoes nao tem trilho
     if (a > 0.3f) ponteiro_alvo(rp.x, rp.y, rp.w, rp.h, ponteiroDetalhe, NULL, -1, nb);
     bx += det_avanco(rp.w, nivel == 0 && botao == nb, NV_DETW2_FOCO_SX, NV_DETW2_BTN_GAP); nb++;
-    if (temInicio()) {
+    if (temInicio() && !(carro && !carCheia)) {
       // "Assistir do comeco" entre o primario e os circulares (issue #46).
       const char *rotIni = i18n("Assistir do começo");
       int selIni = nivel == 0 && botao == nb;
@@ -4146,7 +4147,7 @@ static void heroWeb(float a, float desloc) {
       if (a > 0.3f) ponteiro_alvo(rs.x, rs.y, rs.w, rs.h, ponteiroDetalhe, NULL, -1, nb);
       bx += rs.w + NV_DETW2_BTN_GAP; nb++;
     }
-    if (acoesAgrupadas()) {
+    if (acoesAgrupadas() && !(carro && !carCheia)) {
       static float reveal, revealVelocity;
       static Uint32 revealTick;
       static int revealIdx = -1;
