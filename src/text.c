@@ -28,7 +28,7 @@
 // 512 nao muda o custo de busca (a sondagem parte do hash e para no primeiro
 // buraco) nem o de rasterizacao. Custa memoria de textura para linhas que nao
 // estao na tela — o preco de nao rerasterizar as que estao.
-#define MAX_LINHAS 512
+#define MAX_LINHAS 1024   // was 512: a scrolled title page used every slot in one frame, and the clock pill (drawn last) lost its text
 
 typedef struct {
   char chave[288];

@@ -566,7 +566,7 @@ static const int ORDEM_FILME[] = {
   SEC_NOTAS, SEC_TEMPORADAS, SEC_EPISODIOS, SEC_ABAS_INFO, SEC_ELENCO, SEC_RELACIONADOS,
   SEC_AUD_ARCO, SEC_AUD_RADAR, SEC_AUD_DIGITAL, SEC_NOTAS_EP,
   SEC_TRAILERS, SEC_COLECAO, SEC_COMENTARIOS,
-  SEC_ESTUDIOS, SEC_FRASES, SEC_DETALHES, SEC_PROGTEMP };
+  SEC_ESTUDIOS, SEC_DETALHES, SEC_FRASES, SEC_PROGTEMP };
 // NUMEROS DA TEMPORADA (Glass UI 1.8, mockup "Notas e graficos"): os tres
 // graficos da serie viraram UM bloco logo depois das Notas. Ele usa a fileira
 // SEC_AUD_ARCO (SEC_NUMEROS); RADAR, DIGITAL e NOTAS_EP ficaram sem colunas.
@@ -2187,8 +2187,9 @@ static int secaoN(int r) {
     // consulta que nunca aconteceu.
     case SEC_FRASES:
       // titlepage fix: depois da consulta, sem frase nem ficha a secao some (nada de painel vazio).
-      if (frasesAberta && !seriefrases_carregando() && seriefrases_n() == 0 && seriefrases_n_fatos() == 0) return 0;
-      return (ci && ci->imdb[0]) ? 1 : 0;
+      // Only the finished result: nothing while it loads, and only the halves that have content.
+      if (!frasesAberta) return 0;
+      return (ci && ci->imdb[0] && ((piece_on(PIECE_TITLE_QUOTES) && seriefrases_n() > 0) || (piece_on(PIECE_TITLE_FACTS) && seriefrases_n_fatos() > 0))) ? 1 : 0;
     // Sem nenhuma nota a secao nao existe (nada de painel vazio).
     // UMA PARADA SO: o numero grande. Os blocos por fonte nao tomam foco
     // (dono 11/10/2026: "so focar no numero grande e depois ja desce").
@@ -3260,9 +3261,8 @@ static void detail_atualizar_(float dt, Uint32 agora) {
   }
   // No filme a linha Colecao | Frases aparece com a pagina rolando ate ela:
   // a consulta sai quando o foco chega a "Mais como este" ou abaixo.
-  if (nivel >= 1 && (foco.fileira == SEC_FRASES ||
-      (!ehSerie() && (foco.fileira == SEC_RELACIONADOS || foco.fileira == SEC_COLECAO ||
-                      foco.fileira == SEC_DETALHES || foco.fileira == SEC_ESTUDIOS)))) {
+  // Quotes and the Wikidata facts load as soon as the focus leaves the hero (any row below), so they are there before the page scrolls to them.
+  if (nivel >= 1) {
     const CatItem *ci = cat_item(idx);
     if (ci && ci->imdb[0]) { seriefrases_abrir(ci->imdb); frasesAberta = 1; }
   }
@@ -5887,7 +5887,7 @@ static float desenhaFrases(float x, float y, float a) {
                           "Duas consultas: carrega quando você desce até aqui",
                           a);
   // Quotes on the left, production facts on the right; the facts panel only exists when there are facts, and each half has its own toggle.
-  { int mq = piece_on(PIECE_TITLE_QUOTES) && (seriefrases_n() > 0 || seriefrases_carregando()), mf = piece_on(PIECE_TITLE_FACTS) && seriefrases_n_fatos() > 0;
+  { int mq = piece_on(PIECE_TITLE_QUOTES) && seriefrases_n() > 0, mf = piece_on(PIECE_TITLE_FACTS) && seriefrases_n_fatos() > 0;
     hq = mq ? seriefrases_desenhar(q) : 0.0f;
     f = frasesColuna(x, y, hq, mq);
     hf = mf ? seriefrases_desenhar_fatos(f) : 0.0f;
