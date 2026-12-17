@@ -544,6 +544,7 @@ static float heroCantoK = 0.0f;
 static float padK = 0.0f;   // Default layout, full-page banner: 0 full page (hero focus) .. 1 banner (rows focus)
 static float heroVolta = 1.0f;   // 0..1: back on the banner the full-page art fades in instead of growing back
 static int heroNoCanto(void);   // o alvo da mola, mais abaixo
+static GfxRect heroArtworkRect(int lay, int cheio);
 static int heroPadCheio(void);   // Standard layout with the full-page banner
 // Stage switches fade through the base background, never stack fullscreen passes.
 static int palcoFundoModo = 1, palcoFundoAlvo = 1, palcoFundoItem = -1;
@@ -3972,7 +3973,20 @@ static void home_atualizar_(float dt, Uint32 agora) {
     for (int i = 0; i < r && i < nFileiras; i++)
       alvoY += NV_LEGACY_ROW_HEAD_H + alturaTotalFil(i) + fileiraGap();
     if (layoutHome() == HOME_LAYOUT_DINAMICA) alvoY = dinRolagemCentrada(r, alvoY);
-    alvoY -= folgaUma;
+    else if (heroLigado() && !homeRetratoTelefone()) {
+      // Few rows (Default, Modern): never scroll past the last row (no blank slot under it); a single row floats
+      // in the middle of the space under the banner instead of being pushed to the bottom.
+      float tot = 0.0f;
+      for (int i = 0; i < nFileiras; i++) tot += NV_LEGACY_ROW_HEAD_H + alturaTotalFil(i) + fileiraGap();
+      if (nFileiras == 1) {
+        GfxRect a = heroArtworkRect(layoutHome(), 0);
+        float topo = a.y + a.h, h1 = tot - fileiraGap();
+        alvoY = topoFileiras() - (topo + fmaxf(0.0f, NV_TELA_H - topo - h1) * 0.5f);
+      } else {
+        float maxY = topoFileiras() + tot - fileiraGap() - NV_TELA_H;
+        alvoY = fminf(alvoY, fmaxf(maxY, 0.0f));
+      }
+    } else alvoY -= folgaUma;
   }
   scrollY = homeScrollYPasso(alvoY, dt, motionReduzido);
   for (int r = 0; r < nFileiras && r < MAX_FIL; r++)
@@ -5411,15 +5425,20 @@ static void desenhaHero(Uint32 agora, float saida) {
   // each layout's bottom boundary; use the measured copy for the action Y.
   float empurra = scrollY < 0.0f ? -scrollY : 0.0f;
   float empurraMax = lay == HOME_LAYOUT_MODERNA ? empurraHero() : ANC(NV_HOME_HERO_EMPURRA);
-  float aBotao = anim_clamp(empurra / empurraMax, 0.0f, 1.0f);
-  float base = heroBaseCopia(lay, r, empurra, descidaCopy);
+  float aBotao = anim_clamp(1.0f - heroCantoK, 0.0f, 1.0f);   // Moderna: only while the hero has focus
+  (void)empurraMax;
+  // The text rides with the hero's own state, not the rows' scroll: rows can rest anywhere when there are few of them.
+  float empurraTxt = lay == HOME_LAYOUT_PADRAO ? empurraHero() * (1.0f - padK)
+                   : lay == HOME_LAYOUT_MODERNA ? empurraHero() * (1.0f - heroCantoK) : empurra;
+  float base = heroBaseCopia(lay, r, empurraTxt, descidaCopy);
   // Padrao e Dinamica ancoram o bloco na BASE DO PROPRIO DESTAQUE (e o botao
   // sempre existe, com o foco ou sem ele): o texto anda com a arte, e nao com
   // as fileiras como na Moderna.
+  // The button opens the title from the hero only: it goes away while a row has focus.
   if (lay == HOME_LAYOUT_PADRAO) {
-    aBotao = 1.0f;
+    aBotao = 1.0f - padK;
   } else if (lay == HOME_LAYOUT_DINAMICA) {
-    aBotao = aVis;
+    aBotao = aVis * (1.0f - padK);
   }
   base += bordaPag.x;   // retorno de borda do Cima no destaque
   // Moderna: without the button the logo hugs the text (owner 03/10).
