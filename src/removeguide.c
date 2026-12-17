@@ -160,7 +160,6 @@ static const Step STEPS[] = {
   { PIECE_CTX_GENRE, SIZE_POPUPS, G_MENUS, &C_Element, -1, 0 },
   { PIECE_CTX_RATING, SIZE_POPUPS, G_MENUS, &C_Element, -1, 0 },
   { PIECE_CTX_SYNOPSIS, SIZE_POPUPS, G_MENUS, &C_Element, -1, 0 },
-  { PIECE_SIDE_HEADER, SIZE_SIDE_PANELS, G_MENUS, &C_Element, -1, 0 },
   { PIECE_MENU_NAME, SIZE_MENU, G_MENUS, &C_SideMenu, -1, 0 },
   { PIECE_PILL_END, SIZE_EPISODES, G_MENUS, &C_Element, -1, 0 },
   { PIECE_PILL_SPEED, SIZE_EPISODES, G_MENUS, &C_Element, -1, 0 },

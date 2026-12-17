@@ -58,7 +58,7 @@ static void a_piece_with_a_setting_flips_that_setting(void) {
 // moment of the player), so a switch there could not be seen working.
 static const int NOT_OFFERED[] = {
   PIECE_TITLE_NOTES, PIECE_HOME_CUTNOTE, PIECE_TITLE_CHART, PIECE_TITLE_AUDIENCE, PIECE_TITLE_COMMENTS, PIECE_EP_REMAINING,
-  PIECE_SRC_SEEDS, PIECE_TRK_HINTS, PIECE_PLR_SEEKR, PIECE_OPEN_EPISODE, PIECE_OPEN_ADDON, PIECE_OPEN_WAIT,
+  PIECE_SRC_SEEDS, PIECE_TRK_HINTS, PIECE_PLR_SEEKR, PIECE_OPEN_EPISODE, PIECE_OPEN_ADDON, PIECE_OPEN_WAIT, PIECE_SIDE_HEADER,
 };
 static int listed(int id) {
   for (unsigned i = 0; i < sizeof NOT_OFFERED / sizeof *NOT_OFFERED; i++) if (NOT_OFFERED[i] == id) return 1;

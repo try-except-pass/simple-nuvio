@@ -231,6 +231,7 @@ static void desmontar(void) {
   menu_fechar();
   if (amostra == SHOW_SOURCES) {
     SDL_Event e = {0};
+    stream_amostra_sem_filtro(0);
     e.type = SDL_KEYDOWN; e.key.keysym.sym = SDLK_ESCAPE;
     stream_folha_evento(&e);
     stream_invalidar("size guide sample");
@@ -300,7 +301,7 @@ static void montar(int tela) {
   if (tela == SHOW_MENUS && cat_em_amostra())
     ctx_abrir_cartaz(8, (GfxRect){ 560, 240, 260, 390 }, cat_item(8)->poster);
   if (tela == SHOW_SIDE && cat_em_amostra()) sinopse_abrir(cat_item(8)->titulo, cat_item(8)->sinopse);
-  if (tela == SHOW_SOURCES) { amostraFontes(); stream_folha_abrir(); }
+  if (tela == SHOW_SOURCES) { stream_amostra_sem_filtro(1); amostraFontes(); stream_folha_abrir(); }
 }
 
 int sizeguide_open_now(void) { return aberto; }

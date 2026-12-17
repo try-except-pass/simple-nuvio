@@ -1038,6 +1038,7 @@ static float cabecalho(GfxRect r, const char *titulo, const char *fonte) {
   TxtLinha t = txt_linha(TXT_HEADLINE, i18n(titulo), 255, 255, 255, 255);
   float hf;
   txt_desenhar(t, r.x, r.y);
+  if (!fonte || !fonte[0]) return (float)t.h + 6.0f + 20.0f + SF_PAD_V;   // a heading with no line under it
   hf = sfBloco(TXT_DET_META2, fonte, 150, 153, 162,
                r.x, r.y + (float)t.h + 6.0f, r.w, 30.0f, 2, 1);
   return (float)t.h + 6.0f + hf + 26.0f + SF_PAD_V;
@@ -1194,8 +1195,7 @@ float seriefrases_desenhar(GfxRect r) {
 // (592 px na captura) cada pixel que sai do rotulo entra na lista de premios,
 // que e o valor que mais quebra linha.
 float seriefrases_desenhar_fatos(GfxRect r) {
-  float y = r.y + cabecalho(r, "Ficha de produção",
-                            i18n("Campos do Wikidata — não é curiosidade escrita por nós"));
+  float y = r.y + cabecalho(r, "Ficha de produção", "");
   int i;
   if (nFatos == 0) {
     const char *s = seriefrases_carregando()

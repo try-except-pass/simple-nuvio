@@ -734,6 +734,7 @@ typedef enum {
   AJ_PREVIA_TITULO,      // title preview over the row before the full page (every layout). LOCAL
   AJ_DET_LOGO_TRAILER,   // title page: hide the corner logo while its trailer plays (OLED). LOCAL, append-only
   AJ_DET_REL_FORMA,      // title page Recommendations: poster (0) or landscape (1) cards. LOCAL, append-only
+  AJ_GAL_RAIO_DP,        // Gallery poster corner radius (twin of AJ_RAIO_DP). LOCAL, append-only
   AJ_N
 } OpcaoId;
 
@@ -1858,6 +1859,7 @@ static const Opcao OPCOES[AJ_N] = {
   ESC("Prévia ao abrir um título", V_LIGA, 2),   // local: previaTituloLocal
   ESC("Esconder logo durante o trailer", V_LIGA, 2),   // local: logoTrailerTituloLocal
   ESC("Formato dos cartões", V_REL_FORMA, 2),   // local: relFormaTituloLocal
+  NUM("Cantos do cartaz (Galeria)", 0, 40, 1, " dp"),   // local: galeriaRaioDpLocal
 };
 
 // Nome de cada opcao no arquivo. O formato era POSICIONAL — uma linha por
@@ -2187,7 +2189,7 @@ static const char *CHAVE[] = {
   "sinopseCompletaLocal",
   "sombraFocoLocal",
   "ajustesWebLocal",
-  "bordaFocoBuscaLocal", "menuTamPctLocal", "menuEspacoPctLocal", "menuSoIconesLocal", "buscaEspacoPctLocal", "filTitulosLocal", "menuGaleriaLocal", "heroDetalhesPctLocal", "cwTamPctLocal", "relogioPctLocal", "menuIconePctLocal", "buscaCartazGapPctLocal", "galeriaLandscapeLocal", "galeriaItensFileiraLocal", "galeriaEspacoFileirasLocal", "galeriaEspacoTitulosLocal", "galeriaFilTitulosLocal", "galeriaNotasHomeLocal", "galeriaSeloVistoLocal", "galeriaAbasEstiloLocal", "galeriaOcultarFilmesVistosLocal", "galeriaAmigosEstiloLocal", "galeriaColecaoExibicaoLocal", "galeriaBordaFocoLocal", "galeriaSombraFocoLocal", "galeriaHomeLayoutLocal", "pausaIlhaPctLocal", "heroSombraPctLocal", "-tamanhos", "-elementos", "-layout", "-layoutDestaque", "-layoutFileiras", "-layoutGaleria", "-layoutMenu", "-desempenho", "-tmdbChave", "fpsInterfaceLocal", "bolhaTranspLocal", "-limparBiblioteca", "bibEspacoLocal", "previaTituloLocal", "logoTrailerTituloLocal", "relFormaTituloLocal",
+  "bordaFocoBuscaLocal", "menuTamPctLocal", "menuEspacoPctLocal", "menuSoIconesLocal", "buscaEspacoPctLocal", "filTitulosLocal", "menuGaleriaLocal", "heroDetalhesPctLocal", "cwTamPctLocal", "relogioPctLocal", "menuIconePctLocal", "buscaCartazGapPctLocal", "galeriaLandscapeLocal", "galeriaItensFileiraLocal", "galeriaEspacoFileirasLocal", "galeriaEspacoTitulosLocal", "galeriaFilTitulosLocal", "galeriaNotasHomeLocal", "galeriaSeloVistoLocal", "galeriaAbasEstiloLocal", "galeriaOcultarFilmesVistosLocal", "galeriaAmigosEstiloLocal", "galeriaColecaoExibicaoLocal", "galeriaBordaFocoLocal", "galeriaSombraFocoLocal", "galeriaHomeLayoutLocal", "pausaIlhaPctLocal", "heroSombraPctLocal", "-tamanhos", "-elementos", "-layout", "-layoutDestaque", "-layoutFileiras", "-layoutGaleria", "-layoutMenu", "-desempenho", "-tmdbChave", "fpsInterfaceLocal", "bolhaTranspLocal", "-limparBiblioteca", "bibEspacoLocal", "previaTituloLocal", "logoTrailerTituloLocal", "relFormaTituloLocal", "galeriaRaioDpLocal",
 };
 // QUATRO VETORES PARALELOS indexados pelo mesmo enum AJ_*: OPCOES, CHAVE,
 // valor e as secoes. OPCOES ja e declarado [AJ_N], e `valor` aceita inicializacao
@@ -2398,7 +2400,7 @@ static const struct { int op, v; } PADROES_TV[] = {
 static const struct { int op, v; } FIXAS[] = {
   // Replaced by the size guide (sizeguide.h): pinned, so a stored value is ignored.
   { AJ_TAMANHO_UI, -1 }, { AJ_TAMANHO_UI_PCT, -1 }, { AJ_ESCALA_TEXTO, -1 }, { AJ_ESCALA_TEXTO_PCT, -1 }, { AJ_TAMANHO_AJUSTES, -1 },
-  { AJ_HERO_TAMANHO, -1 }, { AJ_HERO_SINOPSE_TAM, -1 }, { AJ_DET_ESPACO, -1 }, { AJ_BUSCA_CARTAZ_GAP_PCT, -1 }, { AJ_RAIO_DP, -1 },
+  { AJ_HERO_TAMANHO, -1 }, { AJ_HERO_SINOPSE_TAM, -1 }, { AJ_DET_ESPACO, -1 }, { AJ_BUSCA_CARTAZ_GAP_PCT, -1 },
   { AJ_AMPLIAR_UI, -1 }, { AJ_RELOGIO_PCT, -1 }, { AJ_PAUSA_ILHA_PCT, -1 },
   { AJ_PAUSA_OVERLAY, 0 },
   { AJ_FONTE_TEXTO, 0 }, { AJ_RAIL, 0 }, { AJ_RAIL_MODERNA, 0 },
@@ -2427,7 +2429,7 @@ static const struct { int op, v; } FIXAS[] = {
   { AJ_PAUSA_ELENCO, 1 }, { AJ_PLR_FORMATO_POS, 1 }, { AJ_PLR_CODEC, 0 }, { AJ_SUAVIZAR_DEGRADES, 0 },
   { AJ_MENU_SO_ICONES, 0 }, { AJ_GAL_LANDSCAPE, 1 },
   { AJ_GAL_ABAS_ESTILO, 1 },
-  { AJ_GAL_COLECAO_EXIBICAO, 0 }, { AJ_GAL_HOME_LAYOUT, 2 },
+  { AJ_GAL_COLECAO_EXIBICAO, 0 }, { AJ_GAL_HOME_LAYOUT, 2 }, { AJ_RAIO_DP, 12 }, { AJ_GAL_RAIO_DP, 12 },
   { AJ_LANDSCAPE, 1 },   // the card shape is chosen per row (Edit catalog rows); 1 = off
   // Settings redesign (2026-12-14): out of Settings for good.
   { AJ_BUSCA_NUVIO, 2 }, { AJ_TRAILER_QUAL, 0 }, { AJ_TRAILER_FONTE, 0 }, { AJ_LEG1_ATRASO, 0 },
@@ -4529,6 +4531,7 @@ static const int GAL_OPS[][2] = {
   { AJ_COLECAO_EXIBICAO, AJ_GAL_COLECAO_EXIBICAO },
   { AJ_BORDA_FOCO, AJ_GAL_BORDA_FOCO },
   { AJ_SOMBRA_FOCO, AJ_GAL_SOMBRA_FOCO },
+  { AJ_RAIO_DP, AJ_GAL_RAIO_DP },
 };
 #define GAL_N ((int)(sizeof GAL_OPS / sizeof *GAL_OPS))
 static int galAjTrocado, galAjRun;
@@ -5015,7 +5018,7 @@ static int somenteDesteAparelho(int op) {
     case AJ_SOMBRA_FOCO:
     case AJ_BOLHA_TRANSP:
     case AJ_BORDA_FOCO_BUSCA: case AJ_MENU_TAM_PCT: case AJ_MENU_ESPACO_PCT: case AJ_MENU_SO_ICONES:
-    case AJ_BUSCA_ESPACO_PCT: case AJ_FIL_TITULOS: case AJ_MENU_GALERIA: case AJ_HERO_DETALHES_PCT: case AJ_BIB_ESPACO: case AJ_BUSCA_CARTAZ_GAP_PCT: case AJ_GAL_LANDSCAPE: case AJ_GAL_ITENS_FILEIRA: case AJ_GAL_ESPACO_FILEIRAS: case AJ_GAL_ESPACO_TITULOS: case AJ_GAL_FIL_TITULOS: case AJ_GAL_NOTAS_HOME: case AJ_GAL_SELO_VISTO: case AJ_GAL_ABAS_ESTILO: case AJ_GAL_OCULTAR_FILMES_VISTOS: case AJ_GAL_AMIGOS_ESTILO: case AJ_GAL_COLECAO_EXIBICAO: case AJ_GAL_BORDA_FOCO: case AJ_GAL_SOMBRA_FOCO: case AJ_GAL_HOME_LAYOUT: case AJ_PAUSA_ILHA_PCT: case AJ_HERO_SOMBRA_PCT: case AJ_CW_TAM_PCT: case AJ_RELOGIO_PCT: case AJ_MENU_ICONE_PCT:
+    case AJ_BUSCA_ESPACO_PCT: case AJ_FIL_TITULOS: case AJ_MENU_GALERIA: case AJ_HERO_DETALHES_PCT: case AJ_BIB_ESPACO: case AJ_BUSCA_CARTAZ_GAP_PCT: case AJ_GAL_LANDSCAPE: case AJ_GAL_ITENS_FILEIRA: case AJ_GAL_ESPACO_FILEIRAS: case AJ_GAL_ESPACO_TITULOS: case AJ_GAL_FIL_TITULOS: case AJ_GAL_NOTAS_HOME: case AJ_GAL_SELO_VISTO: case AJ_GAL_ABAS_ESTILO: case AJ_GAL_OCULTAR_FILMES_VISTOS: case AJ_GAL_AMIGOS_ESTILO: case AJ_GAL_COLECAO_EXIBICAO: case AJ_GAL_BORDA_FOCO: case AJ_GAL_SOMBRA_FOCO: case AJ_GAL_HOME_LAYOUT: case AJ_GAL_RAIO_DP: case AJ_PAUSA_ILHA_PCT: case AJ_HERO_SOMBRA_PCT: case AJ_CW_TAM_PCT: case AJ_RELOGIO_PCT: case AJ_MENU_ICONE_PCT:
     case AJ_FONTE_UI:
     case AJ_FONTE_MANUAL:
     case AJ_FONTE_AUTO:
@@ -6526,7 +6529,7 @@ static const char *ajudaOpcaoBase(int op) {
     case AJ_RELOGIO_PCT: return i18n("Tamanho do relógio e dos avisos que saem dele. 100% é o padrão.");
     case AJ_MENU_ICONE_PCT: return i18n("Tamanho dos ícones da barra lateral, sem mudar o resto da barra. 100% é o padrão.");
     case AJ_BUSCA_CARTAZ_GAP_PCT: return i18n("Espaço entre os cartazes dos resultados na aba Pesquisar. 0% encosta-os uns nos outros.");
-    case AJ_GAL_LANDSCAPE: case AJ_GAL_ITENS_FILEIRA: case AJ_GAL_ESPACO_FILEIRAS: case AJ_GAL_ESPACO_TITULOS: case AJ_GAL_FIL_TITULOS: case AJ_GAL_NOTAS_HOME: case AJ_GAL_SELO_VISTO: case AJ_GAL_ABAS_ESTILO: case AJ_GAL_OCULTAR_FILMES_VISTOS: case AJ_GAL_AMIGOS_ESTILO: case AJ_GAL_COLECAO_EXIBICAO: case AJ_GAL_BORDA_FOCO: case AJ_GAL_SOMBRA_FOCO: case AJ_GAL_HOME_LAYOUT:
+    case AJ_GAL_LANDSCAPE: case AJ_GAL_ITENS_FILEIRA: case AJ_GAL_ESPACO_FILEIRAS: case AJ_GAL_ESPACO_TITULOS: case AJ_GAL_FIL_TITULOS: case AJ_GAL_NOTAS_HOME: case AJ_GAL_SELO_VISTO: case AJ_GAL_ABAS_ESTILO: case AJ_GAL_OCULTAR_FILMES_VISTOS: case AJ_GAL_AMIGOS_ESTILO: case AJ_GAL_COLECAO_EXIBICAO: case AJ_GAL_BORDA_FOCO: case AJ_GAL_SOMBRA_FOCO: case AJ_GAL_HOME_LAYOUT: case AJ_GAL_RAIO_DP:
       return i18n("A Galeria tem a sua própria cópia deste ajuste, separada da Home. Só muda a aba Galeria.");
     case AJ_HERO_DETALHES_PCT: return i18n("Tamanho do ano, da duração e da nota do IMDb no destaque da Home. Não muda com o tamanho da interface. 100% é o padrão.");
     case AJ_SINOPSE_COMPLETA: return i18n("Texto inteiro mostra a sinopse completa na página do título e sobe o conteúdo conforme for preciso. Resumida mantém três linhas; o resto vira … e pode ser lido em Mais opções › Ler sinopse.");
@@ -8746,7 +8749,7 @@ static AjPreview familiaPreviaOpcao(int op) {
     case AJ_PROF_COBERTURA: case AJ_PROF_POSTERS: case AJ_PROF_CW:
     case AJ_PROF_EPS: case AJ_PROF_ELENCO: case AJ_PROF_TRAILERS:
       return AJPV_PROFUNDIDADE;
-    case AJ_LARGURA_DP: case AJ_RAIO_DP:
+    case AJ_LARGURA_DP: case AJ_RAIO_DP: case AJ_GAL_RAIO_DP:
       return AJPV_CARTAZ;
     case AJ_IDIOMA: case AJ_ANIM: case AJ_TEMA: case AJ_ARTE_TOM:
     case AJ_COR_LOGO: case AJ_FONTE_UI: case AJ_VIDRO: case AJ_VIDRO_CONTORNO: case AJ_FOCO_ACENTO:

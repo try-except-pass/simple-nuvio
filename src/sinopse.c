@@ -196,7 +196,7 @@ static float textoCompleto(TxtEstilo estilo, float x, float y, float w, float le
 void sinopse_desenhar(void) {
   float w, h, pad, x, y, lead, altura;
   GfxRect folha, texto, fechar, toqueFechar;
-  TxtLinha cab, titulo, botao;
+  TxtLinha botao;
   TxtEstilo estilo = sinopse_estilo(TXT_DET_SIN);
   if (!sinopse_aberta()) return;
   ELEM_INI(SIZE_SIDE_PANELS);
@@ -204,20 +204,18 @@ void sinopse_desenhar(void) {
   h = NV_TELA_H - 48;
   pad = fminf(40, w * .06f); x = (NV_TELA_W - w) * .5f; y = (NV_TELA_H - h) * .5f;
   folha = (GfxRect){ x, y, w, h };
-  cab = txt_linha_corta(TXT_AJ_INSP, i18n("Ler sinopse"), 243, 242, 239, 255, w - 2 * pad);
-  titulo = txt_linha_corta(TXT_ILHA_SUB, leitor.titulo, 243, 242, 239, 255, w - 2 * pad);
   botao = txt_linha_corta(TXT_PG_ROTULO, i18n("Fechar"), 243, 242, 239, 255, w - 2 * pad - 40);
   // dono (2026-10-26): a janela acompanha o tamanho do texto; sinopse curta nao ocupa a tela toda.
   {
     float th = textoCompleto(estilo, 0, 0, w - 2 * pad - 12, sinopse_entrelinha(TXT_DET_SIN, 40), 0);
-    float need = pad + cab.h + 8 + titulo.h + 24 + th + 24 + fmaxf(56, botao.h + 24) + pad;
+    float need = pad + th + 24 + fmaxf(56, botao.h + 24) + pad;
     if (need < h) { h = fmaxf(need, 300.0f); y = (NV_TELA_H - h) * .5f; folha = (GfxRect){ x, y, w, h }; }
   }
   { float visualH = fmaxf(56, botao.h + 24), alvoH = visualH;
     toqueFechar = (GfxRect){ x + pad, y + h - pad - alvoH, w - 2 * pad, alvoH };
     fechar = toqueFechar; fechar.y += (alvoH - visualH) * .5f; fechar.h = visualH;
   }
-  texto = (GfxRect){ x + pad, y + pad + cab.h + 8 + titulo.h + 24, w - 2 * pad - 12, 0 };
+  texto = (GfxRect){ x + pad, y + pad, w - 2 * pad - 12, 0 };
   texto.h = toqueFechar.y - 24 - texto.y;
   if (texto.h < 1) texto.h = 1;
   lead = sinopse_entrelinha(TXT_DET_SIN, 40);
@@ -230,10 +228,6 @@ void sinopse_desenhar(void) {
   gfx_cor((GfxRect){ 0, 0, NV_TELA_W, NV_TELA_H }, 0, 0, 0, 0, .65f);
   {
     plrui_material(folha, 28, 1, 1);
-    if (piece_on(PIECE_SIDE_HEADER)) {
-      txt_desenhar_alpha(cab, x + pad, y + pad, 1);
-      txt_desenhar_alpha(titulo, x + pad, y + pad + cab.h + 8, .65f);
-    }
   }
   {
     gfx_recorte(texto.x, texto.y, texto.w, texto.h);

@@ -388,15 +388,17 @@ static void filtroCompletar(Stream *s) {
 static void filtroEscopo(Stream *s) {
   s->filtro.naoVod = !filtrosVod();
 }
+static int amostraSemFiltro;   // the guides' sample sources ignore the viewer's own filters, so the sheet is never empty
+void stream_amostra_sem_filtro(int on) { amostraSemFiltro = on; }
 int stream_filtro_permite(const Stream *s) {
   if (!s) return 0;
-  if (!fontefalha_filtro_ativo()) return 1;
+  if (amostraSemFiltro || !fontefalha_filtro_ativo()) return 1;
   FonteFiltroConfig cfg; FonteFiltroDados dados;
   fontefalha_filtro(&cfg); stream_filtro_dados(s, &dados);
   return fontefiltro_permite(&cfg, &dados);
 }
 int stream_filtro_bloqueou(void) {
-  if (!fontefalha_filtro_ativo()) return 0;
+  if (amostraSemFiltro || !fontefalha_filtro_ativo()) return 0;
   FonteFiltroConfig cfg; fontefalha_filtro(&cfg);
   pthread_mutex_lock(&verTrava);
   int bloqueou = n > 0;

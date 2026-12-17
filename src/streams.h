@@ -147,6 +147,7 @@ void stream_filtro_dados(const Stream *fonte, FonteFiltroDados *saida);
 void stream_filtro_tipo(const char *tipo);
 int stream_filtro_permite(const Stream *fonte);
 int stream_filtro_bloqueou(void);
+void stream_amostra_sem_filtro(int on);   // guides only: sample sources skip the viewer's saved filters
 void stream_definir_atual(int indice);
 int stream_atual(void);
 void stream_folha_contexto(const char *texto);
