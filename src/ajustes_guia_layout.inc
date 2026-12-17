@@ -381,7 +381,6 @@ void layoutguide_update(float dt, Uint32 now) {
     { int op = lg.fim ? -1 : lgOpVis(lg.linha), fil = lg.tela == LGT_ROWS ? 1 : lg.tela == LGT_STAGE ? 2 : 0;
       // Ratings are drawn on the Continue cards and the counter on a Stage row: the preview goes to the row that shows the line.
       if (op == AJ_NOTAS_HOME || op == AJ_GAL_NOTAS_HOME || (lgPeca(op) && (op - LG_PECA == PIECE_HOME_RATINGS || (op - LG_PECA >= PIECE_CW_BADGE && op - LG_PECA <= PIECE_CW_BAR_GAL)))) fil = 1;
-      if (lgPeca(op) && op - LG_PECA == PIECE_POSITION) fil = 2;
       home_amostra_foco(lg.tela == LGT_BANNER, fil); }
     home_atualizar(dt, now);
     menu_atualizar(dt, now);

@@ -6089,6 +6089,7 @@ static int inativa(int op) {
     case AJ_LOGO_TRAILER: return !ajustes_hero_ligado() || !lig(AJ_HERO_TRAILER);
     case AJ_DET_LOGO_TRAILER: return !ajustes_trailer_auto();
     case AJ_DET_REL_FORMA: return !piece_on(PIECE_TITLE_RELATED);
+    case AJ_NOTAS_HOME: case AJ_GAL_NOTAS_HOME: return !ajustes_cw_ligado();   // the rating is drawn on the Continue cards only
     // Only the Moderna hero modes use the corner shadow shader; the stage backdrop is Moderna/Dinamica.
     case AJ_HERO_SOMBRA_PCT: return !ajustes_hero_ligado() || ajustes_home_layout() != HOME_LAYOUT_MODERNA;
     // Only a row set to the Stage card type uses it, and only on Modern and Dynamic.

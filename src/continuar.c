@@ -125,8 +125,9 @@ void continuar_desenhar(const CatItem *ci, GfxRect r, float raio) {
   // `pad` lateral do badge de "restam". A largura dele e medida ANTES do
   // texto e sai da pista das linhas, que encurtam em vez de passar por baixo.
   float seloLarg = 0.0f;
-  if (ci->nota > 0 && ajustes_notas_home())
-    seloLarg = badge_imdb_largura(ci->nota);
+  const int nota = ci->nota > 0 ? ci->nota : cat_em_amostra() ? 78 : 0;   // the layout guide's sample titles have no rating
+  if (nota > 0 && ajustes_notas_home())
+    seloLarg = badge_imdb_largura(nota);
   // Quando o selo existe as linhas de texto perdem seloLarg + uma folga de
   // 16*esc — e o preco ja sai na largura, porque rec_selo_imdb ancora pela
   // esquerda e so devolve a medida depois de desenhar.
@@ -142,7 +143,7 @@ void continuar_desenhar(const CatItem *ci, GfxRect r, float raio) {
     base -= 4*esc;
   }
   if (seloLarg > 0)
-    badge_imdb(r.x + r.w - pad - seloLarg, base - BADGE_H, ci->nota, 0, 1.0f);
+    badge_imdb(r.x + r.w - pad - seloLarg, base - BADGE_H, nota, 0, 1.0f);
   TxtLinha titulo = txt_linha_corta(TXT_CW_TITULO, ci->titulo, 247, 248, 250, 255, livre);
   base -= titulo.h;
   txt_desenhar_alpha(titulo, r.x + pad, base, 1);
