@@ -69,6 +69,7 @@
 void seriefrases_abrir(const char *imdb);
 void seriefrases_fechar(void);
 int  seriefrases_carregando(void);
+void seriefrases_amostra(void);   // layout guide preview only
 
 // --- FRASES ------------------------------------------------------------------
 int  seriefrases_n(void);

@@ -2080,7 +2080,7 @@ static int secaoN(int r) {
       (r == SEC_RELACIONADOS && !piece_on(PIECE_TITLE_RELATED)) ||
       (r == SEC_ESTUDIOS && !piece_on(PIECE_TITLE_STUDIOS)) ||
       (r == SEC_COLECAO && !piece_on(PIECE_TITLE_COLLECTION)) ||
-      (r == SEC_FRASES && !piece_on(PIECE_TITLE_QUOTES)) ||
+      (r == SEC_FRASES && !piece_on(PIECE_TITLE_QUOTES) && !piece_on(PIECE_TITLE_FACTS)) ||
       (r == SEC_PROGTEMP && !piece_on(PIECE_TITLE_CHART)) ||
       (EH_AUD(r) && !piece_on(PIECE_TITLE_AUDIENCE)) ||
       (r == SEC_COMENTARIOS && !piece_on(PIECE_TITLE_COMMENTS))) return 0;
@@ -2811,7 +2811,7 @@ static void detail_evento_(const SDL_Event *e) {
     }
     // CIMA na linha do Play abre a barra lateral, como a ESQUERDA (dono, 2026-10-28; antes, #407, ia para o relogio).
     // No carrossel esticado a seta e do carrossel, como la.
-    if (k == SDLK_UP && !e->key.repeat) { if (!(carro && carCheia)) pediuMenu = 1; return; }
+    if (k == SDLK_UP && !e->key.repeat) { pediuMenu = 1; return; }   // also on the full page opened from the preview card
     // CARROSSEL: a primeira seta para baixo so estica o cartao (ver carCheia).
     if (k == SDLK_DOWN && carro && !carCheia) { carCheia = 1; return; }
     if (k == SDLK_DOWN) {
@@ -2849,7 +2849,7 @@ static void detail_evento_(const SDL_Event *e) {
       // ANTERIOR; so no primeiro da fileira pede a barra.
       if (botao > 0) botao--;
       else if (carro && !carCheia && carPos > 0) carPasso(-1);
-      else if (!(carro && carCheia)) pediuMenu = 1;
+      else pediuMenu = 1;   // first title of the row, or the full page: the side bar
     }
     if (acoesAgrupadas()) maisAcoes = nivel == 0 && botao >= 1 + (temInicio() ? 1 : 0);
     return;
@@ -5886,11 +5886,13 @@ static float desenhaFrases(float x, float y, float a) {
                           "Citações do Wikiquote e dados do Wikidata — não escritos por nós",
                           "Duas consultas: carrega quando você desce até aqui",
                           a);
-  hq = seriefrases_desenhar(q);
-  f = frasesColuna(x, y, hq, 1);
-  hf = seriefrases_desenhar_fatos(f);
-  if (detalheRetrato()) return hq + 48.0f + hf;
-  return hq > hf ? hq : hf;
+  // Quotes on the left, production facts on the right; the facts panel only exists when there are facts, and each half has its own toggle.
+  { int mq = piece_on(PIECE_TITLE_QUOTES) && (seriefrases_n() > 0 || seriefrases_carregando()), mf = piece_on(PIECE_TITLE_FACTS) && seriefrases_n_fatos() > 0;
+    hq = mq ? seriefrases_desenhar(q) : 0.0f;
+    f = frasesColuna(x, y, hq, mq);
+    hf = mf ? seriefrases_desenhar_fatos(f) : 0.0f;
+    if (detalheRetrato()) return hq + (mq && mf ? 48.0f : 0.0f) + hf;
+    return hq > hf ? hq : hf; }
 }
 
 // PONTEIRO (#99). r < 0 = botao `c` do hero (nivel 0); senao secao r, coluna

@@ -2267,6 +2267,7 @@
   { "Falhas", "Failures" },
   { "Falhas seguidas", "Failures in a row" },
   { "Falhou", "Failed" },
+  { "Falta a chave do TMDB", "TMDB key needed" },
   { "Falta espaço livre na TV para o P2P", "Not enough free space on the TV for P2P" },
   { "Faltam 24 min", "24 min left" },
   { "Família", "Family" },

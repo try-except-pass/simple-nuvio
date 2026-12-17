@@ -784,6 +784,19 @@ void seriefrases_fechar(void) {
   pthread_mutex_unlock(&trava);
 }
 
+// The layout guide's title preview: one made-up quote and a few facts (every frame, so a real fetch cannot replace them).
+void seriefrases_amostra(void) {
+  pthread_mutex_lock(&trava);
+  nFrases = 1; selecionado = 0; snprintf(paginaWq, sizeof paginaWq, "Sample film"); emPortugues = 0;
+  snprintf(frases[0].texto, sizeof frases[0].texto, "A sample line from the film, as it would be quoted.");
+  snprintf(frases[0].quem, sizeof frases[0].quem, "A character");
+  nFatos = 3;
+  snprintf(fatos[0].rotulo, sizeof fatos[0].rotulo, "Budget");     snprintf(fatos[0].valor, sizeof fatos[0].valor, "$40 million");
+  snprintf(fatos[1].rotulo, sizeof fatos[1].rotulo, "Box office"); snprintf(fatos[1].valor, sizeof fatos[1].valor, "$120 million");
+  snprintf(fatos[2].rotulo, sizeof fatos[2].rotulo, "Filmed in");  snprintf(fatos[2].valor, sizeof fatos[2].valor, "Canada");
+  pthread_mutex_unlock(&trava);
+}
+
 int seriefrases_carregando(void) {
   int v;
   pthread_mutex_lock(&trava);

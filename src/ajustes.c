@@ -5,6 +5,7 @@
 #include "ajustes.h"
 #include "sizes.h"
 #include "pieces.h"
+#include "seriefrases.h"
 #include "removeguide.h"
 #include "dica.h"
 #include "bibclean.h"
@@ -3635,12 +3636,13 @@ int ajustes_tmdb_basico(void)         { return TMDB_USA(AJ_TMDB_BASICO); }
 int ajustes_tmdb_ficha(void)          { return TMDB_USA(AJ_TMDB_FICHA); }
 int ajustes_tmdb_datas(void)          { return TMDB_USA(AJ_TMDB_DATAS); }
 int ajustes_tmdb_elenco(void)         { return TMDB_USA(AJ_TMDB_ELENCO); }
-int ajustes_tmdb_prod(void)           { return TMDB_USA(AJ_TMDB_PROD); }
-int ajustes_tmdb_redes(void)          { return TMDB_USA(AJ_TMDB_REDES); }
+// The title page's TMDB sections follow their toggle in the layout guide and the one TMDB key/switch (the old hidden per-block switches no longer decide).
+int ajustes_tmdb_prod(void)           { return ajustes_tmdb_ligado() && piece_on(PIECE_TITLE_STUDIOS); }
+int ajustes_tmdb_redes(void)          { return ajustes_tmdb_ligado() && piece_on(PIECE_TITLE_STUDIOS); }
 int ajustes_tmdb_eps(void)            { return TMDB_USA(AJ_TMDB_EPS); }
 int ajustes_tmdb_trailers(void)       { return TMDB_USA(AJ_TMDB_TRAILERS); }
-int ajustes_tmdb_mais(void)           { return TMDB_USA(AJ_TMDB_MAIS); }
-int ajustes_tmdb_col(void)            { return TMDB_USA(AJ_TMDB_COL); }
+int ajustes_tmdb_mais(void)           { return ajustes_tmdb_ligado() && piece_on(PIECE_TITLE_RELATED); }
+int ajustes_tmdb_col(void)            { return ajustes_tmdb_ligado() && piece_on(PIECE_TITLE_COLLECTION); }
 int ajustes_tmdb_cw(void)             { return TMDB_USA(AJ_TMDB_CW); }
 
 int ajustes_mdblist_ligado(void)      { return lig(AJ_MDB_LIGADO); }
@@ -6086,6 +6088,7 @@ static int inativa(int op) {
     // The logo setting of a trailer is only reachable while that trailer can play.
     case AJ_LOGO_TRAILER: return !ajustes_hero_ligado() || !lig(AJ_HERO_TRAILER);
     case AJ_DET_LOGO_TRAILER: return !ajustes_trailer_auto();
+    case AJ_DET_REL_FORMA: return !piece_on(PIECE_TITLE_RELATED);
     // Only the Moderna hero modes use the corner shadow shader; the stage backdrop is Moderna/Dinamica.
     case AJ_HERO_SOMBRA_PCT: return !ajustes_hero_ligado() || ajustes_home_layout() != HOME_LAYOUT_MODERNA;
     // Only a row set to the Stage card type uses it, and only on Modern and Dynamic.

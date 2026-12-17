@@ -52,8 +52,8 @@ static const LgGrupo LG[] = {
   { LGP_GALLERY, LGT_GALLERY, "Nos cartazes", { AJ_GAL_NOTAS_HOME, AJ_GAL_SELO_VISTO, AJ_GAL_OCULTAR_FILMES_VISTOS, AJ_GAL_BORDA_FOCO, AJ_GAL_SOMBRA_FOCO, -1 } },
   { LGP_GALLERY, LGT_GALLERY, "Contador e continuar", { P(PIECE_POSITION), P(PIECE_CW_BADGE), P(PIECE_CW_EPISODE), P(PIECE_CW_NUMBER), P(PIECE_CW_BAR), -1 } },
   { LGP_TITLE, LGT_TITLE, "O que aparece", { AJ_DET_BLUR_NAO_VISTOS, AJ_SINOPSE_COMPLETA, -1 } },
-  { LGP_TITLE, LGT_TITLE, "Informações do título", { P(PIECE_TITLE_LOGO), P(PIECE_TITLE_SYNOPSIS), P(PIECE_TITLE_GENRE), P(PIECE_TITLE_YEAR), P(PIECE_TITLE_DURATION), P(PIECE_TITLE_RATINGS), P(PIECE_TITLE_CAST), -1 } },
-  { LGP_TITLE, LGT_TITLE, "Trailers", { AJ_DET_TRAILER_AUTO, AJ_DET_LOGO_TRAILER, AJ_TRAILER_ASPECTO, P(PIECE_TITLE_TRAILERS), P(PIECE_TITLE_RELATED), AJ_DET_REL_FORMA, P(PIECE_TITLE_STUDIOS), P(PIECE_TITLE_COLLECTION), AJ_TMDB_COL, P(PIECE_TITLE_QUOTES), P(PIECE_TITLE_DETAILS), -1 } },
+  { LGP_TITLE, LGT_TITLE, "Informações do título", { P(PIECE_TITLE_LOGO), P(PIECE_TITLE_SYNOPSIS), P(PIECE_TITLE_GENRE), P(PIECE_TITLE_YEAR), P(PIECE_TITLE_DURATION), P(PIECE_TITLE_RATINGS), P(PIECE_TITLE_CAST), P(PIECE_TITLE_DETAILS), -1 } },
+  { LGP_TITLE, LGT_TITLE, "Trailers", { AJ_DET_TRAILER_AUTO, AJ_DET_LOGO_TRAILER, AJ_TRAILER_ASPECTO, P(PIECE_TITLE_TRAILERS), P(PIECE_TITLE_RELATED), AJ_DET_REL_FORMA, P(PIECE_TITLE_STUDIOS), P(PIECE_TITLE_COLLECTION), P(PIECE_TITLE_QUOTES), P(PIECE_TITLE_FACTS), -1 } },
   { LGP_TITLE, LGT_AMOSTRA, "Episódios do título", { P(PIECE_EPCARD_SYNOPSIS), P(PIECE_TITLE_SEASONSUM), P(PIECE_EP_LABEL), P(PIECE_EP_DURATION), P(PIECE_EP_DATE), P(PIECE_EP_UNAIRED), P(PIECE_EP_WATCHED), P(PIECE_EP_PROGRESS), -1 } },
   { LGP_TITLE, LGT_AMOSTRA, "Fontes", { P(PIECE_SRC_SIZE), P(PIECE_SRC_LANGS), P(PIECE_SRC_TABS), P(PIECE_SRC_CACHE), P(PIECE_SRC_BEST), P(PIECE_SRC_PACK), -1 } },
   { LGP_TITLE, LGT_AMOSTRA, "Menus de opções", { P(PIECE_MENU_META), P(PIECE_CTX_GENRE), P(PIECE_CTX_RATING), P(PIECE_CTX_SYNOPSIS), P(PIECE_SIDE_HEADER), -1 } },
@@ -118,6 +118,8 @@ void layoutguide_open(int page) { lgAbrir(page); }
 static int lgModal(void) { return teclado_aberto() || riscoFolha || hcAberta || filAberta; }
 // An option that cannot do anything in the layout in use (the stage backdrop and the hero shadow in Padrao) is not
 // listed, instead of sitting there greyed out; options that are grey for any other reason stay listed.
+// Sections fed only by TMDB: without the key (or with TMDB off) they cannot appear, so their line is grey and says why.
+static int lgSemTmdb(PieceId p) { return (p == PIECE_TITLE_COLLECTION || p == PIECE_TITLE_STUDIOS) && !ajustes_tmdb_ligado(); }
 static int lgPeca(int op) { return op >= LG_PECA; }
 // The Gallery page edits the Gallery's copy of a piece that has one; a piece the layout does not hold is not listed.
 static PieceId lgPecaId(int op, int pagina) { return (PieceId)removeguide_piece_for(op - LG_PECA, pagina == LGP_GALLERY); }
@@ -310,7 +312,7 @@ static void lgMudar(int dir) {
   if (lg.grupo < 0) { ajustes_bolha_passo(dir); return; }   // the page list: the bubble transparency
   if (lg.fim || lg.linha >= lgNOps()) return;
   op = lgOpVis(lg.linha);
-  if (lgPeca(op)) { PieceId p = lgPecaId(op, LG[lg.grupo].pagina); piece_set(p, !piece_on(p)); lgRecalc(); return; }   // either arrow flips it
+  if (lgPeca(op)) { PieceId p = lgPecaId(op, LG[lg.grupo].pagina); if (!lgSemTmdb(p)) { piece_set(p, !piece_on(p)); lgRecalc(); } return; }   // either arrow flips it
   if (lgAcao(op)) { if (dir > 0) lgAbrirAcao(op); return; }
   if (inativa(op)) return;
   if (op == AJ_BRILHO_PLAYER) dir = -dir;   // the list runs 100% down to 50%: right is brighter
@@ -389,8 +391,10 @@ void layoutguide_update(float dt, Uint32 now) {
     if (lgPeca(op)) {
       int p = op - LG_PECA;
       parte = p == PIECE_TITLE_CAST ? 1 : p == PIECE_TITLE_DETAILS ? 2 : p == PIECE_TITLE_RELATED ? 4 : p == PIECE_TITLE_TRAILERS ? 5 :
-              p == PIECE_TITLE_STUDIOS ? 6 : p == PIECE_TITLE_COLLECTION ? 7 : p == PIECE_TITLE_QUOTES ? 8 : 0;
+              p == PIECE_TITLE_STUDIOS ? 6 : p == PIECE_TITLE_COLLECTION ? 7 : p == PIECE_TITLE_QUOTES || p == PIECE_TITLE_FACTS ? 8 : 0;
     }
+    seriefrases_amostra();
+    if (op == AJ_DET_REL_FORMA) parte = 4;
     extras_amostra();   // made-up cast, studios, collection and quotes, so every section is there to look at
     detail_amostra_foco(parte);
     detail_atualizar(dt, now);
@@ -438,7 +442,8 @@ static void lgLinha(int i, const int *l, const char **rotulo, const char **val, 
     int op = lgOpVis(i);
     if (lgPeca(op)) {
       PieceId p = lgPecaId(op, LG[lg.grupo].pagina);
-      *rotulo = piece_name(p); *val = piece_on(p) ? "Mostrando" : "Escondido";
+      *rotulo = piece_name(p); *val = lgSemTmdb(p) ? "Falta a chave do TMDB" : piece_on(p) ? "Mostrando" : "Escondido";
+      if (lgSemTmdb(p)) *cinza = 110;
       return;
     }
     *rotulo = lgSemGaleria(rotuloOpcao(op));

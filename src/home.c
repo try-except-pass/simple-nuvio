@@ -6757,7 +6757,7 @@ static void desenhaRotuloCard_(const CatItem *cItem, TipoFileira tipo, int deita
       // 16/500 e 13/400 rgba(255,255,255,.7) — os corpos de
       // .home-poster-title e .home-poster-subtitle.
       TxtLinha tn = txt_linha_corta(TXT_CAPTION2, nome, 245, 246, 250, 255, maxW);
-      txt_desenhar_alpha(tn, bx, by, 0.98f);
+      txt_desenhar_alpha(tn, px + (w - (float)tn.w) * 0.5f, by, 0.98f);   // centred under the poster
     }
   }
 }

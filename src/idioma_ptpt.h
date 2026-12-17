@@ -2268,6 +2268,7 @@
   T("Falhas", "Falhas"),
   T("Falhas seguidas", "Falhas seguidas"),
   T("Falhou", "Falhou"),
+  T("Falta a chave do TMDB", "Falta a chave do TMDB"),
   T("Falta espaço livre na TV para o P2P", "Falta espaço livre na TV para o P2P"),
   T("Faltam 24 min", "Faltam 24 min"),
   T("Família", "Família"),
