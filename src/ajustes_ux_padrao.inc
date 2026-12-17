@@ -391,3 +391,4 @@
   0, /* clean library: gap between posters (value set in the defaults list) */
   0, /* title preview: on */
   0, /* title page: hide the corner logo while its trailer plays: off */
+  0, /* title page: Recommendations card shape: poster */

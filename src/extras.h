@@ -183,6 +183,7 @@ const char *extras_relacionado_ano(int i);
 const char *extras_relacionado_imdb(int i);
 // Poster do relacionado (URL).
 const char *extras_relacionado_poster(int i);
+const char *extras_relacionado_fundo(int i);
 #ifdef NV_SHOT_HOOKS
 void extras_shot_relacionados(const char *const *titulo, const char *const *ano,
                               const char *const *poster, int n);

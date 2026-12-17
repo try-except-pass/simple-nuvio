@@ -452,6 +452,7 @@ float ajustes_tamanho_ajustes(void);
 // #339: 1 = Settings as a single stacked list (Ajustes › Aparência › Layout dos Ajustes). LOCAL.
 int   ajustes_layout_lista(void);
 int   ajustes_esconder_logo_trailer(void);   // 1 = hide the corner title logo while a trailer plays
+int   ajustes_recomendacoes_paisagem(void);   // title page Recommendations as landscape cards
 int   ajustes_esconder_logo_trailer_titulo(void);   // the same, for the title page trailer
 // R4: second subtitle placement and own style (local). junto: 1 = stacked right above the
 // primary at the bottom, 0 = top band. tamanho: percent (50..300), 0 = automatic (90% of the

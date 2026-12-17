@@ -130,8 +130,8 @@ static GfxRect heroAcaoRect(float *x, float *cy, float w, float h) {
 // os desenham, la embaixo; subiram porque larguraItem e xItem, no topo,
 // precisam deles para posicionar as SECOES novas.
 // Glass UI (mockup "Detalhe", "Mais como este"): cartaz 218x327, vao 24.
-#define REL_CARD_W   (212.0f * gfx_poster_k())
-#define REL_CARD_H   (318.0f * gfx_poster_k())
+#define REL_CARD_W   ((ajustes_recomendacoes_paisagem() ? 340.0f : 212.0f) * gfx_poster_k())
+#define REL_CARD_H   ((ajustes_recomendacoes_paisagem() ? 191.0f : 318.0f) * gfx_poster_k())
 #define REL_CARD_GAP  (32.0f + 8.0f * NV_DETP_ESP)
 
 // MINI CARD DA COLECAO (#194, 2a volta). Um cartao UNICO deitado, e nao uma
@@ -600,6 +600,8 @@ static SizeId secaoTam(int r) {
        : r == SEC_TEMPORADAS || r == SEC_EPISODIOS ? SIZE_NONE : SIZE_TITLE_SECTIONS;
 }
 static float secaoK(int r) { SizeId id = secaoTam(r); return id == SIZE_NONE ? 1.0f : size_factor(id); }
+// Posters keep their own size (gfx_poster_k cancels the element scale), so the layout must not scale them either.
+static float itemK(int r) { return r == SEC_RELACIONADOS ? 1.0f : secaoK(r); }
 #define CAB_ESPACO(r) ((NV_DETF_CAB_H + NV_DETF_CAB_GAP) * secaoK(r))
 static float alturaSecao(int r);
 static float epTempY(void);
@@ -2024,7 +2026,7 @@ static GfxRect elencoCartao(float x, float y) {
 }
 
 static float alturaSecaoBase(int r);
-static float alturaSecao(int r) { return alturaSecaoBase(r) * secaoK(r); }
+static float alturaSecao(int r) { return alturaSecaoBase(r) * itemK(r); }
 static float alturaSecaoBase(int r) {
   switch (r) {
     case SEC_TEMPORADAS: return NV_DETP_TEMP_H;
@@ -2906,7 +2908,7 @@ static void detail_evento_(const SDL_Event *e) {
 // informacao tem largura VARIAVEL (saem do texto), e por isso o passo delas nao
 // e uma constante como a do episodio.
 static float larguraItemBase(int r, int c);
-static float larguraItem(int r, int c) { return larguraItemBase(r, c) * secaoK(r); }
+static float larguraItem(int r, int c) { return larguraItemBase(r, c) * itemK(r); }
 static float larguraItemBase(int r, int c) {
   switch (r) {
     case SEC_TEMPORADAS:  return ehShuffle(c) ? ANC(NV_DETP_TEMP_H) : larguraTemporada(posTemp(c));
@@ -2936,7 +2938,7 @@ static float larguraItemBase(int r, int c) {
 // x do item `c` DENTRO da fileira (antes da rolagem horizontal).
 static float xItemBase(int r, int c);
 static float xItem(int r, int c) {
-  return ANC(NV_DETP_X) + (xItemBase(r, c) - ANC(NV_DETP_X)) * secaoK(r);
+  return ANC(NV_DETP_X) + (xItemBase(r, c) - ANC(NV_DETP_X)) * itemK(r);
 }
 static float xItemBase(int r, int c) {
   float x = ANC(NV_DETP_X);
@@ -5408,6 +5410,7 @@ static void desenhaRelacionados(float x, float y, float a, int primeiro, int lim
     int aceso = naLista && i == foc;
     const char *po = extras_relacionado_poster(i);
     const char *ano = extras_relacionado_ano(i);
+    if (ajustes_recomendacoes_paisagem() && extras_relacionado_fundo(i)[0]) po = extras_relacionado_fundo(i);   // wide art when TMDB gave one, else the poster
     GLuint t = po[0] ? tex_obter_larg(po, REL_CARD_W) : 0;
     float raio = raioCartaz(REL_CARD_W, REL_CARD_H);
     if (aceso) { relFocoRect = r; snprintf(relFocoArte, sizeof relFocoArte, "%s", po); }
@@ -5907,7 +5910,7 @@ static void ponteiroDetalhe(int r, int c) {
 // Altura da area clicavel de um item da secao; 0 = secao que o ponteiro nao
 // foca por item (desenho unico, lista interna com foco proprio).
 static float alturaAlvoBase(int r);
-static float alturaAlvo(int r) { return alturaAlvoBase(r) * secaoK(r); }
+static float alturaAlvo(int r) { return alturaAlvoBase(r) * itemK(r); }
 static float alturaAlvoBase(int r) {
   switch (r) {
     case SEC_TEMPORADAS: return NV_DETP_TEMP_H;
@@ -6099,7 +6102,7 @@ static void desenhaSecao(int r, float a, Uint32 agora) {
       ponteiro_alvo(x, y,
                     w, alturaAlvo(r), ponteiroDetalhe, NULL, r, c);
     // Inside, the item is drawn at its design size.
-    float kp = secaoK(r), yl = y;
+    float kp = itemK(r), yl = y;
     GfxElemento ant = gfx_elemento_entrar(gfx_escala() * kp);
     x /= kp; w /= kp;
     float yy = yl / kp;

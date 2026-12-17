@@ -732,6 +732,7 @@ typedef enum {
   AJ_BIB_ESPACO,         // "Limpar biblioteca" page: gap between posters, px. LOCAL
   AJ_PREVIA_TITULO,      // title preview over the row before the full page (every layout). LOCAL
   AJ_DET_LOGO_TRAILER,   // title page: hide the corner logo while its trailer plays (OLED). LOCAL, append-only
+  AJ_DET_REL_FORMA,      // title page Recommendations: poster (0) or landscape (1) cards. LOCAL, append-only
   AJ_N
 } OpcaoId;
 
@@ -849,6 +850,7 @@ static const char *V_TAMANHO_AJUSTES[] = { "80%", "90%", "100%" };
 static const char *V_ESCALA_TEXTO[] = { "85%", "90%", "100%", "110%", "120%", "130%", "Personalizado" };   // stored in escalaTextoLocal
 #define ESCALA_TEXTO_PADRAO 0
 #define ESCALA_TEXTO_PERSONALIZADA 6   // append-only: the last V_ESCALA_TEXTO entry
+static const char *V_REL_FORMA[] = { "Pôster", "Paisagem" };   // stored in relFormaTituloLocal
 static const char *V_DET_ESPACO[] = { "Compacto", "Normal", "Confortável" };   // stored in detEspacoLocal
 static const char *V_INTERFACE_MODO[] = { "TV", "Mobile", "Automático" };
 static const char *V_MENU_POS[] = { "Na lateral", "No topo" };   // #461
@@ -1854,6 +1856,7 @@ static const Opcao OPCOES[AJ_N] = {
   NUM("Espaço entre os cartazes", 8, 60, 4, " px"),   // local: bibEspacoLocal
   ESC("Prévia ao abrir um título", V_LIGA, 2),   // local: previaTituloLocal
   ESC("Esconder logo durante o trailer", V_LIGA, 2),   // local: logoTrailerTituloLocal
+  ESC("Formato dos cartões", V_REL_FORMA, 2),   // local: relFormaTituloLocal
 };
 
 // Nome de cada opcao no arquivo. O formato era POSICIONAL — uma linha por
@@ -2183,7 +2186,7 @@ static const char *CHAVE[] = {
   "sinopseCompletaLocal",
   "sombraFocoLocal",
   "ajustesWebLocal",
-  "bordaFocoBuscaLocal", "menuTamPctLocal", "menuEspacoPctLocal", "menuSoIconesLocal", "buscaEspacoPctLocal", "filTitulosLocal", "menuGaleriaLocal", "heroDetalhesPctLocal", "cwTamPctLocal", "relogioPctLocal", "menuIconePctLocal", "buscaCartazGapPctLocal", "galeriaLandscapeLocal", "galeriaItensFileiraLocal", "galeriaEspacoFileirasLocal", "galeriaEspacoTitulosLocal", "galeriaFilTitulosLocal", "galeriaNotasHomeLocal", "galeriaSeloVistoLocal", "galeriaAbasEstiloLocal", "galeriaOcultarFilmesVistosLocal", "galeriaAmigosEstiloLocal", "galeriaColecaoExibicaoLocal", "galeriaBordaFocoLocal", "galeriaSombraFocoLocal", "galeriaHomeLayoutLocal", "pausaIlhaPctLocal", "heroSombraPctLocal", "-tamanhos", "-elementos", "-layout", "-layoutDestaque", "-layoutFileiras", "-layoutGaleria", "-layoutMenu", "-desempenho", "-tmdbChave", "fpsInterfaceLocal", "bolhaTranspLocal", "-limparBiblioteca", "bibEspacoLocal", "previaTituloLocal", "logoTrailerTituloLocal",
+  "bordaFocoBuscaLocal", "menuTamPctLocal", "menuEspacoPctLocal", "menuSoIconesLocal", "buscaEspacoPctLocal", "filTitulosLocal", "menuGaleriaLocal", "heroDetalhesPctLocal", "cwTamPctLocal", "relogioPctLocal", "menuIconePctLocal", "buscaCartazGapPctLocal", "galeriaLandscapeLocal", "galeriaItensFileiraLocal", "galeriaEspacoFileirasLocal", "galeriaEspacoTitulosLocal", "galeriaFilTitulosLocal", "galeriaNotasHomeLocal", "galeriaSeloVistoLocal", "galeriaAbasEstiloLocal", "galeriaOcultarFilmesVistosLocal", "galeriaAmigosEstiloLocal", "galeriaColecaoExibicaoLocal", "galeriaBordaFocoLocal", "galeriaSombraFocoLocal", "galeriaHomeLayoutLocal", "pausaIlhaPctLocal", "heroSombraPctLocal", "-tamanhos", "-elementos", "-layout", "-layoutDestaque", "-layoutFileiras", "-layoutGaleria", "-layoutMenu", "-desempenho", "-tmdbChave", "fpsInterfaceLocal", "bolhaTranspLocal", "-limparBiblioteca", "bibEspacoLocal", "previaTituloLocal", "logoTrailerTituloLocal", "relFormaTituloLocal",
 };
 // QUATRO VETORES PARALELOS indexados pelo mesmo enum AJ_*: OPCOES, CHAVE,
 // valor e as secoes. OPCOES ja e declarado [AJ_N], e `valor` aceita inicializacao
@@ -3074,6 +3077,7 @@ static int ajOpcaoDisponivel(int op) {
 int ajustes_layout_lista(void) { return telefoneui_ativo(); }
 int ajustes_esconder_logo_trailer(void) { return lig(AJ_LOGO_TRAILER); }
 int ajustes_esconder_logo_trailer_titulo(void) { return lig(AJ_DET_LOGO_TRAILER); }
+int ajustes_recomendacoes_paisagem(void) { return valor[AJ_DET_REL_FORMA] == 1; }
 int ajustes_audio_offset_ms(void) { return audsync_offset_ms(valor[AJ_AUDIO_OFFSET]); }
 int ajustes_legenda_sync_auto(void) { return lig(AJ_LEG_SYNC_AUTO); }
 int ajustes_teclado_android(void) { int v = valor[AJ_TECLADO_ANDROID]; return v < 0 || v > 2 ? 0 : v; }   // 0 auto, 1 do app, 2 do Android
@@ -4992,6 +4996,7 @@ static int somenteDesteAparelho(int op) {
     case AJ_FPS_UI:         /* taxa do monitor desta maquina */
     case AJ_PREVIA_TITULO:  /* escolha deste aparelho */
     case AJ_DET_LOGO_TRAILER: /* OLED protection of this TV */
+    case AJ_DET_REL_FORMA:
     case AJ_RESOLUCAO:      /* pedir superficie 4K: depende do painel */
     case AJ_TEX_MB:         /* teto de memoria de imagem: depende da RAM */
     case AJ_QUALIDADE_IMG:  /* resolucao da arte decodificada: idem */
@@ -6608,6 +6613,7 @@ static const char *ajudaOpcaoBase(int op) {
     case AJ_RELOGIO_POS: return "Em que canto de cima fica a pílula do relógio e dos avisos. Automática fica à direita, em qualquer layout. Esquerda no layout Dinâmica fica ao lado da pílula do menu.";
     case AJ_AVANCADAS: return "Mostra, em todas as categorias, as opções técnicas marcadas como Avançado. Vale só para esta TV.";
     case AJ_LOGO_TRAILER: return "Para TVs OLED: não deixa a logo parada na tela enquanto o trailer do destaque toca.";
+    case AJ_DET_REL_FORMA: return "Pôster mostra o cartaz em pé; Paisagem mostra uma imagem larga do filme (usa o pôster quando não há).";
     case AJ_DET_LOGO_TRAILER: return "Para TVs OLED: não deixa a logo parada na tela enquanto o trailer da página do título toca.";
     case AJ_TRAILER_ZOOM_TPK: return "Amplia a imagem do trailer e libera os modos de recorte e zoom da proporção no player; em algumas TVs Samsung pode deixar a tela preta ou mostrar a tela inicial da TV.";
     case AJ_BUFFER: return "Quanto vídeo o app guarda à frente. Automático é o de sempre; 64, 128 ou 256 MB ajudam arquivos 4K pesados e caem sozinhos se faltar memória na TV. No webOS vale para a conversão de DTS e Dolby Vision. Vale a partir do próximo vídeo.";
@@ -8724,7 +8730,7 @@ static AjPreview familiaPreviaOpcao(int op) {
     case AJ_EP_TAMANHO:
     case AJ_DET_BLUR_NAO_VISTOS: case AJ_DET_TRAILER: case AJ_DET_META_EXT:
     case AJ_DET_SO_CINEMETA: case AJ_BUSCA_CINEMETA: case AJ_BUSCA_NUVIO: case AJ_BUSCA_ORIGEM:
-    case AJ_DET_DATA_CHEIA: case AJ_DET_VEU: case AJ_DET_TRAILER_AUTO: case AJ_DET_LOGO_TRAILER:
+    case AJ_DET_DATA_CHEIA: case AJ_DET_VEU: case AJ_DET_TRAILER_AUTO: case AJ_DET_LOGO_TRAILER: case AJ_DET_REL_FORMA:
     case AJ_DET_TRAILER_SOM:
     case AJ_TRAILER_QUAL: case AJ_TRAILER_ASPECTO: case AJ_TRAILER_FONTE: case AJ_TRAILER_ZOOM_TPK:
     case AJ_TRAILER_AUDIO:

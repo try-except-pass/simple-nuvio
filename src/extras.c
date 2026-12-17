@@ -136,7 +136,7 @@ const char *extras_caminho_marca_nome(const char *nome) {
   return cam;
 }
 
-static struct { char titulo[120], ano[8], imdb[16], poster[NV_ARTE_URL_MAX]; } rel[EX_REL_MAX];
+static struct { char titulo[120], ano[8], imdb[16], poster[NV_ARTE_URL_MAX], fundo[NV_ARTE_URL_MAX]; } rel[EX_REL_MAX];
 static int  nRel;
 static struct { int numero; int nEps; struct { int ep, nota; } eps[EX_EP_MAX]; }
             temps[EX_TEMP_MAX];
@@ -911,7 +911,7 @@ static void *buscar(void *arg) {
           int nr = 0;
           while (p2 && nr < EX_REL_MAX) {
             const char *pf = js_fim(p2);
-            char t[120] = "", dt[16] = "", pp[200] = "";
+            char t[120] = "", dt[16] = "", pp[200] = "", bd[200] = "";
             long tid;
             js_texto(p2, pf, serie ? "name" : "title", t, sizeof t);
             js_texto(p2, pf, serie ? "first_air_date" : "release_date",
@@ -922,8 +922,14 @@ static void *buscar(void *arg) {
                        "https://image.tmdb.org/t/p/w342%s", pp);
               snprintf(pp, sizeof pp, "%s", url2);
             } else pp[0] = 0;
+            if (js_texto(p2, pf, "backdrop_path", bd, sizeof bd) && bd[0] == '/') {
+              char url2[230];
+              snprintf(url2, sizeof url2, "https://image.tmdb.org/t/p/w780%s", bd);
+              snprintf(bd, sizeof bd, "%s", url2);
+            } else bd[0] = 0;
             tid = (long)js_num(p2, pf, "id", 0.0);
             if (t[0] && tid > 0) {
+              snprintf(rel[nr].fundo, sizeof rel[nr].fundo, "%s", bd);
               snprintf(rel[nr].titulo, sizeof rel[nr].titulo, "%s", t);
               if (strlen(dt) >= 4) { memcpy(rel[nr].ano, dt, 4); rel[nr].ano[4] = 0; }
               else rel[nr].ano[0] = 0;
@@ -1600,6 +1606,10 @@ const char *extras_relacionado_imdb(int i) {
 const char *extras_relacionado_poster(int i) {
   return (i >= 0 && i < nRel) ? rel[i].poster : "";
 }
+// Wide image of the title (TMDB recommendations only); "" when there is none.
+const char *extras_relacionado_fundo(int i) {
+  return (i >= 0 && i < nRel) ? rel[i].fundo : "";
+}
 
 int extras_ep_visto(int temporada, int episodio) {
   char id[sizeof idPedido];
@@ -1629,6 +1639,7 @@ void extras_shot_relacionados_ids(const char *const *titulo, const char *const *
     else
       snprintf(rel[i].imdb, sizeof rel[i].imdb, "tt%07d", 100 + i);
     snprintf(rel[i].poster, sizeof rel[i].poster, "%s", poster[i]);
+    rel[i].fundo[0] = 0;
   }
 }
 #endif
@@ -1645,7 +1656,7 @@ void extras_amostra(void) {
     snprintf(rel[i].titulo, sizeof rel[i].titulo, "%s", TIT[i]);
     snprintf(rel[i].ano, sizeof rel[i].ano, "%d", 2020 + i);
     snprintf(rel[i].imdb, sizeof rel[i].imdb, "tt%07d", 900 + i);
-    rel[i].poster[0] = 0;
+    rel[i].poster[0] = 0; rel[i].fundo[0] = 0;
   }
   nCol = 3;
   snprintf(colNome, sizeof colNome, "Sample collection");
