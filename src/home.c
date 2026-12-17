@@ -541,6 +541,7 @@ static float heroEntra = 1.0f;
 // O CANTO (dono, 2026-10-28): 0 = a arte do destaque em tela cheia, 1 = recuada para a faixa do canto superior direito (a
 // Moderna, com o foco nas fileiras). Uma mola leva de um a outro: a arte encolhe e anda, em vez de aparecer e sumir.
 static float heroCantoK = 0.0f;
+static float scrollHeroAlvo = 0.0f;   // where the rows rest while the hero has focus (empurraHero plus the 10 % peek)
 static float heroVolta = 1.0f;   // 0..1: back on the banner the full-page art fades in instead of growing back
 static int heroNoCanto(void);   // o alvo da mola, mais abaixo
 static int heroPadCheio(void);   // Standard layout with the full-page banner
@@ -3954,6 +3955,7 @@ static void home_atualizar_(float dt, Uint32 agora) {
     // trocado — a mola que ja existe faz a ida e a volta, e nao ha um segundo
     // relogio para descasar do primeiro.
     alvoY = -fmaxf(empurraHero(), folgaUma);
+    scrollHeroAlvo = alvoY;
     // Com o destaque em foco, ~10 % dos cartoes da primeira fileira ficam visiveis em QUALQUER tamanho
     // de interface (dono, 2026-10-26): quanto o topo dos cartoes passar de (altura - 10 % do cartao),
     // a fileira sobe esse excesso.
@@ -3963,6 +3965,7 @@ static void home_atualizar_(float dt, Uint32 agora) {
       float sobe = topoCartao - alvoY - limite;   // topo efetivo dos cartoes = topoCartao - alvoY
       if (sobe > 0.0f) alvoY += sobe;
     }
+    scrollHeroAlvo = alvoY;
   } else {
     int r = foco.fileira;
     for (int i = 0; i < r && i < nFileiras; i++)
@@ -4978,7 +4981,7 @@ static void desenhaHero(Uint32 agora, float saida) {
     cheio = 0; modoHero = GFX_VITRINE;
     // Full-page banner: the full art crossfades into the banner on the rows' own motion (scrollY), one clock for both.
     if (heroPadCheio()) {
-      padE = anim_clamp(1.0f + scrollY / empurraHero(), 0.0f, 1.0f);
+      padE = scrollHeroAlvo < -1.0f ? anim_clamp((scrollY - scrollHeroAlvo) / -scrollHeroAlvo, 0.0f, 1.0f) : (focoHero ? 0.0f : 1.0f);
       if (padE < 0.5f) r = (GfxRect){ 0, 0, NV_TELA_W, ANC(NV_HERO_CHEIO_H) };
     }
     heroVeuLayout(lay, r.h);
