@@ -39,7 +39,7 @@
 enum { SHOW_PILL, SHOW_SOURCES, SHOW_SEARCH, SHOW_HOME, SHOW_GALLERY, SHOW_TITLE, SHOW_EPTITLE,
        SHOW_TRACKS, SHOW_EPISODES, SHOW_WINDOW, SHOW_PAUSEPILL, SHOW_PLAYER, SHOW_NEXT, SHOW_PAUSED, SHOW_MENUS, SHOW_SIDE, SHOW_SETTINGS,
        SHOW_ACTOR, SHOW_NESTE, SHOW_LIBCLEAN, SHOW_COLLECTION };   // appended: actor page, "in this episode" bubble, "Limpar biblioteca"
-enum { G_ALL, G_HERO, G_HOME, G_GALLERY, G_SEARCH, G_TITLE, G_PLAYER, G_PILL, G_MENU, G_SETTINGS, G_LIBRARY, G_CONTEXT, G_COLLECTION, G_COUNT };
+enum { G_ALL, G_HERO, G_HOME, G_GALLERY, G_SEARCH, G_TITLE, G_COLLECTION, G_PLAYER, G_PILL, G_MENU, G_SETTINGS, G_LIBRARY, G_CONTEXT, G_COUNT };
 // on: the step is offered only while the element is switched on (NULL = always).
 typedef struct { SizeId id; int screen, box, group; const char *name; int (*on)(void); } Item;   // box: 0 size only, 1 width+row, 2 width+height+row
 static int heroOn(void)    { return ajustes_hero_ligado(); }
@@ -115,7 +115,7 @@ static const Item ITEMS[] = {
 
 // The first screen of the guide: what to size.
 static const char *const GROUPS[G_COUNT] = {
-  "Tudo", "Início: destaque", "Início: fileiras", "Galeria", "Busca", "Página do título", "Player", "Pílula", "Menu lateral", "Ajustes", "Limpar biblioteca", "Menu de contexto", "Coleções",
+  "Tudo", "Início: destaque", "Início: fileiras", "Galeria", "Busca", "Página do título", "Coleções", "Player", "Pílula", "Menu lateral", "Ajustes", "Limpar biblioteca", "Menu de contexto",
 };
 
 static int offered(int i, int g) { return (g == G_ALL || ITEMS[i].group == g) && (!ITEMS[i].on || ITEMS[i].on()); }

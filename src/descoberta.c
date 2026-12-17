@@ -9114,7 +9114,7 @@ static void vtAmostra(void) {
 }
 void desc_vertudo_filtro_desde(const char *base, const char *tipo, const char *catId, const char *genre, int pagina) {
   if (!base || !tipo || !catId) return;
-  if (cat_em_amostra()) { vtAmostra(); return; }
+  if (cat_em_amostra() || !strcmp(base, "nvsample")) { vtAmostra(); return; }
   pthread_mutex_lock(&vtTrava);
   // Mesmo catalogo que ja esta aberto: mantem o que ja foi lido em vez de
   // recomecar do zero (o dono pode ter voltado e entrado de novo).

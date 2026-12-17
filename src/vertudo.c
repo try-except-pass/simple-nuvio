@@ -3449,12 +3449,11 @@ void vertudo_desenhar(Uint32 agora) {
   gfx_escala_sair(escalaAnterior);
 }
 
-// The first collection, or with none a made-up one over the sample titles (the guides' previews).
+// A made-up collection over the catalogue titles on hand (the user's own, or the sample ones): the guides' previews never wait for the network.
 void vertudo_amostra_colecao(void) {
     static ColFolder amostra;
     static ColSource fontes[COL_SOURCE_MAX + 1];   // the block ends with a zeroed spare, as colecoes.c keeps it
-    if (col_n() > 0) vertudo_colecao(col_folder(0));
-    else {
+    {
       memset(&amostra, 0, sizeof amostra); memset(fontes, 0, sizeof fontes);
       snprintf(amostra.id, sizeof amostra.id, "nvsample"); snprintf(amostra.title, sizeof amostra.title, "Sample collection");
       amostra.nSources = 1; amostra.sources = fontes;
