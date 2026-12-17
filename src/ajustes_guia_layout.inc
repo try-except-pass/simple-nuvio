@@ -479,7 +479,13 @@ static void lgLinha(int i, const int *l, const char **rotulo, const char **val, 
 static int lgAmostraAlta(void) {
   int op = lg.grupo >= 0 ? lgOpVis(lg.fim || lg.linha >= lgNOps() ? 0 : lg.linha) : -1;
   SizeId l = lgPeca(op) ? (SizeId)removeguide_piece_look(op - LG_PECA) : SIZE_NONE;
-  return l != SIZE_SOURCES && l != SIZE_TRACKS && l != SIZE_EPISODES && l != SIZE_SIDE_PANELS && l != SIZE_WINDOW && l != SIZE_CLOCK;
+  return l != SIZE_SOURCES && l != SIZE_TRACKS && l != SIZE_EPISODES && l != SIZE_SIDE_PANELS && l != SIZE_WINDOW && l != SIZE_CLOCK && l != SIZE_EPISODE_CAST;
+}
+// The pill, its windows and the "in this episode" panel open at the top right: the card drops to the bottom left, clear of them.
+static int lgAmostraNoTopo(void) {
+  int op = lg.grupo >= 0 ? lgOpVis(lg.fim || lg.linha >= lgNOps() ? 0 : lg.linha) : -1;
+  SizeId l = lgPeca(op) ? (SizeId)removeguide_piece_look(op - LG_PECA) : SIZE_NONE;
+  return lg.tela == LGT_AMOSTRA && (l == SIZE_WINDOW || l == SIZE_CLOCK || l == SIZE_EPISODE_CAST);
 }
 static GfxRect lgAlvo(void) {
   int pad = ajustes_home_layout() == HOME_LAYOUT_PADRAO;
@@ -511,7 +517,8 @@ static void lgLugar(float w, float h, float *x, float *y) {
     const float cand[4][2] = { { NV_TELA_BASE_W - w - m, m }, { NV_TELA_BASE_W - w - m, NV_TELA_BASE_H - h - m }, { m, m }, { m, NV_TELA_BASE_H - h - m } };
     // The scroll dots and arrows sit at the banner's right edge: while that line is in focus the card keeps to the left.
     int doEsq = lg.tela == LGT_BANNER && !lg.fim && lgOpVis(lg.linha) == P(PIECE_HERO_DOTS);
-    for (int i = doEsq ? 2 : 0; i < 4; i++) {
+    if (lgAmostraNoTopo()) { melhor = 0; tx = cand[3][0]; ty = cand[3][1]; }
+    else for (int i = doEsq ? 2 : 0; i < 4; i++) {
       float o = lgSobra((GfxRect){ cand[i][0], cand[i][1], w, h }, alvo);
       if (o < melhor - 1.0f) { melhor = o; tx = cand[i][0]; ty = cand[i][1]; }   // ties keep the earlier corner
     }
