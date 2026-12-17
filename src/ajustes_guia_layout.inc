@@ -69,9 +69,9 @@ static const LgGrupo LG[] = {
   { LGP_PLAYER, LGT_AMOSTRA, "Tela de pausa", { P(PIECE_PAUSE_OVERLAY), P(PIECE_PAUSE_KICKER), P(PIECE_PAUSE_EPISODE), P(PIECE_PAUSE_META), P(PIECE_PAUSE_BAR), P(PIECE_PAUSE_RATING), -1 } },
   { LGP_MENU, LGT_MENU, "Menu lateral", { AJ_MENU_TOPO, AJ_MENU_GALERIA, AJ_MENU_ESPACO_PCT, P(PIECE_MENU_NAME), P(PIECE_PROFILE_ACTION), -1 } },
   { LGP_MENU, LGT_AMOSTRA, "Relógio e janelas", { P(PIECE_CLOCK), P(PIECE_WIN_LINE), P(PIECE_WIN_REMAIN), P(PIECE_WIN_BAR), P(PIECE_PILL_END), P(PIECE_PILL_SPEED), -1 } },
-  { LGP_LOOK, LGT_ROWS, "Vidro", { AJ_VIDRO, AJ_VIDRO_CONTORNO, AJ_VIDRO_OPAC, AJ_VIDRO_FOSCO, AJ_VIDRO_QUALIDADE, -1 } },
-  { LGP_LOOK, LGT_ROWS, "Letra e profundidade", { AJ_FONTE_UI, AJ_PROF, AJ_PROF_BRILHO, -1 } },
-  { LGP_LOOK, LGT_ROWS, "Cartaz em foco", { AJ_BORDA_FOCO, AJ_SOMBRA_FOCO, AJ_GRAD_CLASSICO, AJ_EXPANDIR, AJ_EXPANDIR_ATRASO, AJ_FOCO_TRAILER, AJ_MENU_CARTAZ, -1 } },
+  { LGP_LOOK, LGT_MENU, "Vidro", { AJ_VIDRO, AJ_VIDRO_CONTORNO, AJ_VIDRO_OPAC, AJ_VIDRO_FOSCO, AJ_VIDRO_QUALIDADE, -1 } },
+  { LGP_LOOK, LGT_POSTERS, "Letra e profundidade", { AJ_FONTE_UI, AJ_PROF, AJ_PROF_BRILHO, -1 } },
+  { LGP_LOOK, LGT_POSTERS, "Cartaz em foco", { AJ_BORDA_FOCO, AJ_SOMBRA_FOCO, AJ_GRAD_CLASSICO, AJ_EXPANDIR, AJ_EXPANDIR_ATRASO, AJ_FOCO_TRAILER, AJ_MENU_CARTAZ, -1 } },
   { LGP_LOOK, LGT_SEARCH, "Busca", { AJ_BORDA_FOCO_BUSCA, P(PIECE_SEARCH_HEADINGS), P(PIECE_SEARCH_ORIGIN), P(PIECE_SEARCH_TITLE), P(PIECE_SEARCH_MIC), P(PIECE_SEARCH_PLACEHOLDER), P(PIECE_SEARCH_EMPTY), -1 } },
   { LGP_LOOK, LGT_ROWS, "Explorar e coleções", { AJ_MURAL_TITULOS, AJ_ADDON_LOGO, AJ_COL_ARTE_CONTA, -1 } },
   { LGP_LIBRARY, LGT_LIBRARY, "Cartazes", { AJ_BIB_ESPACO, P(PIECE_LIB_NAMES), P(PIECE_LIB_COUNT), P(PIECE_LIB_HINT), -1 } },
@@ -242,6 +242,8 @@ static int lgTela(void) {
   int op = lg.fim ? -1 : lgOpVis(lg.linha);
   if (op == AJ_PALCO_FUNDO && !inativa(AJ_PALCO_FUNDO)) return LGT_STAGE;
   if (op == AJ_HERO_ARTE_DIF && !inativa(AJ_HERO_ARTE_DIF)) return ajustes_cw_ligado() ? LGT_ROWS : LGT_POSTERS;   // the landscape cards it changes
+  if (op == AJ_VIDRO_CONTORNO) return LGT_POSTERS;   // the outline of rows and cards: a poster row in focus
+  if (op == AJ_MENU_CARTAZ) return LGT_AMOSTRA;      // the context menu it enriches
   return LG[lg.grupo].tela;
 }
 static void lgFechar(void) {
@@ -329,9 +331,10 @@ static void lgMudar(int dir) {
   if (lgPeca(op)) { PieceId p = lgPecaId(op, LG[lg.grupo].pagina); if (!lgSemTmdb(p)) { piece_set(p, !piece_on(p)); lgRecalc(); } return; }   // either arrow flips it
   if (lgAcao(op)) { if (dir > 0) lgAbrirAcao(op); return; }
   if (inativa(op)) return;
-  if (op == AJ_BRILHO_PLAYER) {   // the list runs 100% down to 50%: right is brighter; it stops at both ends instead of looping
-    int i = ajustes_brilho_player() + (dir = -dir);
-    if (i < 0 || i > 3) return;
+  if (op == AJ_BRILHO_PLAYER) dir = -dir;   // the list runs 100% down to 50%: right is brighter
+  if (op == AJ_BRILHO_PLAYER || op == AJ_VIDRO_OPAC) {   // ordered scales stop at both ends instead of looping
+    int i = (op == AJ_BRILHO_PLAYER ? ajustes_brilho_player() : valor[op]) + dir;
+    if (i < 0 || i >= nValores(op)) return;
   }
   riscoSemFolha = 1;
   mudarValor(op, dir);
@@ -420,6 +423,7 @@ void layoutguide_update(float dt, Uint32 now) {
   if (lg.tela == LGT_AMOSTRA) {   // the sample screen of the piece in focus (the first one, on the closing card)
     int op = lgOpVis(lg.fim || lg.linha >= lgNOps() ? 0 : lg.linha);
     if (lgPeca(op)) sizeguide_embutir((SizeId)removeguide_piece_look(op - LG_PECA), op - LG_PECA);
+    else if (op == AJ_MENU_CARTAZ) sizeguide_embutir(SIZE_POPUPS, -1);
     sizeguide_update(dt, now);
   }
 }

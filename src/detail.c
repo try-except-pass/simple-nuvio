@@ -5084,10 +5084,6 @@ static void desenhaDetalhes(float x, float y, float f, float a) {
                                   larguraDetalhes() - NV_DETF_DET_CHAVE_W);
     txt_desenhar_alpha(lk, x, yc - lk.h * 0.5f, a * 0.9f);
     txt_desenhar_alpha(lv, x + NV_DETF_DET_CHAVE_W, yc - lv.h * 0.5f, a);
-    if (i < n - 1) {
-      GfxRect d = { x, ly + NV_DETF_DET_LINHA - 1.0f, larguraDetalhes(), 1.0f };
-      gfx_cor(d, 0.0f, 1, 1, 1, a * (0.10f + 0.06f * f));
-    }
   }
 }
 
