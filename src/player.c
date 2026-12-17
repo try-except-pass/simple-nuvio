@@ -2401,8 +2401,7 @@ static void corpoNeste(GfxRect r, float a, void *u) {
   }
   for (int i = 0; i < el.n; i++) {
     y += txt_bloco_corta(TXT_ILHA_PERGUNTA, el.p[i].nome, 243, 242, 239, x, y, w * 0.5f - 12.0f, 30.0f, a, 1);
-    if (piece_on(PIECE_NESTE_ROLE))
-      txt_bloco_corta(TXT_ILHA_TEXTO, el.p[i].personagem, 158, 157, 155, x + w * 0.5f, y - 30.0f + 3.0f, w * 0.5f, 30.0f, a, 1);
+    txt_bloco_corta(TXT_ILHA_TEXTO, el.p[i].personagem, 158, 157, 155, x + w * 0.5f, y - 30.0f + 3.0f, w * 0.5f, 30.0f, a, 1);
     y += 4.0f;
   }
 }

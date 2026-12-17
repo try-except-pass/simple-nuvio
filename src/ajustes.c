@@ -735,6 +735,7 @@ typedef enum {
   AJ_DET_LOGO_TRAILER,   // title page: hide the corner logo while its trailer plays (OLED). LOCAL, append-only
   AJ_DET_REL_FORMA,      // title page Recommendations: poster (0) or landscape (1) cards. LOCAL, append-only
   AJ_GAL_RAIO_DP,        // Gallery poster corner radius (twin of AJ_RAIO_DP). LOCAL, append-only
+  AJ_TRAILER_CARTAZ_ESPERA, // seconds the focus rests on a poster before its trailer starts. LOCAL, append-only
   AJ_N
 } OpcaoId;
 
@@ -1860,6 +1861,7 @@ static const Opcao OPCOES[AJ_N] = {
   ESC("Esconder logo durante o trailer", V_LIGA, 2),   // local: logoTrailerTituloLocal
   ESC("Formato dos cartões", V_REL_FORMA, 2),   // local: relFormaTituloLocal
   NUM("Cantos do cartaz (Galeria)", 0, 40, 1, " dp"),   // local: galeriaRaioDpLocal
+  NUM("Atraso para iniciar o trailer", 0, 15, 1, " s"),   // local: trailerCartazEsperaLocal
 };
 
 // Nome de cada opcao no arquivo. O formato era POSICIONAL — uma linha por
@@ -2189,7 +2191,7 @@ static const char *CHAVE[] = {
   "sinopseCompletaLocal",
   "sombraFocoLocal",
   "ajustesWebLocal",
-  "bordaFocoBuscaLocal", "menuTamPctLocal", "menuEspacoPctLocal", "menuSoIconesLocal", "buscaEspacoPctLocal", "filTitulosLocal", "menuGaleriaLocal", "heroDetalhesPctLocal", "cwTamPctLocal", "relogioPctLocal", "menuIconePctLocal", "buscaCartazGapPctLocal", "galeriaLandscapeLocal", "galeriaItensFileiraLocal", "galeriaEspacoFileirasLocal", "galeriaEspacoTitulosLocal", "galeriaFilTitulosLocal", "galeriaNotasHomeLocal", "galeriaSeloVistoLocal", "galeriaAbasEstiloLocal", "galeriaOcultarFilmesVistosLocal", "galeriaAmigosEstiloLocal", "galeriaColecaoExibicaoLocal", "galeriaBordaFocoLocal", "galeriaSombraFocoLocal", "galeriaHomeLayoutLocal", "pausaIlhaPctLocal", "heroSombraPctLocal", "-tamanhos", "-elementos", "-layout", "-layoutDestaque", "-layoutFileiras", "-layoutGaleria", "-layoutMenu", "-desempenho", "-tmdbChave", "fpsInterfaceLocal", "bolhaTranspLocal", "-limparBiblioteca", "bibEspacoLocal", "previaTituloLocal", "logoTrailerTituloLocal", "relFormaTituloLocal", "galeriaRaioDpLocal",
+  "bordaFocoBuscaLocal", "menuTamPctLocal", "menuEspacoPctLocal", "menuSoIconesLocal", "buscaEspacoPctLocal", "filTitulosLocal", "menuGaleriaLocal", "heroDetalhesPctLocal", "cwTamPctLocal", "relogioPctLocal", "menuIconePctLocal", "buscaCartazGapPctLocal", "galeriaLandscapeLocal", "galeriaItensFileiraLocal", "galeriaEspacoFileirasLocal", "galeriaEspacoTitulosLocal", "galeriaFilTitulosLocal", "galeriaNotasHomeLocal", "galeriaSeloVistoLocal", "galeriaAbasEstiloLocal", "galeriaOcultarFilmesVistosLocal", "galeriaAmigosEstiloLocal", "galeriaColecaoExibicaoLocal", "galeriaBordaFocoLocal", "galeriaSombraFocoLocal", "galeriaHomeLayoutLocal", "pausaIlhaPctLocal", "heroSombraPctLocal", "-tamanhos", "-elementos", "-layout", "-layoutDestaque", "-layoutFileiras", "-layoutGaleria", "-layoutMenu", "-desempenho", "-tmdbChave", "fpsInterfaceLocal", "bolhaTranspLocal", "-limparBiblioteca", "bibEspacoLocal", "previaTituloLocal", "logoTrailerTituloLocal", "relFormaTituloLocal", "galeriaRaioDpLocal", "trailerCartazEsperaLocal",
 };
 // QUATRO VETORES PARALELOS indexados pelo mesmo enum AJ_*: OPCOES, CHAVE,
 // valor e as secoes. OPCOES ja e declarado [AJ_N], e `valor` aceita inicializacao
@@ -2429,7 +2431,7 @@ static const struct { int op, v; } FIXAS[] = {
   { AJ_PAUSA_ELENCO, 1 }, { AJ_PLR_FORMATO_POS, 1 }, { AJ_PLR_CODEC, 0 }, { AJ_SUAVIZAR_DEGRADES, 0 },
   { AJ_MENU_SO_ICONES, 0 }, { AJ_GAL_LANDSCAPE, 1 },
   { AJ_GAL_ABAS_ESTILO, 1 },
-  { AJ_GAL_COLECAO_EXIBICAO, 0 }, { AJ_GAL_HOME_LAYOUT, 2 }, { AJ_RAIO_DP, 12 }, { AJ_GAL_RAIO_DP, 12 },
+  { AJ_GAL_COLECAO_EXIBICAO, 0 }, { AJ_GAL_HOME_LAYOUT, 2 }, { AJ_RAIO_DP, 12 }, { AJ_GAL_RAIO_DP, 12 }, { AJ_TRAILER_CARTAZ_ESPERA, 5 },
   { AJ_LANDSCAPE, 1 },   // the card shape is chosen per row (Edit catalog rows); 1 = off
   // Settings redesign (2026-12-14): out of Settings for good.
   { AJ_BUSCA_NUVIO, 2 }, { AJ_TRAILER_QUAL, 0 }, { AJ_TRAILER_FONTE, 0 }, { AJ_LEG1_ATRASO, 0 },
@@ -3561,6 +3563,7 @@ int ajustes_meta_so_cinemeta(void)    { return lig(AJ_DET_SO_CINEMETA); }
 
 int   ajustes_expandir_poster(void)   { return lig(AJ_EXPANDIR); }
 float ajustes_expandir_poster_atraso(void) { return (float)valor[AJ_EXPANDIR_ATRASO]; }
+float ajustes_trailer_cartaz_atraso(void) { return (float)valor[AJ_TRAILER_CARTAZ_ESPERA]; }
 int   ajustes_borda_foco(void) { return lig(AJ_BORDA_FOCO); }
 
 int   ajustes_profundidade(void)      { return lig(AJ_PROF); }
@@ -5002,6 +5005,7 @@ static int somenteDesteAparelho(int op) {
     case AJ_PREVIA_TITULO:  /* escolha deste aparelho */
     case AJ_DET_LOGO_TRAILER: /* OLED protection of this TV */
     case AJ_DET_REL_FORMA:
+    case AJ_TRAILER_CARTAZ_ESPERA:
     case AJ_RESOLUCAO:      /* pedir superficie 4K: depende do painel */
     case AJ_TEX_MB:         /* teto de memoria de imagem: depende da RAM */
     case AJ_QUALIDADE_IMG:  /* resolucao da arte decodificada: idem */
@@ -6127,6 +6131,7 @@ static int inativa(int op) {
       return !ajustes_cw_ligado();
     case AJ_CW_BLUR_PROX: return !ajustes_cw_ligado() || !ajustes_cw_thumb_episodio();
     case AJ_EXPANDIR_ATRASO: return !ajustes_expandir_poster();
+    case AJ_TRAILER_CARTAZ_ESPERA: return ajustes_trailer_cartaz() == AJ_TRAILER_CARTAZ_DESLIGADO;
     case AJ_SEEKR_FITA: case AJ_SEEKR_AJUSTE: return !lig(AJ_SEEKR_LIGADO);
     case AJ_FONTE_GRUPO_SESSOES: return !lig(AJ_FONTE_GRUPO);
     case AJ_LINK_PRAZO: return !lig(AJ_LINK_REUSAR);
@@ -6495,6 +6500,7 @@ static const char *ajudaOpcaoBase(int op) {
     // --- Posteres e cards
     case AJ_EXPANDIR: return "O cartaz em foco cresce e abre a arte deitada atrás dele depois de um instante parado.";
     case AJ_EXPANDIR_ATRASO: return "Quanto tempo o foco precisa ficar parado antes de o cartaz expandir.";
+    case AJ_TRAILER_CARTAZ_ESPERA: return "Quantos segundos o foco fica parado num cartaz antes de o trailer começar (Trailer ao focar, em Tela cheia ou No card).";
     case AJ_FOCO_TRAILER: return "Com o foco parado num cartaz, o trailer toca no destaque depois da espera da expansão. Tela cheia: no lugar da arte do destaque, com a Home no lugar. No card: dentro do cartaz; pôster em pé só com Expandir pôster ao focar.";
     case AJ_NAV_RAPIDA: return "Andar de lado numa fileira não espera a animação terminar. Serve para controle que repete rápido.";
     case AJ_SOMBRA_FOCO: return i18n("Um brilho suave, na cor de destaque, atrás do cartaz em foco: a mesma cor do anel, que acompanha o tema. Vale só nesta TV.");
@@ -8742,7 +8748,7 @@ static AjPreview familiaPreviaOpcao(int op) {
     case AJ_TRAILER_QUAL: case AJ_TRAILER_ASPECTO: case AJ_TRAILER_FONTE: case AJ_TRAILER_ZOOM_TPK:
     case AJ_TRAILER_AUDIO:
       return AJPV_DETALHE;
-    case AJ_EXPANDIR: case AJ_EXPANDIR_ATRASO: case AJ_NAV_RAPIDA:
+    case AJ_EXPANDIR: case AJ_EXPANDIR_ATRASO: case AJ_TRAILER_CARTAZ_ESPERA: case AJ_NAV_RAPIDA:
     case AJ_BORDA_FOCO: case AJ_SOMBRA_FOCO: case AJ_BORDA_FOCO_BUSCA:
       return AJPV_FOCO;
     case AJ_PROF: case AJ_PROF_BORDA: case AJ_PROF_BRILHO:

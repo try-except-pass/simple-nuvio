@@ -1699,6 +1699,10 @@ static float alturaBase(TipoFileira t) {
                                                           : (NV_CARD_H * gfx_poster_k()));
   }
 }
+// Continue watching drawn as a poster (rows editor): it always shows its name under the art.
+static int cwPoster(int r) {
+  return r >= 0 && r < MAX_FIL && fileiras[r].tipo == FILEIRA_POSTER && !strcmp(fileiras[r].chave, "continue_watching");
+}
 static int temRotulo(TipoFileira t) {
   // O rotulo abaixo do poster so existe no poster EM PE. No card deitado o web
   // poe a legenda DENTRO da moldura (.home-poster-landscape-copy) e esconde o
@@ -2010,7 +2014,7 @@ static float extraTipo(TipoFileira t) {
        : t == FILEIRA_HEROI_DIVIDIDO ? NV_DIV_META_H : 0.0f;
 }
 static float alturaTotalFil(int r) {
-  return alturaFil(r) + (temRotulo(fileiras[r].tipo) && fileiras[r].tipo != FILEIRA_HEROI_DIVIDIDO
+  return alturaFil(r) + ((temRotulo(fileiras[r].tipo) || cwPoster(r)) && fileiras[r].tipo != FILEIRA_HEROI_DIVIDIDO
                          ? NV_POSTER_COPY_H * homeParteK(SIZE_HOME_CARD_TEXT) : 0.0f) + extraTipo(fileiras[r].tipo);
 }
 static float alfaFileiraHome(int r, float y, float topo, float corte) {
@@ -5850,7 +5854,7 @@ static void shotTrailerPasso(int topo, float dt, Uint32 agora, int heroSetting, 
   float alvo;
   if (topo && heroAtual >= 0 && heroPendente == heroAtual && heroDesejado < 0) {
     if (focoHero) { if (heroSetting) dest = 0; }
-    else if (agora - heroPendenteEm >= (Uint32)(ajustes_expandir_poster_atraso() * 1000.0f)) {
+    else if (agora - heroPendenteEm >= (Uint32)(ajustes_trailer_cartaz_atraso() * 1000.0f)) {
       if (posterSetting == AJ_TRAILER_CARTAZ_CHEIA) dest = 0;
       else if (posterSetting == AJ_TRAILER_CARTAZ_CARD && cartaoTrailerItem == heroAtual &&
                cartaoTrailerServe) dest = 1;
@@ -5905,15 +5909,15 @@ static void home_trailer_passo_(int topo, float dt, Uint32 agora) {
   // catalogo, nada toca"), "Trailer do cartaz em foco" — o
   // focusedPosterBackdropTrailerEnabled do web, destino hero_media: o destaque
   // ja segue o card em repouso (heroAtual, ver "O HERO SEGUE O FOCO"), entao o
-  // trailer toca onde a arte dele ja esta. Espera o mesmo tempo da expansao do
-  // cartaz, contado de quando o foco parou nele.
+  // trailer toca onde a arte dele ja esta. Espera o "Atraso para iniciar o trailer",
+  // contado de quando o foco parou nele.
   { int noHero = focoHero && heroLigado() && heroSetting;
     // Use the saved layout: Dinamica keeps hero trailers disabled even when
     // Stage/Split borrow Moderna geometry.
     int noCartaz = !focoHero && posterSetting &&
                    (destCartao || (heroLigado() && ajustes_home_layout() != HOME_LAYOUT_DINAMICA)) &&
                    (destCartao || heroPendente == heroAtual) &&
-                   agora - heroPendenteEm >= (Uint32)(ajustes_expandir_poster_atraso() * 1000.0f);
+                   agora - heroPendenteEm >= (Uint32)(ajustes_trailer_cartaz_atraso() * 1000.0f);
     // No card: the focused card drawn last frame must accept the video.
     if (destCartao) noCartaz = noCartaz && cartaoTrailerPode && itemAtual >= 0;
     if (destCartao && !cartaoAssentado(agora)) cartaoTrailerServe = 0;
@@ -6707,11 +6711,12 @@ static void veusDoCard(const CatItem *cItem, TipoFileira tipo, int deitado, floa
 }
 
 // A legenda do cartaz (dentro do deitado, abaixo do cartaz em pe).
+static int forcaRotulo;
 static void desenhaRotuloCard_(const CatItem *cItem, TipoFileira tipo, int deitado,
                               int rotuloFora, float px, float py, float w, float h,
                               float raio) {
   if (tipo != FILEIRA_CONTINUE && tipo != FILEIRA_RETORNO && !editorial(tipo) &&
-      (ajustes_rotulos_poster() || tipo == FILEIRA_LARGA || tipo == FILEIRA_HEROI_DIVIDIDO) && cItem) {
+      (ajustes_rotulos_poster() || forcaRotulo || tipo == FILEIRA_LARGA || tipo == FILEIRA_HEROI_DIVIDIDO) && cItem) {
     const char *nome = cItem->titulo[0] ? cItem->titulo : NULL;
     if (deitado && nome) {
       // VEU SO VERTICAL, que chega a ZERO no topo do retangulo. Era o
@@ -7312,7 +7317,9 @@ static void pintarCartao(const CartaoFoco *k, float raio) {
           // bloco de 74 de altura com 8 de padding no topo (.home-poster-copy).
           // A faixa deitada da Dinamica SEMPRE leva o titulo dentro do cartao (a
           // Apple TV nao deixa cartao sem nome), com o rotulo ligado ou nao.
+          forcaRotulo = cwPoster(r);   // the poster of Continue watching always carries its name
           desenhaRotuloCard(cItem, tipo, deitado, rotuloFora, px, py, w, h, raio);
+          forcaRotulo = 0;
 
           // PÔSTER GRANDE: a ficha na base, sobre o veu da cor predominante.
           if (tipo == FILEIRA_POSTER_GRANDE && cItem)
@@ -7324,9 +7331,9 @@ static void pintarCartao(const CartaoFoco *k, float raio) {
             cartaoContinuar(cItem, (GfxRect){px, py, w, h}, raio);
           if (tipo == FILEIRA_RETORNO)
             cartaoContinuar(cItem, (GfxRect){px, py, w, h}, raio);
-          // Continue watching in another card shape: the shape's own art plus the progress bar (the 16:9 card draws its own).
-          if (cItem && tipo != FILEIRA_CONTINUE && tipo != FILEIRA_RETORNO && !strcmp(fileiras[r].chave, "continue_watching"))
-            continuar_barra(cItem, (GfxRect){px, py, w, h});
+          // Continue watching as a poster: time left on the top corner, progress along the bottom (the 16:9 card draws its own).
+          if (cItem && cwPoster(r))
+            continuar_poster(cItem, (GfxRect){px, py, w, h});
 
           // 4. DESTAQUE: titulo e metadados DENTRO da arte, sobre um veu
           // escuro na base — como o Apple TV faz. O titulo faz o papel do logo
@@ -7669,7 +7676,7 @@ static void home_desenhar_(Uint32 agora) {
     int deitado = editorial(tipo) || tipo == FILEIRA_LARGA || tipo == FILEIRA_HEROI ||
                   ((tipo != FILEIRA_POSTER && tipo != FILEIRA_TOP10_NUM && tipo != FILEIRA_TOP10 && tipo != FILEIRA_CONTINUE && tipo != FILEIRA_POSTER_GRANDE && tipo != FILEIRA_HEROI_DIVIDIDO && tipo != FILEIRA_PALCO) &&
                    ajustes_posteres_deitados());
-    int rotuloFora = temRotulo(tipo);
+    int rotuloFora = temRotulo(tipo) || cwPoster(r);
     if (y < NV_TELA_H + 200 && y + NV_LEGACY_ROW_HEAD_H + lh > -200) {
       // `catalogTypeSuffixEnabled`. formatCatalogRowTitle (homeUtils.js:62) faz
       // `if (!showTypeSuffix) return base;` — devolve o nome capitalizado e

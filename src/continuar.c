@@ -177,12 +177,22 @@ void continuar_desenhar(const CatItem *ci, GfxRect r, float raio) {
   }
 }
 
-void continuar_barra(const CatItem *ci, GfxRect r) {
-  if (!ci || ci->progresso <= 0 || !piece_on_view(PIECE_CW_BAR, home_vista())) return;
+void continuar_poster(const CatItem *ci, GfxRect r) {
   float k = gfx_poster_k(), h = NV_CW_BAR_H * k, pad = 14.0f * k, largura = r.w - pad * 2;
-  float prog = revela_progresso(ci->imdb, ci->temporada, ci->episodio, (float)ci->progresso, SDL_GetTicks());
-  float preenchido = largura * anim_clamp(prog / 100.f, 0, 1);
-  if (largura <= 0) return;
-  if (preenchido < h) preenchido = h;
-  gfx_cor((GfxRect){ r.x + pad, r.y + r.h - 12.0f * k - h, preenchido, h }, .5f, .96f, .965f, .98f, .98f);
+  if (!ci || largura <= 0) return;
+  if (ci->restanteMin > 0 && piece_on_view(PIECE_CW_BADGE, home_vista())) {
+    char selo[32];
+    int hh = ci->restanteMin / 60, mm = ci->restanteMin % 60;
+    if (hh && mm) snprintf(selo, sizeof selo, "%dh %dm", hh, mm);
+    else if (hh) snprintf(selo, sizeof selo, "%dh", hh);
+    else snprintf(selo, sizeof selo, "%dm", mm);
+    { float bw = badge_largura(selo);
+      if (bw <= largura) badge_desenhar(r.x + r.w - pad - bw, r.y + pad, selo, BADGE_NEUTRO, 1.0f); }
+  }
+  if (ci->progresso > 0 && piece_on_view(PIECE_CW_BAR, home_vista())) {
+    float prog = revela_progresso(ci->imdb, ci->temporada, ci->episodio, (float)ci->progresso, SDL_GetTicks());
+    float preenchido = largura * anim_clamp(prog / 100.f, 0, 1);
+    if (preenchido < h) preenchido = h;
+    gfx_cor((GfxRect){ r.x + pad, r.y + r.h - 12.0f * k - h, preenchido, h }, .5f, .96f, .965f, .98f, .98f);
+  }
 }

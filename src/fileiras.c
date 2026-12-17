@@ -316,6 +316,11 @@ static const FilEstiloLinha LINHAS_CAT[] = {
   { "Herói dividido",    1, { FIL_TIPO_HEROI_DIVIDIDO }, { "Herói dividido" } },
 };
 #define N_LINHAS_CAT (int)(sizeof LINHAS_CAT / sizeof *LINHAS_CAT)
+// Continue watching has two shapes: its own 16:9 card (Auto) and the poster. Both carry the time left and the progress.
+static const FilEstiloLinha LINHAS_CW[] = {
+  { "Cartão",   1, { FIL_TIPO_AUTO },   { "Cartão" } },
+  { "Pôsteres", 1, { FIL_TIPO_CARTAZ }, { "Pôsteres" } },
+};
 
 // A forma `t` vale para esta chave? Catalogo e colecao aceitam todo FilTipo (a
 // tela de Ajustes oferece tambem Top 10 e 4:3): a fileira de colecao tem o MESMO
@@ -323,6 +328,7 @@ static const FilEstiloLinha LINHAS_CAT[] = {
 static int tipoValido(const char *chave, int t) {
   int o = fil_origem_de(chave);
   if (t == FIL_TIPO_AUTO) return 1;
+  if (ehRetomada(chave)) return t == FIL_TIPO_CARTAZ;
   if (o != FIL_ORIGEM_CATALOGO && o != FIL_ORIGEM_COLECAO && !ehBiblioteca(chave) && !ehRetomada(chave)) return 0;
   return t > 0 && t < FIL_TIPO_N;
 }
@@ -1772,7 +1778,8 @@ void fil_biblioteca(int ligada, const char *titulo) {
 void fil_ciclar_tipo(int i) {
   pthread_mutex_lock(&trava);
   if (i >= 0 && i < nLinhas && !formaFixa(linhas[i].chave)) {
-    linhas[i].tipo = (linhas[i].tipo + 1) % FIL_TIPO_N;
+    linhas[i].tipo = ehRetomada(linhas[i].chave) ? (linhas[i].tipo == FIL_TIPO_CARTAZ ? FIL_TIPO_AUTO : FIL_TIPO_CARTAZ)
+                                                 : (linhas[i].tipo + 1) % FIL_TIPO_N;
     gravar();
   }
   pthread_mutex_unlock(&trava);
@@ -1780,7 +1787,11 @@ void fil_ciclar_tipo(int i) {
 
 int fil_estilo_linhas(const char *chave, FilEstiloLinha *l, int max) {
   int o = fil_origem_de(chave), n = 0, k;
-  if (o == FIL_ORIGEM_CATALOGO || o == FIL_ORIGEM_COLECAO || ehRetomada(chave))
+  if (ehRetomada(chave)) {
+    for (k = 0; k < 2 && n < max; k++, n++) if (l) l[n] = LINHAS_CW[k];
+    return n;
+  }
+  if (o == FIL_ORIGEM_CATALOGO || o == FIL_ORIGEM_COLECAO)
     for (k = 0; k < N_LINHAS_CAT && n < max; k++, n++) if (l) l[n] = LINHAS_CAT[k];
   return n;
 }

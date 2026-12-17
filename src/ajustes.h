@@ -573,7 +573,8 @@ int   ajustes_meta_so_cinemeta(void);
 
 // --- LAYOUT: foco no poster --------------------------------------------------
 int   ajustes_expandir_poster(void);         // focusedPosterBackdropExpandEnabled
-float ajustes_expandir_poster_atraso(void);  // em segundos
+float ajustes_expandir_poster_atraso(void);
+float ajustes_trailer_cartaz_atraso(void);   // seconds of resting focus before a poster's trailer starts  // em segundos
 // 1 = desenhar o anel colorido no cartaz em foco da Home. Desligado, o foco
 // continua dito pelo TAMANHO do cartaz e pela animacao; o que sai e so a borda.
 // Opcao LOCAL: o app oficial nao tem equivalente, entao ela nao vem nem vai no
