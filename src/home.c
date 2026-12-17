@@ -4758,7 +4758,7 @@ static void ponteiroHero(int a, int b);
 // A arte do destaque esta (ou vai para) o canto? So na Moderna, e so com o foco nas fileiras; a fileira de
 // colecoes mostram a arte em tela cheia. O mesmo teste que decide `cheio` mais abaixo, a favor do canto.
 static int heroNoCanto(void) {
-  if ((layoutHome() != HOME_LAYOUT_MODERNA && !heroPadCheio()) || homeRetratoTelefone()) return 0;
+  if (layoutHome() != HOME_LAYOUT_MODERNA || homeRetratoTelefone()) return 0;
   if (focoHero) return 0;
   return 1;
 }
@@ -4966,7 +4966,7 @@ static void desenhaHero(Uint32 agora, float saida) {
   // foco) e nunca o de colecao da Moderna, que sao telas cheias de
   // outro assunto. Medidas do bloco de texto: a Moderna as le das constantes
   // de sempre, e os dois novos, do layout.h.
-  float dinY = 0.0f, aVis = 1.0f;
+  float dinY = 0.0f, aVis = 1.0f, padE = 1.0f;   // padE: 0 full page .. 1 banner (Standard)
   float logoH = NV_LOGO_HERO_H, sinW = NV_HERO_SIN_W;
   float btnH = NV_HERO_BOTAO_COMPACTO_H * homeParteK(SIZE_HOME_BUTTON), btnGap = NV_HOME_HERO_BOTAO_GAP;
   // dono (2026-10-26): sinopse do destaque SEMPRE inteira, fonte fixa; o bloco cresce para cima
@@ -4976,11 +4976,10 @@ static void desenhaHero(Uint32 agora, float saida) {
     // borda a borda e do topo da tela e se DISSOLVE na base para o fundo, onde
     // comecam as fileiras (o texto fica no trecho ainda opaco, com o veu).
     cheio = 0; modoHero = GFX_VITRINE;
+    // Full-page banner: the full art crossfades into the banner on the rows' own motion (scrollY), one clock for both.
     if (heroPadCheio()) {
-      GfxRect full = { 0, 0, NV_TELA_W, ANC(NV_HERO_CHEIO_H) };
-      float e = anim_suave(heroCantoK);
-      r.h = full.h + (r.h - full.h) * e;
-      aArte *= heroVolta;
+      padE = anim_clamp(1.0f + scrollY / empurraHero(), 0.0f, 1.0f);
+      if (padE < 0.5f) r = (GfxRect){ 0, 0, NV_TELA_W, ANC(NV_HERO_CHEIO_H) };
     }
     heroVeuLayout(lay, r.h);
     logoH = NV_PAD_LOGO_H; sinW = NV_PAD_SIN_W; sinLinhas = HOME_HERO_SIN_LINHAS;
@@ -5303,6 +5302,12 @@ static void desenhaHero(Uint32 agora, float saida) {
     gfx_furo(furo);
     aArte *= (1.0f - aTrailer);
   }
+  // Standard, full-page banner mid-move: the art is drawn twice, full page fading out and banner fading in.
+  const GfxRect rEnt = r; const float aBase = aArte;
+  const GfxRect rCheio = { 0, 0, NV_TELA_W, ANC(NV_HERO_CHEIO_H) };
+  const int passes = heroPadCheio() && padE > 0.001f && padE < 0.999f ? 2 : 1;
+  for (int pass = 0; pass < passes; pass++) {
+  if (passes == 2) { r = pass ? padBannerRect() : rCheio; aArte = aBase * (pass ? padE : 1.0f - padE); }
   if (deslizando) {
     // O que sai do retangulo da arte nao pinta: o shader corta a arte de tela,
     // e o recorte aqui corta o poster e o marcador, que andam o rect inteiro.
@@ -5368,6 +5373,8 @@ static void desenhaHero(Uint32 agora, float saida) {
                            arteA != NULL && arteA[0] != 0);
   }
   }
+  }   // passes
+  r = rEnt; aArte = aBase;
   // RAMPAS SOBRE O TRAILER (#290, dono 06/10: "vamos colocar o gradiente
   // mesmo, vamos fazer ficar bonito"). Sem elas o video era um retangulo de
   // borda dura ao lado do painel do texto. Aqui so as RAMPAS do proprio hero

@@ -266,8 +266,10 @@ const char *fil_origem_ajuda(int o) {
 // GRUPO DE COLECAO ESCOLHE FORMA desde o menu do cartaz: o web deixa cada pasta
 // ser paisagem, quadrado ou pôster (tileShape), e a TV passou a desenhar as tres.
 // So as fileiras do app ficam de fora.
+// The Library row is the one app row that takes a card shape, like a catalog row.
+static int ehBiblioteca(const char *chave) { return chave && !strcmp(chave, "library"); }
 static int formaFixa(const char *chave) {
-  return fil_origem_de(chave) == FIL_ORIGEM_APP;
+  return fil_origem_de(chave) == FIL_ORIGEM_APP && !ehBiblioteca(chave);
 }
 
 // AS FORMAS QUE CADA ORIGEM ACEITA, na ordem em que o menu do cartaz e a tela
@@ -319,7 +321,7 @@ static const FilEstiloLinha LINHAS_CAT[] = {
 static int tipoValido(const char *chave, int t) {
   int o = fil_origem_de(chave);
   if (t == FIL_TIPO_AUTO) return 1;
-  if (o != FIL_ORIGEM_CATALOGO && o != FIL_ORIGEM_COLECAO) return 0;
+  if (o != FIL_ORIGEM_CATALOGO && o != FIL_ORIGEM_COLECAO && !ehBiblioteca(chave)) return 0;
   return t > 0 && t < FIL_TIPO_N;
 }
 

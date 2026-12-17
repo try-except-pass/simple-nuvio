@@ -2430,7 +2430,7 @@ static const struct { int op, v; } FIXAS[] = {
 };
 // Saem da tela sem valor fixo: botoes, numeros e o que mora fora do ajustes.txt (o estado continua onde estava).
 static const int SO_FORA[] = {
-  AJ_MENU_AGENDA,
+  AJ_MENU_AGENDA, AJ_FIL_TITULOS,   // row titles: the elements guide
   AJ_GUIA, AJ_AVISO_LEGAL, AJ_VER_REGISTRO,
   AJ_DEBRID_AD, AJ_DEBRID_AD_TESTAR, AJ_DEBRID_RD, AJ_DEBRID_TB, AJ_DEBRID_PM, AJ_DEBRID_RD_TESTAR,
   AJ_DEBRID_TB_TESTAR, AJ_DEBRID_PM_TESTAR,
