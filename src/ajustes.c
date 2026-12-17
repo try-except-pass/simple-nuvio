@@ -722,7 +722,7 @@ typedef enum {
   AJ_PAUSA_ILHA_PCT,     // Player island (top-right bubble) size while paused, percent. LOCAL
   AJ_HERO_SOMBRA_PCT,    // Hero bottom-left corner shadow strength, percent. LOCAL
   AJ_TAMANHOS,           // action: opens the size guide (sizeguide.h)
-  AJ_ELEMENTOS,          // action: opens the removal guide (removeguide.h)
+  AJ_ELEMENTOS,          // retired: the elements guide is part of the layout guide (slot kept)
   AJ_LG_TUDO, AJ_LG_DESTAQUE, AJ_LG_FILEIRAS, AJ_LG_GALERIA, AJ_LG_MENU,   // actions: the layout guide
   AJ_DESEMPENHO_GUIA,    // action: opens the performance guide (the layout guide's performance page)
   AJ_TMDB_CHAVE,         // action: key status, OK types an own TMDB key (tmdb.txt, this TV only)
@@ -2312,7 +2312,6 @@ static int gravar(void);
 static int ajAbrirGuia(int op) {
   switch (op) {
     case AJ_TAMANHOS: sizeguide_open(); return 1;
-    case AJ_ELEMENTOS: removeguide_open(); return 1;
     case AJ_LG_TUDO: lgAbrir(-1); return 1;
     case AJ_LG_DESTAQUE: lgAbrir(LGP_BANNER); return 1;
     case AJ_LG_FILEIRAS: lgAbrir(LGP_ROWS); return 1;

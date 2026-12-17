@@ -1,5 +1,5 @@
-// First screen: which screens. Then one piece per step: up/down = show or hide,
-// OK = next, Back = previous, long OK = finish.
+// What the layout guide knows about the elements guide's pieces: which pieces exist on which sample screen
+// and whether the user's layout holds them (the classes below). The walk itself is the layout guide.
 #include "removeguide.h"
 #include "sizeguide.h"
 #include "pieces.h"
@@ -9,17 +9,9 @@
 #include "fileiras.h"
 #include "idioma.h"
 #include "layout.h"
-#include "plrui.h"
-#include "guiaok.h"
-#include "guiacartao.h"
-#include "text.h"
-#include <stdio.h>
 
 enum { G_ALL = REMOVE_ALL, G_HOME = REMOVE_HOME, G_GALLERY = REMOVE_GALLERY, G_SEARCH = REMOVE_SEARCH, G_TITLE = REMOVE_TITLE,
        G_STREAMS = REMOVE_STREAMS, G_PLAYER = REMOVE_PLAYER, G_PAUSE = REMOVE_PAUSE, G_MENUS = REMOVE_MENUS, G_LIBRARY = REMOVE_LIBRARY, G_COUNT = REMOVE_COUNT };
-static const char *const GROUPS[G_COUNT] = {
-  "Tudo", "Início", "Galeria", "Busca", "Página do título", "Fontes", "Player", "Pausa", "Menus e relógio", "Limpar biblioteca",
-};
 
 // ---- Elements are classes. Each class says what must exist for its pieces to be worth offering; a derived class
 // asks its base first. Relevance reads GuideFacts (what the user's layout and rows really hold), so the guide
@@ -182,16 +174,15 @@ static const Step STEPS[] = {
 };
 #define N (int)(sizeof STEPS / sizeof *STEPS)
 
-static int shown, choice, step = -1, scope;   // step -1 = the first screen
-static Uint32 okSince;
-static int okHeld;
+static int embedded;
+void removeguide_embed(int on) { embedded = on; }
+int removeguide_open_now(void) { return embedded; }   // the sample screens show the made-up content the pieces need
 
-// What the user's layout and rows hold: read when the guide opens (the sample then takes the screens over) and,
-// outside the guide, on every question (removeguide_has).
+// What the user's layout and rows hold, read on every question (the layout guide changes it while it is open).
 static GuideFacts F;
-static int factsFixed, factsTudo, factsSnap;
+static int factsFixed, factsTudo;
 static void readFacts(void) {
-  if (factsFixed || factsSnap) return;
+  if (factsFixed) return;
   guiafatos_ler(&F);
   F.tudo = factsTudo;
 }
@@ -211,125 +202,23 @@ static SizeId lookIn(const Step *s, int g) {
   int gal = g == G_GALLERY || (g == G_ALL && s->lookGal && !present(s->cls, &F, 0) && present(s->cls, &F, 1));
   return gal && s->lookGal ? s->lookGal : s->look;
 }
-static SizeId lookOf(const Step *s) { return lookIn(s, scope); }
-static int next(int from, int d, int g) {
-  for (int i = from + d; i >= 0 && i < N; i += d) if (offered(i, g)) return i;
-  return -1;
-}
-static int menu(int g[G_COUNT]) {
-  int n = 0;
-  for (int i = 0; i < G_COUNT; i++) if (next(-1, 1, i) >= 0) g[n++] = i;
-  return n;
-}
 
-int removeguide_open_now(void) { return shown; }
-
-// Test hooks (tests/ and the picture walk): how many steps there are, the piece of
-// the step on screen (-1 on the first screen), and whether it is the last one.
+// Tests and the picture walk: how many steps there are and what each one says.
 int removeguide_steps(void) { return N; }
-int removeguide_piece_now(void) { return step < 0 ? -1 : (int)STEPS[step].id; }
 int removeguide_step_offered(int i) { readFacts(); return i >= 0 && i < N && offered(i, G_ALL); }
 int removeguide_step_offered_in(int i, int g) { readFacts(); return i >= 0 && i < N && offered(i, g); }
 int removeguide_step_look_in(int i, int g) { readFacts(); return i >= 0 && i < N ? (int)lookIn(&STEPS[i], g) : -1; }
 int removeguide_step_twin(int i) { return i >= 0 && i < N ? STEPS[i].twin : -1; }
 int removeguide_step_piece(int i) { return i >= 0 && i < N ? (int)STEPS[i].id : -1; }
 
-static void show(void) {
-  sizeguide_show(step < 0 ? SIZE_NONE : lookOf(&STEPS[step]));
-  sizeguide_peca(step < 0 ? -1 : (int)STEPS[step].id);
+// For the layout guide: is the piece (Home-side id) worth listing in that view, which id does that view edit, and
+// which size-guide sample screen shows it.
+static int stepOf(int id) { for (int i = 0; i < N; i++) if (STEPS[i].id == id) return i; return -1; }
+int removeguide_piece_offered(int id, int gallery) {
+  int i = stepOf(id);
+  readFacts();
+  if (i < 0) return 0;
+  return gallery ? STEPS[i].lookGal && present(STEPS[i].cls, &F, 1) : present(STEPS[i].cls, &F, 0);
 }
-
-void removeguide_open(void) { factsSnap = 0; readFacts(); factsSnap = 1; sizeguide_open(); shown = 1; step = -1; choice = 0; okHeld = 0; scope = G_ALL; show(); }
-
-int removeguide_has(int group) { readFacts(); return next(-1, 1, group) >= 0; }
-void removeguide_open_group(int group) {
-  removeguide_open();
-  scope = group; step = next(-1, 1, group); show();
-}
-
-static void close_guide(void) { shown = 0; factsSnap = 0; sizeguide_close(); }
-
-static void forward(void) {
-  if (step < 0) {
-    int g[G_COUNT];
-    menu(g);
-    scope = g[choice]; step = next(-1, 1, scope);
-  } else {
-    step = next(step, 1, scope);   // past the last one: back to the first screen
-  }
-  show();
-}
-
-static void back(void) {
-  if (step < 0) { close_guide(); return; }
-  step = next(step, -1, scope);
-  show();
-}
-
-void removeguide_event(const SDL_Event *e) {
-  SDL_Keycode k;
-  if (!e || (e->type != SDL_KEYDOWN && e->type != SDL_KEYUP)) return;
-  k = e->key.keysym.sym;
-  if (k == SDLK_RETURN || k == SDLK_KP_ENTER) {
-    if (e->type == SDL_KEYDOWN) { if (!okHeld) { okHeld = 1; okSince = SDL_GetTicks(); } return; }
-    if (!okHeld) return;   // the release of the press that opened the guide
-    okHeld = 0;
-    if (SDL_GetTicks() - okSince >= NV_HOLD_MS) close_guide(); else forward();
-    return;
-  }
-  if (e->type != SDL_KEYDOWN) return;
-  if (k == SDLK_ESCAPE || k == SDLK_AC_BACK || k == SDLK_BACKSPACE || k == SDLK_DELETE) back();
-  else if (step < 0) {
-    int g[G_COUNT], n = menu(g);
-    if (k == SDLK_UP && choice > 0) choice--;
-    if (k == SDLK_DOWN && choice < n - 1) choice++;
-    if (k == SDLK_LEFT) ajustes_bolha_passo(-1);
-    if (k == SDLK_RIGHT) ajustes_bolha_passo(1);
-  } else if (k == SDLK_UP || k == SDLK_DOWN) {
-    int v = !piece_on(STEPS[step].id);
-    piece_set(STEPS[step].id, v);
-    if (STEPS[step].twin >= 0) piece_set((PieceId)STEPS[step].twin, v);   // Home and Gallery change together
-  }
-}
-
-static void line(TxtEstilo style, const char *s, int grey, float x, float y, float w) {
-  txt_desenhar_alpha(txt_linha_corta(style, s, grey, grey, grey, 255, w), x, y, 1.0f);
-}
-
-// Home, title page, player and menus have their content at the bottom.
-static int cardTop(void) {
-  return step >= 0 && (STEPS[step].group == G_HOME || STEPS[step].group == G_TITLE || STEPS[step].group == G_PAUSE ||
-                       STEPS[step].look == SIZE_PLAYER || STEPS[step].look == SIZE_NEXT_EPISODE || STEPS[step].look == SIZE_POPUPS || STEPS[step].look == SIZE_LIBCLEAN);
-}
-int removeguide_card_top(void) { return cardTop(); }
-
-void removeguide_card(void) {
-  int g[G_COUNT], n = menu(g);
-  float w = 680.0f, h = step < 0 ? 164.0f + n * 52.0f : 190.0f;
-  int top = cardTop();
-  char b[200], titulo[200] = "";
-  if (step >= 0) {   // the card grows to the whole title
-    int pos = 0, total = 0;
-    for (int i = 0; i < N; i++) if (offered(i, scope)) { total++; pos += i <= step; }
-    guia_cartao_titulo(titulo, sizeof titulo, &w, pos, total, piece_name(STEPS[step].id));
-  }
-  float x = top ? NV_TELA_BASE_W - w - 32.0f : fminf(430.0f, NV_TELA_BASE_W - w - 32.0f), y = top ? 32.0f : NV_TELA_BASE_H - h - 32.0f, ty = y + 24.0f;
-  ajustes_ui_ilha((GfxRect){ x, y, w, h }, 28.0f, 1);
-  if (step < 0) {
-    line(TXT_PAINEL_TITULO, i18n("Guia de elementos"), 245, x + 32, ty, w - 64);
-    for (int i = 0; i < n; i++) {
-      float ry = y + 92.0f + i * 52.0f;
-      if (i == choice) plrui_linha_foco((GfxRect){ x + 16, ry, w - 32, 48 }, 16.0f, 1.0f);
-      line(TXT_PAINEL_ITEM, i18n(GROUPS[g[i]]), 235, x + 32, ry + 10, w - 64);
-    }
-    snprintf(b, sizeof b, "‹ ›  %s: %s", i18n("Transparência das bolhas"), ajustes_bolha_texto());
-    line(TXT_PG_FIM, b, 190, x + 32, y + h - 44.0f, w - 64);
-    return;
-  }
-  { PieceId id = STEPS[step].id;
-    line(TXT_PAINEL_TITULO, titulo, 245, x + 32, ty, w - 64);
-    line(TXT_PAINEL_ITEM, i18n(piece_on(id) ? "Mostrando" : "Escondido"), 235, x + 32, ty + 56, w - 64);
-    line(TXT_PG_FIM, i18n("OK longo termina"), 150, x + 32, ty + 108, w - 64);
-    guiaok_barra(x + 32, ty + 140, w - 64, okHeld, okSince);
-  }
-}
+int removeguide_piece_for(int id, int gallery) { int i = stepOf(id); return gallery && i >= 0 && STEPS[i].twin >= 0 ? STEPS[i].twin : id; }
+int removeguide_piece_look(int id) { int i = stepOf(id); return i >= 0 ? (int)STEPS[i].look : 0; }

@@ -129,6 +129,9 @@ static int menu(int g[G_COUNT]) {
   return n;
 }
 
+static int pecaAmostra = -1;
+static int embutido;   // drawn and driven by the layout guide: no card, no keys, no layer of its own
+static int deGuia;     // opened inside one group by another guide: leaving the group leaves this guide
 static int aberto, escolha, item, passo;   // item -1 = the first screen
 static int escopo;
 static Uint32 okDesde;
@@ -301,12 +304,12 @@ int sizeguide_open_now(void) { return aberto; }
 void sizeguide_amostra_catalogo(void) { amostra_catalogo(); }
 
 // The previews use the player's state, so a video held for instant resume is let go first (its progress is saved).
-void sizeguide_open(void) { player_descartar_retido(); aberto = 1; item = -1; escolha = 0; okSegurado = 0; }
+void sizeguide_open(void) { player_descartar_retido(); aberto = 1; item = -1; escolha = 0; okSegurado = 0; deGuia = 0; }
 
 void sizeguide_open_group(int group) {
   _Static_assert((int)SIZEGUIDE_MENU == (int)G_MENU && (int)SIZEGUIDE_LIBRARY == (int)G_LIBRARY, "sizeguide.h groups must match");
   sizeguide_open();
-  if (step(-1, 1, group) >= 0) { escopo = group; item = step(-1, 1, group); passo = 0; }
+  if (step(-1, 1, group) >= 0) { escopo = group; item = step(-1, 1, group); passo = 0; deGuia = 1; }
 }
 
 static void fechar(void) {
@@ -321,6 +324,20 @@ void sizeguide_show(SizeId id) {
   for (int i = 0; i < N && id != SIZE_NONE; i++) if (ITEMS[i].id == id) { item = i; break; }
 }
 void sizeguide_close(void) { desmontar(); aberto = 0; }
+
+// The layout guide shows a sample screen as the preview of a group of pieces: it sets the screen (the size-guide
+// element `id`) and the piece in focus every frame, calls sizeguide_update/draw, and lets go with the last call.
+void sizeguide_embutir(SizeId id, int piece) {
+  embutido = 1;
+  removeguide_embed(1);
+  sizeguide_show(id);
+  sizeguide_peca(piece);
+}
+void sizeguide_embutir_fim(void) {
+  desmontar();
+  item = -1; embutido = 0; pecaAmostra = -1;
+  removeguide_embed(0);
+}
 
 static void ajustar(int dx, int dy) {
   const Item *it = &ITEMS[item];
@@ -345,19 +362,19 @@ static void avancar(void) {
     }
     escopo = g[escolha]; item = step(-1, 1, escopo); passo = 0;
   } else if (ITEMS[item].box && passo == 0) passo = 1;
-  else { item = step(item, 1, escopo); passo = 0; }
+  else { item = step(item, 1, escopo); passo = 0; if (item < 0 && deGuia) fechar(); }   // the end of the group: back to the guide that opened it
 }
 
 static void voltar(void) {
   if (item < 0) { fechar(); return; }
   if (passo) { passo = 0; return; }
   item = step(item, -1, escopo);
+  if (item < 0 && deGuia) { fechar(); return; }
   if (item >= 0) passo = ITEMS[item].box ? 1 : 0;
 }
 
 void sizeguide_event(const SDL_Event *e) {
   SDL_Keycode k;
-  if (removeguide_open_now()) { removeguide_event(e); return; }
   if (!e || (e->type != SDL_KEYDOWN && e->type != SDL_KEYUP)) return;
   k = e->key.keysym.sym;
   if (k == SDLK_RETURN || k == SDLK_KP_ENTER) {
@@ -385,7 +402,6 @@ void sizeguide_event(const SDL_Event *e) {
 
 // The removal guide asks for the sample to be in the state its piece needs (an empty search
 // field, OK held, a film on the pause screen). Idempotent: it runs every frame.
-static int pecaAmostra = -1;
 void sizeguide_peca(int piece) { pecaAmostra = piece; }
 static void aplicarPeca(void) {
   static int modoBusca = -1, pausaFilme = -1;
@@ -497,6 +513,7 @@ static void cartao(void) {
 }
 
 void sizeguide_draw(Uint32 now) {
+  if (item < 0 && embutido) return;
   if (item < 0) {
     ajustes_desenhar(now);
     gfx_cor((GfxRect){ 0, 0, NV_TELA_BASE_W, NV_TELA_BASE_H }, 0, 0, 0, 0, .35f);
@@ -519,6 +536,5 @@ void sizeguide_draw(Uint32 now) {
       ilha_desenhar(now);
     }
   }
-  if (removeguide_open_now()) removeguide_card();
-  else cartao();
+  if (!embutido) cartao();
 }

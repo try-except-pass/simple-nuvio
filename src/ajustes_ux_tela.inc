@@ -27,8 +27,6 @@ static const Item TELA[] = {
       OPC(AJ_FONTE_UI),
     ROT("Limpar biblioteca"),
       OPC(AJ_BIB_ESPACO), OPC(AJ_PREVIA_TITULO),
-  SEC("Guia de elementos", "O que aparece em cada tela", "aj_eye"),
-    OPC(AJ_ELEMENTOS),
   SEC("Guia de tamanhos", "Tamanho de cada parte da tela", "aj_layout-dashboard"),
     OPC(AJ_TAMANHOS),
   SEC("Guia de desempenho", "Resolução, efeitos e memória", "aj_gauge"),
