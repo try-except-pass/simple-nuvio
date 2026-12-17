@@ -6004,7 +6004,6 @@
   T("Vívido mantém as cores da arte. Claro usa tons pastel da mesma cor, com texto contrastante. Só nesta TV.", "Vívido mantém as cores da arte. Claro usa tons pastel da mesma cor, com texto contrastante. Só nesta TV."),
   T("Watchlist do Trakt", "Watchlist do Trakt"),
   T("Wikiquote", "Wikiquote"),
-  T("Wikiquote (%s) · “%s” — transcritas por colaboradores, podem estar aparadas", "Wikiquote (%s) · “%s” — transcritas por colaboradores, podem estar cortadas"),
   T("Wikiquote e Wikidata — nada escrito por nós", "Wikiquote e Wikidata — nada escrito por nós"),
   T("Xtream Codes", "Xtream Codes"),
   T("Xtream e portal Stalker", "Xtream e portal Stalker"),

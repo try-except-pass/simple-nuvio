@@ -6003,7 +6003,6 @@
   { "Vívido mantém as cores da arte. Claro usa tons pastel da mesma cor, com texto contrastante. Só nesta TV.", "Vivid keeps the art colors. Light uses pastel shades of the same hue, with contrasting text. Only on this TV." },
   { "Watchlist do Trakt", "Trakt watchlist" },
   { "Wikiquote", "Wikiquote" },
-  { "Wikiquote (%s) · “%s” — transcritas por colaboradores, podem estar aparadas", "Wikiquote (%s) · “%s” — transcribed by contributors, may be trimmed" },
   { "Wikiquote e Wikidata — nada escrito por nós", "Wikiquote and Wikidata — nothing written by us" },
   { "Xtream Codes", "Xtream Codes" },
   { "Xtream e portal Stalker", "Xtream and Stalker portal" },

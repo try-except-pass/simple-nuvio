@@ -213,13 +213,26 @@ void pessoa_amostra(int n) {
   geracao++;   // a request still in flight cannot publish over the sample
   idPedido = 0;
   snprintf(nome, sizeof nome, "%s", "Sample Actor With A Long Name");
-  foto[0] = 0; bio[0] = 0; area[0] = 0;
+  foto[0] = 0; area[0] = 0;
+  snprintf(bio, sizeof bio, "%s", "A sample biography, long enough to fill the lines it is given. Born in a small town, started on the stage, "
+           "and found a long career on screen. This text is only here so the layout can be seen.");
+  snprintf(area, sizeof area, "%s", "Acting");
   nCred = n < 0 ? 0 : n > PES_MAX ? PES_MAX : n;
+  // Real art from the catalogue already on screen, so the sample looks like a page; the ids stay fake.
+  for (int i = 0; i < cat_n() && !foto[0]; i++)
+    for (int e = 0; e < cat_item(i)->nElenco && e < CAT_ELENCO_MAX; e++)
+      if (cat_item(i)->elenco[e].foto[0] && strlen(cat_item(i)->elenco[e].foto) < sizeof foto) {
+        snprintf(foto, sizeof foto, "%s", cat_item(i)->elenco[e].foto); break;
+      }
   for (int i = 0; i < nCred; i++) {
     memset(&cred[i], 0, sizeof cred[i]);
     snprintf(cred[i].t, sizeof cred[i].t, "Sample film %d", i + 1);
     snprintf(cred[i].y, sizeof cred[i].y, "%d", 2026 - i);
     snprintf(cred[i].tipo, sizeof cred[i].tipo, "movie");
+    if (cat_n() > 0) {
+      const char *po = cat_item(i % cat_n())->poster;
+      if (strlen(po) < sizeof cred[i].po) snprintf(cred[i].po, sizeof cred[i].po, "%s", po);
+    }
   }
   pronta = 1; falhou = 0;
   pthread_mutex_unlock(&trava);

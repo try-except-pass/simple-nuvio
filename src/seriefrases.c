@@ -482,6 +482,7 @@ static int aplicarCache(char *b, const char *imdb) {
       if (n && n < sizeof paginaWq) { memcpy(paginaWq, t1 + 1, n); paginaWq[n] = 0; }
       if (t2) emPortugues = atoi(t2 + 1);
     } }
+  if (emPortugues) return 0;   // quotes are shown in the original language only: an old cached pt page is dropped
   p = strchr(p, '\n');
   nFrases = nFatos = 0;
   while (p) {
@@ -691,9 +692,9 @@ static void *buscar(void *arg) {
   }
 
   // 3. WIKIQUOTE, so se houver pagina.
-  if (!deveParar() && (wqP[0] || wqE[0])) {
+  if (!deveParar() && wqE[0]) {   // English page only: no translated quotes
     char pagina[220], cod2[700];
-    int pt = wqP[0] != 0;
+    int pt = 0;
     tituloDaUrl(pt ? wqP : wqE, pagina, sizeof pagina);
     urlenc(cod2, sizeof cod2, pagina);
     snprintf(url, sizeof url,
@@ -1045,19 +1046,9 @@ static float cabecalho(GfxRect r, const char *titulo, const char *fonte) {
 }
 
 float seriefrases_desenhar(GfxRect r) {
-  char fonte[300];
   float y;
   int i;
-  // A PROCEDENCIA E O IDIOMA vao no cabecalho. Frase em ingles sob um app em
-  // portugues sem aviso parece defeito de traducao; e o Wikiquote e transcrito
-  // por gente, entao "pode estar aparada" nao e modestia, e o estado da fonte.
-  if (paginaWq[0])
-    snprintf(fonte, sizeof fonte,
-             i18n("Wikiquote (%s) · “%s” — transcritas por colaboradores, podem estar aparadas"),
-             emPortugues ? "pt" : "en", paginaWq);
-  else
-    snprintf(fonte, sizeof fonte, "%s", i18n("Wikiquote"));
-  y = r.y + cabecalho(r, "Frases", fonte);
+  y = r.y + cabecalho(r, "Frases", "");   // no source legend under the heading
 
   if (nFrases == 0) {
     // DOIS ESTADOS DIFERENTES, ditos diferente. "Nao ha pagina no Wikiquote" e
