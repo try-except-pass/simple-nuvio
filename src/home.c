@@ -5854,7 +5854,7 @@ static void shotTrailerPasso(int topo, float dt, Uint32 agora, int heroSetting, 
   float alvo;
   if (topo && heroAtual >= 0 && heroPendente == heroAtual && heroDesejado < 0) {
     if (focoHero) { if (heroSetting) dest = 0; }
-    else if (agora - heroPendenteEm >= (Uint32)(ajustes_trailer_cartaz_atraso() * 1000.0f)) {
+    else if (agora - heroPendenteEm >= 0u) {
       if (posterSetting == AJ_TRAILER_CARTAZ_CHEIA) dest = 0;
       else if (posterSetting == AJ_TRAILER_CARTAZ_CARD && cartaoTrailerItem == heroAtual &&
                cartaoTrailerServe) dest = 1;
@@ -5909,15 +5909,14 @@ static void home_trailer_passo_(int topo, float dt, Uint32 agora) {
   // catalogo, nada toca"), "Trailer do cartaz em foco" — o
   // focusedPosterBackdropTrailerEnabled do web, destino hero_media: o destaque
   // ja segue o card em repouso (heroAtual, ver "O HERO SEGUE O FOCO"), entao o
-  // trailer toca onde a arte dele ja esta. Espera o "Atraso para iniciar o trailer",
-  // contado de quando o foco parou nele.
+  // trailer toca onde a arte dele ja esta. Removido: ajustes_trailer_cartaz() e sempre desligado.
   { int noHero = focoHero && heroLigado() && heroSetting;
     // Use the saved layout: Dinamica keeps hero trailers disabled even when
     // Stage/Split borrow Moderna geometry.
     int noCartaz = !focoHero && posterSetting &&
                    (destCartao || (heroLigado() && ajustes_home_layout() != HOME_LAYOUT_DINAMICA)) &&
                    (destCartao || heroPendente == heroAtual) &&
-                   agora - heroPendenteEm >= (Uint32)(ajustes_trailer_cartaz_atraso() * 1000.0f);
+                   agora - heroPendenteEm >= 0u;
     // No card: the focused card drawn last frame must accept the video.
     if (destCartao) noCartaz = noCartaz && cartaoTrailerPode && itemAtual >= 0;
     if (destCartao && !cartaoAssentado(agora)) cartaoTrailerServe = 0;

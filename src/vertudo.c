@@ -108,7 +108,8 @@ static int vtTimelineRetrato(void) { return timeline && vtTelefone() && NV_TELA_
 static float vtInicio(void) {
   return vtTelefone() ? 48.0f + ajustes_rail_largura_fixa() / vtEscala() : ajustes_conteudo_x();
 }
-static float vtFim(void) { return vtTelefone() ? NV_TELA_W - 48.0f : VT_PAN_X - VT_PAN_VAO; }
+static int vtPainel(void) { return !vtTelefone() && ajustes_colecao_painel(); }   // side panel: only on TV/desktop, and when on
+static float vtFim(void) { return vtTelefone() ? NV_TELA_W - 48.0f : vtPainel() ? VT_PAN_X - VT_PAN_VAO : NV_TELA_W - NV_ILHA_MARGEM_D; }
 static float vtCabecalhoLargura(float x, float original) {
   if (!vtTelefone()) return original;
   float fim = NV_TELA_W - 48.0f;
@@ -144,7 +145,8 @@ static int vtColunas(void) {
   }
   // #521/#205: contam as colunas que cabem em px REAIS (o cartaz sai da escala
   // de texto); contar na camada ampliada perderia uma coluna por quadro.
-  float livre = (NV_LAYOUT_REAL_W - NV_CHROME_EDGE - VT_PAN_W - VT_PAN_VAO) / gfx_escala_txt() - ajustes_conteudo_x() + VT_GAP_X;
+  // O painel e a margem estao em unidades de layout (VT_PAN_X), nao em px reais: com o texto ampliado o painel fica mais largo em px e a 5a coluna entrava por baixo dele.
+  float livre = vtFim() - vtInicio() + VT_GAP_X;
   int n = (int)(livre / (VT_CARD_BASE_W + VT_GAP_X) + 0.001f);
   return n < 1 ? 1 : n > VT_COLS_MAX ? VT_COLS_MAX : n;
 }
@@ -2271,6 +2273,8 @@ static void painel(float a) {
   for (int k = 0, m = 0; k < it.nElenco && k < 3; k++)
     if (it.elenco[k].nome[0])
       m += snprintf(elenco + m, sizeof elenco - (size_t)m, "%s%s", m ? ", " : "", it.elenco[k].nome);
+  int info = ajustes_colecao_painel_info();
+  if (info == 2) return;   // title only
   { float creditos = (it.direcao[0] ? 92.0f : 0.0f) + (elenco[0] ? 92.0f : 0.0f);
     if (it.sinopse[0]) {
       // Sem espaco para tudo, os creditos saem antes das tres linhas da sinopse.
@@ -2284,6 +2288,7 @@ static void painel(float a) {
                              VT_PAN_X, y, VT_PAN_W, ld, a * 0.9f, linhas) + 18.0f;
       }
     }
+    if (info == 1) return;   // no credits
     if (it.direcao[0] && y + 70.0f <= base) y = painelCredito(i18n("Direção"), it.direcao, y, a);
     if (elenco[0] && y + 70.0f <= base) painelCredito(i18n("Elenco"), elenco, y, a); }
 }
@@ -3439,6 +3444,6 @@ void vertudo_desenhar(Uint32 agora) {
   themeHeader(a,x0);
   if (collection) botaoExibicao(a, cabCy);
 
-  if (n > 0 && !vtTelefone()) { if (lay == VT_LAY_FLUXO) fluxoInfo(a, x0); else painel(a); }
+  if (n > 0 && vtPainel()) { if (lay == VT_LAY_FLUXO) fluxoInfo(a, x0); else painel(a); }
   gfx_escala_sair(escalaAnterior);
 }

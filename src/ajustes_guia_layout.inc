@@ -27,9 +27,9 @@ static int lgEhHome(int t) { return t == LGT_ROWS || t == LGT_BANNER || t == LGT
 
 static const struct { const char *nome; int tamanhos; } LG_PAGINAS[LGP_N] = {   // size guide group, -1 = none
   { "Início: destaque", SIZEGUIDE_BANNER }, { "Início: fileiras", SIZEGUIDE_HOME },
-  { "Galeria", SIZEGUIDE_GALLERY }, { "Página do título", SIZEGUIDE_TITLE },
+  { "Galeria", SIZEGUIDE_GALLERY }, { "Coleções", -1 }, { "Página do título", SIZEGUIDE_TITLE },
   { "Player e legendas", SIZEGUIDE_PLAYER }, { "Menu lateral", SIZEGUIDE_MENU },
-  { "Aparência", -1 }, { "Limpar biblioteca", SIZEGUIDE_LIBRARY }, { "Coleções", -1 }, { "Guia de desempenho", -1 },
+  { "Aparência", -1 }, { "Limpar biblioteca", SIZEGUIDE_LIBRARY }, { "Guia de desempenho", -1 },
 };
 
 #define LG_MAX 13
@@ -70,11 +70,12 @@ static const LgGrupo LG[] = {
   { LGP_MENU, LGT_AMOSTRA, "Relógio e janelas", { P(PIECE_CLOCK), P(PIECE_WIN_LINE), P(PIECE_WIN_REMAIN), P(PIECE_WIN_BAR), P(PIECE_PILL_END), P(PIECE_PILL_SPEED), -1 } },
   { LGP_LOOK, LGT_MENU, "Vidro", { AJ_VIDRO, AJ_VIDRO_CONTORNO, AJ_VIDRO_OPAC, AJ_VIDRO_FOSCO, AJ_VIDRO_QUALIDADE, -1 } },
   { LGP_LOOK, LGT_POSTERS, "Letra e profundidade", { AJ_FONTE_UI, AJ_PROF, AJ_PROF_BRILHO, -1 } },
-  { LGP_LOOK, LGT_POSTERS, "Cartaz em foco", { AJ_BORDA_FOCO, AJ_SOMBRA_FOCO, AJ_GRAD_CLASSICO, AJ_EXPANDIR, AJ_EXPANDIR_ATRASO, AJ_FOCO_TRAILER, AJ_TRAILER_CARTAZ_ESPERA, -1 } },
+  { LGP_LOOK, LGT_POSTERS, "Cartaz em foco", { AJ_BORDA_FOCO, AJ_SOMBRA_FOCO, AJ_GRAD_CLASSICO, AJ_EXPANDIR, AJ_EXPANDIR_ATRASO, -1 } },
   { LGP_LOOK, LGT_SEARCH, "Busca", { AJ_BORDA_FOCO_BUSCA, P(PIECE_SEARCH_HEADINGS), P(PIECE_SEARCH_ORIGIN), P(PIECE_SEARCH_TITLE), P(PIECE_SEARCH_MIC), P(PIECE_SEARCH_PLACEHOLDER), P(PIECE_SEARCH_EMPTY), -1 } },
   { LGP_LOOK, LGT_ROWS, "Explorar e coleções", { AJ_MURAL_TITULOS, AJ_ADDON_LOGO, AJ_COL_ARTE_CONTA, -1 } },
   { LGP_LIBRARY, LGT_LIBRARY, "Cartazes", { AJ_BIB_ESPACO, P(PIECE_LIB_NAMES), P(PIECE_LIB_COUNT), P(PIECE_LIB_HINT), -1 } },
   { LGP_COLLECTIONS, LGT_COLECAO, "Exibição", { AJ_COLECAO_EXIBICAO, -1 } },
+  { LGP_COLLECTIONS, LGT_COLECAO, "Painel lateral", { AJ_COLECAO_PAINEL, AJ_COLECAO_PAINEL_INFO, -1 } },
   { LGP_PERF, LGT_ROWS, "Opções", { AJ_RESOLUCAO, AJ_GPU_EFEITOS, AJ_AMPLIACAO_ALGO, AJ_AMPLIACAO_NITIDEZ, AJ_QUALIDADE_IMG, AJ_NAV_RAPIDA, AJ_TEX_MB, AJ_ESPACO, AJ_FPS_UI, AJ_DIAGNOSTICO, -1 } },
 };
 #define LG_N (int)(sizeof LG / sizeof *LG)

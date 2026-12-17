@@ -393,4 +393,5 @@
   0, /* title page: hide the corner logo while its trailer plays: off */
   0, /* title page: Recommendations card shape: poster */
   0, /* Gallery poster corners (default set in the defaults list) */
-  0, /* trailer on focus: delay (value set in the defaults list) */
+  0, /* collection page: side panel on */
+  0, /* collection page: side panel details: full */

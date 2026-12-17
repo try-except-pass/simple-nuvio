@@ -99,7 +99,7 @@ static void aj2MenuValor(int sec, char *b, size_t n) {
       }
       return; }
     case AJS_CARTAZES: {   // onde o trailer toca (mockup: "Trailer: so na pagina")
-      int home = lig(AJ_HERO_TRAILER) || lig(AJ_FOCO_TRAILER), pag = lig(AJ_DET_TRAILER_AUTO);
+      int home = lig(AJ_HERO_TRAILER), pag = lig(AJ_DET_TRAILER_AUTO);
       snprintf(b, n, "%s", i18n(home && pag ? "Trailer na home e na página" : pag ? "Trailer: só na página"
                                 : home ? "Trailer: só na home" : "Trailer automático desligado"));
       return; }

@@ -430,6 +430,8 @@ int ajustes_sinopse_tamanho(void);
 // #362: default for collections without an explicit view, active local profile.
 // Main UI thread: validated VtLayout ID (vertudo.h); 0 keeps automatic behavior.
 int ajustes_colecao_exibicao(void);
+int ajustes_colecao_painel(void);        // side detail panel on the collection page
+int ajustes_colecao_painel_info(void);   // 0 full, 1 no credits, 2 title only
 float ajustes_tamanho_ui(void);
 // Search tab keyboard / card size factors (0.8..3.0; 1 = as before).
 int ajustes_sombra_foco(void);       // glow behind the focused poster (accent color), default on
@@ -574,7 +576,6 @@ int   ajustes_meta_so_cinemeta(void);
 // --- LAYOUT: foco no poster --------------------------------------------------
 int   ajustes_expandir_poster(void);         // focusedPosterBackdropExpandEnabled
 float ajustes_expandir_poster_atraso(void);
-float ajustes_trailer_cartaz_atraso(void);   // seconds of resting focus before a poster's trailer starts  // em segundos
 // 1 = desenhar o anel colorido no cartaz em foco da Home. Desligado, o foco
 // continua dito pelo TAMANHO do cartaz e pela animacao; o que sai e so a borda.
 // Opcao LOCAL: o app oficial nao tem equivalente, entao ela nao vem nem vai no

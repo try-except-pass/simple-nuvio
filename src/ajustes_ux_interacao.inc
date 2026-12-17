@@ -46,7 +46,7 @@ static int uxRequisito(int op) {
     // #509: um ajuste de som para todo trailer; ativo sempre que algum trailer
     // automatico pode tocar. Sem nenhum, o OK leva ao trailer do destaque.
     case AJ_HERO_TRAILER_SOM:
-      return (lig(AJ_HERO_TRAILER) || valor[AJ_FOCO_TRAILER] != AJ_TRAILER_CARTAZ_DESLIGADO ||
+      return (lig(AJ_HERO_TRAILER) ||
               lig(AJ_DET_TRAILER_AUTO)) ? -1 : AJ_HERO_TRAILER;
     case AJ_EXPANDIR_ATRASO: return AJ_EXPANDIR;
     case AJ_CW_OK: case AJ_CW_FONTE: case AJ_CW_PROXIMO: case AJ_CW_ESTILO: case AJ_CW_THUMB:
