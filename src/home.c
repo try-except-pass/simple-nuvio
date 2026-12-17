@@ -4823,7 +4823,7 @@ static GfxRect heroEditorialRect(int editorial, float aspect) {
 // 780 (0,38 x 780): o texto le igual, e a arte segue escurecendo ate a base.
 static void heroVeuLayout(int lay, float h) {
   vitVeu = 0.92f; vitDissolve = 1.0f; vitRaio = 0.0f;
-  vitAncora = lay == HOME_LAYOUT_PADRAO ? 0.30f : 0.28f;
+  vitAncora = lay == HOME_LAYOUT_PADRAO ? 0.12f : 0.28f;   // Default: the banner shows the upper-middle of the art (faces), not the lower half
   vitVeuIni = lay == HOME_LAYOUT_DINAMICA ? 0.38f * alturaTextoHeroDin() / h : 0.0f;
 }
 static const char *palcoArte(const CatItem *item) {
