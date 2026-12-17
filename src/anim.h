@@ -19,7 +19,13 @@
 // Quem liga e o roteador (app_atualizar), uma vez por quadro, a partir de
 // ajustes_animacoes_reduzidas(). E `weak` para o cabecalho continuar sem .c:
 // os testes linkam subconjuntos de src/ e nao pode faltar o simbolo em nenhum.
+// Windows (COFF) weak symbols are not merged: each file got its own copy, and home.c read junk (always "reduced",
+// so no spring ever moved). selectany makes them one variable.
+#ifdef _WIN32
+__declspec(selectany) int anim_politica_reduzida = 0;
+#else
 __attribute__((weak)) int anim_politica_reduzida = 0;
+#endif
 
 // Independente de framerate: usa exp(-k*dt), nao um passo fixo por quadro.
 static inline float anim_mola(float atual, float alvo, float dt, float rigidez) {

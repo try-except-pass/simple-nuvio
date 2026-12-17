@@ -876,9 +876,14 @@ static float dinHeroY(void) {
   return y > 0.0f ? 0.0f : y;
 }
 static GfxRect padBannerRect(void) {
-  float y = ANC(NV_PAD_BANNER_Y);
-  return (GfxRect){ 0.0f, y, NV_TELA_W, ANC(NV_PAD_BANNER_H) };
+  float y = ANC(NV_PAD_BANNER_Y), h = ANC(NV_PAD_BANNER_H);
+  // A single row rests at the bottom of the screen: the banner grows down to meet it (it follows the row live).
+  if (nFileiras == 1 && heroLigado() && !homeRetratoTelefone())
+    h = fminf(fmaxf(h, topoFileiras() - scrollY - ANC(16.0f)), ANC(NV_HERO_CHEIO_H));
+  return (GfxRect){ 0.0f, y, NV_TELA_W, h };
 }
+// The text sits at the banner foot; with the hero focused (full page) it keeps the normal height, then follows the grown banner.
+static float padBannerHTexto(void) { float h0 = ANC(NV_PAD_BANNER_H); return h0 + (padBannerRect().h - h0) * padK; }
 // O numeral do Top 10 mora ANTES do cartaz: a fileira comeca deslocada por esta
 // faixa (e o passo dela ja a inclui, em gapDe).
 // HERÓI DIVIDIDO: o painel do foco mora na mesma faixa, a esquerda da fila.
@@ -3978,7 +3983,8 @@ static void home_atualizar_(float dt, Uint32 agora) {
       // in the middle of the space under the banner instead of being pushed to the bottom.
       float tot = 0.0f;
       for (int i = 0; i < nFileiras; i++) tot += NV_LEGACY_ROW_HEAD_H + alturaTotalFil(i) + fileiraGap();
-      if (nFileiras == 1) {
+      if (nFileiras == 1 && layoutHome() == HOME_LAYOUT_PADRAO) alvoY = -folgaUma;   // the row rests at the bottom; the banner grows to meet it
+      else if (nFileiras == 1) {
         GfxRect a = heroArtworkRect(layoutHome(), 0);
         float topo = a.y + a.h, h1 = tot - fileiraGap();
         alvoY = topoFileiras() - (topo + fmaxf(0.0f, NV_TELA_H - topo - h1) * 0.5f);
@@ -4567,7 +4573,7 @@ static float desenhaCopiaHero(const CatItem *ci, int principal, float x,
   // space when every real information line exists, including a caption.
   float minTop = 24.0f;
   if (lay == HOME_LAYOUT_PADRAO)
-    minTop = base - ANC(NV_PAD_BANNER_H - NV_PAD_TEXTO_BASE) + 24.0f;
+    minTop = base - (padBannerHTexto() - ANC(NV_PAD_TEXTO_BASE)) + 24.0f;
   else if (lay == HOME_LAYOUT_DINAMICA)
     minTop = base - ANC(NV_DIN_HERO_H - NV_DIN_TEXTO_BASE) + 54.0f;
   if (!heroCompactoTelefone() && !homeRetratoTelefone() && sinopse[0])
@@ -4580,7 +4586,7 @@ static float desenhaCopiaHero(const CatItem *ci, int principal, float x,
   // details size) it used to climb over the top bar and squeeze the title to "Sa...". Below the bar,
   // a usable logo comes first; the synopsis gives up lines to get there (never below one).
   if (lay != HOME_LAYOUT_MODERNA && !heroCompactoTelefone() && !homeRetratoTelefone() && vitTeto <= 0.0f) {
-    float abaixoBarra = base - ANC(NV_PAD_BANNER_H - NV_PAD_TEXTO_BASE) + ANC(112.0f);
+    float abaixoBarra = base - (padBannerHTexto() - ANC(NV_PAD_TEXTO_BASE)) + ANC(112.0f);
     float logoMin = fminf(logoH, ANC(72.0f));
     if (lay == HOME_LAYOUT_PADRAO && minTop < abaixoBarra) minTop = abaixoBarra;
     while (copy.logo + copy.logoHeight - minTop < logoMin && sinopse[0] && sinLinhas > 1) {   // shortcut: only the synopsis gives way, upgrade if meta/secondary ever overflow alone
@@ -4626,7 +4632,7 @@ static float desenhaCopiaHero(const CatItem *ci, int principal, float x,
     }
     minTop = 132.0f;
     if (lay == HOME_LAYOUT_PADRAO)
-      minTop += base - ANC(NV_PAD_BANNER_H - NV_PAD_TEXTO_BASE);
+      minTop += base - (padBannerHTexto() - ANC(NV_PAD_TEXTO_BASE));
     else if (lay == HOME_LAYOUT_DINAMICA)
       minTop += base - (alturaTextoHeroDin() - ANC(NV_DIN_TEXTO_BASE));
     copy = heroCopyTelefone(base, &hSin, metaLinha[0] != 0, temSecLay, &captionH,
@@ -4799,7 +4805,7 @@ static GfxRect heroArtworkOverlayRect(GfxRect r, GfxRect hero) {
 
 static float heroBaseCopia(int lay, GfxRect r, float empurra, float descida) {
   // full-page Standard: the text rides with the rows, above the first one, as in Modern
-  if (lay == HOME_LAYOUT_PADRAO) return (heroPadCheio() ? ANC(NV_PAD_BANNER_H) + empurra : r.y + r.h) - ANC(NV_PAD_TEXTO_BASE) + descida;
+  if (lay == HOME_LAYOUT_PADRAO) return (heroPadCheio() ? padBannerHTexto() + empurra : r.y + r.h) - ANC(NV_PAD_TEXTO_BASE) + descida;
   if (lay == HOME_LAYOUT_DINAMICA) return r.y + alturaTextoHeroDin() - ANC(NV_DIN_TEXTO_BASE) + descida;
   return ANC(NV_SHELF_TOP - NV_HERO_COPY_GAP - 24.0f + 30.0f) + empurra + descida;   // dono (2026-10-26): titulo e detalhes um pouco mais abaixo
 }
@@ -4817,7 +4823,7 @@ static GfxRect heroEditorialRect(int editorial, float aspect) {
 // 780 (0,38 x 780): o texto le igual, e a arte segue escurecendo ate a base.
 static void heroVeuLayout(int lay, float h) {
   vitVeu = 0.92f; vitDissolve = 1.0f; vitRaio = 0.0f;
-  vitAncora = lay == HOME_LAYOUT_PADRAO ? 0.30f : 0.28f;
+  vitAncora = lay == HOME_LAYOUT_PADRAO ? 0.12f : 0.28f;   // Default: the banner shows the upper-middle of the art (faces), not the lower half
   vitVeuIni = lay == HOME_LAYOUT_DINAMICA ? 0.38f * alturaTextoHeroDin() / h : 0.0f;
 }
 static const char *palcoArte(const CatItem *item) {
@@ -4984,7 +4990,7 @@ static void desenhaHero(Uint32 agora, float saida) {
   // foco) e nunca o de colecao da Moderna, que sao telas cheias de
   // outro assunto. Medidas do bloco de texto: a Moderna as le das constantes
   // de sempre, e os dois novos, do layout.h.
-  float dinY = 0.0f, aVis = 1.0f, padE = 1.0f;   // padE: 0 full page .. 1 banner (Standard)
+  float dinY = 0.0f, aVis = 1.0f;
   float logoH = NV_LOGO_HERO_H, sinW = NV_HERO_SIN_W;
   float btnH = NV_HERO_BOTAO_COMPACTO_H * homeParteK(SIZE_HOME_BUTTON), btnGap = NV_HOME_HERO_BOTAO_GAP;
   // dono (2026-10-26): sinopse do destaque SEMPRE inteira, fonte fixa; o bloco cresce para cima
@@ -4994,10 +5000,10 @@ static void desenhaHero(Uint32 agora, float saida) {
     // borda a borda e do topo da tela e se DISSOLVE na base para o fundo, onde
     // comecam as fileiras (o texto fica no trecho ainda opaco, com o veu).
     cheio = 0; modoHero = GFX_VITRINE;
-    // Full-page banner: the full art crossfades into the banner on its own spring (padK), driven by the hero focus.
+    // Full-page banner: ONE image whose bottom edge slides between full page and banner on its own spring (padK).
     if (heroPadCheio()) {
-      padE = padK;
-      if (padE < 0.5f) r = (GfxRect){ 0, 0, NV_TELA_W, ANC(NV_HERO_CHEIO_H) };
+      GfxRect full = { 0, 0, NV_TELA_W, ANC(NV_HERO_CHEIO_H) };
+      r.h = full.h + (r.h - full.h) * anim_suave(padK);
     }
     heroVeuLayout(lay, r.h);
     logoH = NV_PAD_LOGO_H; sinW = NV_PAD_SIN_W; sinLinhas = HOME_HERO_SIN_LINHAS;
@@ -5320,12 +5326,6 @@ static void desenhaHero(Uint32 agora, float saida) {
     gfx_furo(furo);
     aArte *= (1.0f - aTrailer);
   }
-  // Standard, full-page banner mid-move: the art is drawn twice, full page fading out and banner fading in.
-  const GfxRect rEnt = r; const float aBase = aArte;
-  const GfxRect rCheio = { 0, 0, NV_TELA_W, ANC(NV_HERO_CHEIO_H) };
-  const int passes = heroPadCheio() && padE > 0.001f && padE < 0.999f ? 2 : 1;
-  for (int pass = 0; pass < passes; pass++) {
-  if (passes == 2) { r = pass ? padBannerRect() : rCheio; aArte = aBase * (pass ? padE : 1.0f - padE); }
   if (deslizando) {
     // O que sai do retangulo da arte nao pinta: o shader corta a arte de tela,
     // e o recorte aqui corta o poster e o marcador, que andam o rect inteiro.
@@ -5391,8 +5391,6 @@ static void desenhaHero(Uint32 agora, float saida) {
                            arteA != NULL && arteA[0] != 0);
   }
   }
-  }   // passes
-  r = rEnt; aArte = aBase;
   // RAMPAS SOBRE O TRAILER (#290, dono 06/10: "vamos colocar o gradiente
   // mesmo, vamos fazer ficar bonito"). Sem elas o video era um retangulo de
   // borda dura ao lado do painel do texto. Aqui so as RAMPAS do proprio hero
