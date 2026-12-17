@@ -1659,6 +1659,8 @@ void extras_amostra(void) {
     snprintf(estudio[i].nome, sizeof estudio[i].nome, "Sample Studio %d", i + 1);
     estudio[i].logo[0] = 0; estudio[i].tmdb = 900 + i; estudio[i].rede = 0;
   }
+  snprintf(fichaStatus, sizeof fichaStatus, "Post Production"); snprintf(fichaLanc, sizeof fichaLanc, "2026-03-14");   // the production facts table
+  fichaDur = 112; snprintf(fichaCert, sizeof fichaCert, "PG-13"); snprintf(fichaPaises, sizeof fichaPaises, "United States of America");
   agTemp = 1; agEp = 3;   // episodes 3 and later of season 1 have not aired
   nTrailer = 1;
   snprintf(trailer[0].yt, sizeof trailer[0].yt, "nvsample0000");
