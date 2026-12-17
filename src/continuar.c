@@ -5,6 +5,7 @@
 #include "idioma.h"
 #include "layout.h"
 #include "badges.h"
+#include "gfx.h"
 #include "text.h"
 #include "anim.h"
 #include "revela.h"
@@ -174,4 +175,14 @@ void continuar_desenhar(const CatItem *ci, GfxRect r, float raio) {
     gfx_cor(barra, .5f, .96f, .965f, .98f, .98f);
   }
   }
+}
+
+void continuar_barra(const CatItem *ci, GfxRect r) {
+  if (!ci || ci->progresso <= 0 || !piece_on_view(PIECE_CW_BAR, home_vista())) return;
+  float k = gfx_poster_k(), h = NV_CW_BAR_H * k, pad = 14.0f * k, largura = r.w - pad * 2;
+  float prog = revela_progresso(ci->imdb, ci->temporada, ci->episodio, (float)ci->progresso, SDL_GetTicks());
+  float preenchido = largura * anim_clamp(prog / 100.f, 0, 1);
+  if (largura <= 0) return;
+  if (preenchido < h) preenchido = h;
+  gfx_cor((GfxRect){ r.x + pad, r.y + r.h - 12.0f * k - h, preenchido, h }, .5f, .96f, .965f, .98f, .98f);
 }

@@ -1645,9 +1645,7 @@ static void abrirMenuCartaz(void) {
   // ficavam de fora, e quem escolhia Ranking numerado ou empilhado no menu nao
   // tinha mais como voltar por ele — so pelos Ajustes. Continuar assistindo
   // segue fora: a forma dela e o estilo da retomada (Ajustes > Continuar).
-  if (s->tipo == FILEIRA_CONTINUE || !strcmp(s->chave, "continue_watching"))
-    ctx_fileira(NULL, NULL);
-  else ctx_fileira(s->chave, s->titulo);
+  ctx_fileira(s->chave, s->titulo);   // Continue watching too: its card shape is chosen like any row's
   // "Dispensar" so no cartao de "Retomar agora" (ctxmenu.h).
   ctx_dispensar_retomar(s->tipo == FILEIRA_RETORNO);
   ctx_abrir(fileiraItemIndice(s, foco.coluna));
@@ -7326,6 +7324,9 @@ static void pintarCartao(const CartaoFoco *k, float raio) {
             cartaoContinuar(cItem, (GfxRect){px, py, w, h}, raio);
           if (tipo == FILEIRA_RETORNO)
             cartaoContinuar(cItem, (GfxRect){px, py, w, h}, raio);
+          // Continue watching in another card shape: the shape's own art plus the progress bar (the 16:9 card draws its own).
+          if (cItem && tipo != FILEIRA_CONTINUE && tipo != FILEIRA_RETORNO && !strcmp(fileiras[r].chave, "continue_watching"))
+            continuar_barra(cItem, (GfxRect){px, py, w, h});
 
           // 4. DESTAQUE: titulo e metadados DENTRO da arte, sobre um veu
           // escuro na base — como o Apple TV faz. O titulo faz o papel do logo

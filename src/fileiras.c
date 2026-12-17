@@ -268,8 +268,10 @@ const char *fil_origem_ajuda(int o) {
 // So as fileiras do app ficam de fora.
 // The Library row is the one app row that takes a card shape, like a catalog row.
 static int ehBiblioteca(const char *chave) { return chave && !strcmp(chave, "library"); }
+// Continue watching takes any card shape too (Auto = its own 16:9 card); the progress bar follows it (home.c).
+static int ehRetomada(const char *chave) { return chave && !strcmp(chave, "continue_watching"); }
 static int formaFixa(const char *chave) {
-  return fil_origem_de(chave) == FIL_ORIGEM_APP && !ehBiblioteca(chave);
+  return fil_origem_de(chave) == FIL_ORIGEM_APP && !ehBiblioteca(chave) && !ehRetomada(chave);
 }
 
 // AS FORMAS QUE CADA ORIGEM ACEITA, na ordem em que o menu do cartaz e a tela
@@ -321,7 +323,7 @@ static const FilEstiloLinha LINHAS_CAT[] = {
 static int tipoValido(const char *chave, int t) {
   int o = fil_origem_de(chave);
   if (t == FIL_TIPO_AUTO) return 1;
-  if (o != FIL_ORIGEM_CATALOGO && o != FIL_ORIGEM_COLECAO && !ehBiblioteca(chave)) return 0;
+  if (o != FIL_ORIGEM_CATALOGO && o != FIL_ORIGEM_COLECAO && !ehBiblioteca(chave) && !ehRetomada(chave)) return 0;
   return t > 0 && t < FIL_TIPO_N;
 }
 
@@ -1778,7 +1780,7 @@ void fil_ciclar_tipo(int i) {
 
 int fil_estilo_linhas(const char *chave, FilEstiloLinha *l, int max) {
   int o = fil_origem_de(chave), n = 0, k;
-  if (o == FIL_ORIGEM_CATALOGO || o == FIL_ORIGEM_COLECAO)
+  if (o == FIL_ORIGEM_CATALOGO || o == FIL_ORIGEM_COLECAO || ehRetomada(chave))
     for (k = 0; k < N_LINHAS_CAT && n < max; k++, n++) if (l) l[n] = LINHAS_CAT[k];
   return n;
 }
