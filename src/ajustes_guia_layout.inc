@@ -10,23 +10,26 @@
 #include "busca.h"
 #include "catalogo.h"
 #include "detail.h"
+#include "colecoes.h"
+#include "extras.h"
 #include "home.h"
 #include "menu.h"
 #include "plrui.h"
 #include "pieces.h"
 #include "removeguide.h"
 #include "trailer.h"
+#include "vertudo.h"
 
 enum { LGT_BANNER, LGT_ROWS, LGT_GALLERY, LGT_TITLE, LGT_PLAYER_SUB, LGT_PLAYER, LGT_MENU, LGT_SEARCH, LGT_POSTERS, LGT_STAGE, LGT_LIBRARY,
-       LGT_AMOSTRA };   // LGT_AMOSTRA: a size-guide sample screen (sizeguide.c, embedded), the one the focused piece belongs to
+       LGT_AMOSTRA, LGT_COLECAO };   // LGT_AMOSTRA: a size-guide sample screen (sizeguide.c, embedded), the one the focused piece belongs to
 // The Home previews: LGT_ROWS focuses the Continue row, LGT_POSTERS the first plain poster row.
 static int lgEhHome(int t) { return t == LGT_ROWS || t == LGT_BANNER || t == LGT_GALLERY || t == LGT_MENU || t == LGT_POSTERS || t == LGT_STAGE; }
 
 static const struct { const char *nome; int tamanhos; } LG_PAGINAS[LGP_N] = {   // size guide group, -1 = none
-  { "Início: destaque", SIZEGUIDE_HOME }, { "Início: fileiras", SIZEGUIDE_HOME },
+  { "Início: destaque", SIZEGUIDE_BANNER }, { "Início: fileiras", SIZEGUIDE_HOME },
   { "Galeria", SIZEGUIDE_GALLERY }, { "Página do título", SIZEGUIDE_TITLE },
   { "Player e legendas", SIZEGUIDE_PLAYER }, { "Menu lateral", SIZEGUIDE_MENU },
-  { "Aparência", -1 }, { "Limpar biblioteca", SIZEGUIDE_LIBRARY }, { "Guia de desempenho", -1 },
+  { "Aparência", -1 }, { "Limpar biblioteca", SIZEGUIDE_LIBRARY }, { "Coleções", -1 }, { "Guia de desempenho", -1 },
 };
 
 #define LG_MAX 11
@@ -36,21 +39,21 @@ static const struct { const char *nome; int tamanhos; } LG_PAGINAS[LGP_N] = {   
 typedef struct { int pagina, tela; const char *titulo; int ops[LG_MAX]; } LgGrupo;   // ops: ends at -1
 static const LgGrupo LG[] = {
   { LGP_BANNER, LGT_BANNER, "Destaque", { AJ_HERO, AJ_HERO_CHEIO, AJ_HERO_CATALOGOS, AJ_HERO_TRANSICAO, AJ_HERO_SOMBRA_PCT, -1 } },
-  { LGP_BANNER, LGT_BANNER, "O que aparece", { AJ_HERO_GENERO, AJ_HERO_SINOPSE, AJ_HERO_NOTAS, AJ_HERO_ANO, AJ_HERO_DURACAO, P(PIECE_HERO_LOGO), P(PIECE_HERO_STATUS), P(PIECE_HERO_AGE), P(PIECE_HERO_DOTS), -1 } },
+  { LGP_BANNER, LGT_BANNER, "O que aparece", { AJ_HERO_GENERO, AJ_HERO_SINOPSE, AJ_HERO_NOTAS, AJ_HERO_ANO, AJ_HERO_DURACAO, P(PIECE_HERO_LOGO), P(PIECE_HERO_STATUS), P(PIECE_HERO_DOTS), -1 } },
   { LGP_BANNER, LGT_BANNER, "Imagem", { AJ_HERO_FUNDO, AJ_HERO_ARTE_DIF, AJ_ADDON_FUNDO, -1 } },
   { LGP_BANNER, LGT_BANNER, "Trailer do destaque", { AJ_HERO_TRAILER, AJ_HERO_TRAILER_SOM, AJ_LOGO_TRAILER, AJ_HERO_TRAILER_ESPERA, -1 } },
   { LGP_ROWS, LGT_POSTERS, "Layout", { AJ_HOME_LAYOUT, AJ_PALCO_FUNDO, AJ_FUNDO_DIN, AJ_FUNDO_DIN_COR, AJ_PREVIA_TITULO, -1 } },
   { LGP_ROWS, LGT_POSTERS, "Fileiras", { AJ_FIL_ORDEM, AJ_FIL_LIMITE, AJ_ITENS_FILEIRA, -1 } },
-  { LGP_ROWS, LGT_POSTERS, "Nos cartazes", { AJ_OCULTAR_NLANC, AJ_OCULTAR_FILMES_VISTOS, AJ_NOTAS_HOME, AJ_SELO_VISTO, AJ_ROTULOS, AJ_COLECAO_EXIBICAO, -1 } },
+  { LGP_ROWS, LGT_POSTERS, "Nos cartazes", { AJ_OCULTAR_NLANC, AJ_OCULTAR_FILMES_VISTOS, AJ_NOTAS_HOME, AJ_SELO_VISTO, AJ_ROTULOS, -1 } },
   { LGP_ROWS, LGT_ROWS, "Continuar assistindo", { AJ_CW_LIGADO, AJ_CW_THUMB, AJ_CW_BLUR_PROX, P(PIECE_CW_BADGE), P(PIECE_CW_EPISODE), P(PIECE_CW_NUMBER), P(PIECE_CW_BAR), -1 } },
-  { LGP_ROWS, LGT_POSTERS, "Textos das fileiras", { P(PIECE_HOME_HEADINGS), P(PIECE_HOME_TYPE), P(PIECE_POSITION), P(PIECE_HOME_AI), P(PIECE_HOME_SEEALL), P(PIECE_HOME_TOP10), P(PIECE_HOME_HOLDHINT), -1 } },
+  { LGP_ROWS, LGT_POSTERS, "Textos das fileiras", { P(PIECE_HOME_HEADINGS), P(PIECE_HOME_TYPE), P(PIECE_POSITION), P(PIECE_HOME_AI), P(PIECE_HOME_SEEALL), P(PIECE_HOME_TOP10), -1 } },
   { LGP_GALLERY, LGT_GALLERY, "Layout", { AJ_FUNDO_DIN, AJ_FUNDO_DIN_COR, AJ_PREVIA_TITULO, -1 } },
-  { LGP_GALLERY, LGT_GALLERY, "Fileiras", { AJ_FIL_ORDEM, AJ_GAL_ITENS_FILEIRA, AJ_GAL_FIL_TITULOS, AJ_GAL_ESPACO_FILEIRAS, AJ_GAL_ESPACO_TITULOS, -1 } },
+  { LGP_GALLERY, LGT_GALLERY, "Fileiras", { AJ_FIL_ORDEM, AJ_GAL_ITENS_FILEIRA, AJ_GAL_FIL_TITULOS, -1 } },
   { LGP_GALLERY, LGT_GALLERY, "Nos cartazes", { AJ_GAL_NOTAS_HOME, AJ_GAL_SELO_VISTO, AJ_GAL_OCULTAR_FILMES_VISTOS, AJ_GAL_BORDA_FOCO, AJ_GAL_SOMBRA_FOCO, -1 } },
   { LGP_GALLERY, LGT_GALLERY, "Contador e continuar", { P(PIECE_POSITION), P(PIECE_CW_BADGE), P(PIECE_CW_EPISODE), P(PIECE_CW_NUMBER), P(PIECE_CW_BAR), -1 } },
-  { LGP_TITLE, LGT_TITLE, "O que aparece", { AJ_DET_VEU, AJ_DET_BLUR_NAO_VISTOS, AJ_SINOPSE_COMPLETA, -1 } },
+  { LGP_TITLE, LGT_TITLE, "O que aparece", { AJ_DET_BLUR_NAO_VISTOS, AJ_SINOPSE_COMPLETA, -1 } },
   { LGP_TITLE, LGT_TITLE, "Informações do título", { P(PIECE_TITLE_LOGO), P(PIECE_TITLE_SYNOPSIS), P(PIECE_TITLE_GENRE), P(PIECE_TITLE_YEAR), P(PIECE_TITLE_DURATION), P(PIECE_TITLE_RATINGS), P(PIECE_TITLE_CAST), P(PIECE_TITLE_DETAILS), -1 } },
-  { LGP_TITLE, LGT_TITLE, "Trailers", { AJ_DET_TRAILER_AUTO, AJ_DET_TRAILER, AJ_TRAILER_ASPECTO, P(PIECE_TITLE_TRAILERS), P(PIECE_TITLE_RELATED), P(PIECE_TITLE_STUDIOS), P(PIECE_TITLE_COLLECTION), P(PIECE_TITLE_QUOTES), -1 } },
+  { LGP_TITLE, LGT_TITLE, "Trailers", { AJ_DET_TRAILER_AUTO, AJ_DET_LOGO_TRAILER, AJ_TRAILER_ASPECTO, P(PIECE_TITLE_TRAILERS), P(PIECE_TITLE_RELATED), P(PIECE_TITLE_STUDIOS), P(PIECE_TITLE_COLLECTION), P(PIECE_TITLE_QUOTES), -1 } },
   { LGP_TITLE, LGT_AMOSTRA, "Episódios do título", { P(PIECE_EPCARD_SYNOPSIS), P(PIECE_TITLE_SEASONSUM), P(PIECE_EP_LABEL), P(PIECE_EP_DURATION), P(PIECE_EP_DATE), P(PIECE_EP_UNAIRED), P(PIECE_EP_WATCHED), P(PIECE_EP_PROGRESS), -1 } },
   { LGP_TITLE, LGT_AMOSTRA, "Fontes", { P(PIECE_SRC_SIZE), P(PIECE_SRC_LANGS), P(PIECE_SRC_TABS), P(PIECE_SRC_CACHE), P(PIECE_SRC_BEST), P(PIECE_SRC_PACK), -1 } },
   { LGP_TITLE, LGT_AMOSTRA, "Menus de opções", { P(PIECE_MENU_META), P(PIECE_CTX_GENRE), P(PIECE_CTX_RATING), P(PIECE_CTX_SYNOPSIS), P(PIECE_SIDE_HEADER), -1 } },
@@ -72,6 +75,7 @@ static const LgGrupo LG[] = {
   { LGP_LOOK, LGT_SEARCH, "Busca", { AJ_BORDA_FOCO_BUSCA, P(PIECE_SEARCH_HEADINGS), P(PIECE_SEARCH_ORIGIN), P(PIECE_SEARCH_TITLE), P(PIECE_SEARCH_MIC), P(PIECE_SEARCH_PLACEHOLDER), P(PIECE_SEARCH_EMPTY), -1 } },
   { LGP_LOOK, LGT_ROWS, "Explorar e coleções", { AJ_MURAL_TITULOS, AJ_ADDON_LOGO, AJ_COL_ARTE_CONTA, -1 } },
   { LGP_LIBRARY, LGT_LIBRARY, "Cartazes", { AJ_BIB_ESPACO, P(PIECE_LIB_NAMES), P(PIECE_LIB_COUNT), P(PIECE_LIB_HINT), -1 } },
+  { LGP_COLLECTIONS, LGT_COLECAO, "Exibição", { AJ_COLECAO_EXIBICAO, -1 } },
   { LGP_PERF, LGT_ROWS, "Opções", { AJ_RESOLUCAO, AJ_GPU_EFEITOS, AJ_AMPLIACAO_ALGO, AJ_AMPLIACAO_NITIDEZ, AJ_QUALIDADE_IMG, AJ_NAV_RAPIDA, AJ_TEX_MB, AJ_ESPACO, AJ_FPS_UI, AJ_DIAGNOSTICO, -1 } },
 };
 #define LG_N (int)(sizeof LG / sizeof *LG)
@@ -88,7 +92,7 @@ static int lgMovida(int op) {
 }
 // The Settings line that opens the guide where a moved option lives.
 static int lgEntradaDe(int op) {
-  static const int E[LGP_N] = { AJ_LG_TUDO, AJ_LG_TUDO, AJ_LG_TUDO, AJ_LG_TUDO, AJ_LG_TUDO, AJ_LG_TUDO, AJ_LG_TUDO, AJ_LG_TUDO, AJ_DESEMPENHO_GUIA };
+  static const int E[LGP_N] = { AJ_LG_TUDO, AJ_LG_TUDO, AJ_LG_TUDO, AJ_LG_TUDO, AJ_LG_TUDO, AJ_LG_TUDO, AJ_LG_TUDO, AJ_LG_TUDO, AJ_LG_TUDO, AJ_DESEMPENHO_GUIA };
   for (int g = 0; g < LG_N; g++)
     for (int i = 0; i < LG_MAX && LG[g].ops[i] >= 0; i++)
       if (LG[g].ops[i] == op) return E[LG[g].pagina];
@@ -105,16 +109,12 @@ static struct {
   int snapPagina, snap[AJ_N];         // "restore this page"
   char *snapFileiras;
   int res, itens, galItens;           // as the guide found them: restart notice
-  float snapEspaco[2];                // Gallery spacing, for "restore this page"
 } lg = { .tela = -1, .snapPagina = -1 };
 
 static int lgLimite(void) { return lg.escopo == LGP_PERF ? LG_N : LG_N_LAYOUT; }
 int layoutguide_open_now(void) { return lg.aberto; }
 void layoutguide_open(int page) { lgAbrir(page); }
 
-// The Gallery's two spacing lines edit the size guide's values (what the Home actually reads).
-static SizeId lgEspaco(int op) { return op == AJ_GAL_ESPACO_FILEIRAS ? SIZE_GALLERY_ROWS : op == AJ_GAL_ESPACO_TITULOS ? SIZE_GALLERY_TITLES : SIZE_NONE; }
-static float lgEspacoValor(SizeId id) { float v = 0; size_get(id, 0, 0, &v); return v; }
 static int lgModal(void) { return teclado_aberto() || riscoFolha || hcAberta || filAberta; }
 // An option that cannot do anything in the layout in use (the stage backdrop and the hero shadow in Padrao) is not
 // listed, instead of sitting there greyed out; options that are grey for any other reason stay listed.
@@ -155,7 +155,6 @@ static void lgFotografar(int pagina) {
   for (int p = 0; p < PIECE_COUNT; p++) lg.snapPeca[p] = (unsigned char)piece_on((PieceId)p);
   free(lg.snapFileiras);
   lg.snapFileiras = fil_copia();
-  lg.snapEspaco[0] = lgEspacoValor(SIZE_GALLERY_ROWS); lg.snapEspaco[1] = lgEspacoValor(SIZE_GALLERY_TITLES);
 }
 static void lgRestaurar(void) {
   char *agora;
@@ -167,10 +166,6 @@ static void lgRestaurar(void) {
       // The row limit lives in the rows file, restored below.
       if (op != AJ_FIL_LIMITE && valor[op] != lg.snap[op]) definirValorDireto(op, lg.snap[op]);
     }
-  }
-  if (lg.snapPagina == LGP_GALLERY) {
-    size_set(SIZE_GALLERY_ROWS, 0, 0, lg.snapEspaco[0]); size_set(SIZE_GALLERY_TITLES, 0, 0, lg.snapEspaco[1]);
-    sizes_save();
   }
   if ((lg.snapPagina == LGP_ROWS || lg.snapPagina == LGP_GALLERY) && lg.snapFileiras) {   // row order, banner catalogs, row limit
     agora = fil_copia();
@@ -190,6 +185,7 @@ static void lgDesmontar(void) {
   if (lg.tela == LGT_TITLE) detail_fechar_seco();
   if (lg.tela == LGT_PLAYER_SUB) player_amostra_legenda(0);
   if (lg.tela == LGT_LIBRARY) bibclean_amostra(0);
+  if (lg.tela == LGT_COLECAO) vertudo_fechar_seco();
   if (lg.tela == LGT_AMOSTRA) sizeguide_embutir_fim();
   if (cat_em_amostra()) { cat_amostra_episodios(NULL, 0); cat_amostra(NULL, 0, NULL, 0); }
   menu_fechar();
@@ -221,12 +217,16 @@ static void lgMontar(int tela) {
   }
   if (tela == LGT_SEARCH) busca_iniciar();
   if (tela == LGT_LIBRARY) bibclean_amostra(1);
+  if (tela == LGT_COLECAO && col_n() > 0) vertudo_colecao(col_folder(0));   // the first collection: its page shows the default view
   if (tela == LGT_PLAYER_SUB) { player_leg_estilo_carregar(); player_amostra_legenda(1); }
 }
 
 // The preview in use: the stage backdrop line shows the Home focused on a Stage row, whatever the group's own screen.
 static int lgTela(void) {
-  return !lg.fim && lgOpVis(lg.linha) == AJ_PALCO_FUNDO && !inativa(AJ_PALCO_FUNDO) ? LGT_STAGE : LG[lg.grupo].tela;
+  int op = lg.fim ? -1 : lgOpVis(lg.linha);
+  if (op == AJ_PALCO_FUNDO && !inativa(AJ_PALCO_FUNDO)) return LGT_STAGE;
+  if (op == AJ_HERO_ARTE_DIF && !inativa(AJ_HERO_ARTE_DIF)) return ajustes_cw_ligado() ? LGT_ROWS : LGT_POSTERS;   // the landscape cards it changes
+  return LG[lg.grupo].tela;
 }
 static void lgFechar(void) {
   lgDesmontar();
@@ -313,13 +313,6 @@ static void lgMudar(int dir) {
   if (lgPeca(op)) { PieceId p = lgPecaId(op, LG[lg.grupo].pagina); piece_set(p, !piece_on(p)); lgRecalc(); return; }   // either arrow flips it
   if (lgAcao(op)) { if (dir > 0) lgAbrirAcao(op); return; }
   if (inativa(op)) return;
-  if (lgEspaco(op) != SIZE_NONE) {
-    SizeId id = lgEspaco(op);
-    size_set(id, 0, 0, lgEspacoValor(id) + dir * (op == AJ_GAL_ESPACO_FILEIRAS ? 8 : 4));
-    size_set(id, 0, 0, lgEspacoValor(id));   // keep the stored value inside the limits
-    sizes_save();
-    return;
-  }
   if (op == AJ_BRILHO_PLAYER) dir = -dir;   // the list runs 100% down to 50%: right is brighter
   riscoSemFolha = 1;
   mudarValor(op, dir);
@@ -383,12 +376,27 @@ void layoutguide_update(float dt, Uint32 now) {
   if (lg.tela == LGT_SEARCH) { busca_amostra_foco(1); busca_atualizar(dt, now); }
   if (lgEhHome(lg.tela)) {
     if (lg.tela == LGT_MENU) menu_abrir(); else menu_fechar();
-    home_amostra_foco(lg.tela == LGT_BANNER, lg.tela == LGT_ROWS ? 1 : lg.tela == LGT_STAGE ? 2 : 0);
+    { int op = lg.fim ? -1 : lgOpVis(lg.linha), fil = lg.tela == LGT_ROWS ? 1 : lg.tela == LGT_STAGE ? 2 : 0;
+      // Ratings are drawn on the Continue cards and the counter on a Stage row: the preview goes to the row that shows the line.
+      if (op == AJ_NOTAS_HOME || op == AJ_GAL_NOTAS_HOME || (lgPeca(op) && (op - LG_PECA == PIECE_HOME_RATINGS || (op - LG_PECA >= PIECE_CW_BADGE && op - LG_PECA <= PIECE_CW_BAR_GAL)))) fil = 1;
+      if (lgPeca(op) && op - LG_PECA == PIECE_POSITION) fil = 2;
+      home_amostra_foco(lg.tela == LGT_BANNER, fil); }
     home_atualizar(dt, now);
     menu_atualizar(dt, now);
   }
-  if (lg.tela == LGT_TITLE && detail_aberto()) detail_atualizar(dt, now);
+  if (lg.tela == LGT_TITLE && detail_aberto()) {
+    int op = lg.fim ? -1 : lgOpVis(lg.linha), parte = 0;   // the section the line in focus belongs to
+    if (lgPeca(op)) {
+      int p = op - LG_PECA;
+      parte = p == PIECE_TITLE_CAST ? 1 : p == PIECE_TITLE_DETAILS ? 2 : p == PIECE_TITLE_RELATED ? 4 : p == PIECE_TITLE_TRAILERS ? 5 :
+              p == PIECE_TITLE_STUDIOS ? 6 : p == PIECE_TITLE_COLLECTION ? 7 : p == PIECE_TITLE_QUOTES ? 8 : 0;
+    }
+    extras_amostra();   // made-up cast, studios, collection and quotes, so every section is there to look at
+    detail_amostra_foco(parte);
+    detail_atualizar(dt, now);
+  }
   if (lg.tela == LGT_LIBRARY) bibclean_update(dt, now);
+  if (lg.tela == LGT_COLECAO && vertudo_aberta()) vertudo_atualizar(dt, now);
   if (lg.tela == LGT_AMOSTRA) {   // the sample screen of the piece in focus (the first one, on the closing card)
     int op = lgOpVis(lg.fim || lg.linha >= lgNOps() ? 0 : lg.linha);
     if (lgPeca(op)) sizeguide_embutir((SizeId)removeguide_piece_look(op - LG_PECA), op - LG_PECA);
@@ -410,6 +418,15 @@ static void lgTexto(TxtEstilo estilo, const char *s, int cinza, float x, float y
   txt_desenhar_alpha(txt_linha_corta(estilo, s, cinza, cinza, cinza, 255, larg), x, y, 1.0f);
 }
 
+// The Gallery page says "Galeria" in its title: its options do not repeat it ("... (Galeria)" / "... (Gallery)").
+static const char *lgSemGaleria(const char *r) {
+  static char b[160];
+  char *p;
+  if (!LG_PAGINAS[LG[lg.grupo].pagina].nome || LG[lg.grupo].pagina != LGP_GALLERY) return r;
+  snprintf(b, sizeof b, "%s", i18n(r));
+  if ((p = strstr(b, " (Galeria)")) || (p = strstr(b, " (Gallery)"))) *p = 0;
+  return b;
+}
 // What line i of the card says: the name, the value (or ""), and its grey.
 static void lgLinha(int i, const int *l, const char **rotulo, const char **val, int *cinza) {
   *val = ""; *cinza = 235;
@@ -424,14 +441,8 @@ static void lgLinha(int i, const int *l, const char **rotulo, const char **val, 
       *rotulo = piece_name(p); *val = piece_on(p) ? "Mostrando" : "Escondido";
       return;
     }
-    *rotulo = rotuloOpcao(op);
+    *rotulo = lgSemGaleria(rotuloOpcao(op));
     *val = lgAcao(op) ? "OK ›" : textoValor(op);
-    if (lgEspaco(op) != SIZE_NONE) {
-      static char px[2][16];
-      char *b = px[op == AJ_GAL_ESPACO_TITULOS];
-      snprintf(b, sizeof px[0], "%d px", (int)(lgEspacoValor(lgEspaco(op)) + 0.5f));
-      *val = b;
-    }
     if (inativa(op)) *cinza = 110;
   } else *rotulo = i == lgNOps() ? "Desfazer esta página" : "Continuar";
 }
@@ -473,7 +484,9 @@ static void lgLugar(float w, float h, float *x, float *y) {
   if (lg.grupo >= 0) {
     GfxRect alvo = lgAlvo();
     const float cand[4][2] = { { NV_TELA_BASE_W - w - m, m }, { NV_TELA_BASE_W - w - m, NV_TELA_BASE_H - h - m }, { m, m }, { m, NV_TELA_BASE_H - h - m } };
-    for (int i = 0; i < 4; i++) {
+    // The scroll dots and arrows sit at the banner's right edge: while that line is in focus the card keeps to the left.
+    int doEsq = lg.tela == LGT_BANNER && !lg.fim && lgOpVis(lg.linha) == P(PIECE_HERO_DOTS);
+    for (int i = doEsq ? 2 : 0; i < 4; i++) {
       float o = lgSobra((GfxRect){ cand[i][0], cand[i][1], w, h }, alvo);
       if (o < melhor - 1.0f) { melhor = o; tx = cand[i][0]; ty = cand[i][1]; }   // ties keep the earlier corner
     }
@@ -539,6 +552,7 @@ void layoutguide_draw(Uint32 now) {
     if (lg.tela == LGT_SEARCH) busca_desenhar(now);
     else if (lg.tela == LGT_LIBRARY) bibclean_amostra_desenhar(now);
     else if (lg.tela == LGT_AMOSTRA) sizeguide_draw(now);
+    else if (lg.tela == LGT_COLECAO) { if (vertudo_aberta()) vertudo_desenhar(now); }
     else if (lg.tela == LGT_TITLE) { if (detail_aberto()) detail_desenhar(now); }
     else if (lg.tela == LGT_PLAYER_SUB || lg.tela == LGT_PLAYER) {
       gfx_osd_mult = player_osd_brilho();

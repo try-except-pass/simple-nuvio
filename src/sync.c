@@ -2151,8 +2151,6 @@ void sync_esquecer_usuario(void) {
   legmem_esquecer();
   // E A FAIXA DE AUDIO ESCOLHIDA A MAO (audiomemoria.h), pela mesma razao.
   audiomem_esquecer();
-  // E A ARTE ESCOLHIDA A MAO (#142): diz o que a pessoa abriu e guardou, e
-  // sem esta linha a proxima conta herdaria as fotos de quem saiu.
   // E AS BUSCAS RECENTES. Nao sobem para a conta (sao deste aparelho), mas sao
   // o que a pessoa procurou — a proxima a entrar abriria a Busca com a lista
   // de quem saiu nas pilulas, a um OK de refazer cada uma.

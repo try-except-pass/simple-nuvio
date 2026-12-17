@@ -446,12 +446,19 @@ int cat_historico_definir_se_geracao(const char *imdb, const char *tipo,
 // Nuvio, a acao da pessoa) manda — inclusive o "nao visto" de quem desmarcou;
 // sem ele, o progresso de sempre (so filme). Leitura O(1): o hash acima.
 static const CatItem *amVistoA, *amVistoB;
-void cat_amostra_vistos(const CatItem *a, const CatItem *b) { amVistoA = a; amVistoB = b; }
+static int amVistosTerco;
+void cat_amostra_vistos(const CatItem *a, const CatItem *b) { amVistoA = a; amVistoB = b; amVistosTerco = 0; }
+void cat_amostra_vistos_terco(int on) { amVistosTerco = on; }
 int cat_visto(const CatItem *c) {
   int h;
   if (!c) return 0;
   if (!strncmp(c->imdb, "nvsample", 8)) return atoi(c->imdb + 8) % 3 == 1;   // the size guide's made-up titles: some are watched
   if (c == amVistoA || c == amVistoB) return 1;
+  if (amVistosTerco && c->imdb[0]) {   // the layout guide: about a third of any titles read as watched
+    unsigned h = 0;
+    for (const char *p = c->imdb; *p; p++) h = h * 31u + (unsigned char)*p;
+    if (h % 3u == 0) return 1;
+  }
   h = c->imdb[0] ? cat_historico_estado_id(c->imdb, c->tipo) : -1;
   if (h >= 0) return h;
   // SERIE sem historico: nao visto. O progresso de um item de serie e de UM

@@ -378,7 +378,7 @@ void  ajustes_trailer_hero_vetar(const char *gpu);
 int   ajustes_hero_deslizar(void);     // troca do destaque desliza de lado (senao esmaece)
 // ARTE DO ADDON (locais, desligadas de fabrica). 1 = a imagem que o addon
 // mandou no meta vence a substituicao do app; sem ela, a fonte de sempre.
-//   fundo:   vence "Background do hero" e "Destaque com outra arte" (artehero)
+//   fundo:   vence "Background do hero" e "Arte diferente nos cartões" (artehero)
 //   logo:    nao e trocado pelo logo do TMDB ao abrir o titulo (descoberta.c)
 //   colecao: pasta do pacote usa capa/fundo/logo da conta (col_arte_conta)
 int   ajustes_fundo_addon(void);
@@ -392,7 +392,7 @@ int   ajustes_trailer_qualidade(void); // teto em linhas (1080/720/480); 0 = a m
 const char *ajustes_trailer_audio(void);  // "" auto (idioma da UI), "~" original, ou codigo ISO
 int   ajustes_trailer_fonte(void);     // TRF_* de trailerfonte.h; 0 = automatico
 float ajustes_trailer_zoom(void);      // ampliacao do trailer (1.0 = quadro inteiro)
-// Fonte do destaque (ARTEHERO_*) e "Destaque com outra arte", gravados na hora.
+// Fonte do destaque (ARTEHERO_*) e "Arte diferente nos cartões", gravados na hora.
 void  ajustes_definir_destaque(int fonte, int diferente);
 // homeImdbRatingsVisibility: 0 SHOW_ALL, 1 HIDE_ALL
 int   ajustes_notas_home(void);
@@ -452,6 +452,7 @@ float ajustes_tamanho_ajustes(void);
 // #339: 1 = Settings as a single stacked list (Ajustes › Aparência › Layout dos Ajustes). LOCAL.
 int   ajustes_layout_lista(void);
 int   ajustes_esconder_logo_trailer(void);   // 1 = hide the corner title logo while a trailer plays
+int   ajustes_esconder_logo_trailer_titulo(void);   // the same, for the title page trailer
 // R4: second subtitle placement and own style (local). junto: 1 = stacked right above the
 // primary at the bottom, 0 = top band. tamanho: percent (50..300), 0 = automatic (90% of the
 // primary). cor/fundo/borda: the same indices as the primary style (VideoLegendaEstilo), -1 = same as primary.
@@ -561,7 +562,6 @@ int   ajustes_cw_minimo(void);    // 1..20 %: piso do Continuar assistindo (#326
 
 // --- LAYOUT: pagina de detalhe (efeito vive em detail.c) ---------------------
 int   ajustes_desfocar_nao_assistidos(void); // blurUnwatchedEpisodes
-int   ajustes_botao_trailer(void);           // detailPageTrailerButtonEnabled
 int   ajustes_meta_externo(void);            // preferExternalMetaAddonDetail
 // "Usar sempre o Cinemeta": 1 = a ficha e os episodios vem so do Cinemeta (como
 // antes); 0 (padrao) = catalogo primeiro, ver descoberta.c (metaCatalogo).

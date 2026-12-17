@@ -38,7 +38,7 @@
 enum { SHOW_PILL, SHOW_SOURCES, SHOW_SEARCH, SHOW_HOME, SHOW_GALLERY, SHOW_TITLE, SHOW_EPTITLE,
        SHOW_TRACKS, SHOW_EPISODES, SHOW_WINDOW, SHOW_PAUSEPILL, SHOW_PLAYER, SHOW_NEXT, SHOW_PAUSED, SHOW_MENUS, SHOW_SIDE, SHOW_SETTINGS,
        SHOW_ACTOR, SHOW_NESTE, SHOW_LIBCLEAN };   // appended: actor page, "in this episode" bubble, "Limpar biblioteca"
-enum { G_ALL, G_HOME, G_GALLERY, G_SEARCH, G_TITLE, G_PLAYER, G_PILL, G_MENU, G_SETTINGS, G_LIBRARY, G_COUNT };
+enum { G_ALL, G_HERO, G_HOME, G_GALLERY, G_SEARCH, G_TITLE, G_PLAYER, G_PILL, G_MENU, G_SETTINGS, G_LIBRARY, G_COUNT };
 // on: the step is offered only while the element is switched on (NULL = always).
 typedef struct { SizeId id; int screen, box, group; const char *name; int (*on)(void); } Item;   // box: 0 size only, 1 width+row, 2 width+height+row
 static int heroOn(void)    { return ajustes_hero_ligado(); }
@@ -67,10 +67,10 @@ static const Item ITEMS[] = {
   { SIZE_HOME_ROWS,       SHOW_HOME,       0, G_HOME,    "Início: espaço entre fileiras", 0 },
   { SIZE_HOME_TITLES,     SHOW_HOME,       0, G_HOME,    "Início: espaço entre cartazes", 0 },
   { SIZE_HOME_CONTINUE,   SHOW_HOME,       0, G_HOME,    "Início: continuar assistindo", ajustes_cw_ligado },
-  { SIZE_HOME_BUTTON,     SHOW_HOME,       0, G_HOME,    "Início: botão Ver título", heroOn },
-  { SIZE_HOME_SYNOPSIS,   SHOW_HOME,       0, G_HOME,    "Início: sinopse do destaque", synopsisOn },
-  { SIZE_HOME_LOGO,       SHOW_HOME,       0, G_HOME,    "Início: logo do destaque", heroLogoOn },
-  { SIZE_HOME_DETAILS,    SHOW_HOME,       0, G_HOME,    "Início: detalhes do destaque", detailsOn },
+  { SIZE_HOME_BUTTON,     SHOW_HOME,       0, G_HERO,    "Início: botão Ver título", heroOn },
+  { SIZE_HOME_SYNOPSIS,   SHOW_HOME,       0, G_HERO,    "Início: sinopse do destaque", synopsisOn },
+  { SIZE_HOME_LOGO,       SHOW_HOME,       0, G_HERO,    "Início: logo do destaque", heroLogoOn },
+  { SIZE_HOME_DETAILS,    SHOW_HOME,       0, G_HERO,    "Início: detalhes do destaque", detailsOn },
   { SIZE_GALLERY_HEADINGS,SHOW_GALLERY,    0, G_GALLERY, "Galeria: títulos das fileiras", galleryTitlesOn },
   { SIZE_GALLERY_CARD_TEXT,SHOW_GALLERY,   0, G_GALLERY, "Galeria: texto dos cartões", ajustes_menu_galeria },
   { SIZE_GALLERY_POSTERS, SHOW_GALLERY,    0, G_GALLERY, "Galeria: cartazes", ajustes_menu_galeria },
@@ -113,7 +113,7 @@ static const Item ITEMS[] = {
 
 // The first screen of the guide: what to size.
 static const char *const GROUPS[G_COUNT] = {
-  "Tudo", "Início", "Galeria", "Busca", "Página do título", "Player", "Pílula", "Menu lateral", "Ajustes", "Limpar biblioteca",
+  "Tudo", "Início: destaque", "Início: fileiras", "Galeria", "Busca", "Página do título", "Player", "Pílula", "Menu lateral", "Ajustes", "Limpar biblioteca",
 };
 
 static int offered(int i, int g) { return (g == G_ALL || ITEMS[i].group == g) && (!ITEMS[i].on || ITEMS[i].on()); }
@@ -307,7 +307,7 @@ void sizeguide_amostra_catalogo(void) { amostra_catalogo(); }
 void sizeguide_open(void) { player_descartar_retido(); aberto = 1; item = -1; escolha = 0; okSegurado = 0; deGuia = 0; }
 
 void sizeguide_open_group(int group) {
-  _Static_assert((int)SIZEGUIDE_MENU == (int)G_MENU && (int)SIZEGUIDE_LIBRARY == (int)G_LIBRARY, "sizeguide.h groups must match");
+  _Static_assert((int)SIZEGUIDE_BANNER == (int)G_HERO && (int)SIZEGUIDE_HOME == (int)G_HOME && (int)SIZEGUIDE_MENU == (int)G_MENU && (int)SIZEGUIDE_LIBRARY == (int)G_LIBRARY, "sizeguide.h groups must match");
   sizeguide_open();
   if (step(-1, 1, group) >= 0) { escopo = group; item = step(-1, 1, group); passo = 0; deGuia = 1; }
 }
@@ -346,7 +346,7 @@ static void ajustar(int dx, int dy) {
   if (it->box && passo == 0) {   // the panel
     if (dx) w += dx * 16.0f;
     if (dy && it->box == 2) h += dy * 24.0f;
-  } else row *= 1.0f + 0.04f * dy;   // one size: up and down only
+  } else row += dy * fmaxf(1.0f, floorf(row * 0.04f + 0.5f));   // one size: up and down only; whole steps, never less than 1, so small values move on one press and up/down undo each other
   size_set(it->id, w, h, row);
   size_get(it->id, &w, &h, &row);   // keep only what the limits allow
   if (it->id == SIZE_SEARCH_KEYS) row *= busca_teclado_cabe();   // and what the screen fits
@@ -410,7 +410,6 @@ static void aplicarPeca(void) {
   vazio = pecaAmostra == PIECE_SEARCH_PLACEHOLDER || pecaAmostra == PIECE_SEARCH_EMPTY;
   if (amostra == SHOW_SEARCH && vazio != modoBusca) busca_amostra_modo(modoBusca = vazio);
   if (amostra != SHOW_SEARCH) modoBusca = -1;
-  home_amostra_segurar(pecaAmostra == PIECE_HOME_HOLDHINT);
   if (noTitulo(amostra)) extras_amostra();
   filme = pecaAmostra == PIECE_PAUSE_RATING;
   if (amostra == SHOW_PAUSED && filme != pausaFilme) {
@@ -433,7 +432,7 @@ void sizeguide_update(float dt, Uint32 now) {
     { SizeId id = ITEMS[item].id;
       home_amostra_foco(id == SIZE_HOME_BUTTON || id == SIZE_HOME_SYNOPSIS || id == SIZE_HOME_LOGO || id == SIZE_HOME_DETAILS,
                         id == SIZE_HOME_CONTINUE || (id == SIZE_HOME_CARD_TEXT && ajustes_cw_ligado())); }
-    { int fr = removeguide_open_now() ? ( pecaAmostra == PIECE_HOME_AI || pecaAmostra == PIECE_WATCHED_BADGE || pecaAmostra == PIECE_HOME_HOLDHINT || pecaAmostra == PIECE_CARD_NAMES ? 1 :
+    { int fr = removeguide_open_now() ? ( pecaAmostra == PIECE_HOME_AI || pecaAmostra == PIECE_WATCHED_BADGE || pecaAmostra == PIECE_CARD_NAMES ? 1 :
                                           pecaAmostra == PIECE_HOME_TOP10 ? 2 : pecaAmostra == PIECE_HOME_SEEALL ? 3 : -1) : -1;
       if (fr >= 0) home_amostra_fileira(fr); }
     home_atualizar(dt, now); menu_atualizar(dt, now);

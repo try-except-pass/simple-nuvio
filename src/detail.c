@@ -1514,9 +1514,9 @@ void detail_fechar(void) {
 // saida, com o logo restaurado), sem a pagina recolher por cima da home.
 void detail_amostra_foco(int parte) {
   nivel = parte ? 1 : 0;
-  // 1 cast, 3 episodes, 4 recommendations, 5 trailers, 6 studios, 7 collection, else the details (sample screens)
+  // 1 cast, 3 episodes, 4 recommendations, 5 trailers, 6 studios, 7 collection, 8 quotes, else the details (sample screens)
   if (parte) { foco.fileira = parte == 1 ? SEC_ELENCO : parte == 3 ? SEC_EPISODIOS : parte == 4 ? SEC_RELACIONADOS : parte == 5 ? SEC_TRAILERS :
-                              parte == 6 ? SEC_ESTUDIOS : parte == 7 ? SEC_COLECAO : SEC_DETALHES; foco.coluna = 0; }
+                              parte == 6 ? SEC_ESTUDIOS : parte == 7 ? SEC_COLECAO : parte == 8 ? SEC_FRASES : SEC_DETALHES; foco.coluna = 0; }
 }
 void detail_fechar_seco(void) {
   pessoaBuscaCancelar();
@@ -2437,8 +2437,6 @@ static void detail_evento_(const SDL_Event *e) {
   // no fundo nao passa por aqui — ele nao tem teclado, a pagina continua a
   // dela, e qualquer coisa que tire a pagina do topo o fecha (detail_atualizar).
   if (trailer_cheia() && trailer_evento(e)) return;
-  // "TROCAR ARTE" COME TUDO enquanto aberta (#142): e a coisa mais recente na
-  // tela, e o Voltar dela fecha so ela.
   // "MAIS OPCOES" aberta come o teclado; o OK nela devolve a acao.
   if (detmais_aberto()) {
     int dm = detmais_evento(e);
@@ -3720,7 +3718,7 @@ static void logoCinema(float a) {
   const char *arqLogo = logoDe(idx);
   GLuint texLogo = arqLogo ? tex_obter_logo_larg_qualquer(arqLogo, larguraLogoHero() * size_factor(SIZE_TITLE_LOGO)) : 0;
   float baseY = trailercinema_base();
-  if (a <= 0.005f || ajustes_esconder_logo_trailer()) return;
+  if (a <= 0.005f || ajustes_esconder_logo_trailer_titulo()) return;
   if (texLogo) {
     float asp = tex_aspecto(arqLogo);
     float h, w;

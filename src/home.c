@@ -403,8 +403,6 @@ static int okPressionando = 0;
 static int okLongDisparado = 0;
 static int okConsumirSoltura = 0;
 static float okHold = 0.0f;
-static int amostraSegurar;   // removal guide sample: draw the "hold for options" hint as if OK were held
-void home_amostra_segurar(int on) { amostraSegurar = on; }
 static float okDip = 1.0f;   // escala do card sob o OK apertado (pressdip.h)
 
 // --- hero-carrossel ---
@@ -4507,7 +4505,6 @@ static float desenhaCopiaHero(const CatItem *ci, int principal, float x,
       snprintf(destaque, sizeof destaque, i18n("ESTREIA %s"), quando);
     else snprintf(destaque, sizeof destaque, "%s", i18n("A SEGUIR"));
   }
-  const char *selo = (piece_on(PIECE_HERO_AGE) && ci && ci->classificacao[0] && !contHero && !seguirHero) ? ci->classificacao : NULL;
   if (!piece_on(PIECE_HERO_STATUS)) destaque[0] = 0;
   char nota[8];
   nota[0] = 0;
@@ -4515,9 +4512,9 @@ static float desenhaCopiaHero(const CatItem *ci, int principal, float x,
   // "Mostrar notas no destaque" desligado: nem o selo, nem a nota na linha
   // secundaria (nota[0] fica 0 e temSec nao conta com ela).
   if (ajustes_hero_notas() && imdbRating > 0) { snprintf(nota, sizeof nota, "%.1f", imdbRating / 10.0f); idioma_decimal_texto(nota, ajustes_idioma()); }
-  int temSec = (destaque[0] || selo || nota[0]);
+  int temSec = (destaque[0] || nota[0]);
   // dono (2026-10-26): ano, duracao e nota na MESMA linha (selo e IMDb depois do texto da meta); com "A SEGUIR"/"ESTREIA" a linha propria fica.
-  const int fundeLinha = metaLinha[0] && (selo || nota[0]);
+  const int fundeLinha = metaLinha[0] && nota[0];
   const int temSecLay = destaque[0] ? 1 : (temSec && !fundeLinha);   // "CONTINUAR..."/"A SEGUIR" segue em linha propria
 
   // "Mostrar sinopse no destaque" desligado: hSin fica 0 e o layout (heroCopyLayout)
@@ -4714,13 +4711,12 @@ static float desenhaCopiaHero(const CatItem *ci, int principal, float x,
     // A linha unica pode passar um pouco da coluna da sinopse (tipo, generos, ano, duracao e a nota nao cabem em 600 px).
     float rowW = fminf(sinW * 1.45f, NV_TELA_W * 0.62f - x) / scale;
     float linhaH = fmaxf((float)NV_LD_HERO_META, BADGE_H);
-    float seloW = (fundeLinha && selo) ? badge_largura(selo) + 14.0f : 0.0f;
     float notaW = (fundeLinha && nota[0] && imdbRating > 0) ? badge_imdb_largura(imdbRating) + 14.0f : 0.0f;
     float badgeW, cx;
     TxtLinha lm;
     if (scale != 1.0f) gfx_transformar(x, yMeta, scale, 0, 0);
     badgeW = 0;   // sem selo do provedor (Disney+, HBO...) no destaque: o dono nao o quer (2026-10-27)
-    lm = txt_linha_corta(heroMetaEstilo(), metaLinha, 255, 255, 255, 255, fmaxf(60.0f, rowW - badgeW - seloW - notaW));
+    lm = txt_linha_corta(heroMetaEstilo(), metaLinha, 255, 255, 255, 255, fmaxf(60.0f, rowW - badgeW - notaW));
     // META E SINOPSE TROCAM NA HORA, sem esvanecer com a arte. MEDIDO: no
     // quadro a 205 ms, com a arte antiga ainda a 85%, a linha de meta e a
     // sinopse ja eram as do titulo NOVO, com o texto opaco. Multiplicar por um
@@ -4730,8 +4726,6 @@ static float desenhaCopiaHero(const CatItem *ci, int principal, float x,
     txt_desenhar_alpha(lm, x + badgeW, yMeta + (linhaH - lm.h) * 0.5f, aCopy);
     cx = x + badgeW + lm.w + 14.0f;
     if (fundeLinha) {
-      if (selo && cx + seloW - 14.0f <= x + rowW)
-        cx += badge_desenhar(cx, yMeta + (linhaH - BADGE_H) * 0.5f, selo, BADGE_NEUTRO, aCopy) + 14.0f;
       if (nota[0] && imdbRating > 0 && cx + notaW - 14.0f <= x + rowW)
         badge_imdb(cx, yMeta + (linhaH - BADGE_H) * 0.5f, imdbRating, 0, aCopy);
     }
@@ -4750,14 +4744,6 @@ static float desenhaCopiaHero(const CatItem *ci, int principal, float x,
       cx += txt_tracking(TXT_HERO_SEC, destaque, 255, 255, 255, cx, ySec, a,
                          NV_FT_HERO_SEC * 0.04f);
       cx += 14.0f;
-    }
-    if (selo && !fundeLinha) {
-      // O mesmo selo de 28 px da aba Salvos e do detalhe; classificacao nao
-      // ganha uma caixa vermelha propria em cada superficie.
-      float bw = badge_largura(selo);
-      if (cx + bw <= x + rowW)
-        cx += badge_desenhar(cx, ySec + (heroSecLinha() / scale - BADGE_H) * 0.5f,
-                             selo, BADGE_NEUTRO, a) + 14.0f;
     }
     if (nota[0] && imdbRating > 0 && !fundeLinha) {
       float bw = badge_imdb_largura(imdbRating);
@@ -6729,7 +6715,6 @@ static void desenhaRotuloCard_(const CatItem *cItem, TipoFileira tipo, int deita
   if (tipo != FILEIRA_CONTINUE && tipo != FILEIRA_RETORNO && !editorial(tipo) &&
       (ajustes_rotulos_poster() || tipo == FILEIRA_LARGA || tipo == FILEIRA_HEROI_DIVIDIDO) && cItem) {
     const char *nome = cItem->titulo[0] ? cItem->titulo : NULL;
-    const char *sub  = cItem->genero[0] ? cItem->genero : NULL;
     if (deitado && nome) {
       // VEU SO VERTICAL, que chega a ZERO no topo do retangulo. Era o
       // GFX_VEU (base + ESQUERDA): a rampa da esquerda ja vale 0,78 no
@@ -6752,15 +6737,7 @@ static void desenhaRotuloCard_(const CatItem *cItem, TipoFileira tipo, int deita
       // do cartaz deitado da Moderna, que vem do web.
       TxtLinha tn = txt_linha_corta(larga ? TXT_BODY : TXT_CAPTION, nome,
                                     245, 246, 250, 255, maxW);
-      if (sub) {
-        TxtLinha ts = txt_linha_corta(larga ? TXT_CAPTION2 : TXT_MINI, sub,
-                                      200, 202, 210, 255, maxW);
-        txt_desenhar_alpha(ts, bx, py + h - base - ts.h, 0.85f);
-        txt_desenhar_alpha(tn, bx,
-                           py + h - base - ts.h - (larga ? 2.0f : 4.0f) - tn.h, 0.98f);
-      } else {
-        txt_desenhar_alpha(tn, bx, py + h - base - tn.h, 0.98f);
-      }
+      txt_desenhar_alpha(tn, bx, py + h - base - tn.h, 0.98f);   // the title only: no genre or type line
     } else if (tipo == FILEIRA_HEROI_DIVIDIDO) {
       char l[64]; const char *e = strstr(cItem->meta, " \xc2\xb7 ");
       int nota = imdbnota_obter(cItem->imdb, cItem->nota, !strcmp(cItem->tipo, "series"));
@@ -6781,10 +6758,6 @@ static void desenhaRotuloCard_(const CatItem *cItem, TipoFileira tipo, int deita
       // .home-poster-title e .home-poster-subtitle.
       TxtLinha tn = txt_linha_corta(TXT_CAPTION2, nome, 245, 246, 250, 255, maxW);
       txt_desenhar_alpha(tn, bx, by, 0.98f);
-      if (sub) {
-        TxtLinha ts = txt_linha_corta(TXT_MINI, sub, 255, 255, 255, 255, maxW);
-        txt_desenhar_alpha(ts, bx, by + tn.h + 2.0f, 0.70f);
-      }
     }
   }
 }
@@ -8048,7 +8021,7 @@ static void home_desenhar_(Uint32 agora) {
           // atingido o limiar, ctxmenu ja foi aberto e a soltura e consumida.
           // Mesma guarda: segurar o OK no destaque desenhava a barra de
           // progresso no primeiro card, que nao e o item sob pressao.
-          if (!focoHero && ((okPressionando && okHold > 0.0f) || amostraSegurar) &&
+          if (!focoHero && (okPressionando && okHold > 0.0f) &&
               foco_pode_pressao_longa() && focus_indice(&foco, r, c)) {
             float bx = px + NV_HOME_TEXT_GUTTER;
             float bw = w - NV_HOME_TEXT_GUTTER * 2.0f;
@@ -8057,11 +8030,6 @@ static void home_desenhar_(Uint32 agora) {
             else gfx_cor(trilho, 0.5f, 0.18f, 0.19f, 0.22f, 0.92f);
             gfx_cor((GfxRect){ bx, trilho.y, bw * (okPressionando ? okHold : 0.4f), trilho.h },
                     0.5f, 0.92f, 0.93f, 0.96f, 1.0f);
-            TxtLinha dica = txt_linha(TXT_MINI,
-                                      okHold >= 1.0f ? "Solte para abrir opções"
-                                                     : "Segure para opções",
-                                      225, 228, 235, 255);
-            if (piece_on(PIECE_HOME_HOLDHINT)) txt_desenhar_alpha(dica, bx, py + h - 38.0f, 0.92f);
           }
         }
       }
@@ -8469,9 +8437,8 @@ void home_amostra_foco(int banner, int continuar) {
     if (continuar == 2 ? fileiras[i].tipo == FILEIRA_PALCO : continuar ? fileiras[i].tipo == FILEIRA_CONTINUE : fileiras[i].tipo == FILEIRA_NORMAL && fileiras[i].n > 0) { r = i; break; }
   focoHero = banner;
   // The poster previews need something watched to show the seal and the hide-watched switch.
-  if (!banner && !continuar && r < nFileiras && fileiras[r].n > 1)
-    cat_amostra_vistos(cat_item(fileiraItemIndice(&fileiras[r], 0)), cat_item(fileiraItemIndice(&fileiras[r], 1)));
-  else cat_amostra_vistos(NULL, NULL);
+  cat_amostra_vistos(NULL, NULL);
+  if (!banner && !continuar) cat_amostra_vistos_terco(1);
   heroTrocaEm = SDL_GetTicks() + NV_HERO_INTERVALO_MS;   // the banner holds still while being sized
   if (!banner && r < nFileiras) { foco.fileira = r; foco.coluna = 0; }
 }

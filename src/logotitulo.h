@@ -5,7 +5,7 @@
 // recomendacao recebida e o menu da temporada desenhavam o nome em texto, com
 // a mesma arte de logo ja baixada pelo destaque e pelo detalhe.
 //
-// QUAL LOGO: a mesma do hero/detalhe — escolha a mao (#142) primeiro, depois a
+// QUAL LOGO: a mesma do hero/detalhe — a logo
 // da sessao aberta, depois o `logo` do item (que ja respeita "Logo do addon",
 // descoberta.c), no tamanho do TMDB que cobre `maxW` (artehero_logo_sessao_larg).
 //

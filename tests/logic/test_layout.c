@@ -38,7 +38,7 @@ static void one_ok_on_the_page_list_starts_the_first_page(void) {
 // The performance page is its own guide (Settings > Guia de desempenho): it opens straight on the page
 // and is not among the pages of the layout guide.
 static void the_performance_guide_opens_on_its_page_and_closes(void) {
-  layoutguide_open(8);   // LGP_PERF (7 is the library page)
+  layoutguide_open(9);   // LGP_PERF (8 is the collections page, 7 the library page)
   CHECK_EQ(layoutguide_open_now(), 1);
   key(SDLK_ESCAPE);      // Esc leaves the guide for good; only finishing it brings the page list back
   CHECK_EQ(layoutguide_open_now(), 0);

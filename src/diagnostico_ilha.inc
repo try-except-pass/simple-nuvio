@@ -361,7 +361,7 @@ static void dgResultado(void) {
                  i18n(ptv_fonte_rotulo(d.sug.lenta)), i18n(ptv_fonte_rotulo(d.sug.alvo)), ptv_fonte_ms(&d.fonte[d.sug.alvo]));
       else snprintf(a, sizeof a, i18n("Destaque em %s: %d ms por arte; %s: %d ms."),
                     i18n(ptv_fonte_rotulo(d.sug.lenta)), d.sug.msLenta, i18n(ptv_fonte_rotulo(d.sug.base)), d.sug.msBase);
-      if (!d.sug.diferente) snprintf(b, sizeof b, "%s", i18n("Vai mudar: Destaque com outra arte, de Ligado para Desligado."));
+      if (!d.sug.diferente) snprintf(b, sizeof b, "%s", i18n("Vai mudar: Arte diferente nos cartões, de Ligado para Desligado."));
       else snprintf(b, sizeof b, i18n("Vai mudar: Background do hero, de %s para %s."),
                     i18n(nomeFonteAjuste(ajustes_hero_fonte())), i18n(nomeFonteAjuste(d.sug.fonte)));
       if (d.sugEstado == DS_TESTANDO) snprintf(b, sizeof b, "%s", i18n("Retestando a arte do destaque…"));

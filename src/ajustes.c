@@ -731,6 +731,7 @@ typedef enum {
   AJ_LIMPAR_BIB,         // action: opens "Limpar biblioteca" (bibclean.h)
   AJ_BIB_ESPACO,         // "Limpar biblioteca" page: gap between posters, px. LOCAL
   AJ_PREVIA_TITULO,      // title preview over the row before the full page (every layout). LOCAL
+  AJ_DET_LOGO_TRAILER,   // title page: hide the corner logo while its trailer plays (OLED). LOCAL, append-only
   AJ_N
 } OpcaoId;
 
@@ -1332,7 +1333,7 @@ static const Opcao OPCOES[AJ_N] = {
   // de ter uma versao diferente do que mostra no card do que ta na hero").
   // DESLIGADO por padrao: a mesma foto nos dois e o pedido de 19/09 (ver
   // artehero_url em artehero.c). A regra inteira esta em artehero.h.
-  ESC("Destaque com outra arte",    V_LIGA, 2),   // local: heroDifferentFromCard
+  ESC("Arte diferente nos cartões",    V_LIGA, 2),   // local: heroDifferentFromCard
   // Trailer mudo no destaque do topo, alguns segundos depois de o foco parar
   // nele (dono, 20/09/2026: "coloca para tocar no hero tb", "nos ajustes o de
   // tocar no hero separadamente"). Separado do da pagina de titulo.
@@ -1376,7 +1377,7 @@ static const Opcao OPCOES[AJ_N] = {
   ESC("Mostrar episódios não exibidos", V_LIGA, 2),// showUnairedNextUp
   ESC("Ordenação",                  V_CW_ORDEM, 3), // continueWatchingSortMode
 
-  ESC("Desfocar não assistidos",    V_LIGA, 2),   // blurUnwatchedEpisodes
+  ESC("Desfocar episódios não vistos", V_LIGA, 2),   // blurUnwatchedEpisodes
   ESC("Botão de trailer",           V_LIGA, 2),   // detailPageTrailerButtonEnabled
   ESC("Priorizar metadados externos", V_LIGA, 2), // preferExternalMetaAddonDetail
   ESC("Data de lançamento completa", V_LIGA, 2),  // showFullReleaseDate
@@ -1852,6 +1853,7 @@ static const Opcao OPCOES[AJ_N] = {
   ACAO("Limpar biblioteca"),
   NUM("Espaço entre os cartazes", 8, 60, 4, " px"),   // local: bibEspacoLocal
   ESC("Prévia ao abrir um título", V_LIGA, 2),   // local: previaTituloLocal
+  ESC("Esconder logo durante o trailer", V_LIGA, 2),   // local: logoTrailerTituloLocal
 };
 
 // Nome de cada opcao no arquivo. O formato era POSICIONAL — uma linha por
@@ -2181,7 +2183,7 @@ static const char *CHAVE[] = {
   "sinopseCompletaLocal",
   "sombraFocoLocal",
   "ajustesWebLocal",
-  "bordaFocoBuscaLocal", "menuTamPctLocal", "menuEspacoPctLocal", "menuSoIconesLocal", "buscaEspacoPctLocal", "filTitulosLocal", "menuGaleriaLocal", "heroDetalhesPctLocal", "cwTamPctLocal", "relogioPctLocal", "menuIconePctLocal", "buscaCartazGapPctLocal", "galeriaLandscapeLocal", "galeriaItensFileiraLocal", "galeriaEspacoFileirasLocal", "galeriaEspacoTitulosLocal", "galeriaFilTitulosLocal", "galeriaNotasHomeLocal", "galeriaSeloVistoLocal", "galeriaAbasEstiloLocal", "galeriaOcultarFilmesVistosLocal", "galeriaAmigosEstiloLocal", "galeriaColecaoExibicaoLocal", "galeriaBordaFocoLocal", "galeriaSombraFocoLocal", "galeriaHomeLayoutLocal", "pausaIlhaPctLocal", "heroSombraPctLocal", "-tamanhos", "-elementos", "-layout", "-layoutDestaque", "-layoutFileiras", "-layoutGaleria", "-layoutMenu", "-desempenho", "-tmdbChave", "fpsInterfaceLocal", "bolhaTranspLocal", "-limparBiblioteca", "bibEspacoLocal", "previaTituloLocal",
+  "bordaFocoBuscaLocal", "menuTamPctLocal", "menuEspacoPctLocal", "menuSoIconesLocal", "buscaEspacoPctLocal", "filTitulosLocal", "menuGaleriaLocal", "heroDetalhesPctLocal", "cwTamPctLocal", "relogioPctLocal", "menuIconePctLocal", "buscaCartazGapPctLocal", "galeriaLandscapeLocal", "galeriaItensFileiraLocal", "galeriaEspacoFileirasLocal", "galeriaEspacoTitulosLocal", "galeriaFilTitulosLocal", "galeriaNotasHomeLocal", "galeriaSeloVistoLocal", "galeriaAbasEstiloLocal", "galeriaOcultarFilmesVistosLocal", "galeriaAmigosEstiloLocal", "galeriaColecaoExibicaoLocal", "galeriaBordaFocoLocal", "galeriaSombraFocoLocal", "galeriaHomeLayoutLocal", "pausaIlhaPctLocal", "heroSombraPctLocal", "-tamanhos", "-elementos", "-layout", "-layoutDestaque", "-layoutFileiras", "-layoutGaleria", "-layoutMenu", "-desempenho", "-tmdbChave", "fpsInterfaceLocal", "bolhaTranspLocal", "-limparBiblioteca", "bibEspacoLocal", "previaTituloLocal", "logoTrailerTituloLocal",
 };
 // QUATRO VETORES PARALELOS indexados pelo mesmo enum AJ_*: OPCOES, CHAVE,
 // valor e as secoes. OPCOES ja e declarado [AJ_N], e `valor` aceita inicializacao
@@ -2302,7 +2304,7 @@ static int  nValores(int op);
 // setter de "onde o + salva" grava na hora e vem antes dela.
 static int inativa(int op);
 // The layout guide (ajustes_guia_layout.inc, included at the end).
-enum { LGP_BANNER, LGP_ROWS, LGP_GALLERY, LGP_TITLE, LGP_PLAYER, LGP_MENU, LGP_LOOK, LGP_LIBRARY, LGP_PERF, LGP_N };
+enum { LGP_BANNER, LGP_ROWS, LGP_GALLERY, LGP_TITLE, LGP_PLAYER, LGP_MENU, LGP_LOOK, LGP_LIBRARY, LGP_COLLECTIONS, LGP_PERF, LGP_N };
 static int lgMovida(int op);
 static int lgEntradaDe(int op);
 static void lgAbrir(int pagina);
@@ -3071,6 +3073,7 @@ static int ajOpcaoDisponivel(int op) {
 }
 int ajustes_layout_lista(void) { return telefoneui_ativo(); }
 int ajustes_esconder_logo_trailer(void) { return lig(AJ_LOGO_TRAILER); }
+int ajustes_esconder_logo_trailer_titulo(void) { return lig(AJ_DET_LOGO_TRAILER); }
 int ajustes_audio_offset_ms(void) { return audsync_offset_ms(valor[AJ_AUDIO_OFFSET]); }
 int ajustes_legenda_sync_auto(void) { return lig(AJ_LEG_SYNC_AUTO); }
 int ajustes_teclado_android(void) { int v = valor[AJ_TECLADO_ANDROID]; return v < 0 || v > 2 ? 0 : v; }   // 0 auto, 1 do app, 2 do Android
@@ -3546,7 +3549,6 @@ int ajustes_cw_concluido(void) {
 }
 
 int ajustes_desfocar_nao_assistidos(void) { return lig(AJ_DET_BLUR_NAO_VISTOS); }
-int ajustes_botao_trailer(void)       { return lig(AJ_DET_TRAILER); }
 int ajustes_meta_externo(void)        { return lig(AJ_DET_META_EXT); }
 int ajustes_meta_so_cinemeta(void)    { return lig(AJ_DET_SO_CINEMETA); }
 
@@ -4989,6 +4991,7 @@ static int somenteDesteAparelho(int op) {
     case AJ_AMPLIACAO_NITIDEZ:
     case AJ_FPS_UI:         /* taxa do monitor desta maquina */
     case AJ_PREVIA_TITULO:  /* escolha deste aparelho */
+    case AJ_DET_LOGO_TRAILER: /* OLED protection of this TV */
     case AJ_RESOLUCAO:      /* pedir superficie 4K: depende do painel */
     case AJ_TEX_MB:         /* teto de memoria de imagem: depende da RAM */
     case AJ_QUALIDADE_IMG:  /* resolucao da arte decodificada: idem */
@@ -6071,8 +6074,13 @@ static int inativa(int op) {
     // The text of the banner (genre, synopsis, ratings, year, runtime, sizes) is drawn by every layout.
     case AJ_HERO_GENERO: case AJ_HERO_SINOPSE: case AJ_HERO_NOTAS: case AJ_HERO_ANO: case AJ_HERO_DURACAO:
     case AJ_HERO_TAMANHO: case AJ_HERO_DETALHES_PCT: case AJ_HERO_SINOPSE_TAM:
-    case AJ_HERO_TRANSICAO: case AJ_HERO_FUNDO: case AJ_HERO_ARTE_DIF: case AJ_HERO_TRAILER: case AJ_HERO_CATALOGOS:
+    case AJ_HERO_TRANSICAO: case AJ_HERO_FUNDO: case AJ_HERO_TRAILER: case AJ_HERO_CATALOGOS:
       return !ajustes_hero_ligado();
+    // Only the landscape cards (Continue watching, landscape poster rows) take this art; posters never do.
+    case AJ_HERO_ARTE_DIF: return !(ajustes_cw_ligado() || ajustes_posteres_deitados());
+    // The logo setting of a trailer is only reachable while that trailer can play.
+    case AJ_LOGO_TRAILER: return !ajustes_hero_ligado() || !lig(AJ_HERO_TRAILER);
+    case AJ_DET_LOGO_TRAILER: return !ajustes_trailer_auto();
     // Only the Moderna hero modes use the corner shadow shader; the stage backdrop is Moderna/Dinamica.
     case AJ_HERO_SOMBRA_PCT: return !ajustes_hero_ligado() || ajustes_home_layout() != HOME_LAYOUT_MODERNA;
     // Only a row set to the Stage card type uses it, and only on Modern and Dynamic.
@@ -6407,7 +6415,7 @@ static const char *ajudaOpcaoBase(int op) {
     case AJ_HERO_TRAILER_SOM: return "Ligado: os trailers que tocam sozinhos — destaque, cartaz em foco e página do título — saem com som. Desligado: tocam sem som.";
     case AJ_DET_TRAILER_SOM: return "Ligado: o trailer que toca sozinho na página do título sai com som. Desligado: toca sem som; OK abre em tela cheia com som.";
     case AJ_HERO_TRAILER_ESPERA: return "Quanto tempo o destaque fica parado num título antes de trocar a arte pelo trailer.";
-    case AJ_ADDON_FUNDO: return "O card deitado, o destaque e a página do título usam o fundo que o addon manda no catálogo, mesmo com outro Background do hero ou com Destaque com outra arte. O addon que não manda fundo cai na fonte escolhida. A arte escolhida à mão em Trocar arte continua valendo mais.";
+    case AJ_ADDON_FUNDO: return "O card deitado, o destaque e a página do título usam o fundo que o addon manda no catálogo, mesmo com outro Background do hero ou com Arte diferente nos cartões. O addon que não manda fundo cai na fonte escolhida.";
     case AJ_ADDON_LOGO: return "O logo do título que o addon manda não é trocado pelo logo traduzido do TMDB (Arte localizada) ao abrir o título. O addon que não manda logo continua recebendo o do TMDB.";
     case AJ_SELOS_CORES: return "Na lista de fontes, cada selo (4K, HDR, Dolby, codec, serviço) ganha a cor do seu tipo, como no pacote de selos do Nuvio. Desligado, os selos ficam brancos.";
     case AJ_SELOS_PACOTE: return "Qual pacote de selos desenha a lista de fontes. Do Nuvio é o pacote que vem no app; os outros são os pacotes da sua conta (importados no Nuvio web) e os que você adiciona aqui. Vale para este perfil. Se nenhum selo do pacote combinar com a fonte, ela usa os selos do app.";
@@ -6445,7 +6453,8 @@ static const char *ajudaOpcaoBase(int op) {
     case AJ_CW_FONTE: return "De onde vem a fileira de retomada. \"Todas as fontes\" usa a conta Nuvio e completa com o Trakt e, se estiver vinculado, com o Simkl.";
     case AJ_CW_ESTILO: return "A forma do card da retomada: quadrado com a arte, deitado largo, ou o cartaz em pé.";
     case AJ_CW_THUMB: return "Usa a imagem do próprio episódio no card, em vez da arte da série.";
-    case AJ_CW_BLUR_PROX: case AJ_DET_BLUR_NAO_VISTOS: return "Oculta detalhes da miniatura para evitar spoilers de episódios ainda não assistidos.";
+    case AJ_CW_BLUR_PROX: return "Oculta detalhes da miniatura para evitar spoilers de episódios ainda não assistidos.";
+    case AJ_DET_BLUR_NAO_VISTOS: return "Em séries, desfoca a miniatura dos episódios que você ainda não viu, para evitar spoilers.";
     case AJ_CW_FURTHEST: return "Escolhe o próximo episódio a partir do mais avançado marcado como assistido.";
     case AJ_CW_PROXIMO: return "Ligado, a fileira mostra também o próximo episódio das séries que você acompanha. Desligado, mostra só o que você deixou pela metade.";
     case AJ_CW_NAO_EXIBIDOS: return "A retomada mostra o próximo episódio antes de ir ao ar.";
@@ -6598,7 +6607,8 @@ static const char *ajudaOpcaoBase(int op) {
     case AJ_RELOGIO_12H: return "Como a hora aparece no relógio, na tela de descanso, no fim do filme e no guia de TV: 18:30 ou 6:30 PM.";
     case AJ_RELOGIO_POS: return "Em que canto de cima fica a pílula do relógio e dos avisos. Automática fica à direita, em qualquer layout. Esquerda no layout Dinâmica fica ao lado da pílula do menu.";
     case AJ_AVANCADAS: return "Mostra, em todas as categorias, as opções técnicas marcadas como Avançado. Vale só para esta TV.";
-    case AJ_LOGO_TRAILER: return "Para TVs OLED: não deixa a logo parada na tela enquanto o trailer toca.";
+    case AJ_LOGO_TRAILER: return "Para TVs OLED: não deixa a logo parada na tela enquanto o trailer do destaque toca.";
+    case AJ_DET_LOGO_TRAILER: return "Para TVs OLED: não deixa a logo parada na tela enquanto o trailer da página do título toca.";
     case AJ_TRAILER_ZOOM_TPK: return "Amplia a imagem do trailer e libera os modos de recorte e zoom da proporção no player; em algumas TVs Samsung pode deixar a tela preta ou mostrar a tela inicial da TV.";
     case AJ_BUFFER: return "Quanto vídeo o app guarda à frente. Automático é o de sempre; 64, 128 ou 256 MB ajudam arquivos 4K pesados e caem sozinhos se faltar memória na TV. No webOS vale para a conversão de DTS e Dolby Vision. Vale a partir do próximo vídeo.";
     case AJ_FONTE_IDIOMA_AUDIO: return "Na escolha automática, fontes com o seu Idioma do áudio ou áudio duplo passam na frente na mesma resolução. Não é filtro: sem elas, a melhor das outras toca.";
@@ -6789,7 +6799,7 @@ static const char *beneficioProprio(int op) {
     case AJ_HERO_NOTAS: return "Mostra ou esconde a nota do IMDb no destaque.";
     case AJ_HERO_ANO: return "Mostra ou esconde o ano no destaque.";
     case AJ_HERO_DURACAO: return "Mostra ou esconde a duração no destaque.";
-    case AJ_HERO_ARTE_DIF: return "O destaque pode usar outra arte que não a do cartaz.";
+    case AJ_HERO_ARTE_DIF: return "Os cartões deitados ficam com a arte do catálogo; o destaque usa outra.";
     case AJ_HERO_TRAILER: return "Com o foco parado no destaque, o trailer toca no lugar da arte.";
     case AJ_FOCO_TRAILER: return "Com o foco parado num cartaz, o trailer toca no destaque.";
     case AJ_FPS_UI: return "Automático segue a taxa do monitor.";
@@ -8714,7 +8724,7 @@ static AjPreview familiaPreviaOpcao(int op) {
     case AJ_EP_TAMANHO:
     case AJ_DET_BLUR_NAO_VISTOS: case AJ_DET_TRAILER: case AJ_DET_META_EXT:
     case AJ_DET_SO_CINEMETA: case AJ_BUSCA_CINEMETA: case AJ_BUSCA_NUVIO: case AJ_BUSCA_ORIGEM:
-    case AJ_DET_DATA_CHEIA: case AJ_DET_VEU: case AJ_DET_TRAILER_AUTO:
+    case AJ_DET_DATA_CHEIA: case AJ_DET_VEU: case AJ_DET_TRAILER_AUTO: case AJ_DET_LOGO_TRAILER:
     case AJ_DET_TRAILER_SOM:
     case AJ_TRAILER_QUAL: case AJ_TRAILER_ASPECTO: case AJ_TRAILER_FONTE: case AJ_TRAILER_ZOOM_TPK:
     case AJ_TRAILER_AUDIO:

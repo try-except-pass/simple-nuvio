@@ -91,7 +91,6 @@ void home_desenhar(Uint32 agora);
 // continuar = 1 looks for the Continue watching row.
 void home_amostra_foco(int banner, int continuar);
 void home_amostra_fileira(int r);           // removal guide sample: focus row r
-void home_amostra_segurar(int on);          // removal guide sample: the "hold for options" hint
 // Fileiras ainda visiveis atras da copia parada do painel (salvospainel.c).
 void home_fileiras_vistas(Uint32 agora);
 
