@@ -29,7 +29,7 @@ static const struct { const char *nome; int tamanhos; } LG_PAGINAS[LGP_N] = {   
   { "Início: destaque", SIZEGUIDE_BANNER }, { "Início: fileiras", SIZEGUIDE_HOME },
   { "Galeria", SIZEGUIDE_GALLERY }, { "Página do título", SIZEGUIDE_TITLE },
   { "Player e legendas", SIZEGUIDE_PLAYER }, { "Menu lateral", SIZEGUIDE_MENU },
-  { "Aparência", -1 }, { "Limpar biblioteca", SIZEGUIDE_LIBRARY }, { "Coleções", -1 }, { "Página do ator", SIZEGUIDE_TITLE }, { "Guia de desempenho", -1 },
+  { "Aparência", -1 }, { "Limpar biblioteca", SIZEGUIDE_LIBRARY }, { "Coleções", -1 }, { "Guia de desempenho", -1 },
 };
 
 #define LG_MAX 13
@@ -57,6 +57,7 @@ static const LgGrupo LG[] = {
   { LGP_TITLE, LGT_AMOSTRA, "Episódios do título", { P(PIECE_EPCARD_SYNOPSIS), P(PIECE_TITLE_SEASONSUM), P(PIECE_EP_LABEL), P(PIECE_EP_DURATION), P(PIECE_EP_DATE), P(PIECE_EP_UNAIRED), P(PIECE_EP_WATCHED), P(PIECE_EP_PROGRESS), -1 } },
   { LGP_TITLE, LGT_AMOSTRA, "Fontes", { P(PIECE_SRC_SIZE), P(PIECE_SRC_LANGS), P(PIECE_SRC_TABS), P(PIECE_SRC_CACHE), P(PIECE_SRC_BEST), P(PIECE_SRC_PACK), -1 } },
   { LGP_TITLE, LGT_AMOSTRA, "Menus de opções", { P(PIECE_MENU_META), P(PIECE_CTX_GENRE), P(PIECE_CTX_RATING), P(PIECE_CTX_SYNOPSIS), P(PIECE_SIDE_HEADER), -1 } },
+  { LGP_TITLE, LGT_AMOSTRA, "Página do ator", { P(PIECE_ACTOR_PHOTO), P(PIECE_ACTOR_NAME), P(PIECE_ACTOR_TITLE), -1 } },
   { LGP_PLAYER, LGT_PLAYER_SUB, "Legenda", { AJ_LEG1_TAMANHO, AJ_LEG1_FONTE, AJ_LEG1_COR, AJ_LEG1_OPACIDADE, AJ_LEG1_FUNDO, AJ_LEG1_POSICAO, -1 } },
   { LGP_PLAYER, LGT_PLAYER_SUB, "Borda da legenda", { AJ_LEG1_BORDA, AJ_LEG1_COR_BORDA, AJ_LEG1_NEGRITO, AJ_LEG_CONTORNO_COR, AJ_LEG1_RESTAURAR, -1 } },
   { LGP_PLAYER, LGT_PLAYER, "Player", { AJ_PROPORCAO_PADRAO, AJ_BRILHO_PLAYER, AJ_HDR_UI, AJ_SEEKR_LIGADO, AJ_SEEKR_FITA, -1 } },
@@ -75,7 +76,6 @@ static const LgGrupo LG[] = {
   { LGP_LOOK, LGT_ROWS, "Explorar e coleções", { AJ_MURAL_TITULOS, AJ_ADDON_LOGO, AJ_COL_ARTE_CONTA, -1 } },
   { LGP_LIBRARY, LGT_LIBRARY, "Cartazes", { AJ_BIB_ESPACO, P(PIECE_LIB_NAMES), P(PIECE_LIB_COUNT), P(PIECE_LIB_HINT), -1 } },
   { LGP_COLLECTIONS, LGT_COLECAO, "Exibição", { AJ_COLECAO_EXIBICAO, -1 } },
-  { LGP_ACTOR, LGT_AMOSTRA, "O que aparece", { P(PIECE_ACTOR_PHOTO), P(PIECE_ACTOR_NAME), P(PIECE_ACTOR_TITLE), -1 } },
   { LGP_PERF, LGT_ROWS, "Opções", { AJ_RESOLUCAO, AJ_GPU_EFEITOS, AJ_AMPLIACAO_ALGO, AJ_AMPLIACAO_NITIDEZ, AJ_QUALIDADE_IMG, AJ_NAV_RAPIDA, AJ_TEX_MB, AJ_ESPACO, AJ_FPS_UI, AJ_DIAGNOSTICO, -1 } },
 };
 #define LG_N (int)(sizeof LG / sizeof *LG)
