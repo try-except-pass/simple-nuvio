@@ -4616,6 +4616,7 @@
   { "Página do título: faixas de audiência", "Title page: audience bands" },
   { "Página do título: gráfico de progresso", "Title page: progress chart" },
   { "Página do título: gênero e ano", "Title page: genre and year" },
+  { "Página do título: nomes do elenco", "Title page: cast names" },
   { "Página do título: outras informações", "Title page: other information" },
   { "Página do título: seção de notas", "Title page: ratings section" },
   { "Página do título: tempo restante do episódio", "Title page: episode time left" },
