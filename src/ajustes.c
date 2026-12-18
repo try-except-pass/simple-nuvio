@@ -6099,10 +6099,11 @@ static int inativa(int op) {
     case AJ_LOGO_TRAILER: return !ajustes_hero_ligado() || !lig(AJ_HERO_TRAILER);
     case AJ_DET_LOGO_TRAILER: return !ajustes_trailer_auto();
     case AJ_DET_REL_FORMA: return !piece_on(PIECE_TITLE_RELATED);
-    case AJ_COLECAO_PAINEL_INFO: return !ajustes_colecao_painel();
+    case AJ_COLECAO_EXIBICAO: return 1;   // the collection page has no layout choice any more
+    case AJ_COLECAO_PAINEL_INFO: return 1;   // replaced by the side-panel pieces of the layout guide
     case AJ_NOTAS_HOME: case AJ_GAL_NOTAS_HOME: return !ajustes_cw_ligado();   // the rating is drawn on the Continue cards only
-    // Only the Moderna hero modes use the corner shadow shader; the stage backdrop is Moderna/Dinamica.
-    case AJ_HERO_SOMBRA_PCT: return !ajustes_hero_ligado() || ajustes_home_layout() != HOME_LAYOUT_MODERNA;
+    // The banner's corner shadow shader is used by every layout.
+    case AJ_HERO_SOMBRA_PCT: return !ajustes_hero_ligado();
     // Only a row set to the Stage card type uses it, and only on Modern and Dynamic.
     case AJ_PALCO_FUNDO: return (ajustes_home_layout() != HOME_LAYOUT_MODERNA && ajustes_home_layout() != HOME_LAYOUT_DINAMICA) || !fil_tem_na_home(FIL_TIPO_PALCO);
     case AJ_AMPLIAR_UI: return !gpun_upscale_suportado() || !ampliarUiVale();
@@ -8472,7 +8473,7 @@ static int nValores(int op) {
   // destaque e sem botao Trailer na pagina (#204, log da 1.6.5: "detalhe: sem
   // trailer (ajuste 3, apple tem, imdb tem, youtube n/a)"). Fora da lista, o 3
   // ja gravado le como fora da faixa e fica o padrao, Automatico (limita).
-  if (op == AJ_TRAILER_FONTE) return 3;
+  if (op == AJ_TRAILER_FONTE) return 2;   // Automático, Apple TV (IMDb 403 no PC; YouTube não toca)
   return OPCOES[op].n;
 }
 
