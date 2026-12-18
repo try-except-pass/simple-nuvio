@@ -937,7 +937,7 @@ static void recalcularLayout(void) {
     // vao do nome ate o papel + a linha do papel. Mais UMA linha de folga
     // porque nome comprido quebra em duas ("Geneva Robertson-Dworet" na propria
     // captura do dono) e empurra o papel para baixo.
-    y = baseDaAbaAtiva() + NV_DETP_EL_GAP_TRAKT;
+    y = baseDaAbaAtiva() + NV_DETF_SEC_GAP;
     // Recommendations keep their own row and focus, directly below cast.
     topoSec[SEC_RELACIONADOS] = conteudoSec[SEC_RELACIONADOS] = y;
     if (secaoN(SEC_RELACIONADOS) > 0) {
@@ -5823,8 +5823,7 @@ static float baseDaAbaAtiva(void) {
   // (o `yAba` de desenhaSecao). Sao dois pontos de partida diferentes.
   switch (abaIdDe(abaInfo)) {
     case ABA_RELACIONADOS:
-      return epElencoY() + 40.0f + REL_CARD_H + 12.0f
-           + NV_DETP_EL_LINHA * 2.0f;          // titulo + ano sob o cartaz
+      return epElencoY() + 40.0f + alturaSecaoBase(SEC_RELACIONADOS);
     case ABA_AVALIACOES:
       if (ehSerie() && extras_n_temporadas() > 0)
         return epElencoY() + 40.0f + RAT_TEMP_H + 18.0f + RAT_PIL_H;
@@ -5832,8 +5831,7 @@ static float baseDaAbaAtiva(void) {
     case ABA_COLECAO:
       return epElencoY() + 40.0f + COL_CARD_H;
     default:
-      return epElencoY() + NV_DETP_EL_AVATAR + NV_DETP_EL_NOME_DY
-           + NV_DETP_EL_PAPEL_DY + NV_DETP_EL_LINHA * 2.0f;
+      return epElencoY() + alturaSecaoBase(SEC_ELENCO);
   }
 }
 
