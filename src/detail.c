@@ -1993,13 +1993,14 @@ static TxtEstilo epTituloEstilo(void) { return epModerna() ? TXT_CALLOUT : TXT_D
 static float epCardAlt(const CatEp *ep) {
   float sin = 0.0f, h;
   if (ep && ep->sinopse[0] && piece_on(PIECE_EPCARD_SYNOPSIS))
-    sin = sinopse_bloco_corta(TXT_CAPTION, ep->sinopse, 255, 255, 255, 0, 0, epTextoW(),
+    // Same colour as each layout draws, so the cached lines are reused.
+    sin = sinopse_bloco_corta(TXT_CAPTION, ep->sinopse, epModerna() ? 255 : 171,
+                              epModerna() ? 255 : 177, epModerna() ? 255 : 185, 0, 0, epTextoW(),
                               epModerna() ? NV_DETP_EP_LD_SIN : 29.0f, 0.0f, epSinLinhas());
   if (epModerna())
     return epThumbH() + NV_DETP_EPM_SIN_DY + (sin > 0.0f ? sin + 15.0f : 0.0f);
   // Standard: title block, synopsis, then the date/rating row and the unaired line.
-  h = epThumbH() + 82.0f + sin + 12.0f;
-  if (ep && ((ep->data[0] && piece_on(PIECE_EP_DATE)) || ep->nota > 0 || ep->notaImdb > 0)) h += 40.0f;
+  h = epThumbH() + 82.0f + sin + 40.0f + 12.0f;
   if (epNaoExibido(ep)) h += 30.0f;
   return fminf(h, epCardCheio());
 }
@@ -2013,10 +2014,11 @@ static void medirLinhaEpisodios(void) {
   k = k * 31 + n;
   k = k * 31 + (unsigned long)(epTextoW() + epThumbH() * 7);
   k = k * 31 + ajustes_sinopse_tamanho() * 8 + piece_on(PIECE_EPCARD_SYNOPSIS) * 4 +
-      piece_on(PIECE_EP_DATE) * 2 + epModerna();
+      epModerna();
   for (i = 0; i < n; i++) {
     const CatEp *e = cat_episodio(idx, i);
-    if (e) k = k * 31 + strlen(e->sinopse) * 7 + strlen(e->data) + e->nota + e->notaImdb + epNaoExibido(e);
+    if (e && (!ci || ci->nTemporadas < 1 || e->temporada == alvo))
+      k = k * 31 + strlen(e->sinopse) * 7 + epNaoExibido(e);
   }
   if (k == chave && epLinhaAlt > 0.0f) return;
   chave = k;
