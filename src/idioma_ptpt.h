@@ -5651,6 +5651,7 @@
   T("Trailer no destaque e no cartaz", "Trailer no destaque e no cartaz"),
   T("Trailer no pôster em foco", "Trailer no cartaz em foco"),
   T("Trailer no topo", "Trailer no topo"),
+  T("Trailer não encontrado", "Trailer não encontrado"),
   T("Trailer toca no lugar da arte, sem sair do Nuvio.", "O trailer toca no lugar da imagem, sem sair do Nuvio."),
   T("Trailer: só na home", "Trailer: só no início"),
   T("Trailer: só na página", "Trailer: só na página"),

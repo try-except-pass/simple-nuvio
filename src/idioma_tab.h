@@ -5650,6 +5650,7 @@
   { "Trailer no destaque e no cartaz", "Trailer in the spotlight and on the poster" },
   { "Trailer no pôster em foco", "Trailer on the focused poster" },
   { "Trailer no topo", "Hero trailer" },
+  { "Trailer não encontrado", "Trailer not found" },
   { "Trailer toca no lugar da arte, sem sair do Nuvio.", "The trailer plays in place of the artwork, without leaving Nuvio." },
   { "Trailer: só na home", "Trailer: home only" },
   { "Trailer: só na página", "Trailer: title page only" },

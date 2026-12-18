@@ -2242,9 +2242,8 @@ static int temInicio(void) {
 // autoplay desligado e justamente quando a pessoa o procura.
 static int temTrailer(void) {
   const CatItem *ci = cat_item(idx);
-  if (!ci || (strcmp(ci->tipo, "movie") && strcmp(ci->tipo, "series"))) return 0;
-  if (trailer_suportado() && trailerFonte(0, NULL, 1)) return 1;
-  return extras_n_trailers() > 0;
+  // Always on for movie/series: a missing trailer is reported by the pill when pressed.
+  return ci && (!strcmp(ci->tipo, "movie") || !strcmp(ci->tipo, "series"));
 }
 // "EXPLORAR" (Explorar 2.0): linha da ilha "Mais opcoes". Abre a toca
 // do coelho neste titulo (explorar.h); so filme e serie, que sao o que a
@@ -2259,7 +2258,7 @@ static int temExplorar(void) {
 // na ilha do circular "..." (detmais.h), o ULTIMO da linha. Ele so existe
 // quando ha ao menos uma delas — senao seria um botao que abre nada.
 static void maisDisponiveis(int d[DMAIS_N]) {
-  d[DMAIS_TRAILER] = temTrailer();
+  d[DMAIS_TRAILER] = 0;   // has its own circle now
   d[DMAIS_EXPLORAR] = temExplorar();
   { const char *sin = sinopseDe(idx);
     d[DMAIS_SINOPSE] = sin && sin[0]; }
@@ -2271,7 +2270,7 @@ static int temMais(void) {
   return 0;
 }
 static int nBotoesTodos(void) {
-  return (ehSerie() ? 3 : 4) + (temInicio() ? 1 : 0) + (temMais() ? 1 : 0);
+  return (ehSerie() ? 3 : 4) + (temInicio() ? 1 : 0) + (temMais() ? 1 : 0) + (temTrailer() ? 1 : 0);
 }
 
 static int acoesAgrupadas(void) {
@@ -2298,27 +2297,25 @@ enum { ACAO_PRIMARIO = 0, ACAO_LISTA = 1, ACAO_ASSISTIDO = 2, ACAO_FONTES = 3,
        ACAO_INICIO = 4,
        ACAO_TRAILER = 8, ACAO_EXPLORAR = 9, ACAO_MAIS = 10 };
 static int acaoEm(int n) {
+  int c[5], k = 0;
   if (n == 0) return ACAO_PRIMARIO;
   if (temInicio()) {
     if (n == 1) return ACAO_INICIO;
     n--;
   }
-  if (acoesAgrupadas() && n > 0) {
-    if (n == 1) return ACAO_LISTA;
-    n--;
-  }
-  if (acoesAgrupadas() && n > 0) n++; // skip the list action already used as group anchor
-  // O "..." E O ULTIMO DA LINHA e a conferencia vem ANTES do salto da serie:
-  // com 3 circulares numa serie, a ultima posicao e n == 3, e a regra de
-  // baixo devolveria 4 — que e ACAO_INICIO, o botao de texto.
-  if (temMais() && n == (ehSerie() ? 3 : 4)) return ACAO_MAIS;
-  if (n >= 2 && ehSerie()) return n + 1;   // serie pula o olho
-  return n;
+  // Circles in order, same in every layout: list, trailer, watched (movies), sources, "...".
+  c[k++] = ACAO_LISTA;
+  if (temTrailer()) c[k++] = ACAO_TRAILER;
+  if (!ehSerie()) c[k++] = ACAO_ASSISTIDO;
+  c[k++] = ACAO_FONTES;
+  if (temMais()) c[k++] = ACAO_MAIS;
+  return n - 1 < k ? c[n - 1] : ACAO_FONTES;
 }
 
 // Toca o trailer `k` em TELA CHEIA (o OK numa miniatura da fileira e o botao
 // "Assistir trailer" da linha de acoes passam por aqui). Voltar fecha o trailer
 // (trailer_evento) e a pagina continua com o mesmo foco.
+static int cheioEsperando;   // full-screen trailer opened: tell the pill if it dies on its own
 static void tocarTrailerCheio(int k) {
   int qual = 0;
   const char *u = trailer_suportado() ? trailerFonte(k, &qual, 1) : NULL;
@@ -2326,8 +2323,10 @@ static void tocarTrailerCheio(int k) {
     GfxRect tela = { 0, 0, NV_TELA_W, NV_TELA_H };
     trailerEtapa = 0; trailerPrazo = 0;   // tela cheia: so o teclado fecha
     trailer_abrir(u, tela, ajustes_trailer_som(), 1);
+    cheioEsperando = 1;
   }
-  else extras_trailer_abrir(k);
+  else if (extras_n_trailers() > 0) extras_trailer_abrir(k);
+  else ilha_avisar("det-trailer-nao", ILHA_INFO, "aj_clapperboard", i18n("Trailer não encontrado"), 3000u, 0);
 }
 
 
@@ -2641,6 +2640,8 @@ static void detail_evento_(const SDL_Event *e) {
         const CatItem *ci = cat_item(idx);
         pedAssistido = 1;
         snprintf(pedAssistidoId, sizeof pedAssistidoId, "%s", ci ? ci->imdb : "");
+      } else if (acao == ACAO_TRAILER) {
+        tocarTrailerCheio(0);
       } else if (acao == ACAO_MAIS) {
         int d[DMAIS_N];
         maisDisponiveis(d);
@@ -3088,6 +3089,11 @@ static void detail_atualizar_(float dt, Uint32 agora) {
   // nota mais abaixo). Fica na assinatura porque ela e a mesma de todas as
   // telas e app.c chama todas do mesmo jeito.
   (void)agora;
+  if (cheioEsperando && !trailer_aberto()) {
+    if (trailer_falhou())
+      ilha_avisar("det-trailer-nao", ILHA_INFO, "aj_clapperboard", i18n("Trailer não encontrado"), 3000u, 0);
+    cheioEsperando = 0;
+  }
   episodios_menu_atualizar(dt);   // as molas do menu de visto / painel da temporada
   int menuT,menuE;
   if (aberto && episodios_menu_trocou(&menuT,&menuE)) {
@@ -3581,6 +3587,8 @@ static void desenhaBotao(GfxRect r, const char *rot, int icone, int focado, floa
       // so `progresso >= 90`, e filme visto em outro aparelho (ou marcado pelo
       // menu do cartaz, que zera o progresso) ficava com o olho riscado.
       gfx_icone(ig, cat_visto(cat_item(idx)) ? "visto" : "naovisto", ic, ic, ic, a);
+    } else if (icone == ACAO_TRAILER) {
+      gfx_icone(ig, "aj_clapperboard", ic, ic, ic, a);
     } else if (icone == ACAO_MAIS) {
       // RETICENCIAS do Lucide: o "tem mais aqui" de qualquer interface.
       gfx_icone(ig, "aj_ellipsis", ic, ic, ic, a);
