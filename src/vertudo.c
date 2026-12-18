@@ -4,6 +4,7 @@
 #include "marcastream.h"
 #include "idioma.h"
 #include "badges.h"
+#include "pieces.h"
 #include "descoberta.h"
 #include "catalogo.h"
 #include "gfx.h"
@@ -65,7 +66,12 @@ static float vtCardAltura(void);
 #define VT_GAP_Y    (20.0f + 40.0f)       // gap + a linha de titulo sob o cartaz
 // GRADE na TV: sem o nome sob o cartaz (o painel ja diz tudo), so o vao.
 #define VT_GRADE_GAP_Y (vtTelefone() ? VT_GAP_Y : 44.0f)
-#define VT_TOPO    (collection ? 332.0f : 244.0f)
+// The collection title has its own size (size guide): a smaller title lifts everything under it, a bigger one lowers it.
+static float vtTituloD(void);   // defined under `collection`
+static int nAbas(void);
+static int legendaOculta(void);
+static int vtTelefone(void);
+#define VT_TOPO    ((collection ? 332.0f : 244.0f) + vtTituloD())
 // LARGURA UTIL DA GRADE: as 5 colunas de sempre (5 x 248 + 4 x 16). Toda
 // exibicao cabe nela, e o painel de detalhe a direita nunca e invadido.
 #define VT_CW      vtLarguraUtil()
@@ -81,7 +87,8 @@ static float vtCardAltura(void);
 // FIXO e nao rolando junto: o proprio CSS registra que `position: sticky` nao
 // existe no Chromium 53 da TV e que sem `fixed` o painel sumia assim que o dono
 // descia. Aqui nao ha fluxo nenhum — ele so nao recebe scrollY.
-#define VT_PAN_W   336.0f
+static float vtPanLargura(void) { float r; size_get(SIZE_COLLECTION_PANEL, 0, 0, &r); return r; }   // the side panel's width (size guide)
+#define VT_PAN_W   vtPanLargura()
 #define VT_PAN_X   (NV_TELA_W - NV_ILHA_MARGEM_D - VT_PAN_W)
 #define VT_PAN_VAO  24.0f   // vao minimo entre a ultima coluna e o painel
 #define VT_PAN_Y   VT_TOPO
@@ -92,6 +99,16 @@ static int pedRelogio;
 static float anim, scrollY, velY;
 static char  titulo[96];
 static const ColFolder *collection;
+// How far the content under the header sits from the old fixed 332: the title's size, and no room kept for tabs or a
+// caption line when the collection has neither.
+static float vtTituloD(void) {
+  float k, topo;
+  if ((collection && collection->editorial) || vtTelefone()) return 0.0f;
+  k = size_factor(SIZE_COLLECTION_TITLE);
+  if (nAbas() > 0) return (k - 1.0f) * 90.0f;   // the tab row stays under the title
+  topo = 80.0f + 90.0f * k + (legendaOculta() ? 50.0f : 100.0f);
+  return topo - (collection ? 332.0f : 244.0f);   // a catalog row's "see all" has no collection but the same header
+}
 static void vitCancelar(void);
 static void vitManualLiberarSlot(void);
 static int source, tabFocus, tabCursor, timeline, ranked;
@@ -225,6 +242,7 @@ static void abasReiniciar(void);
 static float celX[VT_MAX], celY[VT_MAX], celW[VT_MAX], celH[VT_MAX];
 static short celLin[VT_MAX], celCol[VT_MAX];
 static int   celN = -1, celLay = -1;
+static float celCartaW;   // the poster width the cells were built for: the size guide changes it live
 static int celTelefone = -1;
 static float celAreaW, celTelaH;
 static float celFim;              // altura do conteudo inteiro
@@ -383,7 +401,7 @@ static const char *rotuloGrupo(void) {
   if (grupo("Themes")) return "TEMA";
   if (grupo("Streaming")) return "STREAMING";
   if (ranked) return "RANKING";
-  return "COLEÇÃO";
+  return "";   // a plain collection shows no eyebrow
 }
 static const char *legendaGrupo(void) {
   if (lay == VT_LAY_LINHA || lay == VT_LAY_FLUXO) return grupo("Directors") ? "Filmografia em ordem cronológica"
@@ -526,10 +544,6 @@ static int layAuto(void) {
   if (!collection) return VT_LAY_GRADE;
   // An explicit collection choice is resolved first. A single-catalog
   // See all must stay on its own list, even if it belongs to a collection.
-  if (!semVitrineAuto) {
-    int padrao = ajustes_colecao_exibicao();
-    if (padrao > VT_LAY_AUTO && padrao < VT_LAY_N) return padrao;
-  }
   if (grupo("Directors")) return VT_LAY_LINHA;
   // O PADRAO E O DA 2.0.3: Grade para toda pasta (com ou sem abas); so o
   // Diretor vai para a Linha do tempo, como ja ia. Ranking, Saga, Decadas, Mural
@@ -537,7 +551,7 @@ static int layAuto(void) {
   return VT_LAY_GRADE;
 }
 static void resolverLayout(void) {
-  int novo = layEscolha > VT_LAY_AUTO && layEscolha < VT_LAY_N ? layEscolha : layAuto();
+  int novo = layAuto();   // no layout choice any more: the grid, or the timeline for a director
   if (novo != lay) {
     if (lay == VT_LAY_VITRINE) vitCancelar();
     lay = novo; celLay = -1; orderN = -1;
@@ -958,7 +972,7 @@ static void montar(int n) {
             VT_CARD_W, h, i / cols, i % cols);
       break; }
   }
-  celN = n; celLay = lay;
+  celN = n; celLay = lay; celCartaW = vtCardLargura();
   celTelefone = vtTelefone(); celAreaW = vtFim() - vtInicio(); celTelaH = NV_TELA_H;
   if (foco >= n) foco = n ? n - 1 : 0;
   if (lay == VT_LAY_SAGA || listaDePessoa()) { contarVistos(n); vistosEm = SDL_GetTicks(); }
@@ -1004,7 +1018,7 @@ static int atualizarGrade(void) {
 // O vizinho na linha `lin` (acima ou abaixo) com o centro mais perto do
 // centro do item em foco. As linhas sao contiguas em indice em toda exibicao.
 static int precisaMontar(int n) {
-  return celLay != lay || celN != n || celTelefone != vtTelefone() ||
+  return celLay != lay || celN != n || celCartaW != vtCardLargura() || celAreaW != vtFim() - vtInicio() || celTelefone != vtTelefone() ||
     ((vtTelefone() || lay == VT_LAY_MURAL || lay == VT_LAY_FLUXO || lay == VT_LAY_LINHA) &&
      (celAreaW != vtFim() - vtInicio() || celTelaH != NV_TELA_H));
 }
@@ -2046,7 +2060,7 @@ void vertudo_evento(const SDL_Event *e) {
     if(ddAberto) { ddEvento(k); return; }
     if(k==SDLK_LEFT||(k==SDLK_UP&&ajustes_menu_topo())){ if(k==SDLK_LEFT&&tabCursor>0)tabCursor--; else pedMenu=1; }
     if(k==SDLK_UP&&!ajustes_menu_topo())pedRelogio=1;
-    if(k==SDLK_RIGHT&&tabCursor<na+(nAbas()>0))tabCursor++;   // o estilo so com abas
+    if(k==SDLK_RIGHT&&tabCursor<na-1)tabCursor++;   // the layout pill is gone: the last tab is the last stop
     // Paginas: a seta ja troca de pagina (o deslize e o feedback).
     if((k==SDLK_LEFT||k==SDLK_RIGHT)&&est==VT_AB_PAGINAS&&tabCursor<na&&tabCursor!=source)irPagina(tabCursor);
     if(k==SDLK_RETURN||k==SDLK_KP_ENTER) {
@@ -2063,7 +2077,7 @@ void vertudo_evento(const SDL_Event *e) {
     return;
   }
   if (precisaMontar(n)) montar(n);
-  if(k==SDLK_UP&&collection&&(n<1||celLin[foco]==0)){tabFocus=1;tabCursor=cursorInicial();return;}
+  if(k==SDLK_UP&&collection&&nAbas()>0&&(n<1||celLin[foco]==0)){tabFocus=1;tabCursor=cursorInicial();return;}
   if((k==SDLK_RETURN||k==SDLK_KP_ENTER)&&desc_vertudo_erro()){desc_vertudo_mais();return;}
   if ((k == SDLK_RETURN || k == SDLK_KP_ENTER) && !e->key.repeat && temMaisVistos()) {
     carregarMaisVistos(0, 0); return;
@@ -2194,11 +2208,15 @@ static int painelComCartaz(void) {
   return lay != VT_LAY_GRADE && lay != VT_LAY_FLUXO && lay != VT_LAY_RANKING &&
          lay != VT_LAY_DECADAS;
 }
-static float painelCredito(const char *rot, const char *val, float y, float a) {
+static float painelCredito(const char *rot, const char *val, float y, float a, float k) {
+  float px = VT_PAN_X / k, pw = VT_PAN_W / k, py = y / k;   // read before entering: NV_TELA_W follows the element scale
+  GfxElemento ant = gfx_elemento_entrar(gfx_escala() * k);
   TxtLinha r = txt_linha(TXT_MINI, rot, 160, 168, 182, 255);
-  txt_desenhar_alpha(r, VT_PAN_X, y, a);
-  y += r.h + 4.0f;
-  return y + txt_bloco_corta(TXT_DET_META2, val, 226, 230, 238, VT_PAN_X, y, VT_PAN_W, 30.0f, a, 2) + 14.0f;
+  txt_desenhar_alpha(r, px, py, a);
+  py += r.h + 4.0f;
+  py += txt_bloco_corta(TXT_DET_META2, val, 226, 230, 238, px, py, pw, 30.0f, a, 2) + 14.0f;
+  gfx_elemento_sair(ant);
+  return py * k;
 }
 static void painel(float a) {
   CatItem it;
@@ -2208,7 +2226,7 @@ static void painel(float a) {
   char elenco[200] = "";
   if (!viewItem(foco, &it)) return;
 
-  if (cartaz) {
+  if (cartaz && piece_on(PIECE_COL_POSTER)) {
     // Mantém a geometria 2:3 mesmo sem arte para não deslocar os metadados.
     GfxRect r = { VT_PAN_X, y, VT_PAN_ART_W, VT_PAN_ART_H };
     const char *arte = (it.poster[0] ? it.poster : it.backdrop);
@@ -2225,11 +2243,13 @@ static void painel(float a) {
     }
     y += VT_PAN_ART_H + 20.0f;
   } else y += 8.0f;
+  cartaz = cartaz && piece_on(PIECE_COL_POSTER);   // the logo/title layout below follows the poster
 
   // LOGO so quando a ficha NAO tem o cartaz: com o poster ao lado o nome
   // escrito com a fonte da interface (dono, 14/10: "quando tem poster nas
   // infos nao colocar a logo"). Sem o cartaz ele cresce e e a ancora da ficha.
-  { float maxW = VT_PAN_W, maxH = cartaz ? 82.0f : 128.0f;
+  if (piece_on(PIECE_COL_LOGO)) { float kp = size_factor(SIZE_COLLECTION_LOGO);
+    float maxW = VT_PAN_W, maxH = (cartaz ? 82.0f : 128.0f) * kp;
     GLuint tl = !cartaz && it.logo[0] ? tex_obter_logo_larg(it.logo, maxW) : 0;
     float ap = tl ? tex_aspecto(it.logo) : 0.0f;
     if (tl && ap > 0.0f) {
@@ -2243,55 +2263,61 @@ static void painel(float a) {
     } else {
       // Titulo longo nao corta na 2a linha ("The Beat of the..."): desce um
       // degrau da escala e ganha a 3a.
+      float px = VT_PAN_X / kp, pw = VT_PAN_W / kp, py = y / kp;
+      GfxElemento ant = gfx_elemento_entrar(gfx_escala() * kp);
       TxtEstilo es = cartaz ? TXT_HEADLINE : TXT_TITULO2;
       float ld = cartaz ? 38.0f : 58.0f;
       int nl = 2;
-      if (txt_bloco(es, it.titulo, 0, 0, 0, 0, 0, VT_PAN_W, ld, 0.0f, 0) > 2.0f * ld + 1.0f) {
+      if (txt_bloco(es, it.titulo, 0, 0, 0, 0, 0, pw, ld, 0.0f, 0) > 2.0f * ld + 1.0f) {
         es = cartaz ? TXT_CALLOUT : TXT_HEADLINE; ld = cartaz ? 34.0f : 44.0f; nl = 3; }
-      y += txt_bloco_corta(es, it.titulo, 245, 245, 245, VT_PAN_X, y, VT_PAN_W, ld, a, nl) + 18.0f;
+      y += txt_bloco_corta(es, it.titulo, 245, 245, 245, px, py, pw, ld, a, nl) * kp + 18.0f;
+      gfx_elemento_sair(ant);
     } }
 
-  // Ano · duracao (ou temporadas) e o selo da classificacao na mesma linha.
-  { float x = VT_PAN_X;
-    if (it.meta[0]) {
-      TxtLinha t = txt_linha_corta(TXT_DET_META2, it.meta, 240, 241, 244, 255, VT_PAN_W - 90.0f);
-      txt_desenhar_alpha(t, x, y + (BADGE_H - t.h) * 0.5f, a);
-      x += t.w + 14.0f;
-    }
-    if (it.classificacao[0]) badge_desenhar(x, y, it.classificacao, BADGE_NEUTRO, a);
-    if (it.meta[0] || it.classificacao[0]) y += BADGE_H + 12.0f; }
-  if (it.genero[0])
-    y += txt_bloco_corta(TXT_CAPTION, it.genero, 196, 205, 219, VT_PAN_X, y, VT_PAN_W, 28.0f, a * 0.9f, 2) + 14.0f;
-
-  // Notas: IMDb (amarelo da marca) e os servicos onde o titulo esta.
-  { int nota = imdbnota_obter(it.imdb, it.nota, !strcmp(it.tipo, "series"));
-    float x = VT_PAN_X, w = badge_imdb(x, y, nota, 0, a);
-    if (w > 0) x += w + 18.0f;
-    w = badges_desenhar(badges_provedor(it.provNome), x, y, VT_PAN_X + VT_PAN_W - x, BADGE_H, a);
-    if (x > VT_PAN_X || w > 0) y += BADGE_H + 20.0f; }
+  // Year, runtime and age badge, genres and the IMDb rating: one size ("details").
+  { float kp = size_factor(SIZE_COLLECTION_DETAILS);
+    float px = VT_PAN_X / kp, pw = VT_PAN_W / kp, py = y / kp;
+    GfxElemento ant = gfx_elemento_entrar(gfx_escala() * kp);
+    if (piece_on(PIECE_COL_YEAR)) { float x = px;
+      if (it.meta[0]) {
+        TxtLinha t = txt_linha_corta(TXT_DET_META2, it.meta, 240, 241, 244, 255, pw - 90.0f);
+        txt_desenhar_alpha(t, x, py + (BADGE_H - t.h) * 0.5f, a);
+        x += t.w + 14.0f;
+      }
+      if (it.classificacao[0]) badge_desenhar(x, py, it.classificacao, BADGE_NEUTRO, a);
+      if (it.meta[0] || it.classificacao[0]) py += BADGE_H + 12.0f; }
+    if (it.genero[0] && piece_on(PIECE_COL_GENRE))
+      py += txt_bloco_corta(TXT_CAPTION, it.genero, 196, 205, 219, px, py, pw, 28.0f, a * 0.9f, 2) + 14.0f;
+    // IMDb rating (the streaming-service badge was removed on request).
+    if (piece_on(PIECE_COL_RATING)) { int nota = imdbnota_obter(it.imdb, it.nota, !strcmp(it.tipo, "series"));
+      if (badge_imdb(px, py, nota, 0, a) > 0) py += BADGE_H + 20.0f; }
+    y = py * kp;
+    gfx_elemento_sair(ant); }
 
   // Os creditos ficam na base; a sinopse ocupa o que sobra entre os dois.
   for (int k = 0, m = 0; k < it.nElenco && k < 3; k++)
     if (it.elenco[k].nome[0])
       m += snprintf(elenco + m, sizeof elenco - (size_t)m, "%s%s", m ? ", " : "", it.elenco[k].nome);
-  int info = ajustes_colecao_painel_info();
-  if (info == 2) return;   // title only
-  { float creditos = (it.direcao[0] ? 92.0f : 0.0f) + (elenco[0] ? 92.0f : 0.0f);
-    if (it.sinopse[0]) {
+  int mostraDir = it.direcao[0] && piece_on(PIECE_COL_DIRECTOR), mostraElenco = elenco[0] && piece_on(PIECE_COL_CAST);
+  { float kc = size_factor(SIZE_COLLECTION_CREDITS), ks = size_factor(SIZE_COLLECTION_SYNOPSIS);
+    float creditos = ((mostraDir ? 92.0f : 0.0f) + (mostraElenco ? 92.0f : 0.0f)) * kc;
+    if (it.sinopse[0] && piece_on(PIECE_COL_SYNOPSIS)) {
+      float sx = VT_PAN_X / ks, sw = VT_PAN_W / ks;
+      GfxElemento ant = gfx_elemento_entrar(gfx_escala() * ks);
       // Sem espaco para tudo, os creditos saem antes das tres linhas da sinopse.
       float ld = sinopse_entrelinha(TXT_DET_META2, 32.0f);
-      int linhas = (int)((base - creditos - y) / ld), cabe = (int)((base - y - 12.0f) / ld);
+      int linhas = (int)((base - creditos - y) / (ld * ks)), cabe = (int)((base - y - 12.0f) / (ld * ks));
       if (linhas < 3) linhas = cabe < 3 ? cabe : 3;
       if (linhas > (cartaz ? 6 : 9)) linhas = cartaz ? 6 : 9;
       if (linhas > 0) {
         y += 6.0f;
         y += txt_bloco_corta(sinopse_estilo(TXT_DET_META2), it.sinopse, 226, 229, 236,
-                             VT_PAN_X, y, VT_PAN_W, ld, a * 0.9f, linhas) + 18.0f;
+                             sx, y / ks, sw, ld, a * 0.9f, linhas) * ks + 18.0f;
       }
+      gfx_elemento_sair(ant);
     }
-    if (info == 1) return;   // no credits
-    if (it.direcao[0] && y + 70.0f <= base) y = painelCredito(i18n("Direção"), it.direcao, y, a);
-    if (elenco[0] && y + 70.0f <= base) painelCredito(i18n("Elenco"), elenco, y, a); }
+    if (mostraDir && y + 70.0f * kc <= base) y = painelCredito(i18n("Direção"), it.direcao, y, a, kc);
+    if (mostraElenco && y + 70.0f * kc <= base) painelCredito(i18n("Elenco"), elenco, y, a, kc); }
 }
 // FUNDO DA COLECAO: sempre Frost ou a arte borrada da pasta, nunca a arte crua
 // ("em colecoes deixa o fundo sempre frost ou blur", 04/10/2026). Ajustes >
@@ -2357,7 +2383,7 @@ static void ponteiroCartaz(int i, int b) {
 // Streaming com a lista pronta: a contagem e "organizado por servico" so
 // poluiam o cabecalho sob o wordmark. Carregando/erro/sem fonte seguem falando.
 static int legendaOculta(void) {
-  return grupo("Streaming")&&nItens()>0&&!semFonte&&!desc_vertudo_erro();
+  return (grupo("Streaming")||!strcmp(legendaGrupo(),"Seleção do seu catálogo"))&&nItens()>0&&!semFonte&&!desc_vertudo_erro();
 }
 #define VT_ABA_FADE 72.0f
 // ROTULOS DAS ABAS, NA ORDEM DO CATALOGO (sources[0..n]). NOME DA ABA (01/10,
@@ -2410,7 +2436,7 @@ static float abaFade(float x,float larg,float x0,float W,int maisEsq,int maisDir
 // --- ESTILO DAS ABAS: desenho (#205) -----------------------------------------
 // Os tres estilos novos usam a mesma altura/linha das pilulas de sempre (Y=253,
 // H=52) e as mesmas cores (corFocoFonte + tintas do tema), so mudam o arranjo.
-#define VT_AB_Y 253.0f
+#define VT_AB_Y (253.0f + vtTituloD())
 #define VT_AB_H 52.0f
 #define VT_AB_PAD 22.0f
 // 0 = baixo, 1 = esquerda, 2 = direita; triangulo cheio feito de tiras.
@@ -2639,7 +2665,7 @@ static void themeHeader(float a,float x0) {
     ?txt_linha_corta(TXT_HERO_META,rotuloGrupo(),197,202,211,255,vtCabecalhoLargura(x0,960))
     :txt_linha(TXT_HERO_META,rotuloGrupo(),197,202,211,255);
   float ey=NV_ILHA_Y+(NV_ILHA_H-eyebrow.h)*.5f,fim;
-  if(!grupo("Streaming"))txt_desenhar_alpha(eyebrow,x0,ey,a);
+  if(!grupo("Streaming")&&eyebrow.w>0)txt_desenhar_alpha(eyebrow,x0,ey,a);
   cabEb=(GfxRect){x0,ey,eyebrow.w,eyebrow.h};
   int ehDiretor=collection&&!strcasecmp(collection->group,"Directors");
   // O wordmark de uma coleção de diretores pode conter cabeça ou lettering
@@ -2659,17 +2685,19 @@ static void themeHeader(float a,float x0) {
   } else {
     // Nome em 76; o que nao cabe cai para 56 em ate duas linhas (uma so com
     // abas: a fileira delas mora logo abaixo).
-    float lw=vtCabecalhoLargura(x0,940);
-    if(vtTelefone()||txt_linha(TXT_TITULO1,titulo,242,243,247,255).w<=lw) {
-      TxtLinha title=txt_linha_corta(TXT_TITULO1,titulo,242,243,247,255,lw);
-      txt_desenhar_alpha(title,x0,80,a);
-      cabTt=(GfxRect){x0,80,title.w,title.h};fim=80+title.h;
+    float lw=vtCabecalhoLargura(x0,940),kt=collection&&collection->editorial?1.0f:size_factor(SIZE_COLLECTION_TITLE);
+    GfxElemento antT=gfx_elemento_entrar(gfx_escala()*kt);
+    if(vtTelefone()||txt_linha(TXT_TITULO1,titulo,242,243,247,255).w<=lw/kt) {
+      TxtLinha title=txt_linha_corta(TXT_TITULO1,titulo,242,243,247,255,lw/kt);
+      txt_desenhar_alpha(title,x0/kt,80/kt,a);
+      cabTt=(GfxRect){x0,80,title.w*kt,title.h*kt};fim=80+title.h*kt;
     } else {
-      float h=txt_bloco_corta(TXT_TITULO2,titulo,242,243,247,x0,86,lw,62,a,nAbas()?1:2);
+      float h=txt_bloco_corta(TXT_TITULO2,titulo,242,243,247,x0/kt,86/kt,lw/kt,62,a,nAbas()?1:2)*kt;
       cabTt=(GfxRect){x0,86,lw,h};fim=86+h;
     }
+    gfx_elemento_sair(antT);
   }
-  cabCy=fmaxf(218.0f,fim+40.0f);
+  cabCy=fmaxf(218.0f+vtTituloD(),fim+40.0f);
   if(nAbas())cabCy=fminf(cabCy,VT_AB_Y-NV_CTRL_H*.5f-6.0f);   // acima da fileira das abas
   char caption[180];int n=nItens();
   if(semFonte) {
@@ -3332,7 +3360,7 @@ static void vitDesenhar(float a, float x0) {
     } else {
       // UMA LINHA SO (dono, 14/10): sobretitulo e nome lado a lado, na mesma
       // linha de base, centrados na ilha do relogio; o nome corta antes dela.
-      float ex = grupo("Streaming") ? x0 : x0 + eb.w + 20.0f;
+      float ex = grupo("Streaming") || eb.w <= 0 ? x0 : x0 + eb.w + 20.0f;
       TxtLinha tt = txt_linha_corta(TXT_TITULO3, titulo, 246, 247, 250, 255,
                                     NV_TELA_W - NV_ILHA_MARGEM_D - NV_ILHA_REP_W - 40.0f - ex);
       float ty = NV_ILHA_Y + (NV_ILHA_H - tt.h) * 0.5f, base = ty + tt.h * 0.8f;
@@ -3443,7 +3471,7 @@ void vertudo_desenhar(Uint32 agora) {
 
   // CABECALHO por cima do recorte, entao ele nunca compete com a arte.
   themeHeader(a,x0);
-  if (collection) botaoExibicao(a, cabCy);
+  // (the layout / tab-style pill was removed: the collection page has no layout choice)
 
   if (n > 0 && vtPainel()) { if (lay == VT_LAY_FLUXO) fluxoInfo(a, x0); else painel(a); }
   gfx_escala_sair(escalaAnterior);

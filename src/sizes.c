@@ -66,6 +66,12 @@ static const Entry LIST[SIZE_COUNT] = {
   [SIZE_ACTOR]          = { "actor",          { 0, 0, 0 }, { 0, 0, 0 }, { 212, 120, 320 }, 212, 0 },   // the poster width
   [SIZE_EPISODE_CAST]   = { "episode_cast",   { 0, 0, 0 }, { 0, 0, 0 }, { 25, 14, 40 },  25, 0 },
   [SIZE_COLLECTION]     = { "collection",     { 0, 0, 0 }, { 0, 0, 0 }, { 248, 140, 340 }, 248, 0 },   // poster width
+  [SIZE_COLLECTION_LOGO]     = { "collection_logo",     { 0, 0, 0 }, { 0, 0, 0 }, { 30, 16, 60 }, 30, 0 },
+  [SIZE_COLLECTION_DETAILS]  = { "collection_details",  { 0, 0, 0 }, { 0, 0, 0 }, { 30, 16, 60 }, 30, 0 },
+  [SIZE_COLLECTION_SYNOPSIS] = { "collection_synopsis", { 0, 0, 0 }, { 0, 0, 0 }, { 30, 16, 60 }, 30, 0 },
+  [SIZE_COLLECTION_CREDITS]  = { "collection_credits",  { 0, 0, 0 }, { 0, 0, 0 }, { 30, 16, 60 }, 30, 0 },
+  [SIZE_COLLECTION_TITLE]    = { "collection_title",    { 0, 0, 0 }, { 0, 0, 0 }, { 30, 16, 60 }, 30, 0 },
+  [SIZE_COLLECTION_PANEL]    = { "collection_panel",    { 0, 0, 0 }, { 0, 0, 0 }, { 336, 240, 640 }, 336, 0 },   // the side panel width
   [SIZE_LIBCLEAN]       = { "libclean",       { 0, 0, 0 }, { 0, 0, 0 }, { 210, 120, 330 }, 210, 0 },   // poster width
 };
 

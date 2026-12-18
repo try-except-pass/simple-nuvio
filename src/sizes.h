@@ -21,6 +21,7 @@ typedef enum {
   SIZE_ACTOR, SIZE_EPISODE_CAST,   // appended: saved sizes.txt files are keyed by name
   SIZE_LIBCLEAN,   // "Limpar biblioteca" page: poster width
   SIZE_COLLECTION, // collection page: poster width
+  SIZE_COLLECTION_LOGO, SIZE_COLLECTION_DETAILS, SIZE_COLLECTION_SYNOPSIS, SIZE_COLLECTION_CREDITS, SIZE_COLLECTION_TITLE, SIZE_COLLECTION_PANEL,   // its side panel
   SIZE_COUNT
 } SizeId;
 

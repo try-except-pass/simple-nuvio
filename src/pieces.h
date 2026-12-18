@@ -45,6 +45,9 @@ typedef enum {
   // Actor page and the "in this episode" bubble.
   PIECE_ACTOR_PHOTO, PIECE_ACTOR_NAME, PIECE_ACTOR_TITLE, PIECE_NESTE_ROLE,
   PIECE_LIB_NAMES, PIECE_LIB_COUNT, PIECE_LIB_HINT,   // the "Limpar biblioteca" page
+  // The collection page's side panel.
+  PIECE_COL_POSTER, PIECE_COL_LOGO, PIECE_COL_YEAR, PIECE_COL_GENRE, PIECE_COL_RATING,
+  PIECE_COL_SYNOPSIS, PIECE_COL_DIRECTOR, PIECE_COL_CAST,
   PIECE_COUNT
 } PieceId;
 

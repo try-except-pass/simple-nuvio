@@ -1420,13 +1420,15 @@ typedef struct { float x, vx, w, vw, a, va; int em; } TopoCapsula;
 static TopoCapsula topoSel = { .em = -1 }, topoFoc = { .em = -1 };
 
 // Itens da pilula, da esquerda para a direita: os destinos na ordem do enum e a
-// Busca por ultimo. O perfil nao entra: e o circulo avulso.
+// Busca, e o perfil (MENU_RODAPE, so o avatar) por ultimo, dentro da mesma pilula.
 static int topoLista(int *ordem) {
   int n = 0, i;
   for (i = 0; i < MENU_N; i++) if (i != MENU_BUSCAR && mostra(i)) ordem[n++] = i;
   if (mostra(MENU_BUSCAR)) ordem[n++] = MENU_BUSCAR;
+  ordem[n++] = MENU_RODAPE;
   return n;
 }
+static int topoQuadrada(int i) { return i == MENU_BUSCAR || i == MENU_RODAPE; }
 
 static int topoIndice(const int *ordem, int n, int id) {
   int k;
@@ -1434,11 +1436,10 @@ static int topoIndice(const int *ordem, int n, int id) {
   return -1;
 }
 
-// ESQUERDA/DIREITA: o circulo do perfil e o primeiro da fila, a pilula vem depois.
+// ESQUERDA/DIREITA: a fila da pilula, com o perfil na ponta.
 static void topoMover(int dir) {
-  int ordem[NV_MENU_FOCOS + 1], n = 0, k, p = 0;
-  ordem[n++] = MENU_RODAPE;
-  n += topoLista(ordem + 1);
+  int ordem[NV_MENU_FOCOS + 1], n, k, p = 0;
+  n = topoLista(ordem);
   for (k = 0; k < n; k++) if (ordem[k] == linha) p = k;
   p += dir;
   if (p >= 0 && p < n) linha = ordem[p];
@@ -1446,7 +1447,7 @@ static void topoMover(int dir) {
 
 static const char *topoRotulo(int i) {
   // "Perfil e Stats" nao cabe na pilula do topo em pt-BR; na barra vale so "Perfil".
-  return i == MENU_PERFIL ? i18n("Perfil") : ROTULOS[i];
+  return i == MENU_PERFIL || i == MENU_RODAPE ? i18n("Perfil") : ROTULOS[i];
 }
 
 // A tira medida: larguras das pilulas (rotulo + 2 x respiro; a Busca quadrada),
@@ -1460,7 +1461,7 @@ static void topoMedir(TopoTira *t) {
   float txt = 0.0f, disp, fixo;
   t->n = topoLista(t->ordem);
   for (k = 0; k < t->n; k++) {
-    if (t->ordem[k] == MENU_BUSCAR) ni++;
+    if (topoQuadrada(t->ordem[k])) ni++;
     else { txt += (float)txt_largura(TOPO_TXT, topoRotulo(t->ordem[k])); nl++; }
   }
   disp = (NV_TELA_W - 2.0f * TOPO_RELOGIO) / TOPO_K - 2.0f * TOPO_TRILHA;
@@ -1483,7 +1484,7 @@ static void topoMedir(TopoTira *t) {
   }
   t->larg = t->n > 1 ? (t->n - 1) * t->vao : 0.0f;
   for (k = 0; k < t->n; k++) {
-    t->ws[k] = t->ordem[k] == MENU_BUSCAR ? TOPO_PILULA_H
+    t->ws[k] = topoQuadrada(t->ordem[k]) ? TOPO_PILULA_H
              : 2.0f * t->pad + txt_linha_corta(TOPO_TXT, topoRotulo(t->ordem[k]), 255, 255, 255, 255, t->rotMax).w;
     t->larg += t->ws[k];
   }
@@ -1547,7 +1548,7 @@ void menu_topo_geo(MenuTopoGeo *o) {
   o->y = TFY(TOPO_CY - TOPO_PILULA_H * 0.5f) * e; o->h = TOPO_PILULA_H * K * e;
   for (k = 0; k < t.n && k < MENU_TOPO_MAX; k++) {
     o->x[k] = TFX(x0 + topoPilulaX(&t, k)) * e; o->w[k] = t.ws[k] * K * e;
-    o->busca[k] = t.ordem[k] == MENU_BUSCAR;
+    o->busca[k] = topoQuadrada(t.ordem[k]);
     o->foco[k] = topoFoc.a * topoCobre(topoPilulaX(&t, k), t.ws[k], &topoFoc);
   }
   o->trilha[0] = TFX(x0 - TOPO_TRILHA) * e; o->trilha[1] = TFY(TOPO_Y) * e;
@@ -1571,15 +1572,14 @@ static void topoCapsula(const TopoCapsula *c, float x0, float y, int foco, float
 static void topoDesenhar(void) {
   TopoTira t;
   int k;
-  float a, x0, y, fAv;
+  float a, x0, y;
   int focos = aberto || desliza >= 0.002f || expande > 0.004f;
   float K = TOPO_K;
-  MenuGeo g = { 0 }, gAv = { 0 };
+  MenuGeo g = { 0 };
   topoMedir(&t);
   x0 = floorf((NV_TELA_W - t.larg) * 0.5f);   // compacta e centrada na tela
   y = TOPO_CY - TOPO_PILULA_H * 0.5f;
   g.x = x0 - TOPO_TRILHA; g.y = TOPO_Y; g.w = t.larg + 2.0f * TOPO_TRILHA; g.h = TOPO_H; g.raio = TOPO_H * 0.5f;
-  gAv.x = TOPO_X; gAv.y = TOPO_Y; gAv.w = gAv.h = TOPO_H; gAv.raio = TOPO_H * 0.5f;
   // Fechada vale a opacidade que a tela pediu (0 fora da home); abrindo ela
   // nasce pela rampa do veu, e fechando volta para la.
   a = fmaxf(tvPilAlfa, anim_suave(desliza));
@@ -1597,15 +1597,6 @@ static void topoDesenhar(void) {
     ponteiro_alvo(g.x, g.y, g.w, g.h, NULL, NULL, 0, 0);
   }
   // Tamanho da barra: o avatar cresce a partir da borda esquerda, a trilha a partir do centro.
-  if (K != 1.0f) gfx_transformar(TOPO_X, TOPO_CY, K, 0.0f, 0.0f);
-  desenhaMaterial(&gAv, a);
-  // O perfil: o avatar e do tamanho de uma pilula, dentro do seu circulo de
-  // trilha (CHIP_D = TAB_PILL_H); em foco ganha o aro claro.
-  fAv = focos ? animFoco[MENU_RODAPE] : 0.0f;
-  tvAvatar((GfxRect){ gAv.x + TOPO_TRILHA, gAv.y + TOPO_TRILHA, TOPO_PILULA_H, TOPO_PILULA_H }, a);
-  if (fAv > 0.01f) gfx_vidro_borda((GfxRect){ gAv.x, gAv.y, gAv.w, gAv.h }, 0.5f, .75f * fAv * a);
-  if (ponteiro_ativo() && a > 0.5f) ponteiro_alvo(gAv.x, gAv.y, gAv.w, gAv.h, ponteiroLinha, NULL, MENU_RODAPE, 0);
-  if (K != 1.0f) gfx_sem_transformar();
   if (K != 1.0f) gfx_transformar(NV_TELA_W * 0.5f, TOPO_CY, K, 0.0f, 0.0f);
   desenhaMaterial(&g, a);
   gfx_recorte(g.x, g.y, g.w, g.h);
@@ -1625,7 +1616,11 @@ static void topoDesenhar(void) {
     tb = anim_mistura(0xef, 0x16, fm) / 255.0f;
     ta = a * anim_mistura(ajustes_vidro() && !gfx_efeitos_minimos() ? .74f : .80f, 1.0f, fmaxf(sm, fm));
     if (ponteiro_ativo() && a > 0.5f) ponteiro_alvo(r.x, r.y, r.w, r.h, ponteiroLinha, NULL, i, 0);
-    if (i == MENU_BUSCAR || ajustes_menu_so_icones())
+    if (i == MENU_RODAPE) {
+      // O perfil: o avatar do tamanho da pilula; em foco a capsula clara passa por baixo.
+      GfxRect av = { r.x, y, TOPO_PILULA_H, TOPO_PILULA_H };
+      tvAvatar(av, a);
+    } else if (i == MENU_BUSCAR || ajustes_menu_so_icones())
       iconeTraco(i, r.x + r.w * 0.5f, y + TOPO_PILULA_H * 0.5f, TOPO_ICONE * ajustes_menu_icone(), tr, tg, tb, ta);
     else {
       TxtLinha l = txt_linha_corta(TOPO_TXT, topoRotulo(i), 255, 255, 255, 255, t.rotMax);
@@ -1638,9 +1633,7 @@ static void topoDesenhar(void) {
   if (ajustes_menu_so_icones() && aberto) {
     float cxs = NV_TELA_W * 0.5f, yb = TOPO_CY + TOPO_H * 0.5f * K + TK(18.0f), cx = -1.0f;
     const char *nome = NULL;
-    if (linha == MENU_RODAPE) { cx = TOPO_X + TOPO_H * 0.5f * K; nome = topoRotulo(MENU_PERFIL); }
-    else {
-      int kk = topoIndice(t.ordem, t.n, linha);
+    { int kk = topoIndice(t.ordem, t.n, linha);
       if (kk >= 0) { cx = cxs + (x0 + topoPilulaX(&t, kk) + t.ws[kk] * 0.5f - cxs) * K; nome = topoRotulo(linha); }
     }
     if (nome && cx >= 0.0f) dicaNomeCentro(nome, cx, yb, a);

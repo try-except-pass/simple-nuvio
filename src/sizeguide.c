@@ -56,6 +56,13 @@ static int cartoesDeEpisodio(void) {
   return l == HOME_LAYOUT_MODERNA || l == HOME_LAYOUT_DINAMICA;
 }
 
+// The collection side panel's parts: offered only while they are shown (the layout guide can hide each).
+static int colPanel(PieceId a, PieceId b) { return ajustes_colecao_painel() && (piece_on(a) || piece_on(b)); }
+static int colLogoOn(void) { return colPanel(PIECE_COL_LOGO, PIECE_COL_LOGO); }
+static int colDetailsOn(void) { return colPanel(PIECE_COL_YEAR, PIECE_COL_GENRE) || colPanel(PIECE_COL_RATING, PIECE_COL_RATING); }
+static int colSynopsisOn(void) { return colPanel(PIECE_COL_SYNOPSIS, PIECE_COL_SYNOPSIS); }
+static int colCreditsOn(void) { return colPanel(PIECE_COL_DIRECTOR, PIECE_COL_CAST); }
+
 static int cardTextOn(void) { return ajustes_cw_ligado() || ajustes_rotulos_poster(); }
 
 // Screens with rows of titles offer the same six, in the same order: row titles,
@@ -110,6 +117,12 @@ static const Item ITEMS[] = {
   { SIZE_SETTINGS,        SHOW_SETTINGS,   0, G_SETTINGS, "Ajustes: elementos e texto", 0 },
   { SIZE_LIBCLEAN,        SHOW_LIBCLEAN,   0, G_LIBRARY, "Limpar biblioteca: cartazes", 0 },
   { SIZE_COLLECTION,      SHOW_COLLECTION, 0, G_COLLECTION, "Coleções: cartazes", 0 },
+  { SIZE_COLLECTION_PANEL,SHOW_COLLECTION, 0, G_COLLECTION, "Coleções: largura do painel", ajustes_colecao_painel },
+  { SIZE_COLLECTION_TITLE,SHOW_COLLECTION, 0, G_COLLECTION, "Coleções: título", 0 },
+  { SIZE_COLLECTION_LOGO, SHOW_COLLECTION, 0, G_COLLECTION, "Coleções: logo ou título", colLogoOn },
+  { SIZE_COLLECTION_DETAILS,SHOW_COLLECTION,0, G_COLLECTION, "Coleções: ano, gêneros e nota", colDetailsOn },
+  { SIZE_COLLECTION_SYNOPSIS,SHOW_COLLECTION,0,G_COLLECTION, "Coleções: sinopse", colSynopsisOn },
+  { SIZE_COLLECTION_CREDITS,SHOW_COLLECTION,0, G_COLLECTION, "Coleções: direção e elenco", colCreditsOn },
 };
 #define N (int)(sizeof ITEMS / sizeof *ITEMS)
 
@@ -480,7 +493,7 @@ static void painel(Uint32 now) {
 
 static void cartao(void) {
   int g[G_COUNT], n = menu(g);
-  float w = 680.0f, h = item < 0 ? 148.0f + (n + 1) * 52.0f : 160.0f;   // the first screen also holds the bubble line
+  float w = 680.0f, h = item < 0 ? 148.0f + (n + 1) * 52.0f : item >= 0 && ITEMS[item].id == SIZE_HOME_CONTINUE ? 188.0f : 160.0f;   // the first screen also holds the bubble line
   int alto = item >= 0 && (daHome(ITEMS[item].screen) || ITEMS[item].screen == SHOW_TITLE || ITEMS[item].screen == SHOW_EPTITLE ||   // these sit at the bottom
                            ITEMS[item].screen == SHOW_PLAYER || ITEMS[item].screen == SHOW_NEXT || ITEMS[item].screen == SHOW_PAUSED ||
                            ITEMS[item].screen == SHOW_MENUS ||
@@ -506,7 +519,10 @@ static void cartao(void) {
     float bw, bh, row;
     const char *que = it->box && passo == 0 ? "Tamanho do painel" : it->box ? "Tamanho das linhas e do texto" : "Tamanho";
     size_get(it->id, &bw, &bh, &row);
+    float dy = 0;   // the note under the title pushes the lines below it down
     linha(TXT_PAINEL_TITULO, titulo, 245, x + 32, ty, w - 64);
+    if (it->id == SIZE_HOME_CONTINUE) { linha(TXT_PG_FIM, i18n("Só vale para o estilo Cartão"), 150, x + 32, ty + 34, w - 64); dy = 28; }
+    ty += dy;
     if (it->box == 2 && passo == 0) snprintf(b, sizeof b, "%s: %.0f x %.0f", i18n(que), bw, bh);
     else snprintf(b, sizeof b, "%s: %.0f", i18n(que), it->box && passo == 0 ? bw : row);
     linha(TXT_PAINEL_ITEM, b, 235, x + 32, ty + 56, w - 64);

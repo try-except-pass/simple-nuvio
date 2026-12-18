@@ -1630,6 +1630,12 @@ static void abrirExplorarNoTitulo(void) {
 // Foco por controle na ilha: cada pagina pede somente ao ultrapassar seu
 // proprio topo. A geometria do ultimo desenho nao decide quem possui a tecla.
 static int relogioCabe(void);
+// Trailer da home tocando: barra lateral e relogio somem (dono, 18/12); a barra
+// volta se a pessoa a abrir.
+static int trailerEscondeBarras(void) {
+  return tela == TELA_HOME && !detail_aberto() && !menu_aberto() && trailer_tocando();
+}
+
 static int relogioCamadaAberta(void);
 static struct {
   int ativo, okArmado, detalhe, colecao, mobile;
@@ -3238,7 +3244,7 @@ static void desenharAtrasDoPainel(void *ctx) {
   // significa "nao pinte a faixa", no de fora significava "nao exista".
   // Com a pagina do titulo aberta, so a barra aberta POR CIMA dela
   // (menu_sobre), ate recolher; a rail fixa nao aparece na pagina.
-  if (menu_visivel() && (!detail_aberto() || menu_sobre())) {
+  if (menu_visivel() && !trailerEscondeBarras() && (!detail_aberto() || menu_sobre())) {
     // Layout Dinamica: a pilula da barra fica no canto das telas do menu, no
     // lugar do titulo delas (que nao e desenhado: menu_pilula_titulo). Na
     // home some com a pagina rolada. Telas fora do menu (Addons, Social,
@@ -3372,6 +3378,7 @@ int app_home_recebe_teclas(void) {
 }
 
 static int relogioCabe(void) {
+  if (trailerEscondeBarras()) return 0;
   // AJUSTES NO GLASS UI (mockup de 03/10): o relogio fica no canto, em cima da
   // ilha de categorias — a tela nao tem mais titulo ali. Com folha, vinculo ou
   // teclado por cima ele some, como na home com um cartao na frente.

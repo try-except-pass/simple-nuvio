@@ -2461,3 +2461,35 @@ float txt_bloco_dir(TxtEstilo estilo, const char *s, int r, int g, int b,
   }
   return usado;
 }
+
+float txt_bloco_centro(TxtEstilo estilo, const char *s, int r, int g, int b,
+                       float xc, float y, float larg, float alpha, int maxLinhas) {
+  s = i18n(s);
+  if (!s || !*s || maxLinhas <= 0) return 0.0f;
+  char resto[512], tmp[512];
+  snprintf(resto, sizeof resto, "%s", s);
+  const char *p = resto;
+  float usado = 0.0f;
+  for (int n = 1; *p && n <= maxLinhas; n++) {
+    const char *fim = p + strlen(p);
+    if (n < maxLinhas) {   // longest run of whole words that fits; the last line takes the rest
+      const char *e = p;
+      fim = p;
+      while (*e) {
+        e = strchr(e, ' ');
+        if (!e) e = p + strlen(p);
+        snprintf(tmp, sizeof tmp, "%.*s", (int)(e - p), p);
+        if (fim > p && txt_largura(estilo, tmp) > larg) break;
+        fim = e;
+        while (*e == ' ') e++;
+      }
+    }
+    snprintf(tmp, sizeof tmp, "%.*s", (int)(fim - p), p);
+    TxtLinha l = txt_linha_corta(estilo, tmp, r, g, b, 255, larg);
+    if (alpha > 0.0f) txt_desenhar_alpha(l, xc - l.w * 0.5f, y + usado, alpha);
+    usado += l.h;
+    p = fim;
+    while (*p == ' ') p++;
+  }
+  return usado;
+}

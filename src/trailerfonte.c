@@ -20,7 +20,7 @@ static int existe(int fonte, int tizen) {
   switch (fonte) {
     case TRF_APPLE:   return 1;
     case TRF_IMDB:
-      return !tizen || trailerfonte_imdb_tizen();
+      return tizen && trailerfonte_imdb_tizen();   // fora da Samsung o IMDb responde 403 (18/12)
     case TRF_YOUTUBE:
       return tizen;  // Tizen e VIDAA st: YouTube habilitado
     default:          return 0;

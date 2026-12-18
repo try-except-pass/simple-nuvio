@@ -377,4 +377,9 @@ float txt_bloco_dir(TxtEstilo estilo, const char *s, int r, int g, int b,
                     float xDir, float y, float larg, float leading,
                     float alpha, int maxLinhas);
 
+// Quebra em ate `maxLinhas` linhas de largura `larg`, cada uma CENTRADA em `xc`; a ultima corta com
+// reticencias. Devolve a altura usada. Quebra so em espacos.
+float txt_bloco_centro(TxtEstilo estilo, const char *s, int r, int g, int b,
+                       float xc, float y, float larg, float alpha, int maxLinhas);
+
 #endif

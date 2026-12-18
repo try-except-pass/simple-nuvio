@@ -652,37 +652,11 @@ static float cartaoTrailerAlpha(int item, Uint32 agora) {
 // Proporcao minima (largura/altura) do cartaz que recebe o trailer: o 4:3
 // (1,33) entra, o 2:3 em pe (0,67) nao.
 #define NV_CARTAO_TRAILER_ASP 1.2f
-// UM TRAILER POR TITULO NA SESSAO (dono, 30/09: "toca uma vez e pronto"). O
-// hero abria o trailer de novo toda vez que o foco voltava ao mesmo titulo, para
-// sempre. Agora, depois que o trailer de um titulo TOCOU (o `playing` chegou),
-// o titulo entra neste conjunto e nao toca sozinho outra vez: a volta mostra a
-// arte e o logo parados. Fica so na memoria — reabrir o app zera. Cresce conforme
-// necessario; em falha de alocacao, bloqueia novos autoplays em vez de esquecer
-// titulo ja tocado e viola a regra por sessao.
-static char (*heroTrailerTocou)[24];
-static size_t heroTrailerTocouN, heroTrailerTocouCap;
+// Sem limite de trailers por titulo: voltar ao mesmo titulo toca o trailer de novo
+// (dono, 18/12: "nao faz sentido nao tocar outra vez"). Os ganchos ficam neutros.
 static int heroTrailerMemoriaFalhou;
-static int heroTrailerJaTocou(const char *imdb) {
-  size_t i;
-  if (!imdb || !imdb[0]) return 0;
-  for (i = 0; i < heroTrailerTocouN; i++)
-    if (!strcmp(heroTrailerTocou[i], imdb)) return 1;
-  return 0;
-}
-static void heroTrailerMarcarTocou(const char *imdb) {
-  char (*novo)[24];
-  size_t cap;
-  if (!imdb || !imdb[0] || heroTrailerJaTocou(imdb) || heroTrailerMemoriaFalhou) return;
-  if (heroTrailerTocouN == heroTrailerTocouCap) {
-    cap = heroTrailerTocouCap ? heroTrailerTocouCap * 2 : 32;
-    novo = realloc(heroTrailerTocou, cap * sizeof *novo);
-    if (!novo) { heroTrailerMemoriaFalhou = 1; return; }
-    heroTrailerTocou = novo;
-    heroTrailerTocouCap = cap;
-  }
-  snprintf(heroTrailerTocou[heroTrailerTocouN], sizeof heroTrailerTocou[0], "%s", imdb);
-  heroTrailerTocouN++;
-}
+static int heroTrailerJaTocou(const char *imdb) { (void)imdb; return 0; }
+static void heroTrailerMarcarTocou(const char *imdb) { (void)imdb; }
 // ROTACAO AUTOMATICA DO DESTAQUE. Ela roda so quando TODAS valem (home_atualizar):
 //   1. nenhum detalhe/player por cima (heroOculto: o relogio e rearmado na volta);
 //   2. o foco NAO esta num cartaz das fileiras (ali o hero segue o cartaz);
@@ -873,11 +847,14 @@ static float dinHeroY(void) {
   float y = -(scrollY + empurraHero());
   return y > 0.0f ? 0.0f : y;
 }
+// How far the hero art grows below its base height so no blank band opens above the row in focus. The row can rest lower than
+// its anchor (few or short rows: the page cannot scroll that far), and the rows above it fade out, so the band would be empty.
+// heroCrescePx chases the target (set in home_atualizar from where the focused row will rest) to follow the scroll smoothly.
+static float heroCrescePx, heroCresceAlvo;
+static float heroCresce(void) { return heroLigado() && !homeRetratoTelefone() ? heroCrescePx : 0.0f; }
 static GfxRect padBannerRect(void) {
   float y = ANC(NV_PAD_BANNER_Y), h = ANC(NV_PAD_BANNER_H);
-  // A single row rests at the bottom of the screen: the banner grows down to meet it (it follows the row live).
-  if (nFileiras == 1 && heroLigado() && !homeRetratoTelefone())
-    h = fminf(fmaxf(h, topoFileiras() - scrollY - ANC(16.0f)), ANC(NV_HERO_CHEIO_H));
+  h = fminf(h + heroCresce(), ANC(NV_HERO_CHEIO_H));
   return (GfxRect){ 0.0f, y, NV_TELA_W, h };
 }
 // The text sits at the banner foot; with the hero focused (full page) it keeps the normal height, then follows the grown banner.
@@ -1776,7 +1753,8 @@ static void desenhaFaixaAberta_(const CatItem *ci, int r, float px, float py,
   float pad = 34.0f * esc, ch = 34.0f * esc, gap = 10.0f * esc;
   float cx = px + w - pad, cy = py + h - pad - ch;
   float a = abre;
-  int delta = 0, novo = 0, temTend;
+  (void)r;
+
   // VEU SO NA METADE DE BAIXO, onde a faixa mora. Era o GFX_VEU do cartao
   // inteiro (base + esquerda de cima a baixo): o card aberto e o maior desenho
   // da home parada, e na C9 a fileira de cards grandes caia de 60 para 44 fps
@@ -1790,30 +1768,8 @@ static void desenhaFaixaAberta_(const CatItem *ci, int r, float px, float py,
   // px escurecidos fora do card). E o mesmo defeito do #144 no Continuar.
   gfx_veu_base((GfxRect){ px, py, w, h }, raioDe(w, h), NV_ABERTA_VEU_F,
                NV_ABERTA_VEU_A * abre);
-  temTend = (r >= 0 && r < nFileiras)
-          ? tend_delta(fileiras[r].chave, ci->imdb, &delta, &novo) : 0;
-
   // Da direita para a esquerda, cada chip devolve a largura que ocupou.
-  // 1. Tendencia.
-  // dono (2026-10-26): o chip "Novo" saiu; ficam so as setas de subida/queda
-  if (temTend && !novo && delta != 0) {
-    char rot[24];
-    float cr, cg, cb;
-    TxtLinha l;
-    if (delta > 0) { cr = 0.30f; cg = 0.78f; cb = 0.45f;
-                          snprintf(rot, sizeof rot, "\xe2\x86\x91 %d", delta); }
-    else { cr = 0.90f; cg = 0.36f; cb = 0.36f;
-           snprintf(rot, sizeof rot, "\xe2\x86\x93 %d", -delta); }
-    l = txt_linha(TXT_CAPTION, rot, 255, 255, 255, 255);
-    { float bw = l.w + 22.0f;
-      cx -= bw;
-      gfx_cor((GfxRect){ cx, cy, bw, ch }, 0.5f, cr, cg, cb, 0.92f * a);
-      { float lum = 0.2126f * cr + 0.7152f * cg + 0.0722f * cb;
-        int c = lum > 0.55f ? 17 : 255;
-        TxtLinha lt = txt_linha(TXT_CAPTION, rot, c, c, c, 255);
-        txt_desenhar_alpha(lt, cx + 11.0f, cy + (ch - lt.h) * 0.5f, a); }
-      cx -= gap; }
-  }
+  // (the green/red rank-change chip was removed)
   // 2. Classificacao etaria.
   if (ci->classificacao[0]) {
     TxtLinha l = txt_linha(TXT_CAPTION, ci->classificacao, 235, 235, 240, 255);
@@ -3995,6 +3951,13 @@ static void home_atualizar_(float dt, Uint32 agora) {
     } else alvoY -= folgaUma;
   }
   scrollY = homeScrollYPasso(alvoY, dt, motionReduzido);
+  {   // where the focused row will rest (focus on the banner: the first row) decides how far the art must reach
+    int f = focoHero || foco.fileira < 0 || foco.fileira >= nFileiras ? 0 : foco.fileira;
+    float repouso = topoFileiras() - alvoY;
+    for (int i = 0; i < f; i++) repouso += NV_LEGACY_ROW_HEAD_H + alturaTotalFil(i) + fileiraGap();
+    heroCresceAlvo = fmaxf(0.0f, repouso - topoFileiras());
+    heroCrescePx = motionReduzido ? heroCresceAlvo : heroCrescePx + (heroCresceAlvo - heroCrescePx) * (1.0f - expf(-14.0f * dt));
+  }
   for (int r = 0; r < nFileiras && r < MAX_FIL; r++)
     (void)anim_borda_passo(&bordaFil[r], dt, motionReduzido);
   (void)anim_borda_passo(&bordaPag, dt, motionReduzido);
@@ -4641,7 +4604,7 @@ static float desenhaCopiaHero(const CatItem *ci, int principal, float x,
   }
   if (lay == HOME_LAYOUT_MODERNA && !heroCompactoTelefone() && vitTeto <= 0.0f) {
     // dono (2026-10-26): com o foco nas fileiras (sem botao) o bloco sobe ate o canto superior esquerdo, sem encostar nele.
-    float dy = (1.0f - fminf(1.0f, fmaxf(0.0f, slot))) * fminf(0.0f, ANC(130.0f) - copy.logo);
+    float dy = (1.0f - fminf(1.0f, fmaxf(0.0f, slot))) * fminf(0.0f, ANC(130.0f) + heroCresce() - copy.logo);   // comes down with the art when it grows to meet the last row
     copy.logo += dy; copy.caption += dy; copy.meta += dy;
     copy.secondary += dy; copy.synopsis += dy; copy.action += dy;
   }
@@ -4782,7 +4745,7 @@ static GfxRect heroArtworkRect(int lay, int cheio) {
   GfxRect r = lay == HOME_LAYOUT_DINAMICA
             ? (GfxRect){0, dinHeroY(), NV_TELA_W, ANC(NV_DIN_ARTE_H)}
             : cheio ? (GfxRect){0, 0, NV_TELA_W, ANC(NV_HERO_CHEIO_H)}
-                    : (GfxRect){ANC(NV_HERO_ARTE_X), 0, ANC(NV_HERO_ARTE_W), ANC(NV_HERO_ARTE_H)};
+                    : (GfxRect){ANC(NV_HERO_ARTE_X), 0, ANC(NV_HERO_ARTE_W), fminf(ANC(NV_HERO_ARTE_H) + heroCresce(), ANC(NV_HERO_CHEIO_H))};
   return r;
 }
 
@@ -4795,7 +4758,7 @@ static float heroBaseCopia(int lay, GfxRect r, float empurra, float descida) {
   // full-page Standard: the text rides with the rows, above the first one, as in Modern
   if (lay == HOME_LAYOUT_PADRAO) return (heroPadCheio() ? padBannerHTexto() + empurra : r.y + r.h) - ANC(NV_PAD_TEXTO_BASE) + descida;
   if (lay == HOME_LAYOUT_DINAMICA) return r.y + alturaTextoHeroDin() - ANC(NV_DIN_TEXTO_BASE) + descida;
-  return ANC(NV_SHELF_TOP - NV_HERO_COPY_GAP - 24.0f + 30.0f) + empurra + descida;   // dono (2026-10-26): titulo e detalhes um pouco mais abaixo
+  return ANC(NV_SHELF_TOP - NV_HERO_COPY_GAP - 24.0f + 30.0f) + empurra + descida + heroCresce() * heroCantoK;   // dono (2026-10-26): titulo e detalhes um pouco mais abaixo; desce com a arte que cresce (foco nas fileiras)
 }
 static GfxRect heroEditorialRect(int editorial, float aspect) {
   float largura = NV_TELA_W;
@@ -4980,7 +4943,7 @@ static void desenhaHero(Uint32 agora, float saida) {
   // de sempre, e os dois novos, do layout.h.
   float dinY = 0.0f, aVis = 1.0f;
   float logoH = NV_LOGO_HERO_H, sinW = NV_HERO_SIN_W;
-  float btnH = NV_HERO_BOTAO_COMPACTO_H * homeParteK(SIZE_HOME_BUTTON), btnGap = NV_HOME_HERO_BOTAO_GAP;
+  float btnH = NV_HERO_BOTAO_COMPACTO_H / 0.9f * homeParteK(SIZE_HOME_BUTTON), btnGap = NV_HOME_HERO_BOTAO_GAP;
   // dono (2026-10-26): sinopse do destaque SEMPRE inteira, fonte fixa; o bloco cresce para cima
   int sinLinhas = HOME_HERO_SIN_LINHAS;
   if (lay == HOME_LAYOUT_PADRAO) {
@@ -4995,7 +4958,7 @@ static void desenhaHero(Uint32 agora, float saida) {
     }
     heroVeuLayout(lay, r.h);
     logoH = NV_PAD_LOGO_H; sinW = NV_PAD_SIN_W; sinLinhas = HOME_HERO_SIN_LINHAS;
-    btnH = NV_HERO_BOTAO_COMPACTO_H * homeParteK(SIZE_HOME_BUTTON); btnGap = 22.0f;
+    btnH = NV_HERO_BOTAO_COMPACTO_H / 0.9f * homeParteK(SIZE_HOME_BUTTON); btnGap = 22.0f;
   } else if (lay == HOME_LAYOUT_DINAMICA) {
     cheio = 0; modoHero = GFX_VITRINE;
     dinY = r.y;
@@ -5012,7 +4975,7 @@ static void desenhaHero(Uint32 agora, float saida) {
     aVis = anim_clamp(1.0f + dinY / 320.0f, 0.0f, 1.0f);
     heroVeuLayout(lay, r.h);
     logoH = NV_DIN_LOGO_H; sinW = 760.0f;
-    btnH = NV_HERO_BOTAO_COMPACTO_H * homeParteK(SIZE_HOME_BUTTON); btnGap = 22.0f;
+    btnH = NV_HERO_BOTAO_COMPACTO_H / 0.9f * homeParteK(SIZE_HOME_BUTTON); btnGap = 22.0f;
   }
 
   sinW = homeTextoLargura(sinW);
@@ -5475,7 +5438,9 @@ static void desenhaHero(Uint32 agora, float saida) {
         float kp;
         GfxElemento ant = homeParte(SIZE_HOME_BUTTON, &kp);
         TxtLinha lb = txt_linha(TXT_DET_BOTAO, rot, 245, 245, 245, 255);
-        float bh = (heroCompactoTelefone() || homeRetratoTelefone()) ? btnH / kp : ANC(btnH) / kp;
+        // Altura fixa NO espaco do elemento (que ja escala com o tamanho): a largura (texto + margens)
+        // e a altura crescem juntas e a pilula mantem a forma do tamanho 27 (dono, 18/12).
+        float bh = (heroCompactoTelefone() || homeRetratoTelefone()) ? btnH / kp : NV_HERO_BOTAO_COMPACTO_H / 0.9f;
         float bw = lb.w + 38.0f * 2;   // NV_DETW2_BTN_PADX, igual ao detalhe
         float by = actionY / kp;
         GfxRect bt = { x / kp, by, bw, bh };
@@ -5865,7 +5830,7 @@ static void shotTrailerPasso(int topo, float dt, Uint32 agora, int heroSetting, 
   heroTrailerNoCartao = dest == 1;
   alvo = dest >= 0 ? 1.0f : 0.0f;
   heroTrailerFade = anim_mola(heroTrailerFade, alvo, dt, NV_MOLA_SCROLL);
-  { int toca = topo && dest == 0 && focoHero && layoutHome() != HOME_LAYOUT_PADRAO;
+  { int toca = topo && dest == 0 && focoHero;
     trailercinema_passo(&heroCinema, toca, dt, ajustes_animacoes_reduzidas()); }
 }
 #endif
@@ -5989,7 +5954,7 @@ static void home_trailer_passo_(int topo, float dt, Uint32 agora) {
     trailerapple_pedir(ci->imdb, ci->titulo, ci->meta, ci->tipo[0] ? !strcmp(ci->tipo, "series") : 0);
     // O IMDb exige Referer, que navegador nenhum deixa por (e o CORS dele so
     // aceita imdb.com): na Samsung so pelo servico de recomendacoes (#136).
-    if (!trailerfonte_tizen() || trailerfonte_imdb_tizen()) trailerimdb_pedir(ci->imdb);
+    if (trailerfonte_tizen() && trailerfonte_imdb_tizen()) trailerimdb_pedir(ci->imdb);
   } else {
     decorrido = agora - heroTrailerDesde;
     // Um elemento que ficou em buffering nao pode congelar a home. Fechar
@@ -6045,7 +6010,7 @@ static void home_trailer_passo_(int topo, float dt, Uint32 agora) {
     c.apple = trailerapple_url(ci->imdb);
     c.appleRespondeu = trailerapple_respondeu(ci->imdb) || venceu;
     c.appleFalhou = heroTrailerAppleFalhou;
-    if (!trailerfonte_tizen() || trailerfonte_imdb_tizen()) {
+    if (trailerfonte_tizen() && trailerfonte_imdb_tizen()) {
       c.imdb = trailerimdb_url(ci->imdb, NULL);
       c.imdbRespondeu = trailerimdb_respondeu(ci->imdb) || venceu;
     } else c.imdbRespondeu = 1;
@@ -6118,12 +6083,10 @@ trailer_hero_fim:
     // sumia com a home, voltou a ser apenas o trailer na arte do destaque).
     // Fora do topo zera de vez, senao a volta de outra tela mostraria um quadro
     // do estado velho.
-    // O modo cinema tira as fileiras da tela para o trailer ficar inteiro. No
-    // Padrao o trailer toca num BANNER e as fileiras sao o assunto da tela:
-    // sem cinema, o texto e a arte seguem como estao.
+    // O modo cinema tira as fileiras, a barra e o relogio da tela para o trailer ficar
+    // inteiro, em todos os layouts (dono, 18/12: no Padrao tambem; antes so no banner).
     { int toca = topo && alvo > 0.5f && !heroTrailerNoCartao &&
-                 focoHero && ajustes_trailer_hero() &&
-                 layoutHome() != HOME_LAYOUT_PADRAO;
+                 focoHero && ajustes_trailer_hero();
       trailercinema_passo(&heroCinema, toca, dt, ajustes_animacoes_reduzidas());
       if (!topo) trailercinema_zerar(&heroCinema); } }
 }
@@ -6758,8 +6721,7 @@ static void desenhaRotuloCard_(const CatItem *cItem, TipoFileira tipo, int deita
       float maxW = w - NV_POSTER_COPY_PADX * 2.0f;
       // 16/500 e 13/400 rgba(255,255,255,.7) — os corpos de
       // .home-poster-title e .home-poster-subtitle.
-      TxtLinha tn = txt_linha_corta(TXT_CAPTION2, nome, 245, 246, 250, 255, maxW);
-      txt_desenhar_alpha(tn, px + (w - (float)tn.w) * 0.5f, by, 0.98f);   // centred under the poster
+      txt_bloco_centro(TXT_CAPTION2, nome, 245, 246, 250, px + w * 0.5f, by, maxW, 0.98f, 2);   // wraps to 2 lines, centred under the poster
     }
   }
 }
@@ -7770,6 +7732,10 @@ static void home_desenhar_(Uint32 agora) {
         float w = lw * esc, h = artH * esc;
         float cx = homeFileiraX(r, c) + lw * 0.5f + xOffTipo(tipo);
         float cy = cardY + artH * 0.5f;
+        if (r == expFileira && expAbre > 0.0f) {   // an opened poster pushes this card like the ones after it
+          float escF = 1.0f + escalaDe(tipo) * animFoco[r][expColuna];
+          cx += (artH * escF * NV_EXP_ASPECTO - lw * escF) * expAbre;
+        }
         if (tipo == FILEIRA_PALCO) { float s; palcoGeo(r, c, lw, &cx, &s); w = lw * s; h = artH * s; }
         if (cx > -lw * 1.5f && cx < NV_TELA_W + lw) {
           float px = cx - w * 0.5f, py = cy - h * 0.5f;
@@ -8389,8 +8355,7 @@ void home_abrir_sessao(void) {
   heroTrailerTentado = heroTrailerFonte = heroTrailerAppleFalhou = heroTrailerQual = 0;
   heroTrailerFalhas = 0; heroTrailerFade = 0.0f;
   heroTrailerNoCartao = cartaoTrailerPode = cartaoTrailerServe = 0;
-  free(heroTrailerTocou); heroTrailerTocou = NULL;
-  heroTrailerTocouN = heroTrailerTocouCap = 0; heroTrailerMemoriaFalhou = 0;
+  heroTrailerMemoriaFalhou = 0;
   trailercinema_zerar(&heroCinema);
   dinColArte[0] = 0; dinColAlfa = 0.0f; dinUlt = 0;
   dinArteVista[0] = dinArteAssentada[0] = 0; dinVistaDesde = 0;

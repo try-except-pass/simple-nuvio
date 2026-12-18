@@ -141,6 +141,14 @@ static const Piece LIST[PIECE_COUNT] = {
   [PIECE_LIB_NAMES] = { "lib_names", 0, 0, "Nome sob o cartaz" },
   [PIECE_LIB_COUNT] = { "lib_count", 0, 0, "Quantos escolhidos" },
   [PIECE_LIB_HINT] = { "lib_hint", 0, 0, "Dica de OK" },
+  [PIECE_COL_POSTER] = { "col_poster", 0, 0, "Pôster" },
+  [PIECE_COL_LOGO] = { "col_logo", 0, 0, "Logo ou título" },
+  [PIECE_COL_YEAR] = { "col_year", 0, 0, "Ano, duração e classificação" },
+  [PIECE_COL_GENRE] = { "col_genre", 0, 0, "Gêneros" },
+  [PIECE_COL_RATING] = { "col_rating", 0, 0, "Nota" },
+  [PIECE_COL_SYNOPSIS] = { "col_synopsis", 0, 0, "Sinopse" },
+  [PIECE_COL_DIRECTOR] = { "col_director", 0, 0, "Direção" },
+  [PIECE_COL_CAST] = { "col_cast", 0, 0, "Elenco" },
 };
 
 static char file[600], other[2048];   // other: lines of a newer build, kept

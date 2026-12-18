@@ -448,7 +448,7 @@ static const char *trailerFonte(int k, int *qual, int cheia) {
     c.appleRespondeu = trailerapple_respondeu(ci->imdb);
     // IMDb tambem na Samsung quando a build tem por onde perguntar (#136):
     // MP4 direto no <video> do app, antes do iframe do YouTube.
-    if (!tz || trailerfonte_imdb_tizen()) {
+    if (tz && trailerfonte_imdb_tizen()) {
       c.imdb = trailerimdb_url(ci->imdb, NULL);
       c.imdbRespondeu = trailerimdb_respondeu(ci->imdb);
     } else c.imdbRespondeu = 1;
@@ -1451,7 +1451,7 @@ static void abrirInterno(const HomeItem *it) {
     // CORS dela so aceita imdb.com — #136).
     if (trailer_suportado() && ci && ci->imdb[0]) {
       trailerapple_pedir(ci->imdb, ci->titulo, ci->meta, ehSerie());
-      if (!trailerfonte_tizen() || trailerfonte_imdb_tizen()) trailerimdb_pedir(ci->imdb);
+      if (trailerfonte_tizen() && trailerfonte_imdb_tizen()) trailerimdb_pedir(ci->imdb);
     }
   }
   // A aba marcada tem de ser a da temporada de "Continuar assistindo", nao a

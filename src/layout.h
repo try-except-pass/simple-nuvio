@@ -782,7 +782,9 @@ extern float nv_cor_fundo_viva[3];   // corviva.c
 // fallback do YouTube, contada a partir da espera: esperar quatro segundos
 // fazia o hero parecer parado na Samsung, e a janela total continua finita
 // para que a rotacao nunca dependa da rede.
-#define NV_TRAILER_HERO_JANELA_MS 2000
+// 2000 gave up too soon: the Apple lookup is three requests in a row (search, details, master), so on a slow link the
+// trailer was missed "sometimes". The wait ends as soon as every source has answered, so only a slow lookup pays it.
+#define NV_TRAILER_HERO_JANELA_MS 8000
 // Depois de criar o elemento, seguramos o card enquanto ele prepara. Se a
 // rede/browser nao produzir `playing` nesse prazo, a arte volta e o carrossel
 // pode seguir para o proximo titulo. 5000 e nao 3500: no emulador Tizen 10 a

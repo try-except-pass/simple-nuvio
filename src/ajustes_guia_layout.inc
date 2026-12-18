@@ -74,8 +74,7 @@ static const LgGrupo LG[] = {
   { LGP_LOOK, LGT_SEARCH, "Busca", { AJ_BORDA_FOCO_BUSCA, P(PIECE_SEARCH_HEADINGS), P(PIECE_SEARCH_ORIGIN), P(PIECE_SEARCH_TITLE), P(PIECE_SEARCH_MIC), P(PIECE_SEARCH_PLACEHOLDER), P(PIECE_SEARCH_EMPTY), -1 } },
   { LGP_LOOK, LGT_ROWS, "Explorar e coleções", { AJ_MURAL_TITULOS, AJ_ADDON_LOGO, AJ_COL_ARTE_CONTA, -1 } },
   { LGP_LIBRARY, LGT_LIBRARY, "Cartazes", { AJ_BIB_ESPACO, P(PIECE_LIB_NAMES), P(PIECE_LIB_COUNT), P(PIECE_LIB_HINT), -1 } },
-  { LGP_COLLECTIONS, LGT_COLECAO, "Exibição", { AJ_COLECAO_EXIBICAO, -1 } },
-  { LGP_COLLECTIONS, LGT_COLECAO, "Painel lateral", { AJ_COLECAO_PAINEL, AJ_COLECAO_PAINEL_INFO, -1 } },
+  { LGP_COLLECTIONS, LGT_COLECAO, "Painel lateral", { AJ_COLECAO_PAINEL, P(PIECE_COL_LOGO), P(PIECE_COL_YEAR), P(PIECE_COL_GENRE), P(PIECE_COL_RATING), P(PIECE_COL_SYNOPSIS), P(PIECE_COL_DIRECTOR), P(PIECE_COL_CAST), -1 } },
   { LGP_PERF, LGT_ROWS, "Opções", { AJ_RESOLUCAO, AJ_GPU_EFEITOS, AJ_AMPLIACAO_ALGO, AJ_AMPLIACAO_NITIDEZ, AJ_QUALIDADE_IMG, AJ_NAV_RAPIDA, AJ_TEX_MB, AJ_ESPACO, AJ_FPS_UI, AJ_DIAGNOSTICO, -1 } },
 };
 #define LG_N (int)(sizeof LG / sizeof *LG)
@@ -120,6 +119,12 @@ static int lgModal(void) { return teclado_aberto() || riscoFolha || hcAberta || 
 // listed, instead of sitting there greyed out; options that are grey for any other reason stay listed.
 // Sections fed only by TMDB: without the key (or with TMDB off) they cannot appear, so their line is grey and says why.
 static int lgSemTmdb(PieceId p) { return (p == PIECE_TITLE_COLLECTION || p == PIECE_TITLE_STUDIOS) && !ajustes_tmdb_ligado(); }
+// The context menu's own pieces only shape the enriched card: with "Menu de contexto enriquecido" off they do nothing.
+static int lgSemMenuRico(PieceId p) {
+  return (p == PIECE_MENU_META || p == PIECE_CTX_GENRE || p == PIECE_CTX_RATING || p == PIECE_CTX_SYNOPSIS) && ajustes_menu_cartaz_simples();
+}
+// The side panel's pieces do nothing while the panel is off.
+static int lgSemPainel(PieceId p) { return p >= PIECE_COL_POSTER && p <= PIECE_COL_CAST && !ajustes_colecao_painel(); }
 static int lgPeca(int op) { return op >= LG_PECA; }
 // The Gallery page edits the Gallery's copy of a piece that has one; a piece the layout does not hold is not listed.
 static PieceId lgPecaId(int op, int pagina) { return (PieceId)removeguide_piece_for(op - LG_PECA, pagina == LGP_GALLERY); }
@@ -314,7 +319,7 @@ static void lgMudar(int dir) {
   if (lg.grupo < 0) return;   // the page list has nothing to change
   if (lg.fim || lg.linha >= lgNOps()) return;
   op = lgOpVis(lg.linha);
-  if (lgPeca(op)) { PieceId p = lgPecaId(op, LG[lg.grupo].pagina); if (!lgSemTmdb(p)) { piece_set(p, !piece_on(p)); lgRecalc(); } return; }   // either arrow flips it
+  if (lgPeca(op)) { PieceId p = lgPecaId(op, LG[lg.grupo].pagina); if (!lgSemTmdb(p) && !lgSemMenuRico(p) && !lgSemPainel(p)) { piece_set(p, !piece_on(p)); lgRecalc(); } return; }   // either arrow flips it
   if (lgAcao(op)) { if (dir > 0) lgAbrirAcao(op); return; }
   if (inativa(op)) return;
   if (op == AJ_BRILHO_PLAYER) dir = -dir;   // the list runs 100% down to 50%: right is brighter
@@ -325,6 +330,9 @@ static void lgMudar(int dir) {
   riscoSemFolha = 1;
   mudarValor(op, dir);
   riscoSemFolha = 0;
+  // The collection page reads its layout and side panel when it opens, so open the sample again with the new value.
+  if (lg.tela == LGT_COLECAO && vertudo_aberta() && op == AJ_COLECAO_PAINEL)
+    vertudo_amostra_colecao();
   lgRecalc();   // a setting can hide or show another
 }
 
@@ -449,7 +457,7 @@ static void lgLinha(int i, const int *l, const char **rotulo, const char **val, 
     if (lgPeca(op)) {
       PieceId p = lgPecaId(op, LG[lg.grupo].pagina);
       *rotulo = piece_name(p); *val = lgSemTmdb(p) ? "Falta a chave do TMDB" : piece_on(p) ? "Mostrando" : "Escondido";
-      if (lgSemTmdb(p)) *cinza = 110;
+      if (lgSemTmdb(p) || lgSemMenuRico(p) || lgSemPainel(p)) *cinza = 110;
       return;
     }
     *rotulo = lgSemGaleria(rotuloOpcao(op));
@@ -472,6 +480,11 @@ static int lgAmostraNoTopo(void) {
   int op = lg.grupo >= 0 ? lgOpVis(lg.fim || lg.linha >= lgNOps() ? 0 : lg.linha) : -1;
   SizeId l = lgPeca(op) ? (SizeId)removeguide_piece_look(op - LG_PECA) : SIZE_NONE;
   return lg.tela == LGT_AMOSTRA && (l == SIZE_WINDOW || l == SIZE_CLOCK || l == SIZE_EPISODE_CAST);
+}
+// The collection page (its side panel is on the right): the card stays on the left, off what it edits.
+static int lgAmostraColecao(void) {
+  int op = lg.grupo >= 0 ? lgOpVis(lg.fim || lg.linha >= lgNOps() ? 0 : lg.linha) : -1;
+  return lg.tela == LGT_COLECAO || (lg.tela == LGT_AMOSTRA && lgPeca(op) && removeguide_piece_look(op - LG_PECA) == SIZE_COLLECTION);
 }
 static GfxRect lgAlvo(void) {
   int pad = ajustes_home_layout() == HOME_LAYOUT_PADRAO;
@@ -503,7 +516,7 @@ static void lgLugar(float w, float h, float *x, float *y) {
     const float cand[4][2] = { { NV_TELA_BASE_W - w - m, m }, { NV_TELA_BASE_W - w - m, NV_TELA_BASE_H - h - m }, { m, m }, { m, NV_TELA_BASE_H - h - m } };
     // The scroll dots and arrows sit at the banner's right edge: while that line is in focus the card keeps to the left.
     int doEsq = lg.tela == LGT_BANNER && !lg.fim && lgOpVis(lg.linha) == P(PIECE_HERO_DOTS);
-    if (lgAmostraNoTopo()) { melhor = 0; tx = cand[3][0]; ty = cand[3][1]; }
+    if (lgAmostraNoTopo() || lgAmostraColecao()) { melhor = 0; tx = cand[3][0]; ty = cand[3][1]; }
     else for (int i = doEsq ? 2 : 0; i < 4; i++) {
       float o = lgSobra((GfxRect){ cand[i][0], cand[i][1], w, h }, alvo);
       if (o < melhor - 1.0f) { melhor = o; tx = cand[i][0]; ty = cand[i][1]; }   // ties keep the earlier corner
