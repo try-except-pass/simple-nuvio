@@ -245,14 +245,6 @@ int ajustes_det_espaco(void);
 #define NV_DETP_EL_AVATAR    140.0f
 #define NV_DETP_EL_NOME_DY    10.0f   // base do avatar -> topo do nome
 #define NV_DETP_EL_PAPEL_DY   43.0f   // topo do nome -> topo do papel
-// Altura de uma linha de texto do cartao de elenco (nome ou papel), e o vao
-// MEDIDO entre a base do elenco e o topo do wordmark do Trakt na captura da
-// referencia (~105 px em 1920). Existem para o empilhamento da secao de
-// comentarios na SERIE nao precisar chutar onde o elenco termina — usar
-// NV_DETF_EL_ALT, que e a altura do elenco do FILME, punha a secao POR CIMA
-// dos avatares.
-#define NV_DETP_EL_LINHA      34.0f
-#define NV_DETP_EL_GAP_TRAKT 105.0f
 
 // Selos da pilha de meta do HERO, medidos na mesma sessao.
 #define NV_DETW_IMDB_W       109.0f   // logo 60x60 + folga + nota 20.7/400
