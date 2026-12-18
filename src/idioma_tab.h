@@ -410,6 +410,7 @@
   { "A ordem dos add-ons e plugins no automático: suba e desça cada um. Quem fica fora da ordem vem depois de todos. Só vale com a opção Usar a ordem ligada.", "The order of add-ons and plugins for automatic pick: move each one up or down. Anything outside the order comes after all of them. Only applies when Use the order is on." },
   { "A partir de quanto do episódio ele conta como assistido e a retomada passa ao próximo.", "How much of an episode counts as watched, so resuming moves on to the next one." },
   { "A pessoa não é avisada.", "They won't be notified." },
+  { "A procurar trailer…", "Looking for trailer…" },
   { "A página não expôs as linhas do log", "The page didn’t expose the log lines" },
   { "A página não expôs as linhas do log. O log completo continua no console do navegador.", "The page did not expose the log lines. The full log is still in the browser console." },
   { "A pílula do canto da tela, os avisos que saem dela e a central onde eles ficam.", "The pill in the corner of the screen, the notices that come out of it and the center where they stay." },
