@@ -215,7 +215,7 @@ static float alturaCartao(int temQr) {
 static void celb_desenharCorpo_(void);
 // Camada ampliada (escala.h): o corpo desenha na tela virtual.
 void celb_desenhar(void) {
-  ELEM_INI(SIZE_SIDE_PANELS);
+  ELEM_INI(SIZE_PHONE);
   celb_desenharCorpo_();
   ELEM_FIM();
 }

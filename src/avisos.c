@@ -875,7 +875,7 @@ int avisos_lista_item(int linha, char *id, size_t tamId, char *titulo, size_t ta
 static void avisos_desenharCorpo_(Uint32 agora);
 // Camada ampliada (escala.h): o corpo desenha na tela virtual.
 void avisos_desenhar(Uint32 agora) {
-  ELEM_INI(SIZE_SIDE_PANELS);
+  ELEM_INI(SIZE_NOTICES);
   avisos_desenharCorpo_(agora);
   ELEM_FIM();
 }

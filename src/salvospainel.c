@@ -2520,7 +2520,7 @@ static void desenharPainel(Uint32 agora);
 static void spainel_desenharCorpo_(Uint32 agora);
 // Camada ampliada (escala.h): o corpo desenha na tela virtual.
 void spainel_desenhar(Uint32 agora) {
-  { ELEM_INI(SIZE_SIDE_PANELS);
+  { ELEM_INI(SIZE_SAVED);
     spainel_desenharCorpo_(agora);
     ELEM_FIM(); }
 }
