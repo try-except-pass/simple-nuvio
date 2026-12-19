@@ -33,6 +33,10 @@ typedef enum {
 void size_set(SizeId id, float w, float h, float row);   // clamped to the entry's limits
 void size_get(SizeId id, float *w, float *h, float *row);
 
+// The element being drawn, so its material can have its own transparency. enter returns the one before.
+SizeId size_panel_enter(SizeId id);
+SizeId size_panel(void);
+
 // Canvas px per design px of the element's contents.
 float size_factor(SizeId id);
 // Shrinks one element on screen by k without changing its size; SIZE_NONE clears it.

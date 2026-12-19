@@ -2264,7 +2264,7 @@ static void desenhaPop(float a) {
     gfx_rect((GfxRect){ x - 18.0f, y - 8.0f, w + 36.0f, h + 40.0f }, 0, GFX_SOMBRA,
              1.0f, 0, 0, 0.5f, 0, 0, 0, .42f * e);
     if (vid) gfx_vidro_folha(r, 28.0f / h, e);
-    else gfx_cor(r, 28.0f / h, .098f, .102f, .118f, .99f * e);
+    else gfx_cor(r, 28.0f / h, .098f, .102f, .118f, .99f * e * ajustes_bolha_opacidade());
     if (!vid) gfx_luz_canto(r, 28.0f / h, w * .25f, -h * .25f, w * .9f, 1, 1, 1, .04f * e); }
   // O TEXTO NA ESCALA DA ILHA: titulo 24 semibold, apoio 19 a 62 %, opcoes
   // 24 regular a 88 % (branco cheio na focada).
@@ -2595,7 +2595,7 @@ static void desenharPainel(Uint32 agora) {
     gfx_sombra_sob((GfxRect){ p.x - 18.0f, p.y - 8.0f, p.w + 36.0f, p.h + 40.0f }, 1.0f, 0, 0.5f,
                    0, 0, 0, .38f * as, p, raioForma * p.h, vid ? 0.0f : .98f * as);
     if (vid) gfx_vidro_folha(p, raioForma, as);
-    else gfx_cor(p, raioForma, .071f, .075f, .086f, .98f * as);
+    else gfx_cor(p, raioForma, .071f, .075f, .086f, .98f * as * ajustes_bolha_opacidade());
     if (!vid) gfx_luz_canto(p, raioForma, p.w * .25f, -p.h * .25f, p.w * .9f, 1, 1, 1, .04f * as);
   }
 

@@ -296,8 +296,10 @@ static void cartaoCentro(Uint32 agora) {
     float raio = RAIO_CORPO * cresce + h * 0.5f * (1.0f - cresce);
     if (raio > h * 0.5f) raio = h * 0.5f;
     if (raio > w * 0.5f) raio = w * 0.5f;
+    SizeId antes = size_panel_enter((SizeId)c->tam);
     if (c->video) plrui_material_video(R, raio, cenA);
     else plrui_material_s(R, raio, c->modal, cenA, c->semSombra);
+    size_panel_enter(antes);
     gfx_recorte(R.x, R.y, R.w, R.h);
     // O corpo fica no tamanho final e o recorte da forma o corta (centrado, ou
     // preso ao topo da forma com `ancoraTopo`).
@@ -403,6 +405,7 @@ static void plrilha_desenharCorpo_(Uint32 agora) {
     // ele mesmo, na camada da folha, quando a ilha o chama abaixo.
     if (p->ponteiroOk && !corpo && A > 0.99f && fabsf(W - alvoW) < 1.0f && fabsf(H - alvoH) < 1.0f)
       ponteiro_alvo(R.x, R.y, R.w, R.h, p->ponteiroOk, NULL, 0, 0);
+    SizeId antes = size_panel_enter(temUlt && ult.tam ? (SizeId)ult.tam : pausao_visivel() ? SIZE_PAUSE_PILL : SIZE_CLOCK);
     if (temUlt && ult.video) plrui_material_video(R, raioPx, A);
     else if (temUlt && ult.opaco > 0.0f) {
       float raio = fminf(raioPx / (R.h > 1.0f ? R.h : 1.0f), 0.5f);
@@ -410,6 +413,7 @@ static void plrilha_desenharCorpo_(Uint32 agora) {
       gfx_anel(R, raio, 1.0f, 1.0f, 1.0f, 1.0f, 0.14f * A);
     }
     else plrui_material_s(R, raioPx, (temUlt ? ult.modal : 0), A, temUlt ? ult.semSombra : 0);
+    size_panel_enter(antes);
     central_segurar_desenhar(R, raioPx / (R.h > 1.0f ? R.h : 1.0f), A, agora);
     gfx_recorte(R.x, R.y, R.w, R.h);
     { float cabH = h < CAB_H ? h : CAB_H;

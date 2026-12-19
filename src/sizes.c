@@ -112,6 +112,10 @@ static SizeId previaId;
 static float previaK = 1.0f;
 void size_previa(SizeId id, float k) { previaId = id; previaK = k; }
 
+static SizeId painel;
+SizeId size_panel_enter(SizeId id) { SizeId ant = painel; painel = id; return ant; }
+SizeId size_panel(void) { return painel; }
+
 static float fator(SizeId id) {
   const Entry *e;
   float w, row, f;

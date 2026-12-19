@@ -739,6 +739,18 @@ typedef enum {
   AJ_COLECAO_PAINEL_INFO, // collection page side panel: Completo / Sem créditos / Só título. LOCAL, append-only
   AJ_FONTES_TRANSP,      // how see-through the sources panel is, percent. LOCAL, append-only
   AJ_ATOR_VISTA,         // actor page posters: grid (0) or timeline (1). LOCAL, append-only
+  // One transparency per panel (PAINEL_TRANSP says which). LOCAL, append-only, same order as the other three lists.
+  AJ_TRANSP_CONTEXTO,
+  AJ_TRANSP_FAIXAS,
+  AJ_TRANSP_EPISODIOS,
+  AJ_TRANSP_ELENCO,
+  AJ_TRANSP_PROXIMO,
+  AJ_TRANSP_PILULA,
+  AJ_TRANSP_AVISOS,
+  AJ_TRANSP_SALVOS,
+  AJ_TRANSP_CELULAR,
+  AJ_TRANSP_SINOPSE,
+  AJ_TRANSP_MENU,
   AJ_N
 } OpcaoId;
 
@@ -1870,6 +1882,17 @@ static const Opcao OPCOES[AJ_N] = {
   ESC("Detalhes do painel", V_COL_PAINEL_INFO, 3),   // local: colecaoPainelInfoLocal
   NUM("Transparência do painel de fontes", 0, 70, 5, "%"),   // local: fontesTranspLocal
   ESC("Vista dos cartazes", V_ATOR_VISTA, 2),   // local: atorVistaLocal
+  NUM("Transparência: menu de contexto", 0, 70, 10, "%"),   // local: transpContextoLocal
+  NUM("Transparência: áudio e legendas", 0, 70, 10, "%"),   // local: transpFaixasLocal
+  NUM("Transparência: episódios no player", 0, 70, 10, "%"),   // local: transpEpisodiosLocal
+  NUM("Transparência: neste episódio", 0, 70, 10, "%"),   // local: transpElencoLocal
+  NUM("Transparência: próximo episódio", 0, 70, 10, "%"),   // local: transpProximoLocal
+  NUM("Transparência: pílula e janelas do relógio", 0, 70, 10, "%"),   // local: transpPilulaLocal
+  NUM("Transparência: avisos", 0, 70, 10, "%"),   // local: transpAvisosLocal
+  NUM("Transparência: salvos", 0, 70, 10, "%"),   // local: transpSalvosLocal
+  NUM("Transparência: digitação pelo celular", 0, 70, 10, "%"),   // local: transpCelularLocal
+  NUM("Transparência: sinopse completa", 0, 70, 10, "%"),   // local: transpSinopseLocal
+  NUM("Transparência: menu lateral", 0, 70, 10, "%"),   // local: transpMenuLocal
 };
 
 // Nome de cada opcao no arquivo. O formato era POSICIONAL — uma linha por
@@ -2201,6 +2224,7 @@ static const char *CHAVE[] = {
   "ajustesWebLocal",
   "bordaFocoBuscaLocal", "menuTamPctLocal", "menuEspacoPctLocal", "menuSoIconesLocal", "buscaEspacoPctLocal", "filTitulosLocal", "menuGaleriaLocal", "heroDetalhesPctLocal", "cwTamPctLocal", "relogioPctLocal", "menuIconePctLocal", "buscaCartazGapPctLocal", "galeriaLandscapeLocal", "galeriaItensFileiraLocal", "galeriaEspacoFileirasLocal", "galeriaEspacoTitulosLocal", "galeriaFilTitulosLocal", "galeriaNotasHomeLocal", "galeriaSeloVistoLocal", "galeriaAbasEstiloLocal", "galeriaOcultarFilmesVistosLocal", "galeriaAmigosEstiloLocal", "galeriaColecaoExibicaoLocal", "galeriaBordaFocoLocal", "galeriaSombraFocoLocal", "galeriaHomeLayoutLocal", "pausaIlhaPctLocal", "heroSombraPctLocal", "-tamanhos", "-elementos", "-layout", "-layoutDestaque", "-layoutFileiras", "-layoutGaleria", "-layoutMenu", "-desempenho", "-tmdbChave", "fpsInterfaceLocal", "bolhaTranspLocal", "-limparBiblioteca", "bibEspacoLocal", "previaTituloLocal", "logoTrailerTituloLocal", "relFormaTituloLocal", "galeriaRaioDpLocal", "colecaoPainelLocal", "colecaoPainelInfoLocal",
   "fontesTranspLocal", "atorVistaLocal",
+  "transpContextoLocal", "transpFaixasLocal", "transpEpisodiosLocal", "transpElencoLocal", "transpProximoLocal", "transpPilulaLocal", "transpAvisosLocal", "transpSalvosLocal", "transpCelularLocal", "transpSinopseLocal", "transpMenuLocal",
 };
 // QUATRO VETORES PARALELOS indexados pelo mesmo enum AJ_*: OPCOES, CHAVE,
 // valor e as secoes. OPCOES ja e declarado [AJ_N], e `valor` aceita inicializacao
@@ -3027,12 +3051,32 @@ int ajustes_borda_foco_busca(void) { return lig(AJ_BORDA_FOCO_BUSCA); }
 float ajustes_menu_tamanho(void) { return size_factor(SIZE_MENU); }
 float ajustes_cw_tamanho(void) { return size_factor(SIZE_HOME_CONTINUE); }
 float ajustes_hero_sombra(void) { return pctEntre(AJ_HERO_SOMBRA_PCT, 0, 100); }
-float ajustes_bolha_opacidade(void) { return 1.0f - pctEntre(AJ_BOLHA_TRANSP, 0, 70); }
+// Which panel each transparency option belongs to (a panel is what is drawn under size_panel_enter).
+static const struct { int op; SizeId id; } PAINEL_TRANSP[] = {
+  { AJ_TRANSP_CONTEXTO, SIZE_POPUPS },
+  { AJ_TRANSP_FAIXAS, SIZE_TRACKS },
+  { AJ_TRANSP_EPISODIOS, SIZE_EPISODES },
+  { AJ_TRANSP_ELENCO, SIZE_EPISODE_CAST },
+  { AJ_TRANSP_PROXIMO, SIZE_NEXT_EPISODE },
+  { AJ_TRANSP_PILULA, SIZE_CLOCK }, { AJ_TRANSP_PILULA, SIZE_PAUSE_PILL }, { AJ_TRANSP_PILULA, SIZE_WINDOW },
+  { AJ_TRANSP_AVISOS, SIZE_NOTICES },
+  { AJ_TRANSP_SALVOS, SIZE_SAVED },
+  { AJ_TRANSP_CELULAR, SIZE_PHONE },
+  { AJ_TRANSP_SINOPSE, SIZE_SIDE_PANELS },
+  { AJ_TRANSP_MENU, SIZE_MENU },
+};
+#define PAINEL_TRANSP_N (int)(sizeof PAINEL_TRANSP / sizeof *PAINEL_TRANSP)
+static float transpApp(void) { return 1.0f - pctEntre(AJ_BOLHA_TRANSP, 0, 70); }
+float ajustes_bolha_opacidade(void) {   // the app's bubbles, times the panel being drawn
+  for (int i = 0; i < PAINEL_TRANSP_N; i++)
+    if (PAINEL_TRANSP[i].id == size_panel()) return transpApp() * (1.0f - pctEntre(PAINEL_TRANSP[i].op, 0, 70));
+  return transpApp();
+}
 float ajustes_fontes_opacidade(void) { return 1.0f - pctEntre(AJ_FONTES_TRANSP, 0, 70); }
 int ajustes_ator_linha(void) { return valor[AJ_ATOR_VISTA] == 1; }
 const char *ajustes_bolha_texto(void) {
   static char b[8];
-  snprintf(b, sizeof b, "%d%%", (int)(100.0f - ajustes_bolha_opacidade() * 100.0f + 0.5f));
+  snprintf(b, sizeof b, "%d%%", (int)(100.0f - transpApp() * 100.0f + 0.5f));
   return b;
 }
 int ajustes_bib_espaco(void) { int v = valor[AJ_BIB_ESPACO]; return v < 8 ? 8 : v > 60 ? 60 : v; }
@@ -4992,6 +5036,7 @@ static int somenteDesteAparelho(int op) {
     case AJ_DET_REL_FORMA:
     case AJ_COLECAO_PAINEL: case AJ_COLECAO_PAINEL_INFO:
     case AJ_FONTES_TRANSP: case AJ_ATOR_VISTA:
+    case AJ_TRANSP_CONTEXTO: case AJ_TRANSP_FAIXAS: case AJ_TRANSP_EPISODIOS: case AJ_TRANSP_ELENCO: case AJ_TRANSP_PROXIMO: case AJ_TRANSP_PILULA: case AJ_TRANSP_AVISOS: case AJ_TRANSP_SALVOS: case AJ_TRANSP_CELULAR: case AJ_TRANSP_SINOPSE: case AJ_TRANSP_MENU:
     case AJ_RESOLUCAO:      /* pedir superficie 4K: depende do painel */
     case AJ_TEX_MB:         /* teto de memoria de imagem: depende da RAM */
     case AJ_QUALIDADE_IMG:  /* resolucao da arte decodificada: idem */
@@ -6503,6 +6548,8 @@ static const char *ajudaOpcaoBase(int op) {
     case AJ_BOLHA_TRANSP: return i18n("Quanto dá para ver através das bolhas do app: a pílula, os cartões de janela e os menus. 0% é opaco, o padrão.");
     case AJ_BIB_ESPACO: return i18n("Espaço entre os cartazes na página Limpar biblioteca.");
     case AJ_FONTES_TRANSP: return i18n("Quanto dá para ver através do painel de fontes. 0% é opaco.");
+    case AJ_TRANSP_CONTEXTO: case AJ_TRANSP_FAIXAS: case AJ_TRANSP_EPISODIOS: case AJ_TRANSP_ELENCO: case AJ_TRANSP_PROXIMO: case AJ_TRANSP_PILULA: case AJ_TRANSP_AVISOS: case AJ_TRANSP_SALVOS: case AJ_TRANSP_CELULAR: case AJ_TRANSP_SINOPSE: case AJ_TRANSP_MENU:
+      return i18n("Transparência só deste painel, somada à das bolhas do app. 0% segue as bolhas.");
     case AJ_ATOR_VISTA: return i18n("Na página de uma pessoa: os cartazes em grade ou em uma linha do tempo, por ano.");
     case AJ_PAUSA_ILHA_PCT: return i18n("Tamanho da bolha do canto superior direito quando o vídeo está em pausa. 150% é o padrão.");
     case AJ_RELOGIO_PCT: return i18n("Tamanho do relógio e dos avisos que saem dele. 100% é o padrão.");

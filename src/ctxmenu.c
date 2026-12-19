@@ -1163,7 +1163,7 @@ static void ilhaCtx(GfxRect p, float raioPx, float a) {
   // dono (2026-10-26): o menu do cartaz (segurar OK) leva 30 % de acento sobre o escuro, bem opaco.
   { float cr, cg, cb;
     ajustes_acento_escuro(.30f, &cr, &cg, &cb);
-    gfx_cor(p, raio, cr, cg, cb, .94f * a); }
+    gfx_cor(p, raio, cr, cg, cb, .94f * a * ajustes_bolha_opacidade()); }
 }
 
 // KICKER das ilhas: 15/700 em caixa alta (a do idioma), espacado .14em,

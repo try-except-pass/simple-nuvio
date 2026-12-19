@@ -752,7 +752,9 @@ static void menu_desenharCorpo_(Uint32 agora);
 void menu_desenhar(Uint32 agora) {
   float ant = gfx_escala();
   gfx_escala_sair(NV_MENU_ESCALA);   // fator FIXO, nao o do Tamanho da interface
+  SizeId antes = size_panel_enter(SIZE_MENU);
   menu_desenharCorpo_(agora);
+  size_panel_enter(antes);
   gfx_escala_sair(ant);
 }
 static void menu_desenharCorpo_(Uint32 agora) {
