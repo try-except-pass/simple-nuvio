@@ -5916,12 +5916,12 @@ static float baseDaAbaAtiva(void) {
       return epElencoY() + 40.0f + alturaSecaoBase(SEC_RELACIONADOS);
     case ABA_AVALIACOES:
       if (ehSerie() && extras_n_temporadas() > 0)
-        return epElencoY() + 40.0f + RAT_TEMP_H + 18.0f + RAT_PIL_H;
-      return epElencoY() + 40.0f + AVAL_CARD_H;
+        return epElencoY() + 40.0f + (RAT_TEMP_H + 18.0f + RAT_PIL_H) * size_factor(SIZE_TITLE_SECTIONS);
+      return epElencoY() + 40.0f + AVAL_CARD_H * size_factor(SIZE_TITLE_SECTIONS);
     case ABA_COLECAO:
-      return epElencoY() + 40.0f + COL_CARD_H;
+      return epElencoY() + 40.0f + COL_CARD_H * size_factor(SIZE_TITLE_SECTIONS);
     default:
-      return epElencoY() + alturaSecaoBase(SEC_ELENCO);
+      return epElencoY() + alturaSecao(SEC_ELENCO);   // scaled, as movies stack it
   }
 }
 
