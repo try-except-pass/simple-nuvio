@@ -55,9 +55,9 @@ static const LgGrupo LG[] = {
   { LGP_TITLE, LGT_TITLE, "Informações do título", { P(PIECE_TITLE_LOGO), P(PIECE_TITLE_SYNOPSIS), P(PIECE_TITLE_GENRE), P(PIECE_TITLE_YEAR), P(PIECE_TITLE_DURATION), P(PIECE_TITLE_RATINGS), P(PIECE_TITLE_CAST), -1 } },
   { LGP_TITLE, LGT_TITLE, "Trailers", { AJ_DET_TRAILER_AUTO, AJ_DET_LOGO_TRAILER, AJ_TRAILER_ASPECTO, P(PIECE_TITLE_TRAILERS), P(PIECE_TITLE_RELATED), AJ_DET_REL_FORMA, P(PIECE_TITLE_STUDIOS), P(PIECE_TITLE_COLLECTION), P(PIECE_TITLE_DETAILS), P(PIECE_TITLE_QUOTES), P(PIECE_TITLE_FACTS), -1 } },
   { LGP_TITLE, LGT_AMOSTRA, "Episódios do título", { P(PIECE_EPCARD_SYNOPSIS), P(PIECE_TITLE_SEASONSUM), P(PIECE_TITLE_CHART), P(PIECE_EP_LABEL), P(PIECE_EP_DURATION), P(PIECE_EP_DATE), P(PIECE_EP_UNAIRED), P(PIECE_EP_WATCHED), P(PIECE_EP_PROGRESS), -1 } },
-  { LGP_TITLE, LGT_AMOSTRA, "Fontes", { P(PIECE_SRC_SIZE), P(PIECE_SRC_LANGS), P(PIECE_SRC_TABS), P(PIECE_SRC_CACHE), P(PIECE_SRC_PACK), -1 } },
+  { LGP_TITLE, LGT_AMOSTRA, "Fontes", { P(PIECE_SRC_SIZE), P(PIECE_SRC_LANGS), P(PIECE_SRC_TABS), P(PIECE_SRC_CACHE), P(PIECE_SRC_PACK), AJ_FONTES_TRANSP, -1 } },
   { LGP_TITLE, LGT_AMOSTRA, "Menu de contexto", { AJ_MENU_CARTAZ, P(PIECE_MENU_META), P(PIECE_CTX_GENRE), P(PIECE_CTX_RATING), P(PIECE_CTX_SYNOPSIS), -1 } },
-  { LGP_TITLE, LGT_AMOSTRA, "Página do ator", { P(PIECE_ACTOR_PHOTO), P(PIECE_ACTOR_NAME), P(PIECE_ACTOR_TITLE), -1 } },
+  { LGP_TITLE, LGT_AMOSTRA, "Página do ator", { AJ_ATOR_VISTA, P(PIECE_ACTOR_PHOTO), P(PIECE_ACTOR_NAME), P(PIECE_ACTOR_TITLE), -1 } },
   { LGP_PLAYER, LGT_PLAYER_SUB, "Legenda", { AJ_LEG1_TAMANHO, AJ_LEG1_FONTE, AJ_LEG1_COR, AJ_LEG1_OPACIDADE, AJ_LEG1_FUNDO, AJ_LEG1_POSICAO, -1 } },
   { LGP_PLAYER, LGT_PLAYER_SUB, "Borda da legenda", { AJ_LEG1_BORDA, AJ_LEG1_COR_BORDA, AJ_LEG1_NEGRITO, AJ_LEG_CONTORNO_COR, AJ_LEG1_RESTAURAR, -1 } },
   { LGP_PLAYER, LGT_PLAYER, "Player", { AJ_PROPORCAO_PADRAO, AJ_BRILHO_PLAYER, AJ_HDR_UI, AJ_SEEKR_FITA, -1 } },
@@ -193,7 +193,7 @@ static void lgDesmontar(void) {
   if (lg.tela == LGT_PLAYER_SUB) player_amostra_legenda(0);
   if (lg.tela == LGT_LIBRARY) bibclean_amostra(0);
   if (lg.tela == LGT_COLECAO) vertudo_fechar_seco();
-  if (lg.tela == LGT_AMOSTRA) sizeguide_embutir_fim();
+  if (lg.tela == LGT_AMOSTRA) { sizeguide_embutir_fim(); size_previa(SIZE_NONE, 1.0f); }
   if (cat_em_amostra()) { cat_amostra_episodios(NULL, 0); cat_amostra(NULL, 0, NULL, 0); }
   menu_fechar();
   trailer_fechar();
@@ -416,8 +416,12 @@ void layoutguide_update(float dt, Uint32 now) {
   if (lg.tela == LGT_COLECAO && vertudo_aberta()) vertudo_atualizar(dt, now);
   if (lg.tela == LGT_AMOSTRA) {   // the sample screen of the piece in focus (the first one, on the closing card)
     int op = lgOpVis(lg.fim || lg.linha >= lgNOps() ? 0 : lg.linha);
+    // A player panel sized wide ran under this card: its preview alone is kept to its half of the screen.
+    { float w; size_get(SIZE_EPISODES, &w, 0, 0); size_previa(SIZE_EPISODES, fminf(1.0f, 860.0f / w)); }
     if (lgPeca(op)) sizeguide_embutir((SizeId)removeguide_piece_look(op - LG_PECA), op - LG_PECA);
     else if (op == AJ_MENU_CARTAZ) sizeguide_embutir(SIZE_POPUPS, -1);
+    else if (op == AJ_FONTES_TRANSP) sizeguide_embutir(SIZE_SOURCES, -1);
+    else if (op == AJ_ATOR_VISTA) sizeguide_embutir(SIZE_ACTOR, -1);
     sizeguide_update(dt, now);
   }
 }

@@ -212,7 +212,7 @@ static void montarRotulos(void) {
                                                          : i18n("Desmarcar temporada (%d)"), quantos);
       ic = i == VT_MARCAR ? "aj_eye" : "aj_eye-off";
     } else if (modo == VM_ESTE) {
-      snprintf(vmRot[i], sizeof vmRot[i], "%s", vmVisto ? i18n("Marcar este episódio") : i18n("Desmarcar este episódio"));
+      snprintf(vmRot[i], sizeof vmRot[i], "%s", i18n("Este episódio"));   // the heading above says mark or unmark
       ic = vmVisto ? "aj_eye" : "aj_eye-off";
     } else if (modo == VM_ATE) {
       snprintf(vmRot[i], sizeof vmRot[i], quantos == 1 ? i18n("Até aqui (%d episódio)") : i18n("Até aqui (%d episódios)"), quantos);
@@ -231,6 +231,8 @@ static void montarRotulos(void) {
       ic = "aj_layers";
     }
     vmLin[i].rot = vmRot[i]; vmLin[i].icone = ic;
+    // These three sit under the "mark as watched" heading.
+    vmLin[i].recuo = !vmModoTemp && (modo == VM_ESTE || modo == VM_ATE || modo == VM_TEMP) ? 24 : 0;
   }
   if (vmModoTemp) snprintf(vmCab, sizeof vmCab, i18n("Temporada %d"), vmT);
   else snprintf(vmCab, sizeof vmCab, i18n("T%dE%d · %s"), vmT, vmE, vmNome);
@@ -266,6 +268,7 @@ static void menuAbrir(int idx, int t, int e, const char *nome, int so) {
   vmN = 0;
   vmAcoes[vmN++] = VM_ESTE;
   vmAcoes[vmN++] = VM_ATE;
+  vmAcoes[vmN++] = VM_TEMP;
   // Pode haver posteriores vistos mesmo quando o episodio em foco nao esta.
   { VistoPar lote[VM_LOTE];
     int n = montarLote(idx, VM_DAQUI, t, e, lote, VM_LOTE), i;
@@ -276,7 +279,6 @@ static void menuAbrir(int idx, int t, int e, const char *nome, int so) {
         break;
       }
   }
-  vmAcoes[vmN++] = VM_TEMP;
   if (so) vmAcoes[vmN++] = VM_FONTES;
   vmSinopse[0] = 0;
   if (e > 0) {
@@ -616,11 +618,11 @@ static void menuDesenhar(GfxRect area, float a0) {
   // recorta), so o bastante para a lista sair de cena.
   if (vmSo) { ESCALA_INI(); ctx_menu_veu(a); ESCALA_FIM(); }
   else gfx_cor((GfxRect){ 0, 0, NV_TELA_W, NV_TELA_H }, 0, 0, 0, 0, 0.55f * a);
+  const char *grupo = NULL;   // the heading over the indented rows; a message or hint takes its place
   if (vmFeito) meta = vmMsg;
   else if (vmModoTemp) { const CatItem *ci = cat_item(vmIdx); meta = ci ? ci->titulo : ""; }
   else if (vmFoco<0) meta = "← / →";
-  else if (vmAcoes[vmFoco] == VM_SINOPSE || vmAcoes[vmFoco] == VM_FONTES) meta = "";   // not watched actions
-  else meta = vmAcoes[vmFoco] != VM_DAQUI && vmVisto ? "Marcar como assistido" : "Desmarcar como assistido";
+  else { meta = ""; grupo = vmVisto ? "Marcar como assistido" : "Desmarcar como assistido"; }
   float content=a;
   if (vmSo && !vmModoTemp) {
     float fade=fabsf(2*vmTransicao-1);
@@ -637,15 +639,19 @@ static void menuDesenhar(GfxRect area, float a0) {
     gfx_transformar(hx,m.y+26,vmTituloEscala,0,0);
     txt_bloco(TXT_ILHA_NOME,vmCab,243,242,239,hx,m.y+26,(m.w-68)/vmTituloEscala,28,content,2);
     gfx_sem_transformar();
-    txt_desenhar_alpha(txt_linha(TXT_ILHA_APOIO,vmFoco<0?meta:i18n(meta),243,242,239,255),hx,m.y+86,.5f*content);
+    if (grupo) ctx_menu_grupo(hx, m.y+88, i18n(grupo), content);
+    else txt_desenhar_alpha(txt_linha(TXT_ILHA_APOIO,vmFoco<0?meta:i18n(meta),243,242,239,255),hx,m.y+86,.5f*content);
     for (int i=0;i<vmOpcoes();i++) {
-      GfxRect line={m.x+14,m.y+123+i*ctx_menu_passo(),m.w-28,60};
+      GfxRect line={m.x+14+vmLin[i].recuo,m.y+123+i*ctx_menu_passo(),m.w-28-vmLin[i].recuo,60};
       if (vmAberto && !vmFeito && a>.5f) ponteiro_alvo(line.x,line.y,line.w,line.h,ponteiroVmOpcao,NULL,i,0);
       line.x+=slide;
       ctx_menu_linha(line,vmLin[i].rot,vmLin[i].icone,vmFocoAnim[i],content*(vmFeito?.35f:1),1);
     }
-  } else ctx_menu_desenhar(m, vmCab, i18n(meta), vmFeito ? 0.8f : 0.5f, vmLin, vmOpcoes(), vmFocoAnim,
-                    vmFeito ? 0.35f : 1.0f, a, vmAberto && !vmFeito ? ponteiroVmOpcao : NULL);
+  } else {
+    ctx_menu_desenhar(m, vmCab, i18n(meta), vmFeito ? 0.8f : 0.5f, vmLin, vmOpcoes(), vmFocoAnim,
+                      vmFeito ? 0.35f : 1.0f, a, vmAberto && !vmFeito ? ponteiroVmOpcao : NULL);
+    if (grupo) ctx_menu_grupo(m.x + 34.0f, m.y + 62.0f, i18n(grupo), a);
+  }
 }
 
 // A frase da confirmacao, montada quando a acao termina.

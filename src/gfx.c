@@ -165,21 +165,26 @@ float gfx_escala_ui(void) { return noElemento() ? escElem : escUi * escTxt; }
 float gfx_escala_ui_base(void) { return escUi; }
 float gfx_escala_txt(void) { return noElemento() ? escElem : escTxt; }
 float gfx_poster_k(void) { return escAtiva != 1.0f ? 1.0f / gfx_escala_txt() : 1.0f; }
+// TRANSFORMACAO DE GRUPO (gfx_transformar): escala em torno de (ox, oy) e
+// deslocamento, em coordenadas de layout, ANTES do fator da camada.
+static struct { int on; float ox, oy, s, dx, dy; } gfxTr, miniTrAnt;
 GfxElemento gfx_elemento_entrar(float f) {
-  GfxElemento ant = { escAtiva, escElem };
+  GfxElemento ant = { escAtiva, escElem, gfxTr.on && f > 0.0f, gfxTr.ox, gfxTr.oy, gfxTr.dx, gfxTr.dy };
+  // A group transform set outside keeps its pivot and offset on screen: restate them in the element's units.
+  if (ant.tr) { float r = escAtiva / f; gfxTr.ox *= r; gfxTr.oy *= r; gfxTr.dx *= r; gfxTr.dy *= r; }
   escAtiva = escElem = f;
   return ant;
 }
-void gfx_elemento_sair(GfxElemento ant) { escAtiva = ant.ativa; escElem = ant.elem; }
+void gfx_elemento_sair(GfxElemento ant) {
+  escAtiva = ant.ativa; escElem = ant.elem;
+  if (ant.tr) { gfxTr.ox = ant.ox; gfxTr.oy = ant.oy; gfxTr.dx = ant.dx; gfxTr.dy = ant.dy; }
+}
 float gfx_escala(void) { return escAtiva; }
 float gfx_escala_entrar(void) { float a = escAtiva; escAtiva = escUi * escTxt; return a; }
 float gfx_escala_tela_txt(void) { float t = gfx_escala_txt(); return (t != 1.0f && escAtiva == t) ? t : 1.0f; }
 float gfx_escala_txt_entrar(void) { float a = escAtiva; escAtiva = escTxt; return a; }
 void gfx_escala_sair(float anterior) { escAtiva = anterior; }
-// TRANSFORMACAO DE GRUPO (gfx_transformar): escala em torno de (ox, oy) e
-// deslocamento, em coordenadas de layout, ANTES do fator da camada. As
-// passadas internas (ESC_REAL, miniatura) desligam junto com o fator.
-static struct { int on; float ox, oy, s, dx, dy; } gfxTr, miniTrAnt;
+// As passadas internas (ESC_REAL, miniatura) desligam a transformacao junto com o fator.
 void gfx_transformar_ret(float *x, float *y, float *w, float *h) {
   if (!gfxTr.on) return;
   *x = gfxTr.ox + (*x - gfxTr.ox) * gfxTr.s + gfxTr.dx;

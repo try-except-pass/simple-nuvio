@@ -121,7 +121,8 @@ int  ctx_lista_alterou(void);
 // entrega o que escrever; o desenho, as medidas e o material sao os deste
 // arquivo, entao os menus nao tem como divergir.
 // `rot` ja traduzido (ou chave de i18n); `icone` e um nome de gfx_icone.
-typedef struct { const char *rot, *icone; } CtxLinha;
+typedef struct { const char *rot, *icone; int recuo; } CtxLinha;   // recuo: indent under a group heading
+void ctx_menu_grupo(float x, float y, const char *rot, float a);   // a group heading, in the rows' own text
 // Largura: a do menu do cartaz, ou a que o rotulo mais comprido pede (com teto).
 // Medida sem rasterizar: serve para chamar uma vez, na abertura.
 float ctx_menu_largura(const CtxLinha *l, int n);

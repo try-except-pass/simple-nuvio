@@ -23,4 +23,30 @@ static inline int pes_primeira_linha(int foco, int colunas, int linha, int n, in
   return linha > max ? max : linha < 0 ? 0 : linha;
 }
 
+// Timeline view: oldest first (the caller gives 9999 for no year, so those come last), each year starting its
+// own row of at most `cols`. ordem[pos] = credit index; lin[pos], col[pos] = where that position is drawn.
+// Returns the number of rows.
+static inline int pes_linha_do_tempo(const int *ano, int n, int cols, int *ordem, short *lin, short *col) {
+  int linhas = 0, c = 0;
+  for (int i = 0; i < n; i++) {   // stable insertion sort: within a year the grid's order (popularity) stays
+    int j = i;
+    for (; j > 0 && ano[ordem[j - 1]] > ano[i]; j--) ordem[j] = ordem[j - 1];
+    ordem[j] = i;
+  }
+  for (int p = 0; p < n; p++, c++) {
+    if (!p || c >= cols || ano[ordem[p]] != ano[ordem[p - 1]]) { linhas++; c = 0; }
+    lin[p] = (short)(linhas - 1);
+    col[p] = (short)c;
+  }
+  return linhas;
+}
+
+// The position `d` rows away, same column (the last one when that row is shorter); -1 when there is no such row.
+static inline int pes_vizinho(const short *lin, const short *col, int n, int pos, int d) {
+  int alvo = lin[pos] + d, achado = -1;
+  for (int p = 0; p < n && lin[p] <= alvo; p++)
+    if (lin[p] == alvo && col[p] <= col[pos]) achado = p;
+  return achado;
+}
+
 #endif

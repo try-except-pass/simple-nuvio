@@ -266,6 +266,8 @@ float ajustes_cw_tamanho(void);
 float ajustes_relogio_escala(void);
 float ajustes_pausa_ilha_escala(void);
 float ajustes_hero_sombra(void);
+float ajustes_fontes_opacidade(void);      // the sources panel has its own transparency
+int   ajustes_ator_linha(void);            // actor page posters as a timeline
 float ajustes_bolha_opacidade(void);       // 1 = solid; the app's bubbles (pill, window cards, menus; NOT the Settings panel or guide cards) multiply their alpha by it
 void  ajustes_bolha_passo(int dir);        // one step less/more see-through, saved (the guides use it)
 const char *ajustes_bolha_texto(void);     // "30%"

@@ -650,7 +650,8 @@ void stream_lista_acrescentar(const Stream *l, int qtd, int ordemAddon) {
   for (i = 0; i < k; i++) { nova[i].selosPacoteVer = 0; filtroCompletar(&nova[i]); filtroEscopo(&nova[i]); }
   // O CARTAO EM FOCO E O QUE FICA PARADO. Guardado pelo indice da lista (que
   // nao muda), e nao pela linha (que muda quando entra coisa acima).
-  if (aberta && grupo == 1 && n > 0) {
+  // The first row is not held: whatever arrives on top takes the focus there.
+  if (aberta && grupo == 1 && n > 0 && foco > 0) {
     linhaAntes = foco;
     focoIdx = filtrado(foco);
     if (focoIdx < 0) linhaAntes = -1;
@@ -2186,7 +2187,7 @@ void stream_folha_abrir(void) {
   // anterior. A folha fica vazia ate chegarem fontes do alvo pedido (#513).
   if (alvoPedido[0] && n > 0 && !stream_lista_do_alvo(alvoPedido))
     stream_invalidar("source sheet target changed");
-  int excl, aut, alvo;
+  int excl, aut;
   fitAbrir();
   aberta=1; escolha=-1; grupo=1; filtro=0; filtroVisto=-2; pillW=-1.0f; trocaDesde=0; soMp4=0; soCache=0; soDub=0; recarregar=0;
   folhaRelogio = !player_aberto();   // the island body brings the pill up by itself
@@ -2196,19 +2197,11 @@ void stream_folha_abrir(void) {
   folhaGeometria();
   atualizarProvedores();
   ondever_apps_atualizar();
-  // A FOLHA ABRE NA FONTE QUE IMPORTA: a que esta tocando, senao a que o
-  // automatico tocaria. Com a lista agrupada por resolucao a primeira linha ja
-  // nao e a de maior pontuacao, entao abrir na linha 0 poria o realce numa
-  // fonte qualquer de 4K enquanto a marca "automatica" fica la embaixo.
+  // The sheet opens on its first row; the playing and the automatic source keep their marks.
   aut = automaticaDaFolha();
-  alvo = atual >= 0 ? atual : aut;
-  abreFoco = 1; abreAnt = 0; linhaAnt = -1; foco = 0;
+  abreFoco = 1; abreAnt = 0; linhaAnt = -1; foco = 0; focoVisto = 0;
   montar(aut);
-  foco = linhaDe(alvo);
-  if (foco < 0) foco = 0;
-  focoVisto = foco;
-  montar(aut);
-  rolagem = alvoRolagem(); velRol = 0;
+  rolagem = 0; velRol = 0;
   // A CONTAGEM DA FOLHA NO LOG (#132). O log tinha "[addons] X: N fontes" e
   // "[addons] total N" de um lado e nada do que a folha mostrou do outro: um
   // relato de "so 1 fonte listada" nao tinha como dizer se a queda foi no
@@ -2257,8 +2250,8 @@ static int acharFonte(const Stream *alvo) {
 // LISTA CRESCENDO COM A FOLHA ABERTA (issue #221). A pessoa pode estar
 // descendo a lista quando o addon seguinte responde: o realce fica na MESMA
 // fonte, mesmo que ela mude de linha (grupo de resolucao novo acima, ou addon
-// anterior na ordem). Com a folha aberta ainda vazia, a primeira leva poe o
-// realce na que o automatico tocaria — o mesmo criterio de stream_folha_abrir.
+// anterior na ordem). Na primeira linha (onde a folha abre) o realce fica na
+// primeira linha.
 void stream_atualizar_lista(const Stream *l, int qtd) {
   static Stream marca[3];   // ~8 KB cada: fora da pilha
   int tem[3] = {0}, idx[3], g = grupo, f = foco, k;
@@ -2271,10 +2264,9 @@ void stream_atualizar_lista(const Stream *l, int qtd) {
   if (tem[1]) preferida = acharFonte(&marca[1]);
   foco = f;   // fora da lista, `foco` e o botao do cabecalho
   if (aberta && g == 1) {
-    int alvo = tem[2] ? acharFonte(&marca[2]) : -1, r;
+    int alvo = f > 0 && tem[2] ? acharFonte(&marca[2]) : -1, r;
     atualizarProvedores();
     montar(automaticaDaFolha());
-    if (alvo < 0 && !tem[2]) alvo = atual >= 0 ? atual : automaticaDaFolha();
     r = alvo >= 0 ? linhaDe(alvo) : -1;
     if (r >= 0) foco = r;
     // Mudar de linha por causa da lista nao e a pessoa andando: sem isto a
@@ -2877,13 +2869,14 @@ static void stream_folha_desenharCorpo_(Uint32 agora) {
       p.w = FOLHA_W;
       p.h = folhaIlhaH();
       p.semSombra = 1;
+      p.opaco = ajustes_fontes_opacidade();
       p.tam = SIZE_SOURCES;
       p.corpo = corpoIlhaFolha;
       plrilha_pedir(&p); }
     return;
   }
   if (folhaRelogio) {
-    if (aberta) { ilha_corpo(FOLHA_W, folhaBase + 16.0f - NV_ILHA_Y, corpoIlhaFolha, NULL); ilha_corpo_sem_sombra(); ilha_corpo_tamanho(SIZE_SOURCES); }
+    if (aberta) { ilha_corpo(FOLHA_W, folhaBase + 16.0f - NV_ILHA_Y, corpoIlhaFolha, NULL); ilha_corpo_sem_sombra(); ilha_corpo_tamanho(SIZE_SOURCES); ilha_corpo_opaco(ajustes_fontes_opacidade()); }
     return; // ilha_desenhar owns the surface, dim and closing.
   }
   float x=NV_TELA_W-FOLHA_W-FOLHA_MARGEM+(1-anim)*(FOLHA_W+FOLHA_MARGEM);

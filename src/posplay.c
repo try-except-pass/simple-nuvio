@@ -637,6 +637,13 @@ void posplay_desenhar(Uint32 agora, float baseY) {
 static void posplay_desenharCorpo_(Uint32 agora, float baseY) {
   float a = anim, x = NV_ILHA_MARGEM_D;   // a margem do player (PLR_MARGEM)
   (void)baseY;
+  // Os cartazes dos relacionados vem ANTES de o painel abrir (um por quadro,
+  // so com o cache ocioso): carregados na abertura, o envio a GPU engasga a
+  // mola. Aqui dentro, na mesma escala do desenho, o teto de decodificacao bate.
+  { static unsigned vez;
+    int nr = extras_n_relacionados();
+    if (nr > PP_MAX) nr = PP_MAX;
+    if (nr > 0) tex_lookahead_pedir(extras_relacionado_poster((int)(vez++ % (unsigned)nr)), 200.0f); }
   if (a < 0.01f) return;
   if (visivel) ponteiro_alvo(0, 0, NV_TELA_W, NV_TELA_H, NULL, NULL, 0, 0);   // anteparo
   { int i = cat_indice_vivo(idx, idTitulo);

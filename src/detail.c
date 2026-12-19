@@ -272,7 +272,8 @@ static int  ratTemp;
 static int  ratSinc;
 #define PES_FOTO_W   (280.0f * gfx_poster_k())
 #define PES_FOTO_H   (420.0f * gfx_poster_k())
-#define PES_COL_X    (ANC(NV_DETP_X) + PES_FOTO_W + 56.0f)
+#define PES_TRILHO   (ajustes_ator_linha() ? 140.0f : 0.0f)   // timeline view: the year rail left of the posters
+#define PES_COL_X    (ANC(NV_DETP_X) + PES_FOTO_W + 56.0f + PES_TRILHO)
 #define PES_CARD_W   (212.0f * gfx_poster_k() * size_factor(SIZE_ACTOR))   // the size guide: "Ator: cartazes"
 #define PES_TOPO_Y     96.0f   // the filmography's top edge (the photo too)
 #define PES_TITULO_VAO 28.0f   // gap under the focused-title line
@@ -286,6 +287,21 @@ static int pessoaColunas(void) {
         ? (int)((NV_TELA_W - ANC(NV_DETP_X) - PES_COL_X + PES_CARD_GAP) / (PES_CARD_W + PES_CARD_GAP))
         : (int)((NV_TELA_W - 24.0f - PES_COL_X + PES_CARD_GAP) / (PES_CARD_W + PES_CARD_GAP) + 0.01f);
   return n < 1 ? 1 : n > PES_POR_LINHA ? PES_POR_LINHA : n;
+}
+// The timeline as last laid out: pessoaFoco is then a position in it, not a credit index.
+static int pesOrdem[PES_MAX], pesLinhas, pesTempoN = -1, pesTempoCols;
+static short pesLin[PES_MAX], pesCol[PES_MAX];
+static void pesMontar(void) {
+  static int ano[PES_MAX];
+  int n = pessoa_n_creditos(), cols = pessoaColunas();
+  if (!ajustes_ator_linha() || (n == pesTempoN && cols == pesTempoCols)) return;
+  for (int i = 0; i < n; i++) { const char *a = pessoa_credito_ano(i); ano[i] = a[0] ? atoi(a) : 9999; }
+  pesLinhas = pes_linha_do_tempo(ano, n, cols, pesOrdem, pesLin, pesCol);
+  pesTempoN = n; pesTempoCols = cols;
+}
+static int pesCred(void) {
+  pesMontar();
+  return ajustes_ator_linha() && pessoaFoco >= 0 && pessoaFoco < pesTempoN ? pesOrdem[pessoaFoco] : pessoaFoco;
 }
 
 static int maisAcoes;
@@ -1539,7 +1555,7 @@ void detail_fechar_seco(void) {
 // The removal guide's sample: the actor page open on a made-up actor (on = 0 closes it).
 void detail_amostra_pessoa(int on) {
   if (!aberto || pessoaAberta == !!on) return;
-  pessoaAberta = !!on; pessoaFoco = 0; pessoaLinha = 0;
+  pessoaAberta = !!on; pessoaFoco = 0; pessoaLinha = 0; pesTempoN = -1;
   if (on) pessoa_amostra(18);
 }
 
@@ -1551,6 +1567,7 @@ void detail_mostrar_pessoa(long tmdb, const char *nome, const char *foto) {
   pessoaAberta = 1;
   pessoaFoco = 0;
   pessoaLinha = 0;
+  pesTempoN = -1;
 }
 
 static int pessoaResolver(void *arg) {
@@ -1968,18 +1985,17 @@ static int epModerna(void) { return ajustes_home_layout() == HOME_LAYOUT_MODERNA
 // Nao escala: o texto (as fontes sao as de sempre) e o selo "EPISODIO n",
 // cuja base tem de continuar na altura da base do selo Assistido, fixo.
 static float epEscala(void) {
-  return epModerna() ? size_factor(SIZE_TITLE_EPISODES) : 1.0f;
+  return size_factor(epModerna() ? SIZE_TITLE_EPISODES : SIZE_TITLE_EPISODES_STD);
 }
-static float epThumbH(void) {
-  return (epModerna() ? NV_DETP_EPM_THUMB_H * epEscala() : 236.0f) * gfx_poster_k();
-}
-static float epCardW(void) { return (epModerna() ? NV_DETP_EP_W * epEscala() : 420.0f) * gfx_poster_k(); }
+static float epThumbH(void) { return (epModerna() ? NV_DETP_EPM_THUMB_H : 236.0f) * epEscala() * gfx_poster_k(); }
+static float epCardW(void) { return (epModerna() ? NV_DETP_EP_W : 420.0f) * epEscala() * gfx_poster_k(); }
 static float epTk(void);
 static float epSinDy(void);
 // Tallest card of the visible season (recalcularLayout): what the page below stacks on.
 static float epLinhaAlt = 0.0f;
 static float epCardCheio(void) {
-  if (!epModerna()) return ANC(464.0f) + fmaxf(0.0f, epTk() - 1.0f) * 220.0f;   // 220: the text part of the card
+  if (!epModerna())   // 236: the thumbnail at the default card size; 220: the text part of the card
+    return ANC(464.0f) + (epEscala() - 1.0f) * 236.0f * gfx_poster_k() + fmaxf(0.0f, epTk() - 1.0f) * 220.0f;
   return epThumbH() + epSinDy() +
          (float)NV_DETP_EPM_SIN_LINHAS * NV_DETP_EP_LD_SIN * epTk() + 15.0f;
 }
@@ -1998,8 +2014,9 @@ static float epSinDy(void) { return NV_DETP_EPM_TIT_DY + (NV_DETP_EPM_SIN_DY - N
 // Synopsis at the card text size (alpha 0 only measures); height in card px.
 static float epSinopse(const char *t, int r, int g, int b, float x, float y, float a, int lines) {
   const float k = epTk();
+  const float larg = epTextoW();   // before the element scale: gfx_poster_k() changes inside it
   GfxElemento ant = gfx_elemento_entrar(gfx_escala() * k);
-  float h = sinopse_bloco_corta(TXT_CAPTION, t, r, g, b, x / k, y / k, epTextoW() / k,
+  float h = sinopse_bloco_corta(TXT_CAPTION, t, r, g, b, x / k, y / k, larg / k,
                                 epModerna() ? NV_DETP_EP_LD_SIN : 29.0f, a, lines) * k;
   gfx_elemento_sair(ant);
   return h;
@@ -2073,11 +2090,11 @@ static float notasBloco(void) {
 static float epTempY(void) { return ANC(NV_DETP_TEMP_Y); }
 // +24: more air between the season tabs and the episode cards (owner, 19/10).
 static float epRowBase(void) { return ANC(NV_DETP_EP_Y + 24.0f - (epModerna() ? 40.0f : 0.0f)); }
-// The gap under the season buttons grows with the episode cards (the focused one lifts into it).
+// The cards follow the season buttons up and down; in Modern the gap also grows with the cards (the focused one lifts into it).
 static float epRespiro(void) {
-  const float k = size_factor(SIZE_TITLE_SEASONS);
-  if (!epModerna()) return fmaxf(0.0f, NV_DETP_TEMP_H * (k - 1.0f));
-  return fmaxf(0.0f, epTempY() + NV_DETP_TEMP_H * k + 64.0f * size_factor(SIZE_TITLE_EPISODES) - epRowBase());
+  const float season = NV_DETP_TEMP_H * (size_factor(SIZE_TITLE_SEASONS) - 1.0f);
+  if (!epModerna()) return season;
+  return season + fmaxf(0.0f, epTempY() + NV_DETP_TEMP_H + 64.0f * size_factor(SIZE_TITLE_EPISODES) - epRowBase());
 }
 static float epRowY(void) { return epRowBase() + epRespiro(); }
 static float epExtraAltura(void) { return epAppleExtra() + notasBloco() + epRespiro(); }
@@ -2417,9 +2434,10 @@ static int listaAceitaMenu(void) {
   if (colListaAberta)
     return colListaFoco >= 0 && colListaFoco < extras_n_colecao() &&
            extras_colecao_tmdb(colListaFoco) > 0;
-  if (pessoaAberta)
-    return pessoaFoco >= 0 && pessoaFoco < pessoa_n_creditos() &&
-           (pessoa_credito_imdb(pessoaFoco)[0] || pessoa_credito_tmdb(pessoaFoco) > 0);
+  if (pessoaAberta) {
+    const int c = pesCred();
+    return c >= 0 && c < pessoa_n_creditos() && (pessoa_credito_imdb(c)[0] || pessoa_credito_tmdb(c) > 0);
+  }
   return nivel >= 1 && foco.fileira == SEC_RELACIONADOS &&
          foco.coluna >= 0 && foco.coluna < extras_n_relacionados() &&
          extras_relacionado_imdb(foco.coluna)[0];
@@ -2436,13 +2454,13 @@ static int menuNaLista(void) {
                           extras_colecao_poster(colListaFoco), colFocoRect, colFocoArte);
   }
   if (pessoaAberta) {
-    const char *id = pessoa_credito_imdb(pessoaFoco);
-    long t = pessoa_credito_tmdb(pessoaFoco);
+    const int c = pesCred();
+    const char *id = pessoa_credito_imdb(c);
+    long t = pessoa_credito_tmdb(c);
     int idx = ctxlista_indice(id, t);
     if (idx >= 0) return ctxlista_abrir(idx, pesFocoRect, pesFocoArte);
-    return ctxlista_pedir(id, t, pessoa_credito_tipo(pessoaFoco),
-                          pessoa_credito_titulo(pessoaFoco), pessoa_credito_ano(pessoaFoco),
-                          pessoa_credito_poster(pessoaFoco), pesFocoRect, pesFocoArte);
+    return ctxlista_pedir(id, t, pessoa_credito_tipo(c), pessoa_credito_titulo(c), pessoa_credito_ano(c),
+                          pessoa_credito_poster(c), pesFocoRect, pesFocoArte);
   }
   { const char *id = extras_relacionado_imdb(foco.coluna);
     long t = !strncmp(id, "tmdb:", 5) ? atol(id + 5) : 0;
@@ -2461,7 +2479,8 @@ static void abrirCredito(void) {
   // Quem troca de fato e o roteador (app.c) — daqui so sai o pedido.
   //
   // Keep the person page visible until the router opens the title.
-  const char *id = pessoa_credito_imdb(pessoaFoco);
+  const int c = pesCred();
+  const char *id = pessoa_credito_imdb(c);
   int alvo = id[0] ? cat_indice_por_imdb(id) : -1;
   if (alvo >= 0) { pedAbrir = alvo; }
   // Nao esta no catalogo: busca o meta e abre quando chegar. Quem
@@ -2469,15 +2488,12 @@ static void abrirCredito(void) {
   // O credito quase nunca traz imdb_id, entao o caminho normal e pelo
   // id do TMDB.
   else if (id[0]) {
-    desc_pedir_titulo_semente(id, 0, pessoa_credito_tipo(pessoaFoco),
-                              pessoa_credito_titulo(pessoaFoco), pessoa_credito_ano(pessoaFoco),
-                              pessoa_credito_poster(pessoaFoco));
+    desc_pedir_titulo_semente(id, 0, pessoa_credito_tipo(c), pessoa_credito_titulo(c), pessoa_credito_ano(c),
+                              pessoa_credito_poster(c));
   }
-  else if (pessoa_credito_tmdb(pessoaFoco) > 0) {
-    desc_pedir_titulo_semente("", pessoa_credito_tmdb(pessoaFoco),
-                              pessoa_credito_tipo(pessoaFoco),
-                              pessoa_credito_titulo(pessoaFoco), pessoa_credito_ano(pessoaFoco),
-                              pessoa_credito_poster(pessoaFoco));
+  else if (pessoa_credito_tmdb(c) > 0) {
+    desc_pedir_titulo_semente("", pessoa_credito_tmdb(c), pessoa_credito_tipo(c),
+                              pessoa_credito_titulo(c), pessoa_credito_ano(c), pessoa_credito_poster(c));
   }
 }
 
@@ -2580,20 +2596,24 @@ static void detail_evento_(const SDL_Event *e) {
   if (pessoaAberta) {
     if (e->type != SDL_KEYDOWN) return;
     { int n = pessoa_n_creditos();
+      pesMontar();
+      const int tempo = ajustes_ator_linha() && n > 0 && pessoaFoco < n;
       switch (e->key.keysym.sym) {
         // Coluna 0 da filmografia: a barra lateral por cima (dono, 03/10);
         // antes a ESQUERDA voltava para o ultimo da linha de cima.
         case SDLK_LEFT:
-          if (pessoaFoco % pessoaColunas() == 0) pediuMenu = 1;
+          if (tempo ? pesCol[pessoaFoco] == 0 : pessoaFoco % pessoaColunas() == 0) pediuMenu = 1;
           else pessoaFoco--;
           break;
         case SDLK_RIGHT: if (pessoaFoco + 1 < n) pessoaFoco++; break;
         case SDLK_UP:
-          if (pessoaFoco >= pessoaColunas()) pessoaFoco -= pessoaColunas();
+          if (tempo) { int q = pes_vizinho(pesLin, pesCol, n, pessoaFoco, -1); if (q >= 0) pessoaFoco = q; else pediuRelogio = 1; }
+          else if (pessoaFoco >= pessoaColunas()) pessoaFoco -= pessoaColunas();
           else pediuRelogio = 1;
           break;
         case SDLK_DOWN:
-          if (pessoaFoco + pessoaColunas() < n) pessoaFoco += pessoaColunas();
+          if (tempo) { int q = pes_vizinho(pesLin, pesCol, n, pessoaFoco, 1); if (q >= 0) pessoaFoco = q; }
+          else if (pessoaFoco + pessoaColunas() < n) pessoaFoco += pessoaColunas();
           else if (pessoaFoco / pessoaColunas() < (n - 1) / pessoaColunas()) pessoaFoco = n - 1;   // a short last row: its last card
           break;
         case SDLK_ESCAPE:
@@ -2604,7 +2624,8 @@ static void detail_evento_(const SDL_Event *e) {
         case SDLK_KP_ENTER: abrirCredito(); return;
         default: break;
       }
-      pessoaLinha = pes_primeira_linha(pessoaFoco, pessoaColunas(), pessoaLinha, n, pessoaVis); }
+      if (ajustes_ator_linha() && n > 0) pessoaLinha = pes_primeira_linha(pesLin[pessoaFoco], 1, pessoaLinha, pesLinhas, pessoaVis);
+      else pessoaLinha = pes_primeira_linha(pessoaFoco, pessoaColunas(), pessoaLinha, n, pessoaVis); }
     if (e->key.keysym.scancode == NV_SCANCODE_BACK) pessoaAberta = 0;
     return;
   }
@@ -3388,6 +3409,13 @@ static void detail_atualizar_(float dt, Uint32 agora) {
     for (k = carPos - 2; k <= carPos + 2; k++) {
       const char *a = (k >= 0 && k < carN) ? arteDe(carIdx[k]) : NULL;
       if (a) (void)(k == carPos ? tex_obter_hero(a) : tex_obter_hero_quente(a));
+    }
+    // O LOGO dos dois ao lado tambem, como a home faz: pedido so na chegada, o
+    // titulo aparecia em texto ate ele baixar.
+    for (k = carPos - 1; k <= carPos + 1; k += 2) {
+      const CatItem *ci = (k >= 0 && k < carN) ? cat_item(carIdx[k]) : NULL;
+      const char *u = ci && ci->logo[0] ? artehero_url_logo(ci->logo) : NULL;
+      if (u) (void)tex_obter_logo_larg_qualquer(u, larguraLogoHero() * size_factor(SIZE_TITLE_LOGO));
     }
     if (carAplicado == carPos && !saindo && !carCheia) carPreBuscar();
     // VOLTA: a fileira recebe o titulo em cena e o cartao encolhe ate o cartaz
@@ -4710,8 +4738,9 @@ static float epNotaPainel(float x, float y, int fonte, int nota, float a) {
 
 static void desenhaAssistidoEpisodio(GfxRect th, float a) {
   const float h = NV_DETP_EP_VISTO_H, pad = 12, icone = 28, gap = 10;
+  // Modern shares the thumbnail's top with the "EPISODE n" badge, so half each; Standard has the whole width.
   TxtLinha texto = txt_linha_corta(TXT_CAPTION2, "Assistido", 255, 255, 255, 255,
-                                  th.w * .5f - pad * 2 - icone - gap);
+                                  (epModerna() ? th.w * .5f : th.w - 36.0f) - pad * 2 - icone - gap);
   float w = pad * 2 + icone + gap + texto.w;
   // Fixo no canto superior direito da miniatura nos tres tamanhos (#205): a
   // base do selo "EPISODIO n" e que se alinha a base daqui, e nao o contrario.
@@ -5045,9 +5074,10 @@ static void desenhaEpisodioCorpo(GfxRect r, int c, float f, float a, Uint32 agor
     idioma_maiusc_em(ajustes_idioma(), upper, sizeof upper, meta);
     const float tk = epTk();
     float x = textoX, y = r.y + th.h + NV_DETP_EPM_TIT_DY + (NV_DETP_EPM_META_DY - NV_DETP_EPM_TIT_DY) * tk;
+    const float larg = epTextoW();
     GfxElemento ant = gfx_elemento_entrar(gfx_escala() * tk);
     x /= tk; y /= tk;
-    float maxW = epTextoW() / tk;
+    float maxW = larg / tk;
     if (dur) {
       gfx_icone((GfxRect){x, y + 4, 20, 20}, "aj_clock", .66f, .67f, .70f, a);
       x += 28; maxW -= 28;
@@ -6387,6 +6417,20 @@ static void desenhaEsqueletoElenco(float a) {
 // seguem as que esta tela ja usa: gutter de 96, poster de 212x318, cartao com
 // o mesmo raio dos outros.
 
+// The year rail of the actor page's timeline, in the look of the Collections one (vertudo.c timelineCard):
+// a line, a dot on it and the year to its left; lit up to the row in focus.
+static void pessoaTrilho(float rx, float y, const char *ano, int comAno, int emFoco, int passou, float a) {
+  float ar, ag, ab, d = emFoco ? 26.0f : 16.0f, pc = y + 30.0f;
+  ajustes_acento(&ar, &ag, &ab);
+  gfx_cor((GfxRect){ rx, y - PES_LINHA_VAO * 0.5f, 2.0f, PES_CARD_H + PES_LINHA_VAO }, 0, 0.48f, 0.47f, 0.46f, a * 0.45f);
+  if (passou) gfx_cor((GfxRect){ rx - 1.0f, y - PES_LINHA_VAO * 0.5f, 4.0f, emFoco ? 30.0f + PES_LINHA_VAO * 0.5f : PES_CARD_H + PES_LINHA_VAO }, 0, ar, ag, ab, a * 0.95f);
+  if (!comAno) return;
+  gfx_cor((GfxRect){ rx + 1.0f - d * 0.5f, pc - d * 0.5f, d, d }, 0.5f, emFoco ? 0.95f : passou ? ar : 0.30f,
+          emFoco ? 0.95f : passou ? ag : 0.30f, emFoco ? 0.97f : passou ? ab : 0.32f, a);
+  { TxtLinha l = txt_linha(emFoco ? TXT_CALLOUT : TXT_HERO_META, ano[0] ? ano : "\xe2\x80\x94", 219, 210, 195, 255);
+    txt_desenhar_alpha(l, rx - 22.0f - (float)l.w, pc - (float)l.h * 0.5f, emFoco ? a : a * 0.55f); }
+}
+
 static void desenhaPessoa(float a) {
   GfxRect tela = { 0, 0, NV_TELA_W, NV_TELA_H };
   gfx_cor(tela, 0.0f, NV_COR_FUNDO_R, NV_COR_FUNDO_G, NV_COR_FUNDO_B, a);
@@ -6416,27 +6460,35 @@ static void desenhaPessoa(float a) {
     float x0 = PES_COL_X;
     // dono (2026-10-26): o titulo em foco no topo da tela, grande, muda a cada cartaz.
     float ltH = (float)txt_linha(TXT_TITULO2, "Ag", 245, 248, 255, 255).h;
-    const char *ft = (pessoaFoco >= 0 && pessoaFoco < n && pessoa_credito_titulo(pessoaFoco)[0])
-                   ? pessoa_credito_titulo(pessoaFoco) : "Filmografia";
+    const int foc = pesCred(), tempo = ajustes_ator_linha() && n > 0;
+    const char *ft = (foc >= 0 && foc < n && pessoa_credito_titulo(foc)[0]) ? pessoa_credito_titulo(foc) : "Filmografia";
     TxtLinha lt = txt_linha_corta(TXT_TITULO2, ft, 245, 248, 255, 255, NV_TELA_W - x0 - 96.0f);
     if (piece_on(PIECE_ACTOR_TITLE)) txt_desenhar_alpha(lt, x0, 48.0f, a);
     float topo = PES_TOPO_Y + ltH + PES_TITULO_VAO;
     if (n > 0) {
       pessoaVis = pes_linhas_visiveis(NV_TELA_H, topo, PES_CARD_H, PES_LINHA_VAO);
-      pessoaLinha = pes_primeira_linha(pessoaFoco, pessoaColunas(), pessoaLinha, n, pessoaVis);
+      pessoaLinha = tempo ? pes_primeira_linha(pesLin[pessoaFoco < n ? pessoaFoco : 0], 1, pessoaLinha, pesLinhas, pessoaVis)
+                          : pes_primeira_linha(pessoaFoco, pessoaColunas(), pessoaLinha, n, pessoaVis);
     }
-    for (i = pessoaLinha * pessoaColunas(); i < n; i++) {   // from the first visible row; rows above are never drawn
-      int col = i % pessoaColunas(), lin = i / pessoaColunas();
+    // From the first visible row; rows above are never drawn.
+    for (i = tempo ? 0 : pessoaLinha * pessoaColunas(); i < n; i++) {
+      int col = tempo ? pesCol[i] : i % pessoaColunas(), lin = tempo ? pesLin[i] : i / pessoaColunas();
+      const int cr = tempo ? pesOrdem[i] : i;
+      if (lin < pessoaLinha) continue;
       float x = x0 + col * (PES_CARD_W + PES_CARD_GAP);
       float y = topo + (lin - pessoaLinha) * (PES_CARD_H + PES_LINHA_VAO);
       if (y > NV_TELA_H - 40.0f) break;   // past the visible rows (the next row may peek in from the bottom)
       GfxRect r = { x, y, PES_CARD_W, PES_CARD_H };
+      if (tempo && col == 0)   // one rail piece per row: it reaches half way into the gaps, so they join
+        pessoaTrilho(x0 - 30.0f, y, pessoa_credito_ano(cr),
+                     lin == pessoaLinha || pesLin[i - 1] != lin - 1 || strcmp(pessoa_credito_ano(pesOrdem[i - 1]), pessoa_credito_ano(cr)),
+                     lin == pesLin[pessoaFoco], lin <= pesLin[pessoaFoco], a);
       // dono (2026-10-26): o cartaz do addon do catalogo quando o titulo esta nele; senao o de sempre.
-      int ic = pessoa_credito_imdb(i)[0] ? cat_indice_por_imdb(pessoa_credito_imdb(i)) : -1;
+      int ic = pessoa_credito_imdb(cr)[0] ? cat_indice_por_imdb(pessoa_credito_imdb(cr)) : -1;
       const CatItem *cc = ic >= 0 ? cat_item(ic) : NULL;
       const char *po = (cc && cc->poster[0])
         ? cc->poster   // segue "Pôsteres do addon"
-        : pessoa_credito_poster(i);
+        : pessoa_credito_poster(cr);
       GLuint t = po[0] ? tex_obter_larg(po, PES_CARD_W) : 0;
       if (i == pessoaFoco) { pesFocoRect = r; snprintf(pesFocoArte, sizeof pesFocoArte, "%s", po); }
       // Foco da Home (focoprof.h): anel so com o ajuste ligado, senao cresce.

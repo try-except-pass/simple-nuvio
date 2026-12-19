@@ -55,6 +55,7 @@ static int cartoesDeEpisodio(void) {
   int l = ajustes_home_layout();
   return l == HOME_LAYOUT_MODERNA || l == HOME_LAYOUT_DINAMICA;
 }
+static int cartoesPadrao(void) { return !cartoesDeEpisodio(); }
 
 // The collection side panel's parts: offered only while they are shown (the layout guide can hide each).
 static int colPanel(PieceId a, PieceId b) { return ajustes_colecao_painel() && (piece_on(a) || piece_on(b)); }
@@ -85,6 +86,7 @@ static const Item ITEMS[] = {
   { SIZE_GALLERY_HEADING_GAP,SHOW_GALLERY, 0, G_GALLERY, "Galeria: espaço abaixo dos títulos", galleryTitlesOn },
   { SIZE_GALLERY_ROWS,    SHOW_GALLERY,    0, G_GALLERY, "Galeria: espaço entre fileiras", ajustes_menu_galeria },
   { SIZE_GALLERY_TITLES,  SHOW_GALLERY,    0, G_GALLERY, "Galeria: espaço entre cartazes", ajustes_menu_galeria },
+  { SIZE_GALLERY_MARGIN,  SHOW_GALLERY,    0, G_GALLERY, "Galeria: margem à esquerda", ajustes_menu_galeria },
   { SIZE_SEARCH,          SHOW_SEARCH,     0, G_SEARCH,  "Busca: títulos das fileiras", 0 },
   { SIZE_SEARCH_CARD_TEXT,SHOW_SEARCH,     0, G_SEARCH,  "Busca: nome do título em foco", 0 },
   { SIZE_SEARCH_POSTERS,  SHOW_SEARCH,     0, G_SEARCH,  "Busca: cartazes", 0 },
@@ -99,12 +101,13 @@ static const Item ITEMS[] = {
   { SIZE_TITLE_CAST,      SHOW_TITLE,      0, G_TITLE,   "Página do título: elenco", titleCastOn },
   { SIZE_TITLE_CAST_NAMES,SHOW_TITLE,      0, G_TITLE,   "Página do título: nomes do elenco", titleCastOn },
   { SIZE_TITLE_SECTIONS,  SHOW_TITLE,      0, G_TITLE,   "Página do título: outras informações", 0 },
-  { SIZE_TITLE_EPISODES,  SHOW_EPTITLE,    0, G_TITLE,   "Página do título: episódios", cartoesDeEpisodio },
-  { SIZE_TITLE_EPISODE_TEXT,SHOW_EPTITLE,  0, G_TITLE,   "Página do título: texto dos episódios", 0 },
   { SIZE_TITLE_SEASONS,   SHOW_EPTITLE,    0, G_TITLE,   "Página do título: botões de temporada", 0 },
+  { SIZE_TITLE_EPISODES,  SHOW_EPTITLE,    0, G_TITLE,   "Página do título: episódios", cartoesDeEpisodio },
+  { SIZE_TITLE_EPISODES_STD,SHOW_EPTITLE,  0, G_TITLE,   "Página do título: episódios", cartoesPadrao },
+  { SIZE_TITLE_EPISODE_TEXT,SHOW_EPTITLE,  0, G_TITLE,   "Página do título: texto dos episódios", 0 },
   { SIZE_SOURCES,         SHOW_SOURCES,    2, G_TITLE,   "Painel de fontes", 0 },
   { SIZE_POPUPS,          SHOW_MENUS,      0, G_CONTEXT, "Menu de contexto", 0 },
-  { SIZE_SIDE_PANELS,     SHOW_SIDE,       0, G_TITLE,   "Painéis laterais", 0 },
+  { SIZE_SIDE_PANELS,     SHOW_SIDE,       0, G_TITLE,   "Sinopse completa e outros painéis", 0 },
   { SIZE_ACTOR,           SHOW_ACTOR,      0, G_TITLE,   "Página do ator: cartazes", 0 },
   { SIZE_PLAYER,          SHOW_PLAYER,     0, G_PLAYER,  "Controles do player", 0 },
   { SIZE_TRACKS,          SHOW_TRACKS,     2, G_PLAYER,  "Painel de áudio e legendas", 0 },
@@ -458,7 +461,7 @@ void sizeguide_update(float dt, Uint32 now) {
   if (noTitulo(amostra) && detail_aberto()) {
     { int parte = ITEMS[item].id == SIZE_TITLE_CAST || ITEMS[item].id == SIZE_TITLE_CAST_NAMES ? 1 : ITEMS[item].id == SIZE_TITLE_SECTIONS ? 2 :
                   ITEMS[item].id == SIZE_TITLE_EPISODES || ITEMS[item].id == SIZE_TITLE_EPISODE_TEXT ||
-                  ITEMS[item].id == SIZE_TITLE_SEASONS ? 3 : 0;
+                  ITEMS[item].id == SIZE_TITLE_SEASONS || ITEMS[item].id == SIZE_TITLE_EPISODES_STD ? 3 : 0;
       if (removeguide_open_now() && parte == 2)   // the section the piece belongs to
         parte = pecaAmostra == PIECE_TITLE_RELATED ? 4 : pecaAmostra == PIECE_TITLE_TRAILERS ? 5 :
                 pecaAmostra == PIECE_TITLE_STUDIOS ? 6 : pecaAmostra == PIECE_TITLE_COLLECTION ? 7 : 2;
@@ -498,7 +501,7 @@ static void painel(Uint32 now) {
 
 static void cartao(void) {
   int g[G_COUNT], n = menu(g);
-  float w = 680.0f, h = item < 0 ? 148.0f + (n + 1) * 52.0f : item >= 0 && ITEMS[item].id == SIZE_HOME_CONTINUE ? 188.0f : 160.0f;   // the first screen also holds the bubble line
+  float w = 680.0f, h = item < 0 ? 148.0f + (n + 1) * 52.0f : ITEMS[item].id == SIZE_HOME_CONTINUE || (ITEMS[item].box && passo == 0) ? 188.0f : 160.0f;   // the first screen also holds the bubble line
   int alto = item >= 0 && (daHome(ITEMS[item].screen) || ITEMS[item].screen == SHOW_TITLE || ITEMS[item].screen == SHOW_EPTITLE ||   // these sit at the bottom
                            ITEMS[item].screen == SHOW_PLAYER || ITEMS[item].screen == SHOW_NEXT || ITEMS[item].screen == SHOW_PAUSED ||
                            ITEMS[item].screen == SHOW_MENUS ||
@@ -527,6 +530,7 @@ static void cartao(void) {
     float dy = 0;   // the note under the title pushes the lines below it down
     linha(TXT_PAINEL_TITULO, titulo, 245, x + 32, ty, w - 64);
     if (it->id == SIZE_HOME_CONTINUE) { linha(TXT_PG_FIM, i18n("Só vale para o estilo Cartão"), 150, x + 32, ty + 34, w - 64); dy = 28; }
+    else if (it->box == 2 && passo == 0) { linha(TXT_PG_FIM, i18n("Esquerda e direita: largura · cima e baixo: altura"), 150, x + 32, ty + 34, w - 64); dy = 28; }
     ty += dy;
     if (it->box == 2 && passo == 0) snprintf(b, sizeof b, "%s: %.0f x %.0f", i18n(que), bw, bh);
     else snprintf(b, sizeof b, "%s: %.0f", i18n(que), it->box && passo == 0 ? bw : row);

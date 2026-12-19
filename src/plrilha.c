@@ -404,6 +404,11 @@ static void plrilha_desenharCorpo_(Uint32 agora) {
     if (p->ponteiroOk && !corpo && A > 0.99f && fabsf(W - alvoW) < 1.0f && fabsf(H - alvoH) < 1.0f)
       ponteiro_alvo(R.x, R.y, R.w, R.h, p->ponteiroOk, NULL, 0, 0);
     if (temUlt && ult.video) plrui_material_video(R, raioPx, A);
+    else if (temUlt && ult.opaco > 0.0f) {
+      float raio = fminf(raioPx / (R.h > 1.0f ? R.h : 1.0f), 0.5f);
+      gfx_cor(R, raio, 0.082f, 0.086f, 0.102f, ult.opaco * A);
+      gfx_anel(R, raio, 1.0f, 1.0f, 1.0f, 1.0f, 0.14f * A);
+    }
     else plrui_material_s(R, raioPx, (temUlt ? ult.modal : 0), A, temUlt ? ult.semSombra : 0);
     central_segurar_desenhar(R, raioPx / (R.h > 1.0f ? R.h : 1.0f), A, agora);
     gfx_recorte(R.x, R.y, R.w, R.h);

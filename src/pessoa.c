@@ -227,7 +227,7 @@ void pessoa_amostra(int n) {
   for (int i = 0; i < nCred; i++) {
     memset(&cred[i], 0, sizeof cred[i]);
     snprintf(cred[i].t, sizeof cred[i].t, "Sample film %d", i + 1);
-    snprintf(cred[i].y, sizeof cred[i].y, "%d", 2026 - i);
+    snprintf(cred[i].y, sizeof cred[i].y, "%d", 2026 - i / 4);   // a few per year, so the timeline has rows to show
     snprintf(cred[i].tipo, sizeof cred[i].tipo, "movie");
     if (cat_n() > 0) {
       const char *po = cat_item(i % cat_n())->poster;

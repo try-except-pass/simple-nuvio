@@ -1250,12 +1250,15 @@ static void linhaCtx(GfxRect r, const char *rot, const char *icone, float f, flo
 // dali em diante o rotulo corta com reticencias, como em todo lugar. O nome
 // nunca alarga: titulo de episodio comprido corta.
 #define CTX_W_MAX 600.0f
+void ctx_menu_grupo(float x, float y, const char *rot, float a) {
+  txt_desenhar_alpha(txt_linha(TXT_PG_ROTULO, rot, 243, 242, 239, 255), x, y, a);
+}
 float ctx_menu_largura(const CtxLinha *l, int n) {
   float w = CTX_W;
   int i;
   for (i = 0; i < n; i++) {
     float p = CTX_ILHA_PAD * 2.0f + 20.0f + CTX_ICONE + 18.0f +
-              (float)txt_largura(TXT_PG_ROTULO, l[i].rot) + 2.0f + 20.0f;
+              (float)txt_largura(TXT_PG_ROTULO, l[i].rot) + 2.0f + 20.0f + (float)l[i].recuo;
     if (p > w) w = p;
   }
   return w > CTX_W_MAX ? CTX_W_MAX : w;
@@ -1297,9 +1300,9 @@ void ctx_menu_desenhar(GfxRect m, const char *nome, const char *meta, float meta
   cabecalhoCtx(m.x + CTX_ILHA_PAD + 20.0f, m.y + CTX_ILHA_PAD + 12.0f,
                m.w - 2.0f * (CTX_ILHA_PAD + 20.0f), nome, meta, metaA, a);
   for (i = 0; i < n; i++) {
-    GfxRect r = { m.x + CTX_ILHA_PAD,
+    GfxRect r = { m.x + CTX_ILHA_PAD + (float)l[i].recuo,
                   m.y + CTX_ILHA_PAD + CTX_CAB + CTX_GAP + (float)i * (CTX_LINHA + CTX_GAP),
-                  m.w - CTX_ILHA_PAD * 2.0f, CTX_LINHA };
+                  m.w - CTX_ILHA_PAD * 2.0f - (float)l[i].recuo, CTX_LINHA };
     if (focar && a > 0.5f) ponteiro_alvo(r.x, r.y, r.w, r.h, focar, NULL, i, 0);
     linhaCtx(r, l[i].rot, l[i].icone, focoL ? focoL[i] : 0.0f, linhasA * a);
   }

@@ -761,6 +761,12 @@ static float homeConteudoX(void) {
   // espelha sua reserva para centralizar sem desenhar por baixo dela.
   if (homeRetratoTelefone())
     return ajustes_rail_largura_fixa() > 0.0f ? fmaxf(48.0f, ajustes_conteudo_x()) : 48.0f;
+  if (home_vista()) {   // Gallery: the posters start at their own margin from the window edge, clear of the rail
+    float x, rail = ajustes_rail_largura_fixa();
+    size_get(SIZE_GALLERY_MARGIN, 0, 0, &x);
+    if (rail > 0.0f) x = fmaxf(x, rail + NV_CONTENT_PAD - NV_MENU_RAIL_VAO + 16.0f);
+    return ANC(x);
+  }
   return ANC(ajustes_conteudo_x());
 }
 static float homeMargemDireita(void) {

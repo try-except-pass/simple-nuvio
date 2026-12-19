@@ -292,6 +292,7 @@ void  ilha_corpo(float w, float h, IlhaCorpo corpo, void *u);
 float ilha_corpo_t(void);
 // Chamar logo depois de ilha_corpo: este corpo (e a saida dele) sem sombra caida.
 void  ilha_corpo_sem_sombra(void);
+void  ilha_corpo_opaco(float opaco);   // this body's surface at its own opacity (0 = the usual)
 // Call right after ilha_corpo: the body is the panel `tam` of the size list.
 void  ilha_corpo_tamanho(int tam);
 

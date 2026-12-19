@@ -56,6 +56,7 @@ static int     nFrases, nFatos, selecionado;
 static char    paginaWq[200];
 static int     emPortugues;
 static char    imdbAtual[24];
+static int     idiomaAtual;   // interface language of the facts held: a switch refetches
 
 static pthread_mutex_t trava = PTHREAD_MUTEX_INITIALIZER;
 static char imdbPedido[24], imdbEmCurso[24];
@@ -419,7 +420,7 @@ static int extrairFalas(const char *wikitexto, SfFrase *saida, int max) {
 
 // --- CACHE -------------------------------------------------------------------
 
-static void nomeArquivo(char *dst, unsigned tam, const char *imdb) {
+static void nomeArquivo(char *dst, unsigned tam, const char *imdb, const char *ling) {
   char limpo[24];
   unsigned k = 0, j = 0;
   while (imdb[k] && j + 1 < sizeof limpo) {
@@ -428,13 +429,13 @@ static void nomeArquivo(char *dst, unsigned tam, const char *imdb) {
       limpo[j++] = c;
   }
   limpo[j] = 0;
-  snprintf(dst, tam, "frases-%s.txt", limpo);
+  snprintf(dst, tam, "frases-%s-%s.txt", limpo, ling);
 }
 
 // Uma linha por registro, com o tipo na frente. Campos separados por TAB, e por
 // isso TAB e quebra de linha sao trocados por espaco na hora de gravar: uma
 // aspa de dialogo com TAB dentro partiria o registro em dois.
-static void gravarCache(void) {
+static void gravarCache(const char *ling) {
   char nome[64];
   char *buf;
   size_t cap = 8192, k = 0;
@@ -442,7 +443,7 @@ static void gravarCache(void) {
   if (!imdbAtual[0]) return;
   buf = (char *)malloc(cap);
   if (!buf) return;
-  nomeArquivo(nome, sizeof nome, imdbAtual);
+  nomeArquivo(nome, sizeof nome, imdbAtual, ling);
   k += (size_t)snprintf(buf + k, cap - k, "%s\n%lld\t%s\t%d\n", SF_ARQ_V,
                         (long long)time(NULL), paginaWq, emPortugues);
   for (i = 0; i < nFatos && k + 1 < cap; i++)
@@ -540,10 +541,10 @@ static const char *CONSULTA =
   "OPTIONAL{?f p:P2130/psv:P2130 [wikibase:quantityAmount ?orc;wikibase:quantityUnit ?orcU]}"
   "OPTIONAL{?f p:P2142/psv:P2142 [wikibase:quantityAmount ?bil;wikibase:quantityUnit ?bilU]}"
   "OPTIONAL{?f wdt:P1113 ?nEp}OPTIONAL{?f wdt:P2047 ?dur}"
-  "OPTIONAL{?f wdt:P915 ?lo. ?lo rdfs:label ?locL FILTER(lang(?locL)=\"pt\")}"
-  "OPTIONAL{?f wdt:P166 ?pre. ?pre rdfs:label ?preL FILTER(lang(?preL)=\"pt\")}"
-  "OPTIONAL{?f wdt:P449 ?emi. ?emi rdfs:label ?emiL FILTER(lang(?emiL)=\"pt\")}"
-  "OPTIONAL{?f wdt:P144 ?bas. ?bas rdfs:label ?basL FILTER(lang(?basL)=\"pt\")}}";
+  "OPTIONAL{?f wdt:P915 ?lo. ?lo rdfs:label ?locL FILTER(lang(?locL)=\"%s\")}"
+  "OPTIONAL{?f wdt:P166 ?pre. ?pre rdfs:label ?preL FILTER(lang(?preL)=\"%s\")}"
+  "OPTIONAL{?f wdt:P449 ?emi. ?emi rdfs:label ?emiL FILTER(lang(?emiL)=\"%s\")}"
+  "OPTIONAL{?f wdt:P144 ?bas. ?bas rdfs:label ?basL FILTER(lang(?basL)=\"%s\")}}";
 
 // O User-Agent nao e cortesia: a Wikimedia recusa cliente sem identificacao, e
 // um 403 aqui chegaria como "o titulo nao tem nada". Fica EM INGLES de
@@ -615,6 +616,7 @@ static void *buscar(void *arg) {
   char *corpo;
   char wqE[300] = "", wqP[300] = "";
   int respondeu = 0;
+  const char *ling = idioma_iso(ajustes_idioma());   // one language for the whole fetch
   (void)arg;
 
   pthread_mutex_lock(&trava);
@@ -624,7 +626,7 @@ static void *buscar(void *arg) {
   // 1. CACHE — inclusive o negativo.
   { int achou;
     char nomeC[64], *bruto;
-    nomeArquivo(nomeC, sizeof nomeC, imdb);
+    nomeArquivo(nomeC, sizeof nomeC, imdb, ling);
     bruto = dados_ler(nomeC);            /* I/O FORA da trava do modulo */
     pthread_mutex_lock(&trava);
     achou = aplicarCache(bruto, imdb);
@@ -639,7 +641,7 @@ static void *buscar(void *arg) {
     } }
 
   // 2. WIKIDATA: fatos + endereco do Wikiquote, num pedido so.
-  snprintf(consulta, sizeof consulta, CONSULTA, imdb);
+  snprintf(consulta, sizeof consulta, CONSULTA, imdb, ling, ling, ling, ling);
   urlenc(cod, sizeof cod, consulta);
   snprintf(url, sizeof url, "https://query.wikidata.org/sparql?query=%s", cod);
   corpo = deveParar() ? NULL : rede_baixar_com(url, 20, CAB);
@@ -743,7 +745,7 @@ static void *buscar(void *arg) {
   // respondeu com falha 28 (tempo esgotado) para tt0468569, e a versao anterior
   // gravou o vazio. O Wikidata e um servico publico com limite de uso; isto vai
   // acontecer de novo.
-  if (!strcmp(imdb, imdbPedido) && respondeu) gravarCache();
+  if (!strcmp(imdb, imdbPedido) && respondeu) gravarCache(ling);
   printf("[frases] %s: %d frases, %d fatos\n", imdb, nFrases, nFatos);
   fflush(stdout);
   pthread_mutex_unlock(&trava);
@@ -759,7 +761,8 @@ void seriefrases_abrir(const char *imdb) {
   soImdb(id, sizeof id, imdb);
   if (!id[0]) return;
   pthread_mutex_lock(&trava);
-  if (!strcmp(id, imdbAtual)) { pthread_mutex_unlock(&trava); return; }
+  if (!strcmp(id, imdbAtual) && idiomaAtual == ajustes_idioma()) { pthread_mutex_unlock(&trava); return; }
+  idiomaAtual = ajustes_idioma();
   nFrases = nFatos = selecionado = 0;
   paginaWq[0] = 0;
   emPortugues = 0;

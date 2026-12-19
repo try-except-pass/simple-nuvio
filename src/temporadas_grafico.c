@@ -319,10 +319,10 @@ static void desenhaGrafico(const TgDados *d, GfxRect card, int foco, int selNume
 
 void tgraf_desenhar(const TgDados *d, float x, float y, float w, int foco,
                     int selNumero, float a, Uint32 agora) {
-  float alt = tgraf_altura_dados(d);
   GfxRect cg;
+  // No screen culling here: the page culls, and this is drawn at its own element scale, where NV_TELA_H
+  // (unscaled in this file) hid the chart whenever its top was low on screen at small text sizes.
   if (!tgraf_existe(d) || a <= 0.001f) return;
-  if (y >= NV_TELA_H || y + alt <= 0.0f) return;
   // A animacao comeca quando o bloco aparece pela primeira vez nesta serie.
   if (strcmp(animImdb, d->imdb)) {
     snprintf(animImdb, sizeof animImdb, "%s", d->imdb);

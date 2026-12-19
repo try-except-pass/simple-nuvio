@@ -50,6 +50,7 @@ typedef struct {
   void (*ponteiroOk)(int a, int b);
   float insetEsq;           // recuo esquerdo do cabecalho do corpo (o titulo); 0 = 28
   int semSombra;            // 1 = material sem a sombra caida (Fontes)
+  float opaco;              // > 0: a plain panel of this opacity instead of the material (Fontes, its own transparency)
   int tituloLeve;           // 1 = titulo delicado (PLR_TIT_*): Medium um degrau abaixo, cinza polido
   int tam;                  // SizeId (sizes.h) of the panel; 0 = an unlisted body, drawn at 1
 } PlrIlhaPedido;

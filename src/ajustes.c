@@ -737,6 +737,8 @@ typedef enum {
   AJ_GAL_RAIO_DP,        // Gallery poster corner radius (twin of AJ_RAIO_DP). LOCAL, append-only
   AJ_COLECAO_PAINEL,     // collection page: side detail panel on (0) or off = grid only (1). LOCAL, append-only
   AJ_COLECAO_PAINEL_INFO, // collection page side panel: Completo / Sem créditos / Só título. LOCAL, append-only
+  AJ_FONTES_TRANSP,      // how see-through the sources panel is, percent. LOCAL, append-only
+  AJ_ATOR_VISTA,         // actor page posters: grid (0) or timeline (1). LOCAL, append-only
   AJ_N
 } OpcaoId;
 
@@ -855,6 +857,7 @@ static const char *V_ESCALA_TEXTO[] = { "85%", "90%", "100%", "110%", "120%", "1
 #define ESCALA_TEXTO_PADRAO 0
 #define ESCALA_TEXTO_PERSONALIZADA 6   // append-only: the last V_ESCALA_TEXTO entry
 static const char *V_COL_PAINEL_INFO[] = { "Completo", "Sem créditos", "Só título" };   // stored in colecaoPainelInfoLocal
+static const char *V_ATOR_VISTA[] = { "Grade", "Linha do tempo" };
 static const char *V_REL_FORMA[] = { "Pôster", "Paisagem" };   // stored in relFormaTituloLocal
 static const char *V_DET_ESPACO[] = { "Compacto", "Normal", "Confortável" };   // stored in detEspacoLocal
 static const char *V_INTERFACE_MODO[] = { "TV", "Mobile", "Automático" };
@@ -1865,6 +1868,8 @@ static const Opcao OPCOES[AJ_N] = {
   NUM("Cantos do cartaz (Galeria)", 0, 40, 1, " dp"),   // local: galeriaRaioDpLocal
   ESC("Painel lateral", V_LIGA, 2),   // local: colecaoPainelLocal
   ESC("Detalhes do painel", V_COL_PAINEL_INFO, 3),   // local: colecaoPainelInfoLocal
+  NUM("Transparência do painel de fontes", 0, 70, 5, "%"),   // local: fontesTranspLocal
+  ESC("Vista dos cartazes", V_ATOR_VISTA, 2),   // local: atorVistaLocal
 };
 
 // Nome de cada opcao no arquivo. O formato era POSICIONAL — uma linha por
@@ -2195,6 +2200,7 @@ static const char *CHAVE[] = {
   "sombraFocoLocal",
   "ajustesWebLocal",
   "bordaFocoBuscaLocal", "menuTamPctLocal", "menuEspacoPctLocal", "menuSoIconesLocal", "buscaEspacoPctLocal", "filTitulosLocal", "menuGaleriaLocal", "heroDetalhesPctLocal", "cwTamPctLocal", "relogioPctLocal", "menuIconePctLocal", "buscaCartazGapPctLocal", "galeriaLandscapeLocal", "galeriaItensFileiraLocal", "galeriaEspacoFileirasLocal", "galeriaEspacoTitulosLocal", "galeriaFilTitulosLocal", "galeriaNotasHomeLocal", "galeriaSeloVistoLocal", "galeriaAbasEstiloLocal", "galeriaOcultarFilmesVistosLocal", "galeriaAmigosEstiloLocal", "galeriaColecaoExibicaoLocal", "galeriaBordaFocoLocal", "galeriaSombraFocoLocal", "galeriaHomeLayoutLocal", "pausaIlhaPctLocal", "heroSombraPctLocal", "-tamanhos", "-elementos", "-layout", "-layoutDestaque", "-layoutFileiras", "-layoutGaleria", "-layoutMenu", "-desempenho", "-tmdbChave", "fpsInterfaceLocal", "bolhaTranspLocal", "-limparBiblioteca", "bibEspacoLocal", "previaTituloLocal", "logoTrailerTituloLocal", "relFormaTituloLocal", "galeriaRaioDpLocal", "colecaoPainelLocal", "colecaoPainelInfoLocal",
+  "fontesTranspLocal", "atorVistaLocal",
 };
 // QUATRO VETORES PARALELOS indexados pelo mesmo enum AJ_*: OPCOES, CHAVE,
 // valor e as secoes. OPCOES ja e declarado [AJ_N], e `valor` aceita inicializacao
@@ -3020,6 +3026,8 @@ float ajustes_menu_tamanho(void) { return size_factor(SIZE_MENU); }
 float ajustes_cw_tamanho(void) { return size_factor(SIZE_HOME_CONTINUE); }
 float ajustes_hero_sombra(void) { return pctEntre(AJ_HERO_SOMBRA_PCT, 0, 100); }
 float ajustes_bolha_opacidade(void) { return 1.0f - pctEntre(AJ_BOLHA_TRANSP, 0, 70); }
+float ajustes_fontes_opacidade(void) { return 1.0f - pctEntre(AJ_FONTES_TRANSP, 0, 70); }
+int ajustes_ator_linha(void) { return valor[AJ_ATOR_VISTA] == 1; }
 const char *ajustes_bolha_texto(void) {
   static char b[8];
   snprintf(b, sizeof b, "%d%%", (int)(100.0f - ajustes_bolha_opacidade() * 100.0f + 0.5f));
@@ -5011,6 +5019,7 @@ static int somenteDesteAparelho(int op) {
     case AJ_DET_LOGO_TRAILER: /* OLED protection of this TV */
     case AJ_DET_REL_FORMA:
     case AJ_COLECAO_PAINEL: case AJ_COLECAO_PAINEL_INFO:
+    case AJ_FONTES_TRANSP: case AJ_ATOR_VISTA:
     case AJ_RESOLUCAO:      /* pedir superficie 4K: depende do painel */
     case AJ_TEX_MB:         /* teto de memoria de imagem: depende da RAM */
     case AJ_QUALIDADE_IMG:  /* resolucao da arte decodificada: idem */
@@ -6536,6 +6545,8 @@ static const char *ajudaOpcaoBase(int op) {
     case AJ_HERO_SOMBRA_PCT: return i18n("Força da sombra escura no canto inferior esquerdo do destaque, atrás do título. 0% desliga; 75% é o padrão.");
     case AJ_BOLHA_TRANSP: return i18n("Quanto dá para ver através das bolhas do app: a pílula, os cartões de janela e os menus. 0% é opaco, o padrão.");
     case AJ_BIB_ESPACO: return i18n("Espaço entre os cartazes na página Limpar biblioteca.");
+    case AJ_FONTES_TRANSP: return i18n("Quanto dá para ver através do painel de fontes. 0% é opaco.");
+    case AJ_ATOR_VISTA: return i18n("Na página de uma pessoa: os cartazes em grade ou em uma linha do tempo, por ano.");
     case AJ_PAUSA_ILHA_PCT: return i18n("Tamanho da bolha do canto superior direito quando o vídeo está em pausa. 150% é o padrão.");
     case AJ_RELOGIO_PCT: return i18n("Tamanho do relógio e dos avisos que saem dele. 100% é o padrão.");
     case AJ_MENU_ICONE_PCT: return i18n("Tamanho dos ícones da barra lateral, sem mudar o resto da barra. 100% é o padrão.");

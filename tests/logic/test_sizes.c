@@ -27,6 +27,17 @@ static void a_narrow_box_widens_for_larger_text(void) {
   size_set(SIZE_SOURCES, 0.0f, 0.0f, 0.0f);
 }
 
+static void a_preview_shrink_keeps_the_chosen_size(void) {
+  float f = size_factor(SIZE_EPISODES), w = size_width(SIZE_EPISODES), saved;
+  size_previa(SIZE_EPISODES, 0.5f);
+  CHECK_EQ(size_factor(SIZE_EPISODES) == f * 0.5f, 1);   // half as big on screen
+  CHECK_EQ(size_width(SIZE_EPISODES) == w, 1);           // same layout inside
+  size_get(SIZE_EPISODES, &saved, 0, 0);
+  CHECK_EQ(saved == 616.0f, 1);                          // nothing to save
+  size_previa(SIZE_NONE, 1.0f);
+  CHECK_EQ(size_factor(SIZE_EPISODES) == f, 1);
+}
+
 static void a_global_scale_does_not_change_a_size(void) {
   float at1, at15;
   gfx_escala_ui_definir(1.0f); at1 = size_factor(SIZE_CLOCK);
@@ -99,6 +110,7 @@ static void an_element_scale_is_seen_by_its_screen_only(void) {
 int main(void) {
   RUN(a_box_is_never_larger_than_the_screen);
   RUN(a_narrow_box_widens_for_larger_text);
+  RUN(a_preview_shrink_keeps_the_chosen_size);
   RUN(a_global_scale_does_not_change_a_size);
   RUN(a_saved_size_survives_a_restart_and_unknown_lines_are_kept);
   RUN(a_damaged_file_is_never_overwritten);

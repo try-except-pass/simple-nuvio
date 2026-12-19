@@ -65,7 +65,22 @@ static void odd_input_does_not_break_it(void) {
   CHECK_EQ(pes_primeira_linha(0, 0, 3, 10, 2), 0);  // no columns
 }
 
+static void the_timeline_goes_oldest_first_with_a_row_per_year(void) {
+  // 9999 = no year. Credits 0..6 in the grid's (popularity) order.
+  const int ano[7] = { 2001, 9999, 1999, 2001, 2001, 1999, 2001 };
+  int ordem[7]; short lin[7], col[7];
+  CHECK_EQ(pes_linha_do_tempo(ano, 7, 3, ordem, lin, col), 4);   // 1999 | 2001 x3 | 2001 | none
+  CHECK_EQ(ordem[0], 2); CHECK_EQ(ordem[1], 5);                  // ties keep the grid order
+  CHECK_EQ(ordem[2], 0); CHECK_EQ(ordem[5], 6); CHECK_EQ(ordem[6], 1);
+  CHECK_EQ(lin[2], 1); CHECK_EQ(col[2], 0); CHECK_EQ(lin[5], 2); CHECK_EQ(col[5], 0);
+  CHECK_EQ(pes_vizinho(lin, col, 7, 4, -1), 1);   // third column, two posters above: the last one
+  CHECK_EQ(pes_vizinho(lin, col, 7, 4, 1), 5);
+  CHECK_EQ(pes_vizinho(lin, col, 7, 0, -1), -1);
+  CHECK_EQ(pes_vizinho(lin, col, 7, 6, 1), -1);
+}
+
 int main(void) {
+  RUN(the_timeline_goes_oldest_first_with_a_row_per_year);
   RUN(rows_that_fit_follow_the_poster_size);
   RUN(a_short_list_never_scrolls);
   RUN(the_focused_row_is_always_visible_in_a_long_list);

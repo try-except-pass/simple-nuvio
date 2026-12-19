@@ -512,7 +512,7 @@ float gfx_escala_txt_entrar(void);
 float gfx_escala_tela_txt(void);
 float gfx_poster_k(void);
 // Draw at one element's own factor (not clamped to the settings' range).
-typedef struct { float ativa, elem; } GfxElemento;
+typedef struct { float ativa, elem; int tr; float ox, oy, dx, dy; } GfxElemento;
 GfxElemento gfx_elemento_entrar(float f);
 void gfx_elemento_sair(GfxElemento ant);
 int  gfx_iniciar(void);

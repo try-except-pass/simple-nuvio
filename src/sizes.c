@@ -47,8 +47,10 @@ static const Entry LIST[SIZE_COUNT] = {
   [SIZE_GALLERY_POSTERS]= { "gallery_posters",{ 0, 0, 0 }, { 0, 0, 0 }, { 154.8f, 80, 320 }, 212, 0 },
   [SIZE_GALLERY_ROWS]   = { "gallery_rows",   { 0, 0, 0 }, { 0, 0, 0 }, { 40, 8, 160 },  80, 0 },
   [SIZE_GALLERY_TITLES] = { "gallery_titles", { 0, 0, 0 }, { 0, 0, 0 }, { 12, 4, 72 },  24, 0 },
+  [SIZE_GALLERY_MARGIN] = { "gallery_margin", { 0, 0, 0 }, { 0, 0, 0 }, { 96, 32, 240 }, 96, 0 },
   [SIZE_TITLE]          = { "title",          { 0, 0, 0 }, { 0, 0, 0 }, {  30,  22,  37 },  25, 0 },
   [SIZE_TITLE_EPISODES] = { "title_episodes", { 0, 0, 0 }, { 0, 0, 0 }, { 512, 300, 800 }, 640, 0 },
+  [SIZE_TITLE_EPISODES_STD] = { "title_episode_cards", { 0, 0, 0 }, { 0, 0, 0 }, { 420, 300, 640 }, 420, 0 },   // card width, Standard layout
   [SIZE_TITLE_LOGO] = { "title_logo", { 0, 0, 0 }, { 0, 0, 0 }, { 30, 16, 60 },  30, 0 },
   [SIZE_TITLE_SYNOPSIS] = { "title_synopsis", { 0, 0, 0 }, { 0, 0, 0 }, { 30, 16, 60 },  30, 0 },
   [SIZE_TITLE_BUTTONS] = { "title_buttons", { 0, 0, 0 }, { 0, 0, 0 }, { 30, 16, 60 },  30, 0 },
@@ -104,7 +106,13 @@ void size_get(SizeId id, float *w, float *h, float *row) {
   if (row) *row = pick(chosen[id].row, e->row);
 }
 
-float size_factor(SizeId id) {
+// A preview-only shrink of one element (the layout guide): the box and its contents
+// together, the chosen size untouched.
+static SizeId previaId;
+static float previaK = 1.0f;
+void size_previa(SizeId id, float k) { previaId = id; previaK = k; }
+
+static float fator(SizeId id) {
   const Entry *e;
   float w, row, f;
   if (id <= SIZE_NONE || id >= SIZE_COUNT) return gfx_escala_ui();
@@ -116,18 +124,20 @@ float size_factor(SizeId id) {
   return f;
 }
 
+float size_factor(SizeId id) { return id == previaId && id != SIZE_NONE ? fator(id) * previaK : fator(id); }
+
 float size_k(SizeId id) { return size_factor(id) / gfx_escala_ui(); }
 
 float size_width(SizeId id) {
   float w;
   size_get(id, &w, 0, 0);
-  return w / size_factor(id);
+  return w / fator(id);
 }
 
 float size_height(SizeId id) {
   float h;
   size_get(id, 0, &h, 0);
-  return h / size_factor(id);
+  return h / fator(id);
 }
 
 // Names are the file's keys: never rename one.

@@ -23,6 +23,8 @@ typedef enum {
   SIZE_LIBCLEAN,   // "Limpar biblioteca" page: poster width
   SIZE_COLLECTION, // collection page: poster width
   SIZE_COLLECTION_LOGO, SIZE_COLLECTION_DETAILS, SIZE_COLLECTION_SYNOPSIS, SIZE_COLLECTION_CREDITS, SIZE_COLLECTION_TITLE, SIZE_COLLECTION_PANEL,   // its side panel
+  SIZE_TITLE_EPISODES_STD,   // episode card width in the Standard layout
+  SIZE_GALLERY_MARGIN,       // px from the window edge to where the Gallery posters start
   SIZE_COUNT
 } SizeId;
 
@@ -32,6 +34,8 @@ void size_get(SizeId id, float *w, float *h, float *row);
 
 // Canvas px per design px of the element's contents.
 float size_factor(SizeId id);
+// Shrinks one element on screen by k without changing its size; SIZE_NONE clears it.
+void size_previa(SizeId id, float k);
 // The one file per device: only what the user changed, keyed by name.
 void sizes_load(const char *dir);   // forgets what was chosen, then reads <dir>/sizes.txt
 int  sizes_save(void);              // 0 = not written (unreadable file, or no room)
