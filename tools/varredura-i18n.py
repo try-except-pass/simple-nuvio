@@ -586,6 +586,8 @@ IGNORAR = {
     "sem fontes disponiveis", "unterstutze das projekt", "unterstütze das projekt",
     # legsync.c: motivos de autoEncerrar(), so no log "[legsync] automatico: encerra".
     "sem progresso", "sem referencia nesta plataforma",
+    # English guide sample line, and the id of the "no trailer" notice (detail.c).
+    "A sample line from the film, as it would be quoted.", "det-trailer-nao",
 }
 
 def sem_corpo_em_js(txt):
