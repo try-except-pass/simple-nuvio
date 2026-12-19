@@ -6,9 +6,10 @@
 #include "sizes.h"
 
 void sizeguide_open(void);
-// The guide already inside one group (the layout guide's link).
-enum { SIZEGUIDE_BANNER = 1, SIZEGUIDE_HOME, SIZEGUIDE_GALLERY, SIZEGUIDE_SEARCH, SIZEGUIDE_TITLE, SIZEGUIDE_COLLECTION, SIZEGUIDE_PLAYER, SIZEGUIDE_PILL, SIZEGUIDE_MENU, SIZEGUIDE_SETTINGS, SIZEGUIDE_LIBRARY, SIZEGUIDE_CONTEXT };
-void sizeguide_open_group(int group);
+// The pages of both guides (this one and the layout guide) are the same, numbered 1..SIZEGUIDE_PAGES in list order.
+#define SIZEGUIDE_PAGES 14
+const char *sizeguide_page_name(int page);
+void sizeguide_open_group(int page);     // the guide already inside one page (the layout guide's link)
 void sizeguide_amostra_catalogo(void);   // made-up films and rows, undone by cat_amostra(NULL, ...)
 int  sizeguide_open_now(void);
 void sizeguide_event(const SDL_Event *e);

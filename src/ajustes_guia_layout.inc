@@ -25,12 +25,8 @@ enum { LGT_BANNER, LGT_ROWS, LGT_GALLERY, LGT_TITLE, LGT_PLAYER_SUB, LGT_PLAYER,
 // The Home previews: LGT_ROWS focuses the Continue row, LGT_POSTERS the first plain poster row.
 static int lgEhHome(int t) { return t == LGT_ROWS || t == LGT_BANNER || t == LGT_GALLERY || t == LGT_MENU || t == LGT_POSTERS || t == LGT_STAGE; }
 
-static const struct { const char *nome; int tamanhos; } LG_PAGINAS[LGP_N] = {   // size guide group, -1 = none
-  { "Início: destaque", SIZEGUIDE_BANNER }, { "Início: fileiras", SIZEGUIDE_HOME },
-  { "Galeria", SIZEGUIDE_GALLERY }, { "Coleções", SIZEGUIDE_COLLECTION }, { "Página do título", SIZEGUIDE_TITLE },
-  { "Player e legendas", SIZEGUIDE_PLAYER }, { "Menu lateral", SIZEGUIDE_MENU },
-  { "Aparência", -1 }, { "Limpar biblioteca", SIZEGUIDE_LIBRARY }, { "Guia de desempenho", -1 },
-};
+_Static_assert(LGP_PERF == SIZEGUIDE_PAGES, "the two guides have the same pages");
+static const char *lgPagina(int p) { return p == LGP_PERF ? "Guia de desempenho" : sizeguide_page_name(p + 1); }
 
 #define LG_MAX 13
 // An entry of ops[] at or above LG_PECA is a piece of the elements guide (pieces.h): shown or hidden, not a setting.
@@ -51,13 +47,16 @@ static const LgGrupo LG[] = {
   { LGP_GALLERY, LGT_GALLERY, "Fileiras", { AJ_FIL_ORDEM, AJ_GAL_ITENS_FILEIRA, AJ_GAL_FIL_TITULOS, P(PIECE_POSITION), -1 } },
   { LGP_GALLERY, LGT_GALLERY, "Nos cartazes", { AJ_GAL_NOTAS_HOME, AJ_GAL_SELO_VISTO, AJ_GAL_OCULTAR_FILMES_VISTOS, AJ_GAL_BORDA_FOCO, AJ_GAL_SOMBRA_FOCO, AJ_GAL_RAIO_DP, -1 } },
   { LGP_GALLERY, LGT_GALLERY, "Continuar assistindo", { P(PIECE_CW_BADGE), P(PIECE_CW_EPISODE), P(PIECE_CW_NUMBER), P(PIECE_CW_BAR), -1 } },
-  { LGP_TITLE, LGT_TITLE, "O que aparece", { AJ_DET_BLUR_NAO_VISTOS, AJ_SINOPSE_COMPLETA, -1 } },
+  { LGP_COLLECTIONS, LGT_COLECAO, "Painel lateral", { AJ_COLECAO_PAINEL, P(PIECE_COL_LOGO), P(PIECE_COL_YEAR), P(PIECE_COL_GENRE), P(PIECE_COL_RATING), P(PIECE_COL_SYNOPSIS), P(PIECE_COL_DIRECTOR), P(PIECE_COL_CAST), -1 } },
+  { LGP_COLLECTIONS, LGT_COLECAO, "O que aparece", { AJ_MURAL_TITULOS, AJ_COL_ARTE_CONTA, -1 } },
+  { LGP_SEARCH, LGT_SEARCH, "O que aparece", { AJ_BORDA_FOCO_BUSCA, P(PIECE_SEARCH_HEADINGS), P(PIECE_SEARCH_ORIGIN), P(PIECE_SEARCH_TITLE), P(PIECE_SEARCH_MIC), P(PIECE_SEARCH_PLACEHOLDER), P(PIECE_SEARCH_EMPTY), -1 } },
+  { LGP_TITLE, LGT_TITLE, "O que aparece", { AJ_DET_BLUR_NAO_VISTOS, AJ_SINOPSE_COMPLETA, AJ_ADDON_LOGO, -1 } },
   { LGP_TITLE, LGT_TITLE, "Informações do título", { P(PIECE_TITLE_LOGO), P(PIECE_TITLE_SYNOPSIS), P(PIECE_TITLE_GENRE), P(PIECE_TITLE_YEAR), P(PIECE_TITLE_DURATION), P(PIECE_TITLE_RATINGS), P(PIECE_TITLE_CAST), -1 } },
   { LGP_TITLE, LGT_TITLE, "Trailers", { AJ_DET_TRAILER_AUTO, AJ_DET_LOGO_TRAILER, AJ_TRAILER_ASPECTO, P(PIECE_TITLE_TRAILERS), P(PIECE_TITLE_RELATED), AJ_DET_REL_FORMA, P(PIECE_TITLE_STUDIOS), P(PIECE_TITLE_COLLECTION), P(PIECE_TITLE_DETAILS), P(PIECE_TITLE_QUOTES), P(PIECE_TITLE_FACTS), -1 } },
   { LGP_TITLE, LGT_AMOSTRA, "Episódios do título", { P(PIECE_EPCARD_SYNOPSIS), P(PIECE_TITLE_SEASONSUM), P(PIECE_TITLE_CHART), P(PIECE_EP_LABEL), P(PIECE_EP_DURATION), P(PIECE_EP_DATE), P(PIECE_EP_UNAIRED), P(PIECE_EP_WATCHED), P(PIECE_EP_PROGRESS), -1 } },
-  { LGP_TITLE, LGT_AMOSTRA, "Fontes", { P(PIECE_SRC_SIZE), P(PIECE_SRC_LANGS), P(PIECE_SRC_TABS), P(PIECE_SRC_CACHE), P(PIECE_SRC_PACK), AJ_FONTES_TRANSP, -1 } },
-  { LGP_TITLE, LGT_AMOSTRA, "Menu de contexto", { AJ_MENU_CARTAZ, P(PIECE_MENU_META), P(PIECE_CTX_GENRE), P(PIECE_CTX_RATING), P(PIECE_CTX_SYNOPSIS), -1 } },
-  { LGP_TITLE, LGT_AMOSTRA, "Página do ator", { AJ_ATOR_VISTA, P(PIECE_ACTOR_PHOTO), P(PIECE_ACTOR_NAME), P(PIECE_ACTOR_TITLE), -1 } },
+  { LGP_ACTOR, LGT_AMOSTRA, "O que aparece", { AJ_ATOR_VISTA, P(PIECE_ACTOR_PHOTO), P(PIECE_ACTOR_NAME), P(PIECE_ACTOR_TITLE), -1 } },
+  { LGP_SOURCES, LGT_AMOSTRA, "O que aparece", { P(PIECE_SRC_SIZE), P(PIECE_SRC_LANGS), P(PIECE_SRC_TABS), P(PIECE_SRC_CACHE), P(PIECE_SRC_PACK), AJ_FONTES_TRANSP, -1 } },
+  { LGP_CONTEXT, LGT_AMOSTRA, "O que aparece", { AJ_MENU_CARTAZ, P(PIECE_MENU_META), P(PIECE_CTX_GENRE), P(PIECE_CTX_RATING), P(PIECE_CTX_SYNOPSIS), -1 } },
   { LGP_PLAYER, LGT_PLAYER_SUB, "Legenda", { AJ_LEG1_TAMANHO, AJ_LEG1_FONTE, AJ_LEG1_COR, AJ_LEG1_OPACIDADE, AJ_LEG1_FUNDO, AJ_LEG1_POSICAO, -1 } },
   { LGP_PLAYER, LGT_PLAYER_SUB, "Borda da legenda", { AJ_LEG1_BORDA, AJ_LEG1_COR_BORDA, AJ_LEG1_NEGRITO, AJ_LEG_CONTORNO_COR, AJ_LEG1_RESTAURAR, -1 } },
   { LGP_PLAYER, LGT_PLAYER, "Player", { AJ_PROPORCAO_PADRAO, AJ_BRILHO_PLAYER, AJ_HDR_UI, AJ_SEEKR_FITA, -1 } },
@@ -66,15 +65,12 @@ static const LgGrupo LG[] = {
   { LGP_PLAYER, LGT_AMOSTRA, "Episódios no player", { P(PIECE_EPL_PROGRESS), P(PIECE_EPL_WATCHED), P(PIECE_EPL_KICKER), P(PIECE_EPL_PLAYING), P(PIECE_EPL_TITLE), P(PIECE_EPL_SEASONS), P(PIECE_EPL_HINT), P(PIECE_EPISODES_DATE), P(PIECE_EPISODES_SYNOPSIS), P(PIECE_EPISODES_COUNT), -1 } },
   { LGP_PLAYER, LGT_AMOSTRA, "Próximo episódio", { P(PIECE_NX_CHIP), P(PIECE_NX_COUNTDOWN), P(PIECE_NX_HINT), P(PIECE_NEXT_DATE), P(PIECE_NEXT_SYNOPSIS), -1 } },
   { LGP_PLAYER, LGT_AMOSTRA, "Tela de pausa", { P(PIECE_PAUSE_OVERLAY), P(PIECE_PAUSE_KICKER), P(PIECE_PAUSE_EPISODE), P(PIECE_PAUSE_META), P(PIECE_PAUSE_BAR), P(PIECE_PAUSE_RATING), -1 } },
-  { LGP_MENU, LGT_MENU, "Menu lateral", { AJ_MENU_TOPO, AJ_MENU_GALERIA, AJ_MENU_ESPACO_PCT, P(PIECE_MENU_NAME), P(PIECE_PROFILE_ACTION), -1 } },
-  { LGP_MENU, LGT_AMOSTRA, "Relógio e janelas", { P(PIECE_CLOCK), P(PIECE_WIN_LINE), P(PIECE_WIN_REMAIN), P(PIECE_WIN_BAR), P(PIECE_PILL_END), P(PIECE_PILL_SPEED), -1 } },
+  { LGP_MENU, LGT_MENU, "Layout", { AJ_MENU_TOPO, AJ_MENU_GALERIA, AJ_MENU_ESPACO_PCT, P(PIECE_MENU_NAME), P(PIECE_PROFILE_ACTION), -1 } },
+  { LGP_CLOCK, LGT_AMOSTRA, "O que aparece", { P(PIECE_CLOCK), P(PIECE_WIN_LINE), P(PIECE_WIN_REMAIN), P(PIECE_WIN_BAR), P(PIECE_PILL_END), P(PIECE_PILL_SPEED), -1 } },
   { LGP_LOOK, LGT_MENU, "Vidro", { AJ_VIDRO, AJ_VIDRO_CONTORNO, AJ_VIDRO_OPAC, AJ_VIDRO_FOSCO, AJ_VIDRO_QUALIDADE, -1 } },
   { LGP_LOOK, LGT_POSTERS, "Letra e profundidade", { AJ_FONTE_UI, AJ_PROF, AJ_PROF_BRILHO, -1 } },
   { LGP_LOOK, LGT_POSTERS, "Cartaz em foco", { AJ_BORDA_FOCO, AJ_SOMBRA_FOCO, AJ_GRAD_CLASSICO, AJ_EXPANDIR, AJ_EXPANDIR_ATRASO, -1 } },
-  { LGP_LOOK, LGT_SEARCH, "Busca", { AJ_BORDA_FOCO_BUSCA, P(PIECE_SEARCH_HEADINGS), P(PIECE_SEARCH_ORIGIN), P(PIECE_SEARCH_TITLE), P(PIECE_SEARCH_MIC), P(PIECE_SEARCH_PLACEHOLDER), P(PIECE_SEARCH_EMPTY), -1 } },
-  { LGP_LOOK, LGT_ROWS, "Explorar e coleções", { AJ_MURAL_TITULOS, AJ_ADDON_LOGO, AJ_COL_ARTE_CONTA, -1 } },
   { LGP_LIBRARY, LGT_LIBRARY, "Cartazes", { AJ_BIB_ESPACO, P(PIECE_LIB_NAMES), P(PIECE_LIB_COUNT), P(PIECE_LIB_HINT), -1 } },
-  { LGP_COLLECTIONS, LGT_COLECAO, "Painel lateral", { AJ_COLECAO_PAINEL, P(PIECE_COL_LOGO), P(PIECE_COL_YEAR), P(PIECE_COL_GENRE), P(PIECE_COL_RATING), P(PIECE_COL_SYNOPSIS), P(PIECE_COL_DIRECTOR), P(PIECE_COL_CAST), -1 } },
   { LGP_PERF, LGT_ROWS, "Opções", { AJ_RESOLUCAO, AJ_GPU_EFEITOS, AJ_AMPLIACAO_ALGO, AJ_AMPLIACAO_NITIDEZ, AJ_QUALIDADE_IMG, AJ_NAV_RAPIDA, AJ_TEX_MB, AJ_ESPACO, AJ_FPS_UI, AJ_DIAGNOSTICO, -1 } },
 };
 #define LG_N (int)(sizeof LG / sizeof *LG)
@@ -91,10 +87,9 @@ static int lgMovida(int op) {
 }
 // The Settings line that opens the guide where a moved option lives.
 static int lgEntradaDe(int op) {
-  static const int E[LGP_N] = { AJ_LG_TUDO, AJ_LG_TUDO, AJ_LG_TUDO, AJ_LG_TUDO, AJ_LG_TUDO, AJ_LG_TUDO, AJ_LG_TUDO, AJ_LG_TUDO, AJ_LG_TUDO, AJ_DESEMPENHO_GUIA };
   for (int g = 0; g < LG_N; g++)
     for (int i = 0; i < LG_MAX && LG[g].ops[i] >= 0; i++)
-      if (LG[g].ops[i] == op) return E[LG[g].pagina];
+      if (LG[g].ops[i] == op) return LG[g].pagina == LGP_PERF ? AJ_DESEMPENHO_GUIA : AJ_LG_TUDO;
   return op;
 }
 
@@ -272,7 +267,7 @@ static void lgAbrir(int pagina) {
 enum { LGF_TAMANHOS, LGF_SEGUIR, LGF_RESTAURAR };
 static int lgFimLinhas(int l[4]) {
   int n = 0;
-  if (LG_PAGINAS[LG[lg.grupo].pagina].tamanhos >= 0) l[n++] = LGF_TAMANHOS;
+  if (LG[lg.grupo].pagina != LGP_PERF) l[n++] = LGF_TAMANHOS;
   l[n++] = LGF_SEGUIR; l[n++] = LGF_RESTAURAR;
   return n;
 }
@@ -346,7 +341,7 @@ static void lgOk(void) {
   if (lg.fim) {
     int l[4];
     lgFimLinhas(l);
-    if (l[lg.linha] == LGF_TAMANHOS) { lgDesmontar(); sizeguide_open_group(LG_PAGINAS[LG[lg.grupo].pagina].tamanhos); lg.linha = 0; }
+    if (l[lg.linha] == LGF_TAMANHOS) { lgDesmontar(); sizeguide_open_group(LG[lg.grupo].pagina + 1); lg.linha = 0; }
     else if (l[lg.linha] == LGF_SEGUIR) lgSeguir();
     else lgRestaurar();
     return;
@@ -444,7 +439,7 @@ static void lgTexto(TxtEstilo estilo, const char *s, int cinza, float x, float y
 static const char *lgSemGaleria(const char *r) {
   static char b[160];
   char *p;
-  if (!LG_PAGINAS[LG[lg.grupo].pagina].nome || LG[lg.grupo].pagina != LGP_GALLERY) return r;
+  if (LG[lg.grupo].pagina != LGP_GALLERY) return r;
   snprintf(b, sizeof b, "%s", i18n(r));
   if ((p = strstr(b, " (Galeria)")) || (p = strstr(b, " (Gallery)"))) *p = 0;
   return b;
@@ -452,7 +447,7 @@ static const char *lgSemGaleria(const char *r) {
 // What line i of the card says: the name, the value (or ""), and its grey.
 static void lgLinha(int i, const int *l, const char **rotulo, const char **val, int *cinza) {
   *val = ""; *cinza = 235;
-  if (lg.grupo < 0) *rotulo = i == 0 ? "Tudo" : LG_PAGINAS[i - 1].nome;
+  if (lg.grupo < 0) *rotulo = i == 0 ? "Tudo" : lgPagina(i - 1);
   else if (lg.fim) *rotulo = l[i] == LGF_TAMANHOS ? "Guia de tamanhos desta tela" :
                              l[i] == LGF_RESTAURAR ? "Desfazer esta página" :
                              lg.escopo < 0 && lg.grupo + 1 < LG_N ? "Próxima página" : "Terminar";
@@ -547,7 +542,7 @@ static void lgCartao(void) {
   }
   if (colNome + colVal + 2 * margem + 48.0f > w) w = fminf(colNome + colVal + 2 * margem + 48.0f, NV_TELA_BASE_W - 64.0f);
   if (lg.grupo >= 0) {   // and to the title ("Page · Group"), which used to be cut
-    snprintf(b, sizeof b, "%s · %s", i18n(LG_PAGINAS[LG[lg.grupo].pagina].nome), i18n(lg.fim ? "Pronto" : LG[lg.grupo].titulo));
+    snprintf(b, sizeof b, "%s · %s", i18n(lgPagina(LG[lg.grupo].pagina)), i18n(lg.fim ? "Pronto" : LG[lg.grupo].titulo));
     w = guia_cartao_larg(w, TXT_PAINEL_TITULO, b);
   }
   lgLugar(w, h, &x, &y);
@@ -556,7 +551,7 @@ static void lgCartao(void) {
   ajustes_ui_ilha((GfxRect){ x, y, w, h }, 28.0f, 1);
   if (lg.grupo < 0) lgTexto(TXT_PAINEL_TITULO, i18n("Guia de layout"), 245, x + 32, y + 24, w - 64);
   else {
-    snprintf(b, sizeof b, "%s · %s", i18n(LG_PAGINAS[LG[lg.grupo].pagina].nome), i18n(lg.fim ? "Pronto" : LG[lg.grupo].titulo));
+    snprintf(b, sizeof b, "%s · %s", i18n(lgPagina(LG[lg.grupo].pagina)), i18n(lg.fim ? "Pronto" : LG[lg.grupo].titulo));
     lgTexto(TXT_PAINEL_TITULO, b, 245, x + 32, y + 24, w - 64);
   }
   for (int i = 0; i < n; i++) {

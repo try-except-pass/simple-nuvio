@@ -2321,7 +2321,9 @@ static int  nValores(int op);
 // setter de "onde o + salva" grava na hora e vem antes dela.
 static int inativa(int op);
 // The layout guide (ajustes_guia_layout.inc, included at the end).
-enum { LGP_BANNER, LGP_ROWS, LGP_GALLERY, LGP_COLLECTIONS, LGP_TITLE, LGP_PLAYER, LGP_MENU, LGP_LOOK, LGP_LIBRARY, LGP_PERF, LGP_N };
+// Same pages and order as the size guide (sizeguide.h), then the performance guide.
+enum { LGP_BANNER, LGP_ROWS, LGP_GALLERY, LGP_COLLECTIONS, LGP_SEARCH, LGP_TITLE, LGP_ACTOR, LGP_SOURCES, LGP_CONTEXT,
+       LGP_PLAYER, LGP_MENU, LGP_CLOCK, LGP_LOOK, LGP_LIBRARY, LGP_PERF, LGP_N };
 static int lgMovida(int op);
 static int lgEntradaDe(int op);
 static void lgAbrir(int pagina);
