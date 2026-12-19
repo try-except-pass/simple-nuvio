@@ -107,6 +107,7 @@ static const Entry LIST[SIZE_COUNT] = {
   [SIZE_COLLECTION_TOP] = { "collection_top", { 0, 0, 0 }, { 0, 0, 0 }, { 270, 174, 462 }, 270, 0 },
   [SIZE_TEXT_ACTOR]     = { "actor_text",     { 0, 0, 0 }, { 0, 0, 0 }, { 30, 24, 39 }, 30, 0 },
   [SIZE_ACTOR_ROWS]     = { "actor_rows",     { 0, 0, 0 }, { 0, 0, 0 }, { 36,  4, 132 }, 36, 0 },
+  [SIZE_SEARCH_KB]      = { "search_keyboard", { 100, 60, 180 }, { 100, 60, 150 }, { 30, 30, 30 }, 30, 0 },
   [SIZE_LIBCLEAN]       = { "libclean",       { 0, 0, 0 }, { 0, 0, 0 }, { 210, 120, 330 }, 210, 0 },   // poster width
 };
 

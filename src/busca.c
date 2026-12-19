@@ -43,6 +43,7 @@
 #define BU_MARG        96.0f
 #define BU_CAMPO_H     buCampoH()
 static float buKbK(void);
+static float buKbLargura(void);
 #define BU_KB_PAD      (20.0f * buKbK())
 #define BU_CAMPO_PADX  28.0f
 static int buUmaColuna(void);
@@ -58,7 +59,7 @@ static int buTecladoNativo(void) { return buTelefone() && st_ime_disponivel(); }
 static int buUmaColuna(void) { return buRetrato() || buTecladoNativo(); }
 static float buPx(SizeId id) { float v; size_get(id, 0, 0, &v); return v; }
 // The field grows with the keyboard, not with the row titles (1 at the defaults).
-static float buCampoK(void) { return buUmaColuna() ? 1.0f : buKbK() / 1.2f; }
+static float buCampoK(void) { return buUmaColuna() ? 1.0f : ajustes_busca_teclado() / 1.2f; }   // the search box has its own size
 // The keyboard is down there: 0 = hidden, 1 = fully up.
 static float animKb;
 // The focused item's name, at its own size (1 at the defaults).
@@ -92,13 +93,13 @@ static float buTopoEsq(void) {
 // mais a de baixo (espaco/apagar/limpar/buscar/layout). O numero vivo e kbFil.
 #define BU_KB_MAX_FIL   14
 #define BU_TECLA_GAP   (8.0f * buKbK())
-#define BU_KB_W        fminf(0.5f * NV_TELA_W * buKbK() / 1.2f, NV_TELA_W - 2.0f * buMargem())
+#define BU_KB_W        fminf(0.5f * NV_TELA_W * buKbLargura(), NV_TELA_W - 2.0f * buMargem())
 #define BU_TECLA_W     ((BU_KB_W - 2.0f * BU_KB_PAD - (BU_KB_COLS - 1) * BU_TECLA_GAP) / BU_KB_COLS)
-#define BU_TECLA_H     fminf(56.0f * buKbK(), BU_TECLA_W)
+#define BU_TECLA_H     (56.0f * buKbK())   // width and height are chosen apart, so keys need not be square
 #define BU_KB_PASSO    (BU_TECLA_H + BU_TECLA_GAP)
 #define BU_KB_H        (2.0f * BU_KB_PAD + (kbFil + 1) * BU_KB_PASSO - BU_TECLA_GAP)
 #define BU_KB_X        ((NV_TELA_W - BU_KB_W) * 0.5f)
-#define BU_KB_FUSAO    130.0f   // how far the backdrop dissolves into the page
+#define BU_KB_FUSAO    40.0f   // the dark patch is this much bigger than the keys
 #define BU_KB_Y        (NV_TELA_H - ANC(12.0f) - BU_KB_H + (1.0f - animKb) * (BU_KB_H + BU_KB_FUSAO))
 #define BU_TECLA_RAIO  (14.0f * buKbK())
 #define BU_MAX_CONSULTA 48
@@ -261,9 +262,12 @@ static int  kbTemLayout;                   // a tecla de layout aparece?
 static int  pagSim;                        // 1 = pagina de acentos e sinais (?!#)
 static int  KB_COLUNAS[BU_KB_MAX_FIL + 1] = { 6, 6, 6, 6, 6, 6, 3 };
 // Keyboard size, apart from the page's text. BU_KB_W stops it at the screen's margins.
-static float buKbK(void) {
-  return buUmaColuna() ? 1.0f : ajustes_busca_teclado();
+static float buKbK(void) {   // the keys' height, gaps and labels (size guide "Busca: teclado", up and down)
+  float h;
+  size_get(SIZE_SEARCH_KB, 0, &h, 0);
+  return buUmaColuna() ? 1.0f : 1.2f * h / 100.0f;
 }
+static float buKbLargura(void) { float w; size_get(SIZE_SEARCH_KB, &w, 0, 0); return w / 100.0f; }   // left and right
 
 // The top strip is as tall as the bar, or as the focused title's line when its size setting makes that taller.
 static float buFaixaH(void) {
@@ -714,7 +718,7 @@ static void recentesAjustarFoco(void) {
 // da tecla em foco — a mesma continuidade que a ponte teclado->resultados tem.
 // Sem geometria ainda (primeiro quadro), a primeira pilula.
 static void recentesEntrar(void) {
-  float ky = BU_KB_Y + BU_KB_PAD + focoKb.fileira * BU_KB_PASSO + BU_TECLA_W * 0.5f;
+  float ky = BU_KB_Y + BU_KB_PAD + focoKb.fileira * BU_KB_PASSO + BU_TECLA_H * 0.5f;
   float melhor = 1e9f;
   int i;
   painel = 2;
@@ -1556,10 +1560,9 @@ static void desenhaTeclado(void) {
   { GfxRect kb = { BU_KB_X, BU_KB_Y, BU_KB_W, BU_KB_H };
     const float fu = BU_KB_FUSAO;
     GfxRect fundo = { kb.x - fu, kb.y - fu, kb.w + 2.0f * fu, NV_TELA_H + 2.0f * fu - kb.y };
-    if (gfx_efeitos_minimos()) {   // no soft shadow there: a full-width veil that fades in from above
-      gfx_veu_css((GfxRect){ 0, kb.y - fu, NV_TELA_W, fu }, 0, 0.0f, 1.0f, 0.95f * animKb);
-      gfx_cor((GfxRect){ 0, kb.y, NV_TELA_W, NV_TELA_H - kb.y }, 0, 0, 0, 0, 0.95f * animKb);
-    } else gfx_rect(fundo, 0, GFX_SOMBRA, 1.0f, fu, 0, fu / fundo.h, 0.035f, 0.04f, 0.05f, 0.98f);
+    if (gfx_efeitos_minimos())   // no soft shadow there: the same patch with a hard edge
+      gfx_cor((GfxRect){ fundo.x, fundo.y, fundo.w, fundo.h }, fu / fundo.h, 0, 0, 0, 0.95f * animKb);
+    else gfx_rect(fundo, 0, GFX_SOMBRA, 1.0f, fu, 0, fu / fundo.h, 0.035f, 0.04f, 0.05f, 0.98f);
     // Up: only the keys take the pointer, and a click outside lowers the keyboard.
     // Not in a guide preview, whose own targets must stay.
     if (kbAberto() && !cat_em_amostra()) {
@@ -1585,7 +1588,7 @@ static void desenhaTeclado(void) {
       // line at draw time instead of rasterizing one line per tone.
       float tom = anim_mistura(243.0f, (float)ajustes_tinta_foco(), k) / 255.0f;
       // Labels grow and shrink with the keys, not with the page's text.
-      float kk = buKbK();
+      float kk = fminf(buKbK(), t.w / 46.0f);   // a narrow keyboard keeps its letters inside the keys
       if (f == kbFil) {   // the word keys are narrow: shrink a long word rather than cut it
         TxtLinha p = txt_linha(TXT_AJ_SEG, s, 255, 255, 255, 255);
         kk = p.w > 0 ? fminf(1.0f, (t.w - 8.0f) / (float)p.w) : 1.0f;
@@ -1925,7 +1928,7 @@ void busca_amostra_foco(int resultado, int teclado) {   // guides: a focused res
 float busca_teclado_cabe(void) {
   float r;
   ELEM_INI(SIZE_SEARCH);
-  r = buKbK() / ajustes_busca_teclado();
+  r = (buUmaColuna() ? 1.0f : ajustes_busca_teclado()) / ajustes_busca_teclado();
   ELEM_FIM();
   return r;
 }
