@@ -2060,7 +2060,7 @@ static float notasTopoSerie(void) { return progTopoSerie() + progBloco(); }
 static float numerosTopoSerie(void) {
   float y = notasTopoSerie();
   if (secaoN(SEC_NOTAS) > 0)
-    y += NV_DETF_CAB_H + NV_DETF_CAB_GAP + alturaSecao(SEC_NOTAS) + NV_DETF_SEC_GAP;
+    y += CAB_ESPACO(SEC_NOTAS) + alturaSecao(SEC_NOTAS) + NV_DETF_SEC_GAP;
   return y;
 }
 // Notas + progresso da temporada empurram abas e elenco juntos.
@@ -2068,7 +2068,7 @@ static float notasBloco(void) {
   float fim;
   if (!ehSerie() || (secaoN(SEC_NOTAS) <= 0 && secaoN(SEC_PROGTEMP) <= 0)) return 0.0f;
   fim = numerosTopoSerie();
-  return fim - ANC(NV_DETP_G_ABAS) - epAppleExtra();
+  return fim - ANC(NV_DETP_ABA_Y) - epAppleExtra();   // the tabs start where the block's own gap ends
 }
 static float epTempY(void) { return ANC(NV_DETP_TEMP_Y); }
 // +24: more air between the season tabs and the episode cards (owner, 19/10).
