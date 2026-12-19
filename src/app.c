@@ -1511,6 +1511,7 @@ static void abrirPessoa(const SpotPedido *pp) {
   if (p.indice >= 0) {
     abrirPorIndice(p.indice);
     detail_mostrar_pessoa(p.tmdb, p.nome, p.arte);
+    detail_pessoa_de_fora();
     return;
   }
   // Pessoa do TMDB (spotpessoa.h): a filmografia mora na pagina de um
@@ -1522,7 +1523,7 @@ static void abrirPessoa(const SpotPedido *pp) {
       const CatItem *ci = cat_item(i);
       if (ci && ci->tmdb == p.tituloTmdb && strcmp(ci->tipo, "channel")) idx = i;
     }
-    if (idx >= 0) { abrirPorIndice(idx); detail_mostrar_pessoa(p.tmdb, p.nome, p.arte); }
+    if (idx >= 0) { abrirPorIndice(idx); detail_mostrar_pessoa(p.tmdb, p.nome, p.arte); detail_pessoa_de_fora(); }
     else if (p.tituloTmdb > 0) {
       spotPessoaDepois = p;
       spotPessoaDesde = SDL_GetTicks();
@@ -2075,8 +2076,10 @@ static void trocaDeTituloSeSolicitada(void) {
       detail_volta_notar(novo);
       abrirPorIndice(novo);
       if (spotPessoaDepois.tmdb > 0) {
-        if (SDL_GetTicks() - spotPessoaDesde < SPOT_PESSOA_PRAZO_MS)
+        if (SDL_GetTicks() - spotPessoaDesde < SPOT_PESSOA_PRAZO_MS) {
           detail_mostrar_pessoa(spotPessoaDepois.tmdb, spotPessoaDepois.nome, spotPessoaDepois.arte);
+          detail_pessoa_de_fora();
+        }
         spotPessoaDepois.tmdb = 0;
       }
     } }

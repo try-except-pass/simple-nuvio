@@ -223,6 +223,7 @@ static int  nivel = 0;
 // Ficha da pessoa por cima da tela de titulo. Nao e um `nivel` a mais porque
 // nao e um estado da MESMA pagina: e outra tela, que aparece e sai inteira.
 static int  pessoaAberta;
+static int  pessoaDeFora;   // opened from Search or the Spotlight: the title page under it was only its host
 static unsigned pessoaGeracao;
 static struct PessoaBusca {
   SDL_atomic_t pronta, refs;
@@ -1391,7 +1392,7 @@ static void abrirInterno(const HomeItem *it) {
   aberto = 1; saindo = 0; nivel = 0; botao = 0; focoSinopse = 0;
   detmais_zerar();
   heroReiniciar();
-  t = 0.0f; pg = 0.0f; scrollY = 0.0f; velY = 0.0f; abaInfo = 0; pessoaAberta = 0;
+  t = 0.0f; pg = 0.0f; scrollY = 0.0f; velY = 0.0f; abaInfo = 0; pessoaAberta = pessoaDeFora = 0;
   relFoco = 0; colListaAberta = 0; colListaFoco = 0;
   colListaScroll = colListaVel = 0.0f; pedAbrir = -1; ratTemp = 0; ratSinc = 0;
   trailerDesde = 0; trailerTentado = 0; trailerFade = 0.0f;
@@ -2506,6 +2507,16 @@ static void executarMais(int dm) {
   }
 }
 
+void detail_pessoa_de_fora(void) { pessoaDeFora = 1; }
+// Closing a person's page: back to where it was opened from, never to the host title.
+static void fecharPessoa(void) {
+  pessoaAberta = 0;
+  if (!pessoaDeFora) return;
+  pessoaDeFora = 0;
+  if (nVolta > 0) { pedAbrir = voltaPilha[--nVolta]; voltando = 1; }
+  else { saindo = 1; pediuMenu = 0; }
+}
+
 static void detail_evento_(const SDL_Event *e) {
   pediuRelogio = 0;
   if (trailerPedido && e->type == SDL_KEYDOWN) { trailerPedido = 0; ilha_retirar("det-trailer-nao"); }   // any key cancels the wait
@@ -2613,14 +2624,14 @@ static void detail_evento_(const SDL_Event *e) {
         case SDLK_ESCAPE:
         case SDLK_BACKSPACE:
         case SDLK_DELETE:
-        case SDLK_AC_BACK: pessoaAberta = 0; return;
+        case SDLK_AC_BACK: fecharPessoa(); return;
         case SDLK_RETURN:
         case SDLK_KP_ENTER: abrirCredito(); return;
         default: break;
       }
       if (ajustes_ator_linha() && n > 0) pessoaLinha = pes_primeira_linha(pesLin[pessoaFoco], 1, pessoaLinha, pesLinhas, pessoaVis);
       else pessoaLinha = pes_primeira_linha(pessoaFoco, pessoaColunas(), pessoaLinha, n, pessoaVis); }
-    if (e->key.keysym.scancode == NV_SCANCODE_BACK) pessoaAberta = 0;
+    if (e->key.keysym.scancode == NV_SCANCODE_BACK) fecharPessoa();
     return;
   }
     // A aba "Mais como este" e uma LISTA VERTICAL dentro da fileira do elenco.
@@ -3210,7 +3221,7 @@ static void detail_atualizar_(float dt, Uint32 agora) {
   }
   if (!aberto) { blocoAnt[0] = blocoAnt[1] = blocoAnt[2] = -1.0f; return; }
   if (pessoaAberta && pessoa_falhou()) {
-    pessoaAberta = 0;
+    fecharPessoa();
     ilha_avisar("det-elenco-sem-pagina", ILHA_INFO, NULL,
                 i18n("Esta pessoa não tem página ainda"), 4000u, 0);
   }
@@ -6850,6 +6861,7 @@ int detail_pediu_abrir(void) { int v = pedAbrir; pedAbrir = -1; return v; }
 void detail_volta_notar(int novo) {
   if (voltando) { voltando = 0; return; }       // esta troca E a volta: nao empilha
   if (!aberto || saindo || novo == idx || idx < 0) return;
+  if (pessoaDeFora && pessoaAberta) return;   // Back from a credit must not land on the host title
   if (nVolta == (int)(sizeof voltaPilha / sizeof *voltaPilha)) {
     memmove(voltaPilha, voltaPilha + 1, sizeof voltaPilha - sizeof *voltaPilha);
     nVolta--;
