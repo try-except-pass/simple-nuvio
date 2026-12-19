@@ -1547,12 +1547,16 @@ void detail_fechar_seco(void) {
 }
 
 void detail_mostrar_pessoa(long tmdb, const char *nome, const char *foto);
+static void pessoaBuscar(const CatItem *ci, int coluna);
 // The removal guide's sample: the actor page open on a made-up actor (on = 0 closes it).
 void detail_amostra_pessoa(int on) {
   if (!aberto || pessoaAberta == !!on) return;
   if (on && !cat_em_amostra()) {   // the title's own first actor, once the cast has arrived
     const CatItem *c = cat_item(idx);
-    if (c && c->nElenco > 0) detail_mostrar_pessoa(0, c->elenco[0].nome, "");
+    static unsigned tentado;   // one lookup per opened title, or "no page" would repeat every frame
+    if (!c || c->nElenco < 1) return;
+    if (c->elenco[0].tmdb > 0) detail_mostrar_pessoa(c->elenco[0].tmdb, c->elenco[0].nome, c->elenco[0].foto);
+    else if (tentado != pessoaGeracao + 1) { tentado = pessoaGeracao + 1; pessoaBuscar(c, 0); }   // as OK on the cast does
     return;
   }
   pessoaAberta = !!on; pessoaFoco = 0; pessoaLinha = 0; pesTempoN = -1;
