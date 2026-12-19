@@ -602,12 +602,12 @@ static const int *ordemSecoes(void) { return ehSerie() ? ORDEM_SERIE : ORDEM_FIL
 static int ehSerie(void);
 static int nAbasInfo(void);
 static int epApple(void);
-static float epExtraAltura(void);
-static float epAppleExtra(void);
 static float notasBloco(void);
 static float notasTopoSerie(void);
 static float progTopoSerie(void);
 static float numerosTopoSerie(void);
+static float epAbasY(void);
+static float epElencoY(void);
 static GfxElemento detParte(SizeId id, float *k) {
   *k = size_factor(id);
   return gfx_elemento_entrar(gfx_escala() * *k);
@@ -924,18 +924,10 @@ static void recalcularLayout(void) {
   if (ehSerie()) medirLinhaEpisodios();
   for (r = 0; r < N_SECOES; r++) { dxSec[r] = 0; wSec[r] = NV_TELA_W - ANC(NV_DETP_X) * 2; }
   if (ehSerie()) {
-    // As quatro primeiras vem de MEDIDA ABSOLUTA na referencia; nao sao um
-    // empilhamento. As de baixo (comentarios) sim: elas ficam depois do elenco,
-    // cuja altura e conhecida.
-    const float G[N_SECOES] = {
-      NV_DETP_G_TEMP, NV_DETP_G_EP, NV_DETP_G_ABAS, NV_DETP_G_ELENCO, 0, 0
-    };
+    const float cima[4] = { epTempY(), epRowY(), epAbasY(), epElencoY() };   // SEC_TEMPORADAS..SEC_ELENCO, as drawn
     float y;
     for (r = 0; r < N_SECOES; r++) {
-      topoSec[r] = conteudoSec[r] = ANC(G[r]) +
-        (r >= SEC_ABAS_INFO && r <= SEC_ELENCO ? epExtraAltura() : 0);
-      // NOTAS na serie: logo abaixo dos episodios, onde antes comecavam as abas
-      // (G_ABAS); o bloco inteiro empurra abas e elenco (epExtraAltura).
+      topoSec[r] = conteudoSec[r] = r <= SEC_ELENCO ? cima[r] - ANC(80.0f) : 0.0f;   // 80: where the scroll holds a row
       if (r == SEC_NOTAS) {
         topoSec[r] = conteudoSec[r] = notasTopoSerie();
         if (secaoN(r) > 0) conteudoSec[r] += CAB_ESPACO(r);
@@ -946,7 +938,7 @@ static void recalcularLayout(void) {
     }
     alvoSec[SEC_NOTAS] = alvoQueCabe(alturaSecao(SEC_NOTAS));
     alvoSec[SEC_PROGTEMP] = alvoQueCabe(alturaSecao(SEC_PROGTEMP));
-    docFim = ANC(NV_DETP_FIM);
+    docFim = fmaxf(NV_TELA_H, baseDaAbaAtiva() + NV_DETF_PAD_FIM);
     // SECAO DO TRAKT NA SERIE: empilhada abaixo do elenco, como na referencia.
     // Era o "falta a secao do trakt na de series" — ela existia so em filme.
     //
@@ -1027,7 +1019,7 @@ static void recalcularLayout(void) {
     }
     return;
   }
-  { float y = ANC(NV_DETF_HERO_FIM);
+  { float y = ANC(NV_DETF_HERO_FIM + 20.0f);   // the info line to the first heading: the same gap as between sections
     for (int o = 0; o < N_ORDEM; o++) {
       float h;
       r = ORDEM_FILME[o];
@@ -1042,6 +1034,7 @@ static void recalcularLayout(void) {
         conteudoSec[r] = y + CAB_ESPACO(r);
         y = conteudoSec[r];
       }
+      if (r == SEC_ELENCO && ajustes_vidro()) conteudoSec[r] += 14.0f * secaoK(r);   // the card starts 14 above its row
       h = alturaSecao(r);
       y += h + NV_DETF_SEC_GAP;
     }
@@ -2062,15 +2055,14 @@ static void medirLinhaEpisodios(void) {
   epLinhaAlt = alt;
 }
 
-static float epAppleExtra(void) { return epCardH() - ANC(414.0f); }
 // Bloco das Notas na serie (cabecalho + fileira + vao), que empurra abas e
 // elenco; 0 enquanto as notas nao chegaram.
 // Topo do cabecalho: fundo dos cartoes de episodio + o vao antes das notas (60,
 // o mesmo de vaoAntes).
 // O GRAFICO DE TEMPORADAS ("Seu progresso") vem antes das Notas e as empurra.
-static float progTopoSerie(void) { return epRowY() + epCardH() + ANC(60.0f + 16.0f * NV_DETP_ESP); }
+static float progTopoSerie(void) { return epRowY() + epCardH() + NV_DETF_SEC_GAP; }
 static float progBloco(void) {
-  return secaoN(SEC_PROGTEMP) > 0 ? alturaSecao(SEC_PROGTEMP) + ANC(60.0f + 16.0f * NV_DETP_ESP) : 0.0f;
+  return secaoN(SEC_PROGTEMP) > 0 ? alturaSecao(SEC_PROGTEMP) + NV_DETF_SEC_GAP : 0.0f;
 }
 static float notasTopoSerie(void) { return progTopoSerie() + progBloco(); }
 // Fim das Notas (= topo dos Numeros da temporada, que vem logo depois).
@@ -2080,26 +2072,16 @@ static float numerosTopoSerie(void) {
     y += CAB_ESPACO(SEC_NOTAS) + alturaSecao(SEC_NOTAS) + NV_DETF_SEC_GAP;
   return y;
 }
-// Notas + progresso da temporada empurram abas e elenco juntos.
-static float notasBloco(void) {
-  float fim;
-  if (!ehSerie() || (secaoN(SEC_NOTAS) <= 0 && secaoN(SEC_PROGTEMP) <= 0)) return 0.0f;
-  fim = numerosTopoSerie();
-  return fim - ANC(NV_DETP_ABA_Y) - epAppleExtra();   // the tabs start where the block's own gap ends
-}
 static float epTempY(void) { return ANC(NV_DETP_TEMP_Y); }
-// +24: more air between the season tabs and the episode cards (owner, 19/10).
-static float epRowBase(void) { return ANC(NV_DETP_EP_Y + 24.0f - (epModerna() ? 40.0f : 0.0f)); }
-// The cards follow the season buttons up and down; in Modern the gap also grows with the cards (the focused one lifts into it).
-static float epRespiro(void) {
-  const float season = NV_DETP_TEMP_H * (size_factor(SIZE_TITLE_SEASONS) - 1.0f);
-  if (!epModerna()) return season;
-  return season + fmaxf(0.0f, epTempY() + NV_DETP_TEMP_H + 64.0f * size_factor(SIZE_TITLE_EPISODES) - epRowBase());
+// Under the hero the series page is one stack: the season buttons head their cards like any heading
+// (NV_DETF_CAB_GAP), and every block after that sits NV_DETF_SEC_GAP under the one before.
+static float epRowY(void) { return epTempY() + NV_DETP_TEMP_H * size_factor(SIZE_TITLE_SEASONS) + NV_DETF_CAB_GAP; }
+static float epAbasY(void) { return numerosTopoSerie(); }
+static float epElencoY(void) {
+  if (secaoN(SEC_ABAS_INFO) > 0)   // the tab bar heads the cast, as a heading does
+    return epAbasY() + NV_DETP_ABA_H + NV_DETF_CAB_GAP + (ajustes_vidro() ? 14.0f * secaoK(SEC_ELENCO) : 0.0f);
+  return epAbasY() + (ajustes_vidro() ? 14.0f * secaoK(SEC_ELENCO) : 0.0f);   // the glass card starts 14 above its row
 }
-static float epRowY(void) { return epRowBase() + epRespiro(); }
-static float epExtraAltura(void) { return epAppleExtra() + notasBloco() + epRespiro(); }
-static float epAbasY(void) { return ANC(NV_DETP_ABA_Y) + epExtraAltura(); }
-static float epElencoY(void) { return ANC(NV_DETP_EL_Y) + epExtraAltura(); }
 
 // Name top to role top: the names have their own size, so the role and the card follow it.
 static float elencoPapelDy(void) { return NV_DETP_EL_PAPEL_DY * size_factor(SIZE_TITLE_CAST_NAMES); }
@@ -4744,7 +4726,7 @@ static void desenhaAssistidoEpisodio(GfxRect th, float a) {
   float w = pad * 2 + icone + gap + texto.w;
   // Fixo no canto superior direito da miniatura nos tres tamanhos (#205): a
   // base do selo "EPISODIO n" e que se alinha a base daqui, e nao o contrario.
-  GfxRect selo = {th.x + th.w - w - 18, th.y + NV_DETP_EP_VISTO_Y, w, h};
+  GfxRect selo = {th.x + th.w - w - (epModerna() ? NV_DETP_EPM_TEXTO_X : 18.0f), th.y + NV_DETP_EP_VISTO_Y, w, h};
   if (ajustes_vidro()) gfx_vidro_chip(selo, .5f, .96f, a);
   else { gfx_cor(selo, .5f, .055f, .068f, .09f, .96f * a);
          gfx_anel(selo, .5f, 1, .68f, .75f, .86f, .30f * a); }
@@ -4769,15 +4751,7 @@ static float epLinha(TxtEstilo e, const char *t, int r, int g, int b, float larg
   return l.w * k;
 }
 
-static void desenhaEpisodioCorpo(GfxRect r, int c, float f, float a, Uint32 agora);
 static void desenhaEpisodio(GfxRect r, int c, float f, float a, Uint32 agora) {
-  float ft=anim_clamp(f,0,1);
-  // Reuse the focus spring and transform the complete card, including its text.
-  gfx_transformar(r.x+r.w*.5f,r.y+r.h*.5f,1+.035f*ft,0,-8*ft);
-  desenhaEpisodioCorpo(r,c,f,a,agora);
-  gfx_sem_transformar();
-}
-static void desenhaEpisodioCorpo(GfxRect r, int c, float f, float a, Uint32 agora) {
   const CatEp *ep = cat_episodio(idx, epAbsoluto(c));
   GfxRect th = { r.x, r.y, r.w, epThumbH() };
   float raioTh = NV_DETP_EP_RAIO / epThumbH();
@@ -4808,6 +4782,7 @@ static void desenhaEpisodioCorpo(GfxRect r, int c, float f, float a, Uint32 agor
     gfx_cor(epTile, 18.0f / epTile.h, .071f, .075f, .086f, .65f * ft * a);
     gfx_luz_canto(epTile, 18.0f / epTile.h, epTile.w * .22f, 0, epTile.w * .65f,
                   .72f, .77f, .86f, .04f * ft * a);
+    gfx_cor(epTile, 18.0f / epTile.h, 1, 1, 1, .10f * ft * a);   // without a zoom the lit plate is the focus
   }
   // DESFOCAR NAO ASSISTIDOS (blurUnwatchedEpisodes, #133). O ajuste existia na
   // tela e na conta e nada o lia — o card saia nitido em toda plataforma.
@@ -4957,7 +4932,7 @@ static void desenhaEpisodioCorpo(GfxRect r, int c, float f, float a, Uint32 agor
     return;
   }
 
-  float tx = r.x + NV_DETP_EP_PAD;
+  float tx = r.x + NV_DETP_EPM_TEXTO_X;
   const float textoX = r.x + NV_DETP_EPM_TEXTO_X;
   float tituloW = epTextoW();
   if (ep) {
@@ -5101,7 +5076,7 @@ static void desenhaEpisodioCorpo(GfxRect r, int c, float f, float a, Uint32 agor
     if (ci && ci->progresso > 0 && ep && ci->temporada == ep->temporada &&
         ci->episodio == ep->episodio) prog = ci->progresso;
     if (prog > 2 && prog < 98 && piece_on(PIECE_EP_PROGRESS)) {
-      GfxRect tr = { tx, r.y + epThumbH() - NV_DETP_EPM_BARRA_DY, r.w - 2 * NV_DETP_EP_PAD,
+      GfxRect tr = { tx, r.y + epThumbH() - NV_DETP_EPM_BARRA_DY, r.w - 2 * NV_DETP_EPM_TEXTO_X,
                      NV_DETP_EP_BARRA_H };
       // Anda do valor que esta tela mostrava ate o novo (revela.h): na volta
       // do player a barra do episodio cresce ate onde a pessoa parou.
@@ -6212,7 +6187,8 @@ static void desenhaSecao(int r, float a, Uint32 agora) {
       float kp;
       GfxElemento ant = detParte(secaoTam(r) == SIZE_NONE ? SIZE_TITLE_SECTIONS : secaoTam(r), &kp);
       TxtLinha lc = txt_linha(TXT_HEADLINE, cab, 245, 248, 255, 255);
-      txt_desenhar_alpha(lc, ANC(NV_DETP_X), y / kp - lc.h - NV_DETF_CAB_GAP, a);
+      const float sobre = r == SEC_ELENCO && ajustes_vidro() ? 14.0f * secaoK(r) : 0.0f;   // the cast row sits that much lower; its heading does not
+      txt_desenhar_alpha(lc, ANC(NV_DETP_X), (y - sobre) / kp - lc.h - NV_DETF_CAB_GAP, a);
       gfx_elemento_sair(ant);
     } }
   { float alt = alturaSecao(r);
@@ -6345,7 +6321,7 @@ static void desenhaEsqueletoEpisodios(float a) {
         continue;
       }
       GfxRect card = { x, ye, epCardW(), epCardH() };
-      GfxRect selo = { x + NV_DETP_EP_PAD, ye + (m ? NV_DETP_EPM_SELO_Y : NV_DETP_EP_SELO_Y),
+      GfxRect selo = { x + (m ? NV_DETP_EPM_TEXTO_X : NV_DETP_EP_PAD), ye + (m ? NV_DETP_EPM_SELO_Y : NV_DETP_EP_SELO_Y),
                        108.0f, NV_DETP_EP_SELO_H };
       GfxRect titulo = { x + (m ? NV_DETP_EPM_TEXTO_X : NV_DETP_EP_PAD),
                          ye + (m ? epThumbH() + NV_DETP_EPM_TIT_DY : NV_DETP_EP_TIT_Y),
@@ -6649,12 +6625,8 @@ static int epFuros(GfxRect *holes) {
     // Translucent/absent panels need the existing page background beneath them.
     GfxRect th = {x, epRowY()-scrollY, epCardW(), epThumbH()};
     // Match the complete card's focus transform without adding backdrop fill.
-    float ft=anim_clamp(animFoco[SEC_EPISODIOS][c],0,1), scale=1+.035f*ft;
-    th.x-=epCardW()*(scale-1)*.5f;
-    th.y-=epCardAlt(ep)*(scale-1)*.5f+8*ft;
-    th.w*=scale; th.h*=scale;
     // Keep corners and their antialias fringe; only the solid interior occludes.
-    float inset = (NV_DETP_EP_RAIO + 2)*scale;
+    float inset = NV_DETP_EP_RAIO + 2;
     holes[n++] = (GfxRect){th.x+inset, th.y+2, th.w-2*inset, th.h-4};
     holes[n++] = (GfxRect){th.x+2, th.y+inset, th.w-4, th.h-2*inset};
   }
