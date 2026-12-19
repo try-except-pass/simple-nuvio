@@ -100,6 +100,8 @@ static const Item ITEMS[] = {
   { SIZE_TITLE_CAST_NAMES,SHOW_TITLE,      0, G_TITLE,   "Página do título: nomes do elenco", titleCastOn },
   { SIZE_TITLE_SECTIONS,  SHOW_TITLE,      0, G_TITLE,   "Página do título: outras informações", 0 },
   { SIZE_TITLE_EPISODES,  SHOW_EPTITLE,    0, G_TITLE,   "Página do título: episódios", cartoesDeEpisodio },
+  { SIZE_TITLE_EPISODE_TEXT,SHOW_EPTITLE,  0, G_TITLE,   "Página do título: texto dos episódios", 0 },
+  { SIZE_TITLE_SEASONS,   SHOW_EPTITLE,    0, G_TITLE,   "Página do título: botões de temporada", 0 },
   { SIZE_SOURCES,         SHOW_SOURCES,    2, G_TITLE,   "Painel de fontes", 0 },
   { SIZE_POPUPS,          SHOW_MENUS,      0, G_CONTEXT, "Menu de contexto", 0 },
   { SIZE_SIDE_PANELS,     SHOW_SIDE,       0, G_TITLE,   "Painéis laterais", 0 },
@@ -455,7 +457,8 @@ void sizeguide_update(float dt, Uint32 now) {
   }
   if (noTitulo(amostra) && detail_aberto()) {
     { int parte = ITEMS[item].id == SIZE_TITLE_CAST || ITEMS[item].id == SIZE_TITLE_CAST_NAMES ? 1 : ITEMS[item].id == SIZE_TITLE_SECTIONS ? 2 :
-                  ITEMS[item].id == SIZE_TITLE_EPISODES ? 3 : 0;
+                  ITEMS[item].id == SIZE_TITLE_EPISODES || ITEMS[item].id == SIZE_TITLE_EPISODE_TEXT ||
+                  ITEMS[item].id == SIZE_TITLE_SEASONS ? 3 : 0;
       if (removeguide_open_now() && parte == 2)   // the section the piece belongs to
         parte = pecaAmostra == PIECE_TITLE_RELATED ? 4 : pecaAmostra == PIECE_TITLE_TRAILERS ? 5 :
                 pecaAmostra == PIECE_TITLE_STUDIOS ? 6 : pecaAmostra == PIECE_TITLE_COLLECTION ? 7 : 2;
