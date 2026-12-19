@@ -265,8 +265,15 @@ static float buKbK(void) {
   return buUmaColuna() ? 1.0f : ajustes_busca_teclado();
 }
 
+// The top strip is as tall as the bar, or as the focused title's line when its size setting makes that taller.
+static float buFaixaH(void) {
+  float t = piece_on(PIECE_SEARCH_TITLE) ? txt_linha(TXT_TITULO2, "A", 255, 255, 255, 255).h * buNomeK() : 0.0f;
+  return fmaxf(BU_CAMPO_H, t);
+}
+static float buCampoY(void) { return buTopoEsq() + (buFaixaH() - BU_CAMPO_H) * 0.5f; }
+
 static float buResY(void) {
-  return buTopoEsq() + BU_CAMPO_H + (buTecladoNativo() ? 44.0f : ANC(28.0f));
+  return buTopoEsq() + buFaixaH() + (buTecladoNativo() ? 44.0f : ANC(28.0f));
 }
 
 // O idioma dos metadados usa cirilico? (ru, uk, be, bg, sr, mk)
@@ -1470,7 +1477,7 @@ static void buArte(GfxRect r, const char *url, float raioPx, float a) {
 // sistema (Android) o campo e alvo de foco e o microfone/celular entram no fim.
 static void desenhaCampo(Uint32 agora) {
   const float m = buCampoK();   // drawn in its own scale: all of it grows together
-  GfxRect c = { buX() / m, buTopoEsq() / m, buBarraW() / m, BU_CAMPO_H / m };
+  GfxRect c = { buX() / m, buCampoY() / m, buBarraW() / m, BU_CAMPO_H / m };
   GfxElemento elem = gfx_elemento_entrar(gfx_escala() * m);
   TxtEstilo estilo = buTecladoNativo() ? TXT_HEADLINE : TXT_CALLOUT;
   float ar, ag, ab;
@@ -1549,8 +1556,10 @@ static void desenhaTeclado(void) {
   { GfxRect kb = { BU_KB_X, BU_KB_Y, BU_KB_W, BU_KB_H };
     const float fu = BU_KB_FUSAO;
     GfxRect fundo = { kb.x - fu, kb.y - fu, kb.w + 2.0f * fu, NV_TELA_H + 2.0f * fu - kb.y };
-    if (gfx_efeitos_minimos()) gfx_cor(kb, 32.0f / kb.h, 0.035f, 0.04f, 0.05f, 0.97f);
-    else gfx_rect(fundo, 0, GFX_SOMBRA, 1.0f, fu, 0, fu / fundo.h, 0.035f, 0.04f, 0.05f, 0.98f);
+    if (gfx_efeitos_minimos()) {   // no soft shadow there: a full-width veil that fades in from above
+      gfx_veu_css((GfxRect){ 0, kb.y - fu, NV_TELA_W, fu }, 0, 0.0f, 1.0f, 0.95f * animKb);
+      gfx_cor((GfxRect){ 0, kb.y, NV_TELA_W, NV_TELA_H - kb.y }, 0, 0, 0, 0, 0.95f * animKb);
+    } else gfx_rect(fundo, 0, GFX_SOMBRA, 1.0f, fu, 0, fu / fundo.h, 0.035f, 0.04f, 0.05f, 0.98f);
     // Up: only the keys take the pointer, and a click outside lowers the keyboard.
     // Not in a guide preview, whose own targets must stay.
     if (kbAberto() && !cat_em_amostra()) {
@@ -1881,10 +1890,10 @@ static void desenhaResultados(Uint32 agora) {
 static void desenhaTituloFoco(void) {
   float x0 = buX() + buBarraW() + 14.0f * buCampoK() + BU_CAMPO_H + 32.0f, larg = BU_DIR - x0;
   if (buUmaColuna() || painel != 1 || !temItemFoco || !itemFoco.titulo || larg < 100.0f || !piece_on(PIECE_SEARCH_TITLE)) return;
-  { const float k = buNomeK(), x = x0 / k;
+  { const float k = buNomeK(), x = x0 / k, meio = (buTopoEsq() + buFaixaH() * 0.5f) / k;   // measured before the scale changes
     GfxElemento ant = gfx_elemento_entrar(gfx_escala() * k);
     TxtLinha t = txt_linha_corta(TXT_TITULO2, itemFoco.titulo, BU_TX, larg / k);
-    txt_desenhar(t, x, (buTopoEsq() + BU_CAMPO_H * 0.5f) / k - t.h * 0.5f);
+    txt_desenhar(t, x, meio - t.h * 0.5f);
     gfx_elemento_sair(ant); }
 }
 
