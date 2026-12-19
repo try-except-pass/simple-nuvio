@@ -37,7 +37,7 @@ ALVO = {
     "t-trailer-ajuste": "AJ_TRAILER_FONTE", "t-notas": "AJ_NT_IMDB", "t-dados": "AJ_TMDB_LIGADO",
     "t-colecao": "AJ_COL_ARTE_CONTA", "f-texto": "AJ_FONTE_TEXTO",
     "f-pausa": "AJ_PAUSA_OVERLAY",
-    "f-seekr": "AJ_SEEKR_LIGADO", "f-assistido": "AJ_CW_CONCLUIDO",
+    "f-seekr": "AJ_SEEKR_CHAVE", "f-assistido": "AJ_CW_CONCLUIDO",
     "l-idiomas": "AJ_LEG_LINGUA",
     "l-app": "AJ_IDIOMA", "l-meta": "AJ_TMDB_IDIOMA", "i-saida": "AJ_SAIDA_PLAYER",
     "i-posicao": "AJ_RELOGIO",
