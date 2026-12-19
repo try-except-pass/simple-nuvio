@@ -39,8 +39,8 @@
 enum { SHOW_PILL, SHOW_SOURCES, SHOW_SEARCH, SHOW_HOME, SHOW_GALLERY, SHOW_TITLE, SHOW_EPTITLE,
        SHOW_TRACKS, SHOW_EPISODES, SHOW_WINDOW, SHOW_PAUSEPILL, SHOW_PLAYER, SHOW_NEXT, SHOW_PAUSED, SHOW_MENUS, SHOW_SIDE, SHOW_SETTINGS,
        SHOW_ACTOR, SHOW_NESTE, SHOW_LIBCLEAN, SHOW_COLLECTION };   // appended: actor page, "in this episode" bubble, "Limpar biblioteca"
-enum { G_ALL, G_HERO, G_HOME, G_GALLERY, G_COLLECTION, G_SEARCH, G_TITLE, G_ACTOR, G_SOURCES, G_CONTEXT, G_PLAYER, G_MENU, G_PILL, G_LOOK, G_LIBRARY, G_COUNT };
-_Static_assert(G_COUNT == SIZEGUIDE_PAGES + 1, "sizeguide.h pages must match");
+enum { G_ALL, G_HERO, G_HOME, G_GALLERY, G_COLLECTION, G_SEARCH, G_TITLE, G_ACTOR, G_SOURCES, G_CONTEXT, G_PLAYER, G_MENU, G_PILL, G_LOOK, G_LIBRARY, G_SETTINGS, G_COUNT };
+_Static_assert(G_SETTINGS == SIZEGUIDE_PAGES + 1, "pages only the size guide has go after the shared ones");
 // on: the step is offered only while the element is switched on (NULL = always).
 typedef struct { SizeId id; int screen, box, group; const char *name; int (*on)(void); } Item;   // box: 0 size only, 1 width+row, 2 width+height+row
 static int heroOn(void)    { return ajustes_hero_ligado(); }
@@ -128,15 +128,15 @@ static const Item ITEMS[] = {
   { SIZE_MENU_ICONS,      SHOW_HOME,       0, G_MENU,    "Menu lateral: ícones", 0 },
   { SIZE_CLOCK,           SHOW_PILL,       0, G_PILL,    "Pílula do relógio", ajustes_relogio_ligado },
   { SIZE_WINDOW,          SHOW_WINDOW,     0, G_PILL,    "Janelas que abrem da pílula", 0 },
-  { SIZE_SETTINGS,        SHOW_SETTINGS,   0, G_LOOK,     "Ajustes: elementos e texto", 0 },
   { SIZE_LIBCLEAN,        SHOW_LIBCLEAN,   0, G_LIBRARY, "Limpar biblioteca: cartazes", 0 },
+  { SIZE_SETTINGS,        SHOW_SETTINGS,   0, G_SETTINGS,"Ajustes: elementos e texto", 0 },
 };
 #define N (int)(sizeof ITEMS / sizeof *ITEMS)
 
-// The first screen of the guide: what to size. The layout guide shows the same pages, with these names.
+// The first screen of the guide: what to size. The layout guide shows the same pages, with these names; "Ajustes" is only here.
 static const char *const GROUPS[G_COUNT] = {
   "Tudo", "Início: destaque", "Início: fileiras", "Galeria", "Coleções", "Busca", "Página do título", "Página do ator",
-  "Fontes", "Menu de contexto", "Player e legendas", "Menu lateral", "Relógio e janelas", "Aparência", "Limpar biblioteca",
+  "Fontes", "Menu de contexto", "Player e legendas", "Menu lateral", "Relógio e janelas", "Aparência", "Limpar biblioteca", "Ajustes",
 };
 const char *sizeguide_page_name(int page) { return GROUPS[page]; }
 
@@ -146,6 +146,7 @@ static int step(int from, int d, int g) {
   for (int i = from + d; i >= 0 && i < N; i += d) if (offered(i, g)) return i;
   return -1;
 }
+int sizeguide_page_has_steps(int page) { return step(-1, 1, page) >= 0; }
 // The groups with something to size; returns how many.
 static int menu(int g[G_COUNT]) {
   int n = 0;

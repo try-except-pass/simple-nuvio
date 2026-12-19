@@ -6,10 +6,11 @@
 #include "sizes.h"
 
 void sizeguide_open(void);
-// The pages of both guides (this one and the layout guide) are the same, numbered 1..SIZEGUIDE_PAGES in list order.
+// Pages 1..SIZEGUIDE_PAGES, in list order, are the layout guide's too; this guide may have more after them.
 #define SIZEGUIDE_PAGES 14
 const char *sizeguide_page_name(int page);
 void sizeguide_open_group(int page);     // the guide already inside one page (the layout guide's link)
+int  sizeguide_page_has_steps(int page); // 0 = nothing to size there right now
 void sizeguide_amostra_catalogo(void);   // made-up films and rows, undone by cat_amostra(NULL, ...)
 int  sizeguide_open_now(void);
 void sizeguide_event(const SDL_Event *e);

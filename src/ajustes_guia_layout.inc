@@ -25,7 +25,7 @@ enum { LGT_BANNER, LGT_ROWS, LGT_GALLERY, LGT_TITLE, LGT_PLAYER_SUB, LGT_PLAYER,
 // The Home previews: LGT_ROWS focuses the Continue row, LGT_POSTERS the first plain poster row.
 static int lgEhHome(int t) { return t == LGT_ROWS || t == LGT_BANNER || t == LGT_GALLERY || t == LGT_MENU || t == LGT_POSTERS || t == LGT_STAGE; }
 
-_Static_assert(LGP_PERF == SIZEGUIDE_PAGES, "the two guides have the same pages");
+_Static_assert(LGP_PERF == SIZEGUIDE_PAGES, "every layout page is a size guide page");
 static const char *lgPagina(int p) { return p == LGP_PERF ? "Guia de desempenho" : sizeguide_page_name(p + 1); }
 
 #define LG_MAX 13
@@ -267,7 +267,7 @@ static void lgAbrir(int pagina) {
 enum { LGF_TAMANHOS, LGF_SEGUIR, LGF_RESTAURAR };
 static int lgFimLinhas(int l[4]) {
   int n = 0;
-  if (LG[lg.grupo].pagina != LGP_PERF) l[n++] = LGF_TAMANHOS;
+  if (LG[lg.grupo].pagina != LGP_PERF && sizeguide_page_has_steps(LG[lg.grupo].pagina + 1)) l[n++] = LGF_TAMANHOS;
   l[n++] = LGF_SEGUIR; l[n++] = LGF_RESTAURAR;
   return n;
 }
