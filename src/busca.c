@@ -1,31 +1,11 @@
-// Busca, alinhada com a tela do app web (MEDIDA rodando, perfil do dono).
+// Search page. A bar runs along the top (field, keyboard bubble, then the focused
+// title's name) and the result rows below it use the whole width, one row per
+// add-on catalogue. The on-screen keyboard is a layer at the bottom, half the
+// screen wide: it covers the rows without moving them, and it is up only while it
+// has the focus (painel == 0 && campoFoco == 0).
 //
-// ------------------------------------------------------------------------
-// O QUE MUDOU, E POR QUE
-//
-// O port tinha um teclado em GRADE a esquerda e uma GRADE de posteres 4x a
-// direita. Medida a tela do web, nenhuma das duas coisas confere:
-//
-//   1. O web nao tem grade de resultados. Tem FILEIRAS horizontais, uma por
-//      catalogo de addon, com o nome do catalogo em 48/600 e a origem
-//      ("from Xperience") em 20/400 logo abaixo. Card de 248 de largura, poster
-//      248x372, nome 28/500 e ano 20/400 embaixo; passo 280 entre cards e 562.4
-//      entre fileiras.
-//   2. O web nao tem teclado nenhum: tem um <input> largo no topo, e quem
-//      levanta o teclado e o SISTEMA da TV.
-//
-// A (1) foi portada inteira. A (2) NAO da para portar: este app e SDL puro e
-// nao existe IME para chamar — sem teclado na tela nao ha como digitar, e uma
-// busca em que nao se digita nao e uma busca. O teclado ficou, agora ABAIXO do
-// cabecalho e a esquerda, ocupando a faixa onde o web desenha o estado vazio; as
-// fileiras de resultado correm a direita dele. E a unica divergencia deliberada
-// desta tela, e esta anotada aqui para nao ser confundida com descuido.
-//
-// DECISAO DE PROJETO — o teclado e em GRADE, nao a linha unica do tvOS.
-// A faixa horizontal do tvOS e bonita e cabe em pouca altura, mas custa caro no
-// D-pad: sao 38 teclas em UMA dimensao, entao a distancia media entre duas
-// letras e ~13 toques e o pior caso passa de 37. A grade 6x7 poe a mesma tecla a
-// no maximo 5+6 toques e ~5 em media.
+// The keyboard is a GRID, not tvOS's single line: with about 40 keys in one line
+// the D-pad travel between two letters is far too long.
 #include "menu.h"
 #include "busca.h"
 #include "pieces.h"
@@ -58,25 +38,10 @@
 #include "ctxlista.h"
 #include <string.h>
 #include <stdio.h>
+#include <math.h>
 
-// --- GLASS UI "ILHA" (mockup aprovado, secao 10 de design/glass-ilha) ---------
-// Campo e teclado sao DUAS ILHAS na coluna da esquerda (520 de largura); a
-// direita ficam o melhor resultado, os titulos e as buscas recentes. Margem 96
-// (a .pg do mockup), rail fixa entra antes. Sem contorno: foco = superficie
-// mais clara (linhas, cartoes) ou pilula no acento (tecla, chip).
-//   campo   520 x 76, raio 38, padding 28, lupa 28, texto 28/500
-//   teclado ilha 520, raio 32, padding 20, teclas 62 (raio 18) com vao 12
-//   dica    16, a 16 abaixo do teclado
-// Descobrir nao aparece: nao ha acao de descoberta nesta tela nativa. ONDE HA
-// TECLADO E VOZ DO SISTEMA (Android, sistexto.h) o campo vira alvo de foco —
-// CIMA da primeira fileira do teclado — e OK nele chama o teclado da TV; o
-// microfone (Falar) e o celular entram dentro do campo, no fim.
 #define BU_MARG        96.0f
-#define BU_COL_BASE    352.0f   // largura da coluna do teclado (5 colunas de teclas de 56)
-#define BU_COL_W      buColW()
-#define BU_COL_GAP     28.0f
 #define BU_CAMPO_H     buCampoH()
-#define BU_ILHA_GAP    11.0f
 static float buKbK(void);
 #define BU_KB_PAD      (20.0f * buKbK())
 #define BU_CAMPO_PADX  28.0f
@@ -94,18 +59,20 @@ static int buUmaColuna(void) { return buRetrato() || buTecladoNativo(); }
 static float buPx(SizeId id) { float v; size_get(id, 0, 0, &v); return v; }
 // The field grows with the keyboard, not with the row titles (1 at the defaults).
 static float buCampoK(void) { return buUmaColuna() ? 1.0f : buKbK() / 1.2f; }
+// The keyboard is down there: 0 = hidden, 1 = fully up.
+static float animKb;
 // The focused item's name, at its own size (1 at the defaults).
 static float buNomeK(void) { return size_factor(SIZE_SEARCH_CARD_TEXT) * 1.2f / size_factor(SIZE_SEARCH); }
 static float buCampoH(void) { return buTecladoNativo() ? 104.0f : 76.0f * buCampoK(); }
 static float buMargem(void) { return buTelefone() ? 48.0f : ANC(BU_MARG); }
-// dono (2026-10-26): o teclado sobe mais para a esquerda (sobrava vazio ali).
 static float buX(void)   { return ANC(ajustes_rail_largura_fixa()) + (buTelefone() ? buMargem() : ANC(40.0f)); }
 static float buDir(void) { return NV_TELA_W - (buRetratoTelefone() ? buX() : buMargem()); }
-static float buColW(void) { return buUmaColuna() ? buDir() - buX() : fminf(BU_COL_BASE, ANC(BU_COL_BASE)) * fmaxf(buKbK(), 1.0f); }
-// The keyboard's own island: it may be narrower than the column (small keys), the field may not.
-static float buIlhaW(void) { return buUmaColuna() ? buColW() : fminf(BU_COL_BASE, ANC(BU_COL_BASE)) * buKbK(); }
+// The search bar grows with the keyboard setting; the name of the focused title follows it.
+static float buBarraW(void) {
+  return buUmaColuna() ? buDir() - buX() : fminf(560.0f * buCampoK(), 0.5f * NV_TELA_W);
+}
 static float buResY(void);
-// A coluna da esquerda desce quando a pilula da Dinamica ocupa o canto. A
+// A barra desce quando a pilula da Dinamica ocupa o canto. A
 // pilula vem em px REAIS e esta tela mede pela virtual (real / escala de
 // texto): sem a conversao o campo colava na pilula com texto menor que 100%.
 #define BU_TOPO_VAO 14.0f
@@ -118,22 +85,26 @@ static float buTopoEsq(void) {
 }
 
 // --- Teclado -----------------------------------------------------------------
-// dono (2026-10-26): teclado revisto — 5 colunas de teclas menores (menos altura), letras MAIUSCULAS e maiores.
-#define BU_TECLA_W     (56.0f * buKbK())
-#define BU_TECLA_GAP   (8.0f * buKbK())
-#define BU_KB_COLS      5
-// FILEIRAS DE TECLAS DE LETRA, no maximo (o layout latino usa 6; o cirilico, 7)
-// mais a de baixo (espaco/apagar/limpar/layout). O numero vivo e kbFil.
+// Half the screen at the default size (k = 1.2); the size setting scales it, up to
+// the screen's margins. Keys are never taller than they are wide.
+#define BU_KB_COLS      12
+// FILEIRAS DE TECLAS DE LETRA, no maximo (o layout latino usa 3; o cirilico, 4)
+// mais a de baixo (espaco/apagar/limpar/buscar/layout). O numero vivo e kbFil.
 #define BU_KB_MAX_FIL   14
-#define BU_KB_PASSO   (BU_TECLA_W + BU_TECLA_GAP)
-#define BU_KB_W       (BU_KB_COLS * BU_TECLA_W + (BU_KB_COLS - 1) * BU_TECLA_GAP)
-#define BU_KB_X       buX()
-#define BU_KB_Y       (buTopoEsq() + BU_CAMPO_H + BU_ILHA_GAP)   // topo da ilha do teclado
-#define BU_TECLA_RAIO   (20.0f * buKbK())
+#define BU_TECLA_GAP   (8.0f * buKbK())
+#define BU_KB_W        fminf(0.5f * NV_TELA_W * buKbK() / 1.2f, NV_TELA_W - 2.0f * buMargem())
+#define BU_TECLA_W     ((BU_KB_W - 2.0f * BU_KB_PAD - (BU_KB_COLS - 1) * BU_TECLA_GAP) / BU_KB_COLS)
+#define BU_TECLA_H     fminf(56.0f * buKbK(), BU_TECLA_W)
+#define BU_KB_PASSO    (BU_TECLA_H + BU_TECLA_GAP)
+#define BU_KB_H        (2.0f * BU_KB_PAD + (kbFil + 1) * BU_KB_PASSO - BU_TECLA_GAP)
+#define BU_KB_X        ((NV_TELA_W - BU_KB_W) * 0.5f)
+#define BU_KB_FUSAO    130.0f   // how far the backdrop dissolves into the page
+#define BU_KB_Y        (NV_TELA_H - ANC(12.0f) - BU_KB_H + (1.0f - animKb) * (BU_KB_H + BU_KB_FUSAO))
+#define BU_TECLA_RAIO  (14.0f * buKbK())
 #define BU_MAX_CONSULTA 48
 
-// --- Coluna da direita --------------------------------------------------------
-#define BU_RES_X       (buUmaColuna() ? buX() : buX() + buColW() + ANC(BU_COL_GAP))
+// --- Resultados ---------------------------------------------------------------
+#define BU_RES_X       buX()
 #define BU_RES_Y       buResY()
 #define BU_DIR         buDir()
 #define BU_RES_AREA_H  (NV_TELA_H - 48.0f - BU_RES_Y)
@@ -247,10 +218,10 @@ static int     nRecLayout = 0;
 // curto.
 static int     okPress = 0, okLongo = 0;
 static Uint32  okDesde = 0;
-// Foco na barra: 0 = teclado, 1 = campo, 2 = Falar (estes dois so com sistexto),
-// 3 = Digitar pelo celular (celbotao.h, onde ha servidor).
+// Foco em painel 0: 0 = teclado aberto; na barra: 1 = campo, 2 = Falar (com voz),
+// 3 = Digitar pelo celular (celbotao.h, onde ha servidor), 4 = bolha do teclado.
 static int     campoFoco = 0;
-static float   animFocoCampo = 0.0f, animMic = 0.0f;
+static float   animFocoCampo = 0.0f, animMic = 0.0f, animBolha = 0.0f;
 
 // Minusculas como no aparelho: o campo mostra o que foi digitado, e uma consulta
 // em caixa alta le como grito. A comparacao ignora caixa de qualquer forma.
@@ -289,35 +260,13 @@ static int  kbFil = 6;                     // fileiras de letra do layout ativo
 static int  kbTemLayout;                   // a tecla de layout aparece?
 static int  pagSim;                        // 1 = pagina de acentos e sinais (?!#)
 static int  KB_COLUNAS[BU_KB_MAX_FIL + 1] = { 6, 6, 6, 6, 6, 6, 3 };
-// Keyboard size, apart from the page's text. Growth stops at the free height (rows +
-// hints) and at 55% of the screen's width; smaller always fits. Telefone/retrato (uma coluna) nao muda.
+// Keyboard size, apart from the page's text. BU_KB_W stops it at the screen's margins.
 static float buKbK(void) {
-  float k = ajustes_busca_teclado(), alt, larg;
-  if (buUmaColuna()) return 1.0f;
-  alt = (kbFil + 1) * 56.0f + kbFil * 8.0f + 40.0f + 16.0f + 2.0f * 20.0f + 36.0f;   // ilha + dicas
-  alt = (NV_TELA_H - 24.0f - (buTopoEsq() + BU_ILHA_GAP)) / (alt + 76.0f / 1.2f);   // field included
-  larg = (0.55f * NV_TELA_W - buX()) / fminf(BU_COL_BASE, ANC(BU_COL_BASE));
-  return fminf(k, fmaxf(1.0f, fminf(alt, larg)));
+  return buUmaColuna() ? 1.0f : ajustes_busca_teclado();
 }
-// --- HERO (coluna da direita, acima dos resultados) ----------------------------
-// Teclado a esquerda, hero a direita e os resultados embaixo do hero. O hero
-// mostra o titulo em foco (ou o primeiro resultado, enquanto o foco esta no
-// teclado). So na tela larga: telefone e retrato seguem com a coluna unica.
-#define BU_HERO_H   ANC(300.0f)
-#define BU_HERO_GAP ANC(30.0f)
-#define BU_TITULO_H ANC(132.0f * buNomeK())   // faixa do titulo em foco, no lugar do antigo destaque
-static int heroIdx = -1;                // indice de catalogo mostrado agora
-static int heroAnt = -1;                // o de antes, esvanecendo
-
-// O indice de catalogo que o hero deve mostrar, ou -1.
-// dono (2026-10-26): a aba Pesquisar nao tem mais destaque; o espaco do topo vira o titulo do cartaz em foco.
-static int heroAtivo(void) { return 0; }
 
 static float buResY(void) {
-  if (buTecladoNativo()) return buTopoEsq() + BU_CAMPO_H + 44.0f;
-  if (!buRetrato()) return fmaxf(ANC(64.0f), buTopoEsq()) + (heroAtivo() ? BU_HERO_H + BU_HERO_GAP : 0.0f) + (buUmaColuna() ? 0.0f : BU_TITULO_H);
-  return BU_KB_Y + 2.0f * BU_KB_PAD + (kbFil + 1) * BU_TECLA_W
-       + kbFil * BU_TECLA_GAP + 92.0f;
+  return buTopoEsq() + BU_CAMPO_H + (buTecladoNativo() ? 44.0f : ANC(28.0f));
 }
 
 // O idioma dos metadados usa cirilico? (ru, uk, be, bg, sr, mk)
@@ -373,7 +322,7 @@ static void kbMontar(void) {
   kbFil = (kbN + BU_KB_COLS - 1) / BU_KB_COLS;
   resto = kbN - (kbFil - 1) * BU_KB_COLS;
   for (r = 0; r < kbFil; r++) KB_COLUNAS[r] = (r == kbFil - 1) ? resto : BU_KB_COLS;
-  KB_COLUNAS[kbFil] = kbTemLayout && !pagSim ? 5 : 4;
+  KB_COLUNAS[kbFil] = kbTemLayout && !pagSim ? 6 : 5;
 }
 
 // --- Normalizacao -----------------------------------------------------------
@@ -493,7 +442,6 @@ static void refiltrar(void) {
       focoRes.coluna < fil[focoRes.fileira].n)
     anterior = fil[focoRes.fileira].itens[focoRes.coluna];
   snprintf(consultaFiltrada, sizeof consultaFiltrada, "%s", consulta);
-  if (!mesmaConsulta) { heroIdx = heroAnt = -1; }
   normalizar(consulta, alvo, sizeof alvo);
   nFil = 0; nPess = 0;
   // Campo vazio = estado vazio, como o web ("Digite ao menos 2
@@ -501,7 +449,7 @@ static void refiltrar(void) {
   // Em vez do vazio, as SUGESTOES (Populares). So derruba o painel de
   // RESULTADOS: o de buscas recentes vive justamente com o campo vazio.
   if (busca_codepoints(alvo) < 1) {
-    if (painel == 1 && !sugestao) painel = 0;
+    if (painel == 1 && !sugestao) { painel = 0; campoFoco = 1; }
     sugestao = 1;
     redePend = 0; nVelho = 0; redeDisparado[0] = 0;
     // dono (2026-10-26): campo vazio nao mostra resultado nenhum (nada de "Populares")
@@ -722,7 +670,7 @@ montado:
           encontrado = 1; break;
         }
   }
-  if (nFil == 0 && painel == 1) painel = 0;
+  if (nFil == 0 && painel == 1) { painel = 0; campoFoco = 1; }
   memset(animRes, 0, sizeof animRes); memset(revRes, 0, sizeof revRes);
   if (!mesmaConsulta) {
     memset(scrollX, 0, sizeof scrollX); memset(velX, 0, sizeof velX);
@@ -855,17 +803,29 @@ static void campoDefinir(const char *t, int aparar) {
 void busca_definir_consulta(const char *t) {
   campoDefinir(t, 1);
   refiltrarJa();
-  campoFoco = 0;
+  campoFoco = 1;
 }
 
 static int vozBusca(void) {
   return st_dono() == ST_BUSCA && (st_estado() == ST_OUVINDO || st_estado() == ST_PERMISSAO ||
                                    st_estado() == ST_VOZ_SISTEMA);
 }
+// The keyboard is up exactly while it has the focus.
+static int  kbAberto(void) { return painel == 0 && campoFoco == 0; }
+static void kbAbrir(void)  { painel = 0; campoFoco = 0; }
+// Down it goes: into the results when there are any, else back to the field.
+static void kbFechar(void) {
+  if (temResultados()) painel = 1;
+  else campoFoco = 1;
+}
+static void kbAbrirPonteiro(int a, int b)  { (void)a; (void)b; kbAbrir(); }
+static void kbFecharPonteiro(int a, int b) { (void)a; (void)b; kbFechar(); }
+
 static void campoOk(void) {
   if (campoFoco == 3) { st_fechar(ST_BUSCA); celb_abrir(CELB_BUSCA, "Buscar filmes e séries"); }
   else if (campoFoco == 2) st_voz_iniciar(ST_BUSCA);
-  else st_ime_abrir(ST_BUSCA, consulta, BU_MAX_CONSULTA - 1);
+  else if (campoFoco == 1 && st_ime_disponivel()) st_ime_abrir(ST_BUSCA, consulta, BU_MAX_CONSULTA - 1);
+  else kbAbrir();
 }
 static void focarCampoPonteiro(int a, int b) {
   (void)b;
@@ -896,14 +856,19 @@ static void aplicarTecla(void) {
   } else if (focoKb.coluna == 2) {
     registrarConsulta();
     nConsulta = 0;
+  } else if (focoKb.coluna == 4) {   // Buscar: send now and get out of the way
+    registrarConsulta();
+    refiltrarJa();
+    kbFechar();
+    return;
   } else {
-    // Troca de pagina (?!#/abc, coluna 3) ou de layout (cirilico, coluna 4):
+    // Troca de pagina (?!#/abc, coluna 3) ou de layout (cirilico, coluna 5):
     // a tecla de troca continua no mesmo lugar da fileira de baixo.
     int col = focoKb.coluna;
     if (col == 3) pagSim = !pagSim; else { layoutCir = !layoutCir; pagSim = 0; }
     kbMontar();
     focus_iniciar(&focoKb, kbFil + 1, KB_COLUNAS);
-    focoKb.fileira = kbFil; focoKb.coluna = col == 3 ? 3 : 4;
+    focoKb.fileira = kbFil; focoKb.coluna = col == 3 ? 3 : 5;
     memset(animTecla, 0, sizeof animTecla);
     return;
   }
@@ -913,29 +878,40 @@ static void aplicarTecla(void) {
 
 static GfxRect retanguloTecla(int fileira, int coluna) {
   GfxRect r;
-  // A grade de teclas fica centrada na ilha (o justify-content:center do mockup).
-  float fit = fminf(1.0f, (buIlhaW() - 2.0f * BU_KB_PAD) / BU_KB_W);
-  float gx = BU_KB_X + (buIlhaW() - BU_KB_W * fit) * 0.5f;
+  float x0 = BU_KB_X + BU_KB_PAD;
   r.y = BU_KB_Y + BU_KB_PAD + fileira * BU_KB_PASSO;
-  r.h = BU_TECLA_W;
+  r.h = BU_TECLA_H;
   if (fileira < kbFil) {
-    r.x = gx + coluna * BU_KB_PASSO;
+    r.x = x0 + coluna * (BU_TECLA_W + BU_TECLA_GAP);
     r.w = BU_TECLA_W;
   } else {
-    // Teclas de baixo (espaco, apagar, limpar, ?!#, layout) com largura
-    // proporcional ao rotulo: 5 colunas de 56 nao dariam "espaço" inteiro.
-    static const float PESO[5] = { 1.5f, 1.5f, 1.3f, 0.9f, 0.9f };
+    // Teclas de baixo (espaco, apagar, limpar, ?!#, buscar, layout): largura por peso.
+    static const float PESO[6] = { 2.0f, 1.3f, 1.2f, 0.9f, 1.6f, 0.9f };
     int n = KB_COLUNAS[kbFil], i;
     float soma = 0.0f, un, x = 0.0f;
     for (i = 0; i < n; i++) soma += PESO[i];
-    un = (BU_KB_W - (n - 1) * BU_TECLA_GAP) / soma;
+    un = (BU_KB_W - 2.0f * BU_KB_PAD - (n - 1) * BU_TECLA_GAP) / soma;
     for (i = 0; i < coluna; i++) x += PESO[i] * un + BU_TECLA_GAP;
     r.w = PESO[coluna] * un;
-    r.x = gx + x;
+    r.x = x0 + x;
   }
-  r.x = gx + (r.x - gx) * fit;
-  r.w *= fit;
   return r;
+}
+
+// Up/down on the keys. The bottom keys are wider than the letters, so between the
+// two the nearest key by position wins, not the same column number.
+static int kbVertical(int dy) {
+  GfxRect de = retanguloTecla(focoKb.fileira, focoKb.coluna);
+  int antes = focoKb.fileira, c;
+  float alvo = de.x + de.w * 0.5f, melhor = 1e9f;
+  if (!focus_mover_grade(&focoKb, 0, dy)) return 0;
+  if (antes == kbFil || focoKb.fileira == kbFil)
+    for (c = 0; c < KB_COLUNAS[focoKb.fileira]; c++) {
+      GfxRect t = retanguloTecla(focoKb.fileira, c);
+      float d = fabsf(t.x + t.w * 0.5f - alvo);
+      if (d < melhor) { melhor = d; focoKb.coluna = c; }
+    }
+  return 1;
 }
 
 // --- Ciclo de vida -----------------------------------------------------------
@@ -953,7 +929,7 @@ int busca_iniciar(void) {
   nConsulta = 0; consulta[0] = 0;
   consultaFiltrada[0] = 0;
   scrollY = scrollAlvo = 0.0f; velY = 0.0f;
-  animCampo = 0.0f;
+  animCampo = 0.0f; animKb = 0.0f;
   temItemFoco = 0;
   memset(animTecla, 0, sizeof animTecla);
   memset(animRes, 0, sizeof animRes); memset(revRes, 0, sizeof revRes);
@@ -961,7 +937,7 @@ int busca_iniciar(void) {
   memset(animRec, 0, sizeof animRec);
   focoRec = 0; nRecLayout = 0;
   okPress = okLongo = 0; okDesde = 0;
-  campoFoco = buTecladoNativo() ? 1 : 0; animFocoCampo = animMic = 0.0f;
+  campoFoco = 1; animFocoCampo = animMic = animBolha = 0.0f;
   // "Do sistema" no ajuste Teclado: abre o IME logo ao entrar na busca.
   if (st_ime_disponivel() && st_teclado_modo() != 1 &&
       (st_abre_sozinho() || buTelefone() || st_teclado_modo() == 2)) {
@@ -1111,9 +1087,9 @@ static void busca_evento_(const SDL_Event *e) {
     return;
   }
   if (k == SDLK_AC_BACK || k == SDLK_ESCAPE || k == SDLK_BACKSPACE) {
-    // Nos resultados, o Back volta ao teclado: e o movimento inverso do que
-    // levou ate la. So do teclado ele fecha a tela.
-    if (painel != 0) painel = 0;
+    // Back lowers the keyboard; from the results it goes up to the bar; from the bar it leaves.
+    if (kbAberto()) kbFechar();
+    else if (painel != 0) { painel = 0; campoFoco = 1; }
     else { registrarConsulta(); sair = 1; }
     return;
   }
@@ -1151,24 +1127,22 @@ static void busca_evento_(const SDL_Event *e) {
     }
   }
 
+  // The bar, left to right: field, microphone, phone, keyboard bubble.
   if (painel == 0 && campoFoco) {
     switch (k) {
-      case SDLK_DOWN:
-        if (buTecladoNativo()) {
-          if (nFil > 0 && !sugestao) { registrarConsulta(); painel = 1; }
-          else if (recentesVisiveis()) recentesEntrar();
-          else if (nFil > 0) painel = 1;
-        } else campoFoco = 0;
+      case SDLK_DOWN:   // into the results; with none, the keyboard is what is below
+        if (nFil > 0) { registrarConsulta(); painel = 1; }
+        else kbAbrir();
         return;
-      // DIREITA anda campo -> Falar -> Celular, o que existir aqui.
       case SDLK_RIGHT:
         if (campoFoco == 1 && st_voz_disponivel()) campoFoco = 2;
         else if (campoFoco < 3 && celb_disponivel()) campoFoco = 3;
+        else campoFoco = 4;
         return;
       case SDLK_LEFT:
-        if (campoFoco == 3 && st_voz_disponivel()) campoFoco = 2;
-        else if (campoFoco >= 2 && st_ime_disponivel()) campoFoco = 1;
-        else if (campoFoco >= 2) campoFoco = 0;
+        if (campoFoco == 4 && celb_disponivel()) campoFoco = 3;
+        else if (campoFoco >= 3 && st_voz_disponivel()) campoFoco = 2;
+        else if (campoFoco >= 2) campoFoco = 1;
         else if (!ajustes_menu_topo()) { registrarConsulta(); sair = 1; }   // com a barra no topo a esquerda nao sai
         return;
       case SDLK_UP:
@@ -1188,41 +1162,14 @@ static void busca_evento_(const SDL_Event *e) {
       }
       return;
     }
-    if (k == SDLK_TAB && temResultados()) { registrarConsulta(); painel = 1; return; }
-    if (k == SDLK_TAB && recentesVisiveis()) { recentesEntrar(); return; }
-    if (k == SDLK_TAB && nFil > 0) { painel = 1; return; }
+    if (k == SDLK_TAB && nFil > 0) { registrarConsulta(); painel = 1; return; }
+    if (campoFoco) return;   // the keys below belong to the open keyboard
     switch (k) {
-      case SDLK_LEFT:
-        if (!focus_mover_grade(&focoKb, -1, 0) && !ajustes_menu_topo()) { registrarConsulta(); sair = 1; }
-        break;
-      case SDLK_RIGHT:
-        // Passar da ULTIMA coluna do teclado entra nos resultados. E a unica
-        // ponte entre os dois paineis, e por isso ela nao pode falhar em
-        // silencio: sem resultado nenhum, o foco fica onde esta.
-        // Com o campo vazio a ponte leva as buscas recentes, que ocupam o
-        // mesmo lugar das fileiras.
-        if (focoKb.coluna >= KB_COLUNAS[focoKb.fileira] - 1) {
-          if (temResultados()) { registrarConsulta(); painel = 1; }
-          else if (recentesVisiveis()) recentesEntrar();
-          else if (nFil > 0) painel = 1;   // Populares
-        } else focus_mover_grade(&focoKb, 1, 0);
-        break;
-      // GRADE, e nao fileiras: ver focus_mover_grade. Era daqui que saia o
-      // salto para uma letra aleatoria ao subir ou descer no teclado.
-      // CIMA da primeira fileira: o campo, onde ha teclado do sistema.
-      case SDLK_UP:
-        // Sem teclado do sistema o campo nao e alvo: cima vai ao microfone
-        // da Samsung, ou ao celular onde nao ha voz. Sem esses alvos,
-        // a primeira fileira abre a barra do topo.
-        if (!focus_mover_grade(&focoKb, 0, -1)) {
-          if (st_ime_disponivel()) campoFoco = 1;
-          else if (st_voz_disponivel()) campoFoco = 2;
-          else if (celb_disponivel()) campoFoco = 3;
-          else if (ajustes_menu_topo()) sair = 1;
-          else pediuRelogio = 1;
-        }
-        break;
-      case SDLK_DOWN:   focus_mover_grade(&focoKb, 0,  1); break;
+      // GRADE, e nao fileiras: ver focus_mover_grade.
+      case SDLK_LEFT:  focus_mover_grade(&focoKb, -1, 0); break;
+      case SDLK_RIGHT: focus_mover_grade(&focoKb,  1, 0); break;
+      case SDLK_UP:    if (!kbVertical(-1)) kbFechar(); break;   // up past the keys leaves the keyboard
+      case SDLK_DOWN:  kbVertical(1); break;
       case SDLK_RETURN: case SDLK_KP_ENTER: aplicarTecla(); break;
       default: break;
     }
@@ -1230,11 +1177,10 @@ static void busca_evento_(const SDL_Event *e) {
   }
 
   switch (k) {
-    case SDLK_TAB: painel = 0; break;
+    case SDLK_TAB: painel = 0; campoFoco = 1; break;
     case SDLK_LEFT:
-      // Voltar da primeira coluna dos resultados devolve o foco ao teclado.
-      if (focoRes.coluna == 0) painel = 0;
-      else focus_mover(&focoRes, -1, 0);
+      if (focoRes.coluna > 0) focus_mover(&focoRes, -1, 0);
+      else if (!ajustes_menu_topo()) { registrarConsulta(); sair = 1; }
       break;
     case SDLK_RIGHT:
       // Um card por toque, como a esquerda. O salto de 3 que havia aqui so
@@ -1256,11 +1202,10 @@ static void busca_evento_(const SDL_Event *e) {
           if (d < melhor) { melhor = d; focoRec = i; }
         }
         recentesAjustarFoco();
-      } else if (!moveu && buTecladoNativo()) { painel = 0; campoFoco = 1; }
-      else if (!moveu) { if (ajustes_menu_topo()) sair = 1; else pediuRelogio = 1; }
+      } else if (!moveu) { painel = 0; campoFoco = 1; }   // up from the first row: the bar
       break;
     }
-    case SDLK_DOWN: focus_mover(&focoRes, 0,  1); break;
+    case SDLK_DOWN: if (!focus_mover(&focoRes, 0, 1)) kbAbrir(); break;   // past the last row: the keyboard
     case SDLK_RETURN: case SDLK_KP_ENTER: abrirResultado(); break;
     default: break;
   }
@@ -1343,7 +1288,7 @@ static void busca_atualizar_(float dt, Uint32 agora) {
       campoDefinir(t, 1);
       memset(t, 0, sizeof t);
       refiltrarJa();
-      campoFoco = 0;
+      campoFoco = 1;
       if (temResultados()) { registrarConsulta(); painel = 1; }
     }
     r = st_ler(ST_BUSCA, t, sizeof t);
@@ -1392,7 +1337,7 @@ static void busca_atualizar_(float dt, Uint32 agora) {
     } }
   for (int f = 0; f <= kbFil; f++)
     for (int c = 0; c < KB_COLUNAS[f]; c++) {
-      float alvo = (painel == 0 && !campoFoco && focus_indice(&focoKb, f, c)) ? 1.0f : 0.0f;
+      float alvo = (kbAberto() && focus_indice(&focoKb, f, c)) ? 1.0f : 0.0f;
       // dono (2026-10-26): o cursor do teclado seguia lento; mola ~2x mais dura que a das fileiras.
       animTecla[f][c] = anim_mola(animTecla[f][c], alvo, dt, 2.0f * NV_MOLA_FOCO);
     }
@@ -1406,6 +1351,8 @@ static void busca_atualizar_(float dt, Uint32 agora) {
   if (painel != 0) campoFoco = 0;
   animFocoCampo = anim_mola(animFocoCampo, painel == 0 && campoFoco == 1 ? 1.0f : 0.0f, dt, NV_MOLA_FOCO);
   animMic = anim_mola(animMic, painel == 0 && campoFoco == 2 ? 1.0f : 0.0f, dt, NV_MOLA_FOCO);
+  animBolha = anim_mola(animBolha, painel == 0 && campoFoco == 4 ? 1.0f : 0.0f, dt, NV_MOLA_FOCO);
+  animKb = anim_mola(animKb, kbAberto() ? 1.0f : 0.0f, dt, NV_MOLA_FOCO);
   if (painel != 1) ctxhold_cancelar(&holdRes);
   else if (ctxhold_passo(&holdRes, agora, 1) && menuNoResultado()) ctxhold_cancelar(&holdRes);
   if (painel == 2 && okPress && !okLongo && segurar_venceu(agora, okDesde ? okDesde : 1, "busca recentes")) {
@@ -1448,7 +1395,7 @@ static void busca_atualizar_(float dt, Uint32 agora) {
     if (esq - alvoX < 0.0f) alvoX = esq;
     if (alvoX < 0.0f) alvoX = 0.0f;
       scrollX[r] = anim_mola2(&velX[r], scrollX[r], alvoX, dt, NV_MOLA2_SCROLL);
-  } else {
+  } else if (!kbAberto()) {   // the keyboard covers the rows, it does not move them
     scrollAlvo = 0.0f;
   }
   if (scrollAlvo < 0.0f) scrollAlvo = 0.0f;
@@ -1523,24 +1470,24 @@ static void buArte(GfxRect r, const char *url, float raioPx, float a) {
 // sistema (Android) o campo e alvo de foco e o microfone/celular entram no fim.
 static void desenhaCampo(Uint32 agora) {
   const float m = buCampoK();   // drawn in its own scale: all of it grows together
-  GfxRect c = { buX() / m, buTopoEsq() / m, (buUmaColuna() ? BU_COL_W : buIlhaW()) / m, BU_CAMPO_H / m };
+  GfxRect c = { buX() / m, buTopoEsq() / m, buBarraW() / m, BU_CAMPO_H / m };
   GfxElemento elem = gfx_elemento_entrar(gfx_escala() * m);
   TxtEstilo estilo = buTecladoNativo() ? TXT_HEADLINE : TXT_CALLOUT;
   float ar, ag, ab;
   ajustes_acento(&ar, &ag, &ab);
   ajustes_ui_ilha(c, 38.0f, 0);
-  { int temIme = st_ime_disponivel(), temVoz = cat_em_amostra() ? ajustes_mic_busca() != 2 : st_voz_disponivel(), temCel = celb_disponivel();
+  { int temVoz = cat_em_amostra() ? ajustes_mic_busca() != 2 : st_voz_disponivel(), temCel = celb_disponivel();
     float d = c.h - 20.0f, my = c.y + 10.0f;
     float cx = c.x + c.w - 10.0f - d;
     float mx = temCel ? cx - 10.0f - d : cx;
     float fim = temVoz ? mx - 10.0f : temCel ? cx - 10.0f : c.x + c.w;
-    if (temIme && animFocoCampo > 0.01f) {
+    if (animFocoCampo > 0.01f) {
       const float g = gfx_opacidade_grupo;
       gfx_opacidade_grupo = g * animFocoCampo;
       ajustes_ui_foco_linha(c, 38.0f);
       gfx_opacidade_grupo = g;
     }
-    if (temIme && ponteiro_ativo())
+    if (ponteiro_ativo())
       ponteiro_alvo(c.x, c.y, (buUmaColuna() ? fminf(fim + 4.0f, c.x + c.w) : fim + 4.0f) - c.x,
                     c.h, focarCampoPonteiro, NULL, 1, 0);
     if (temCel)
@@ -1578,27 +1525,44 @@ static void desenhaCampo(Uint32 agora) {
                                      av[0] && !vozBusca() ? 140 : 239, 255, maxW);
         if (piece_on(PIECE_SEARCH_PLACEHOLDER) || av[0]) txt_desenhar_alpha(l, tx, c.y + (c.h - l.h) * 0.5f, av[0] ? 0.9f : 0.42f);
       }
-      if (painel == 0 && (nConsulta > 0 || campoFoco == 1) && (agora / 500) % 2 == 0)
+      if (painel == 0 && (nConsulta > 0 || campoFoco <= 1) && (agora / 500) % 2 == 0)
         gfx_cor((GfxRect){ nConsulta ? tx + 2.0f : tx - 6.0f, c.y + (c.h - 30.0f) * 0.5f, 2.0f, 30.0f }, 0.5f, ar, ag, ab, 1.0f);
       if (buUmaColuna()) gfx_sem_recorte();
     }
   }
+  // The keyboard bubble, next to the bar.
+  { GfxRect bolha = { c.x + c.w + 14.0f, c.y, c.h, c.h };
+    int t = animBolha > 0.5f ? ajustes_tinta_foco() : 225;
+    ajustes_ui_ilha(bolha, c.h * 0.5f, 0);
+    buPilulaAcento(bolha, c.h * 0.5f, animBolha);
+    gfx_icone((GfxRect){ bolha.x + c.h * 0.3f, bolha.y + c.h * 0.3f, c.h * 0.4f, c.h * 0.4f }, "aj_keyboard",
+              t / 255.0f, t / 255.0f, t / 255.0f, 1.0f);
+    if (ponteiro_ativo()) ponteiro_alvo(bolha.x, bolha.y, bolha.w, bolha.h, focarCampoPonteiro, NULL, 4, 0); }
   gfx_elemento_sair(elem);
 }
 
-// Ilha do teclado: teclas de 62 (raio 18), a focada na pilula do acento.
+// The keyboard layer. No box: the keys sit on a dark patch whose top and sides
+// dissolve into the page.
 static void desenhaTeclado(void) {
-  if (buTecladoNativo()) return;
+  if (buTecladoNativo() || animKb < 0.01f) return;
   char rotulo[8];
-  int linhas = kbFil + 1;
-  GfxRect ilha = { BU_KB_X, BU_KB_Y, buIlhaW(),
-                   2.0f * BU_KB_PAD + linhas * BU_TECLA_W + (linhas - 1) * BU_TECLA_GAP };
-  ajustes_ui_ilha(ilha, 32.0f, 0);
+  { GfxRect kb = { BU_KB_X, BU_KB_Y, BU_KB_W, BU_KB_H };
+    const float fu = BU_KB_FUSAO;
+    GfxRect fundo = { kb.x - fu, kb.y - fu, kb.w + 2.0f * fu, NV_TELA_H + 2.0f * fu - kb.y };
+    if (gfx_efeitos_minimos()) gfx_cor(kb, 32.0f / kb.h, 0.035f, 0.04f, 0.05f, 0.97f);
+    else gfx_rect(fundo, 0, GFX_SOMBRA, 1.0f, fu, 0, fu / fundo.h, 0.035f, 0.04f, 0.05f, 0.98f);
+    // Up: only the keys take the pointer, and a click outside lowers the keyboard.
+    // Not in a guide preview, whose own targets must stay.
+    if (kbAberto() && !cat_em_amostra()) {
+      ponteiro_camada();
+      ponteiro_alvo(0, 0, NV_TELA_W, NV_TELA_H, NULL, kbFecharPonteiro, 0, 0);
+      ponteiro_alvo(kb.x, kb.y, kb.w, kb.h, NULL, NULL, 0, 0);
+    } }
   for (int f = 0; f <= kbFil; f++) {
     for (int c = 0; c < KB_COLUNAS[f]; c++) {
       float k = animTecla[f][c];
       GfxRect t = retanguloTecla(f, c);
-      ponteiro_alvo(t.x, t.y, t.w, t.h, ponteiroTecla, NULL, f, c);
+      if (kbAberto()) ponteiro_alvo(t.x, t.y, t.w, t.h, ponteiroTecla, NULL, f, c);
       buNeutro(t, BU_TECLA_RAIO, 0.07f, 1.0f - k);
       buPilulaAcento(t, BU_TECLA_RAIO, k);
       const char *s;
@@ -1607,7 +1571,7 @@ static void desenhaTeclado(void) {
         s = rotulo;
       } else s = (c == 0) ? i18n("espaço") : (c == 1 ? i18n("apagar")
                : (c == 2 ? i18n("limpar") : c == 3 ? (pagSim ? "abc" : "?!#")
-               : (layoutCir ? "ABC" : "\xd0\x90\xd0\x91\xd0\x92")));
+               : c == 4 ? i18n("Buscar") : (layoutCir ? "ABC" : "\xd0\x90\xd0\x91\xd0\x92")));
       // The tone eases every frame while focus moves: tint the cached white
       // line at draw time instead of rasterizing one line per tone.
       float tom = anim_mistura(243.0f, (float)ajustes_tinta_foco(), k) / 255.0f;
@@ -1623,7 +1587,20 @@ static void desenhaTeclado(void) {
       gfx_elemento_sair(el);
     }
   }
-  // dono (2026-10-26): as dicas de controle ("Voltar   Menu" etc.) sairam
+}
+
+// Keyboard hidden: a tab at the bottom says it is down there (and opens it on a click).
+static void desenhaAvisoTeclado(void) {
+  float a = 1.0f - animKb;
+  if (buTecladoNativo() || a < 0.02f) return;
+  TxtLinha l = txt_linha(TXT_ILHA_APOIO, "Teclado", BU_TX);
+  float h = fmaxf(40.0f, l.h + 14.0f), w = 18.0f + 22.0f + 10.0f + l.w + 10.0f + 20.0f + 16.0f;
+  GfxRect p = { (NV_TELA_W - w) * 0.5f, NV_TELA_H - h - 8.0f, w, h };
+  ajustes_ui_ilha_a(p, h * 0.5f, 0, a);
+  gfx_icone((GfxRect){ p.x + 18.0f, p.y + (h - 22.0f) * 0.5f, 22.0f, 22.0f }, "aj_keyboard", 0.9f, 0.9f, 0.9f, a);
+  txt_desenhar_alpha(l, p.x + 50.0f, p.y + (h - l.h) * 0.5f, 0.85f * a);
+  gfx_icone((GfxRect){ p.x + 60.0f + l.w, p.y + (h - 20.0f) * 0.5f, 20.0f, 20.0f }, "aj_chevrons-down", 0.9f, 0.9f, 0.9f, a);
+  if (!kbAberto()) ponteiro_alvo(p.x, p.y, p.w, p.h, NULL, kbAbrirPonteiro, 0, 0);
 }
 
 static void desenhaVazio(void) {
@@ -1693,9 +1670,6 @@ static void desenhaRecentes(Uint32 agora, float dy) {
     sugDesloc = (y - dy) + BU_REC_H + 22.0f + d.h + BU_SECAO_GAP - BU_RES_Y; }
 }
 
-// O hero: troca de titulo com um fundido curto (HERO_FUNDIDO_MS).
-#define HERO_FUNDIDO_MS 260u
-
 static void desenhaResultados(Uint32 agora) {
   float varreFoco = revela_varre(&revVarre, painel == 1
                                  ? focoRes.fileira * 64 + focoRes.coluna : -1, agora);
@@ -1715,7 +1689,7 @@ static void desenhaResultados(Uint32 agora) {
   }
 
   if (!movel)
-  { float esq = fmaxf(BU_RES_X - 30.0f, buX() + BU_COL_W + 4.0f);   // folga do anel de foco, sem passar por cima do teclado
+  { float esq = BU_RES_X - 30.0f;   // folga do anel de foco
     gfx_recorte(esq, BU_RES_Y - 20.0f, BU_DIR + 30.0f - esq, BU_RES_AREA_H + 40.0f); }
   // CAMPO VAZIO: as pilulas das buscas recentes em cima e os Populares logo
   // abaixo, na mesma coluna e na mesma rolagem.
@@ -1903,14 +1877,14 @@ static void desenhaResultados(Uint32 agora) {
   gfx_sem_recorte();
 }
 
-// O titulo do cartaz em foco, uma vez, grande, acima das fileiras.
+// O titulo do cartaz em foco, uma vez, grande, a direita da barra de busca.
 static void desenhaTituloFoco(void) {
-  float larg = BU_DIR - BU_RES_X;
+  float x0 = buX() + buBarraW() + 14.0f * buCampoK() + BU_CAMPO_H + 32.0f, larg = BU_DIR - x0;
   if (buUmaColuna() || painel != 1 || !temItemFoco || !itemFoco.titulo || larg < 100.0f || !piece_on(PIECE_SEARCH_TITLE)) return;
-  { const float k = buNomeK(), x = BU_RES_X / k, y = (buTopoEsq() + ANC(18.0f * k)) / k;
+  { const float k = buNomeK(), x = x0 / k;
     GfxElemento ant = gfx_elemento_entrar(gfx_escala() * k);
     TxtLinha t = txt_linha_corta(TXT_TITULO2, itemFoco.titulo, BU_TX, larg / k);
-    txt_desenhar(t, x, y);
+    txt_desenhar(t, x, (buTopoEsq() + BU_CAMPO_H * 0.5f) / k - t.h * 0.5f);
     gfx_elemento_sair(ant); }
 }
 
@@ -1923,17 +1897,20 @@ static void busca_desenhar_(Uint32 agora) {
     gfx_cor(tela, 0, 0, 0, 0, 0.45f);
     gfx_veu_css(tela, 0, 1.0f, 1.0f, 0.60f); }
   desenhaCampo(agora);
-  desenhaTeclado();
   desenhaResultados(agora);
   desenhaTituloFoco();
+  desenhaAvisoTeclado();
+  desenhaTeclado();   // last: it covers the page
 }
 
 void busca_evento(const SDL_Event *e) { ELEM_INI(SIZE_SEARCH); busca_evento_(e); ELEM_FIM(); }
 void busca_atualizar(float dt, Uint32 agora) { ELEM_INI(SIZE_SEARCH); busca_atualizar_(dt, agora); ELEM_FIM(); }
 void busca_desenhar(Uint32 agora) { ELEM_INI(SIZE_SEARCH); busca_desenhar_(agora); ELEM_FIM(); }
 void busca_amostra_modo(int vazio) { amostraModo = vazio; resultadosAmostra(); }
-void busca_amostra_foco(int resultado) {   // size guide: show a focused result
+void busca_amostra_foco(int resultado, int teclado) {   // guides: a focused result, or the keyboard up
+  if (!kbN) { kbMontar(); focus_iniciar(&focoKb, kbFil + 1, KB_COLUNAS); }
   painel = resultado && nFil > 0 ? 1 : 0;
+  campoFoco = teclado ? 0 : 1; animKb = teclado ? 1.0f : 0.0f;
   focoRes.fileira = 0; focoRes.coluna = 0;
 }
 float busca_teclado_cabe(void) {

@@ -384,7 +384,7 @@ void layoutguide_update(float dt, Uint32 now) {
   if (lg.grupo >= 0 && !lg.fim && lg.linha >= lgNOps() + 2) lg.linha = lgNOps() + 1;   // a setting hid options under the focus
   if (lg.grupo < 0) { lgDesmontar(); return; }
   lgMontar(lgTela());
-  if (lg.tela == LGT_SEARCH) { busca_amostra_foco(1); busca_atualizar(dt, now); }
+  if (lg.tela == LGT_SEARCH) { busca_amostra_foco(1, 0); busca_atualizar(dt, now); }
   if (lgEhHome(lg.tela)) {
     if (lg.tela == LGT_MENU) menu_abrir(); else menu_fechar();
     { int op = lg.fim ? -1 : lgOpVis(lg.linha), fil = lg.tela == LGT_ROWS ? 1 : lg.tela == LGT_STAGE ? 2 : 0;

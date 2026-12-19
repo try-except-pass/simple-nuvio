@@ -1,5 +1,5 @@
-// Tela de Busca, no formato do app da Apple TV: teclado na tela a esquerda,
-// grade de posteres a direita filtrando enquanto se digita.
+// Search page: bar on top, result rows across the width, on-screen keyboard
+// as a layer at the bottom, filtering as you type.
 //
 // A tela existe porque num aparelho de TV nao ha teclado fisico: TODA a entrada
 // de texto passa pelo D-pad, e por isso a escolha da forma do teclado (grade
@@ -16,12 +16,12 @@ void busca_evento(const SDL_Event *e);
 void busca_atualizar(float dt, Uint32 agora);
 // Shown keyboard size / asked size: below 1 when the screen cannot fit more.
 float busca_teclado_cabe(void);
-void busca_amostra_foco(int resultado);
+void busca_amostra_foco(int resultado, int teclado);
 void busca_amostra_modo(int vazio);   // removal guide sample: 1 = empty field
 void busca_desenhar(Uint32 agora);
 // 1 quando o Back deve fechar a tela. O Back so chega aqui depois de esgotar o
-// que ele tem para desfazer DENTRO da busca (sair dos resultados de volta para
-// o teclado); fechar direto do meio dos resultados perde o texto digitado sem
+// que ele tem para desfazer DENTRO da busca (baixar o teclado, subir dos
+// resultados para a barra); fechar direto do meio dos resultados perde o texto digitado sem
 // que o usuario tenha pedido isso.
 int  busca_quer_sair(void);
 int  busca_pediu_relogio(void);
@@ -49,7 +49,7 @@ void busca_definir_consulta(const char *t);
 
 // O texto do campo (UTF-8), como a pessoa o digitou. Para testes.
 const char *busca_consulta(void);
-// Foco na barra: 0 teclado, 1 campo, 2 Falar, 3 celular. Para testes.
+// Foco: 0 teclado, 1 campo, 2 Falar, 3 celular, 4 bolha do teclado. Para testes.
 int  busca_foco_campo(void);
 #ifdef NV_TESTE
 void busca_teste_layout_recentes(void);

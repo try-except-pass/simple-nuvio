@@ -452,7 +452,7 @@ void sizeguide_update(float dt, Uint32 now) {
   if (item >= 0) montar(ITEMS[item].screen);
   else desmontar();
   if (amostra == SHOW_SEARCH) {
-    busca_amostra_foco(ITEMS[item].id == SIZE_SEARCH_CARD_TEXT);
+    busca_amostra_foco(ITEMS[item].id == SIZE_SEARCH_CARD_TEXT, ITEMS[item].id == SIZE_SEARCH_KEYS);
     busca_atualizar(dt, now);
   }
   if (daHome(amostra)) {
@@ -511,7 +511,7 @@ static void cartao(void) {
   float w = 680.0f, h = item < 0 ? 148.0f + (n + 1) * 52.0f : ITEMS[item].id == SIZE_HOME_CONTINUE || (ITEMS[item].box && passo == 0) ? 188.0f : 160.0f;   // the first screen also holds the bubble line
   int alto = item >= 0 && (daHome(ITEMS[item].screen) || ITEMS[item].screen == SHOW_TITLE || ITEMS[item].screen == SHOW_EPTITLE ||   // these sit at the bottom
                            ITEMS[item].screen == SHOW_PLAYER || ITEMS[item].screen == SHOW_NEXT || ITEMS[item].screen == SHOW_PAUSED ||
-                           ITEMS[item].screen == SHOW_MENUS ||
+                           ITEMS[item].screen == SHOW_MENUS || ITEMS[item].id == SIZE_SEARCH_KEYS ||   // the search keyboard is at the bottom
                            ITEMS[item].screen == SHOW_ACTOR || ITEMS[item].screen == SHOW_NESTE || ITEMS[item].screen == SHOW_LIBCLEAN);
   char b[200], titulo[200] = "";
   if (item >= 0) {   // the card grows to the whole title
