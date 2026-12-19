@@ -682,7 +682,7 @@ int legendasui_teste_foco(int *alvoOut, int *syncOut) {
 static int luVis(void) {
   // 80 px a mais de folga (a area segura da TV) e no maximo 6 linhas: o painel cabe inteiro na tela
   int n = (int)((size_height(SIZE_TRACKS) - 60.0f - 183.0f - 80.0f + 4.0f) / (LU_LN_H + LU_LN_VAO));
-  return n > 6 ? 6 : n < 2 ? 2 : n;
+  return n > 6 && size_fixed_height(SIZE_TRACKS) <= 0.0f ? 6 : n < 2 ? 2 : n;
 }
 
 float legendasui_altura(void) {

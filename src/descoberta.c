@@ -489,6 +489,14 @@ int desc_tmdb_pos_creditos(const char *json) {
   return 0;
 }
 
+// The root title of a TMDB answer is only the original one, not a translation.
+static int tituloSemTraducao(const char *json, int serie, const char *t) {
+  char orig[160] = "", ling[8] = "";
+  js_texto_raiz(json, serie ? "original_name" : "original_title", orig, sizeof orig);
+  js_texto_raiz(json, "original_language", ling, sizeof ling);
+  return tmdb_titulo_sem_traducao(t, orig, ling, desc_tmdb_idioma());
+}
+
 #define DESC_MANTER_TITULO  1
 #define DESC_MANTER_SINOPSE 2
 #define DESC_MANTER_ELENCO 4
@@ -584,7 +592,8 @@ static void fotosDoElenco(CatItem *d, const char *imdbSerie, int serie, int mant
       if (ajustes_tmdb_basico()) {
         char t[160], sin[900];
         if (!(manter & DESC_MANTER_TITULO) &&
-            js_texto_raiz(corpo, serie ? "name" : "title", t, sizeof t) && t[0])
+            js_texto_raiz(corpo, serie ? "name" : "title", t, sizeof t) && t[0] &&
+            !tituloSemTraducao(corpo, serie, t))
           snprintf(d->titulo, sizeof d->titulo, "%s", t);
         if (!(manter & DESC_MANTER_SINOPSE) &&
             js_texto_raiz(corpo, "overview", sin, sizeof sin) && sin[0])
@@ -5951,6 +5960,7 @@ static int textoDoTmdb(const char *tipo, const char *id, char *tit, size_t nt,
   tit[0] = sin[0] = 0;
   if (ajustes_tmdb_basico()) {
     js_texto_raiz(c, serie ? "name" : "title", tit, nt);
+    if (tituloSemTraducao(c, serie, tit)) tit[0] = 0;
     js_texto_raiz(c, "overview", sin, ns);
   }
   if (querLogo) {
@@ -9492,9 +9502,7 @@ void desc_pedir_titulo_semente(const char *imdb, long tmdb, const char *tipo,
 int desc_titulo_pronto(void) { int v = nv_perfil_sessao_atual(sobSessao) ? sobIndice : -1; sobIndice = -1; return v; }
 int desc_titulo_buscando(void) { return sobFioVivo; }
 
-// Idioma dos textos do TMDB. Antes era so o idioma da interface; agora a
-// conta pode escolher outro em Ajustes -> Integracoes (tmdb_language), e
-// "Da interface" continua sendo o padrao — ver ajustes_tmdb_idioma().
+// TMDB text language: the interface's, else English — ver ajustes_tmdb_idioma().
 const char *desc_tmdb_idioma(void) { return ajustes_tmdb_idioma(); }
 const char *desc_tmdb_arte_idioma(void) {
   static _Thread_local char b[3];

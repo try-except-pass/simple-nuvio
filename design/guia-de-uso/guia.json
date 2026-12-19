@@ -624,21 +624,6 @@
    "novo": 0
   },
   {
-   "id": "l-meta",
-   "cap": "legendas",
-   "t": "Sinopse e títulos no seu idioma",
-   "ic": "book-open",
-   "txt": "O TMDB traz sinopse, títulos e arte traduzidos. Da interface segue o idioma do app.",
-   "onde": "Ajustes › Idiomas e legendas › Idioma dos metadados",
-   "acao": [
-    "Abrir em Ajustes"
-   ],
-   "fonte": "novidades160.c:819-820; novidades170.c:1192 (séries no seu idioma)",
-   "prova": "ajustes.c:768 (AJ_TMDB_IDIOMA), ajustes.c:769 (Arte localizada)",
-   "visual": "Busca em outra língua (novidades160.c:447)",
-   "novo": 0
-  },
-  {
    "id": "i-ilha",
    "cap": "ilha",
    "t": "A ilha do relógio",

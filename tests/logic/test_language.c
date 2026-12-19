@@ -1,6 +1,7 @@
 // What a language tag means (R21). Only the language module knows.
 #include <string.h>
 #include "linguas.h"
+#include "idiomacod.h"
 #include "idiomaauto.h"
 #include "fontenota.h"
 #include "ajustes.h"
@@ -64,15 +65,22 @@ static void pt_means_portugal_everywhere(void) {
   CHECK_EQ(fontenota_idioma("Movie 1080p PT-BR", "pt-BR"), FN_IDIOMA_EXPLICITO);
 }
 
-static void account_tmdb_language_pt_is_portugal_and_brasil_round_trips(void) {
+static void metadata_language_follows_the_interface(void) {
   char *out = NULL;
-  ajustes_aplicar_blob("{\"tmdb_language\":\"pt\"}");
+  ajustes_aplicar_blob("{\"tmdb_language\":\"pt\"}");      // the account still picks an automatic interface
   CHECK(!strcmp(ajustes_tmdb_idioma(), "pt-PT"));
-  ajustes_aplicar_blob("{\"tmdb_language\":\"pt-br\"}");
-  CHECK(!strcmp(ajustes_tmdb_idioma(), "pt-BR"));
-  ajustes_mesclar_blob("{\"tmdb_language\":\"pt\"}", &out);
-  CHECK(out && strstr(out, "\"pt-br\""));
+  ajustes_aplicar_blob("{\"tmdb_language\":\"pt-br\"}");   // no Brazilian interface: English
+  CHECK(!strcmp(ajustes_tmdb_idioma(), "en-US"));
+  ajustes_mesclar_blob("{\"tmdb_language\":\"fr\"}", &out);  // the account's own value is left alone
+  CHECK(!out || strstr(out, "\"fr\""));
   free(out);
+}
+
+static void an_untranslated_tmdb_title_is_not_used(void) {
+  CHECK(tmdb_titulo_sem_traducao("\u5343\u5c0b", "\u5343\u5c0b", "ja", "pt-PT"));
+  CHECK(!tmdb_titulo_sem_traducao("A Viagem de Chihiro", "\u5343\u5c0b", "ja", "pt-PT"));
+  CHECK(!tmdb_titulo_sem_traducao("Interstellar", "Interstellar", "en", "pt-PT"));
+  CHECK(!tmdb_titulo_sem_traducao("Os Maias", "Os Maias", "pt", "pt-PT"));
 }
 
 int main(int argc, char **argv) {
@@ -84,7 +92,8 @@ int main(int argc, char **argv) {
   RUN(R21_european_portuguese);
   RUN(R21_brazilian_portuguese);
   RUN(pt_means_portugal_everywhere);
-  RUN(account_tmdb_language_pt_is_portugal_and_brasil_round_trips);
+  RUN(metadata_language_follows_the_interface);
+  RUN(an_untranslated_tmdb_title_is_not_used);
   RUN(R21_other_languages);
   RUN(R21_language_names);
   RUN(R6_same_spoken_language_ignores_region);

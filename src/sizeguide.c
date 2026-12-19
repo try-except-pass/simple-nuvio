@@ -39,7 +39,8 @@
 enum { SHOW_PILL, SHOW_SOURCES, SHOW_SEARCH, SHOW_HOME, SHOW_GALLERY, SHOW_TITLE, SHOW_EPTITLE,
        SHOW_TRACKS, SHOW_EPISODES, SHOW_WINDOW, SHOW_PAUSEPILL, SHOW_PLAYER, SHOW_NEXT, SHOW_PAUSED, SHOW_MENUS, SHOW_SIDE, SHOW_SETTINGS,
        SHOW_ACTOR, SHOW_NESTE, SHOW_LIBCLEAN, SHOW_COLLECTION };   // appended: actor page, "in this episode" bubble, "Limpar biblioteca"
-enum { G_ALL, G_HERO, G_HOME, G_GALLERY, G_SEARCH, G_TITLE, G_COLLECTION, G_PLAYER, G_PILL, G_MENU, G_SETTINGS, G_LIBRARY, G_CONTEXT, G_COUNT };
+enum { G_ALL, G_HERO, G_HOME, G_GALLERY, G_COLLECTION, G_SEARCH, G_TITLE, G_ACTOR, G_SOURCES, G_CONTEXT, G_PLAYER, G_MENU, G_PILL, G_LOOK, G_LIBRARY, G_SETTINGS, G_COUNT };
+_Static_assert(G_SETTINGS == SIZEGUIDE_PAGES + 1, "pages only the size guide has go after the shared ones");
 // on: the step is offered only while the element is switched on (NULL = always).
 typedef struct { SizeId id; int screen, box, group; const char *name; int (*on)(void); } Item;   // box: 0 size only, 1 width+row, 2 width+height+row
 static int heroOn(void)    { return ajustes_hero_ligado(); }
@@ -69,6 +70,10 @@ static int cardTextOn(void) { return ajustes_cw_ligado() || ajustes_rotulos_post
 // Screens with rows of titles offer the same six, in the same order: row titles,
 // card text, posters, then the three spaces.
 static const Item ITEMS[] = {
+  { SIZE_HOME_BUTTON,     SHOW_HOME,       0, G_HERO,    "Início: botão Ver título", heroOn },
+  { SIZE_HOME_SYNOPSIS,   SHOW_HOME,       0, G_HERO,    "Início: sinopse do destaque", synopsisOn },
+  { SIZE_HOME_LOGO,       SHOW_HOME,       0, G_HERO,    "Início: logo do destaque", heroLogoOn },
+  { SIZE_HOME_DETAILS,    SHOW_HOME,       0, G_HERO,    "Início: detalhes do destaque", detailsOn },
   { SIZE_HOME_HEADINGS,   SHOW_HOME,       0, G_HOME,    "Início: títulos das fileiras", ajustes_fil_titulos },
   { SIZE_HOME_CARD_TEXT,  SHOW_HOME,       0, G_HOME,    "Início: texto dos cartões", cardTextOn },
   { SIZE_HOME_POSTERS,    SHOW_HOME,       0, G_HOME,    "Início: cartazes", 0 },
@@ -76,10 +81,6 @@ static const Item ITEMS[] = {
   { SIZE_HOME_ROWS,       SHOW_HOME,       0, G_HOME,    "Início: espaço entre fileiras", 0 },
   { SIZE_HOME_TITLES,     SHOW_HOME,       0, G_HOME,    "Início: espaço entre cartazes", 0 },
   { SIZE_HOME_CONTINUE,   SHOW_HOME,       0, G_HOME,    "Início: continuar assistindo", ajustes_cw_ligado },
-  { SIZE_HOME_BUTTON,     SHOW_HOME,       0, G_HERO,    "Início: botão Ver título", heroOn },
-  { SIZE_HOME_SYNOPSIS,   SHOW_HOME,       0, G_HERO,    "Início: sinopse do destaque", synopsisOn },
-  { SIZE_HOME_LOGO,       SHOW_HOME,       0, G_HERO,    "Início: logo do destaque", heroLogoOn },
-  { SIZE_HOME_DETAILS,    SHOW_HOME,       0, G_HERO,    "Início: detalhes do destaque", detailsOn },
   { SIZE_GALLERY_HEADINGS,SHOW_GALLERY,    0, G_GALLERY, "Galeria: títulos das fileiras", galleryTitlesOn },
   { SIZE_GALLERY_CARD_TEXT,SHOW_GALLERY,   0, G_GALLERY, "Galeria: texto dos cartões", ajustes_menu_galeria },
   { SIZE_GALLERY_POSTERS, SHOW_GALLERY,    0, G_GALLERY, "Galeria: cartazes", ajustes_menu_galeria },
@@ -87,6 +88,13 @@ static const Item ITEMS[] = {
   { SIZE_GALLERY_ROWS,    SHOW_GALLERY,    0, G_GALLERY, "Galeria: espaço entre fileiras", ajustes_menu_galeria },
   { SIZE_GALLERY_TITLES,  SHOW_GALLERY,    0, G_GALLERY, "Galeria: espaço entre cartazes", ajustes_menu_galeria },
   { SIZE_GALLERY_MARGIN,  SHOW_GALLERY,    0, G_GALLERY, "Galeria: margem à esquerda", ajustes_menu_galeria },
+  { SIZE_COLLECTION,      SHOW_COLLECTION, 0, G_COLLECTION, "Coleções: cartazes", 0 },
+  { SIZE_COLLECTION_PANEL,SHOW_COLLECTION, 0, G_COLLECTION, "Coleções: largura do painel", ajustes_colecao_painel },
+  { SIZE_COLLECTION_TITLE,SHOW_COLLECTION, 0, G_COLLECTION, "Coleções: título", 0 },
+  { SIZE_COLLECTION_LOGO, SHOW_COLLECTION, 0, G_COLLECTION, "Coleções: logo ou título", colLogoOn },
+  { SIZE_COLLECTION_DETAILS,SHOW_COLLECTION,0, G_COLLECTION, "Coleções: ano, gêneros e nota", colDetailsOn },
+  { SIZE_COLLECTION_SYNOPSIS,SHOW_COLLECTION,0,G_COLLECTION, "Coleções: sinopse", colSynopsisOn },
+  { SIZE_COLLECTION_CREDITS,SHOW_COLLECTION,0, G_COLLECTION, "Coleções: direção e elenco", colCreditsOn },
   { SIZE_SEARCH,          SHOW_SEARCH,     0, G_SEARCH,  "Busca: títulos das fileiras", 0 },
   { SIZE_SEARCH_CARD_TEXT,SHOW_SEARCH,     0, G_SEARCH,  "Busca: nome do título em foco", 0 },
   { SIZE_SEARCH_POSTERS,  SHOW_SEARCH,     0, G_SEARCH,  "Busca: cartazes", 0 },
@@ -105,10 +113,10 @@ static const Item ITEMS[] = {
   { SIZE_TITLE_EPISODES,  SHOW_EPTITLE,    0, G_TITLE,   "Página do título: episódios", cartoesDeEpisodio },
   { SIZE_TITLE_EPISODES_STD,SHOW_EPTITLE,  0, G_TITLE,   "Página do título: episódios", cartoesPadrao },
   { SIZE_TITLE_EPISODE_TEXT,SHOW_EPTITLE,  0, G_TITLE,   "Página do título: texto dos episódios", 0 },
-  { SIZE_SOURCES,         SHOW_SOURCES,    2, G_TITLE,   "Painel de fontes", 0 },
-  { SIZE_POPUPS,          SHOW_MENUS,      0, G_CONTEXT, "Menu de contexto", 0 },
   { SIZE_SIDE_PANELS,     SHOW_SIDE,       0, G_TITLE,   "Sinopse completa e outros painéis", 0 },
-  { SIZE_ACTOR,           SHOW_ACTOR,      0, G_TITLE,   "Página do ator: cartazes", 0 },
+  { SIZE_ACTOR,           SHOW_ACTOR,      0, G_ACTOR,   "Página do ator: cartazes", 0 },
+  { SIZE_SOURCES,         SHOW_SOURCES,    2, G_SOURCES, "Painel de fontes", 0 },
+  { SIZE_POPUPS,          SHOW_MENUS,      0, G_CONTEXT, "Menu de contexto", 0 },
   { SIZE_PLAYER,          SHOW_PLAYER,     0, G_PLAYER,  "Controles do player", 0 },
   { SIZE_TRACKS,          SHOW_TRACKS,     2, G_PLAYER,  "Painel de áudio e legendas", 0 },
   { SIZE_EPISODES,        SHOW_EPISODES,   2, G_PLAYER,  "Painel de episódios", 0 },
@@ -116,26 +124,21 @@ static const Item ITEMS[] = {
   { SIZE_EPISODE_CAST,    SHOW_NESTE,      0, G_PLAYER,  "Neste episódio: painel", 0 },
   { SIZE_PAUSE_PILL,      SHOW_PAUSEPILL,  0, G_PLAYER,  "Pílula de pausa", ajustes_pausa_overlay },
   { SIZE_PAUSE_SCREEN,    SHOW_PAUSED,     0, G_PLAYER,  "Tela de pausa", ajustes_pausa_overlay },
-  { SIZE_CLOCK,           SHOW_PILL,       0, G_PILL,    "Pílula do relógio", ajustes_relogio_ligado },
-  { SIZE_WINDOW,          SHOW_WINDOW,     0, G_PILL,    "Janelas que abrem da pílula", 0 },
   { SIZE_MENU,            SHOW_HOME,       0, G_MENU,    "Menu lateral", 0 },
   { SIZE_MENU_ICONS,      SHOW_HOME,       0, G_MENU,    "Menu lateral: ícones", 0 },
-  { SIZE_SETTINGS,        SHOW_SETTINGS,   0, G_SETTINGS, "Ajustes: elementos e texto", 0 },
+  { SIZE_CLOCK,           SHOW_PILL,       0, G_PILL,    "Pílula do relógio", ajustes_relogio_ligado },
+  { SIZE_WINDOW,          SHOW_WINDOW,     0, G_PILL,    "Janelas que abrem da pílula", 0 },
   { SIZE_LIBCLEAN,        SHOW_LIBCLEAN,   0, G_LIBRARY, "Limpar biblioteca: cartazes", 0 },
-  { SIZE_COLLECTION,      SHOW_COLLECTION, 0, G_COLLECTION, "Coleções: cartazes", 0 },
-  { SIZE_COLLECTION_PANEL,SHOW_COLLECTION, 0, G_COLLECTION, "Coleções: largura do painel", ajustes_colecao_painel },
-  { SIZE_COLLECTION_TITLE,SHOW_COLLECTION, 0, G_COLLECTION, "Coleções: título", 0 },
-  { SIZE_COLLECTION_LOGO, SHOW_COLLECTION, 0, G_COLLECTION, "Coleções: logo ou título", colLogoOn },
-  { SIZE_COLLECTION_DETAILS,SHOW_COLLECTION,0, G_COLLECTION, "Coleções: ano, gêneros e nota", colDetailsOn },
-  { SIZE_COLLECTION_SYNOPSIS,SHOW_COLLECTION,0,G_COLLECTION, "Coleções: sinopse", colSynopsisOn },
-  { SIZE_COLLECTION_CREDITS,SHOW_COLLECTION,0, G_COLLECTION, "Coleções: direção e elenco", colCreditsOn },
+  { SIZE_SETTINGS,        SHOW_SETTINGS,   0, G_SETTINGS,"Ajustes: elementos e texto", 0 },
 };
 #define N (int)(sizeof ITEMS / sizeof *ITEMS)
 
-// The first screen of the guide: what to size.
+// The first screen of the guide: what to size. The layout guide shows the same pages, with these names; "Ajustes" is only here.
 static const char *const GROUPS[G_COUNT] = {
-  "Tudo", "Início: destaque", "Início: fileiras", "Galeria", "Busca", "Página do título", "Coleções", "Player", "Pílula", "Menu lateral", "Ajustes", "Limpar biblioteca", "Menu de contexto",
+  "Tudo", "Início: destaque", "Início: fileiras", "Galeria", "Coleções", "Busca", "Página do título", "Página do ator",
+  "Fontes", "Menu de contexto", "Player e legendas", "Menu lateral", "Relógio e janelas", "Aparência", "Limpar biblioteca", "Ajustes",
 };
+const char *sizeguide_page_name(int page) { return GROUPS[page]; }
 
 static int offered(int i, int g) { return (g == G_ALL || ITEMS[i].group == g) && (!ITEMS[i].on || ITEMS[i].on()); }
 // The next offered step of group g after `from` in direction d, or -1.
@@ -143,6 +146,7 @@ static int step(int from, int d, int g) {
   for (int i = from + d; i >= 0 && i < N; i += d) if (offered(i, g)) return i;
   return -1;
 }
+int sizeguide_page_has_steps(int page) { return step(-1, 1, page) >= 0; }
 // The groups with something to size; returns how many.
 static int menu(int g[G_COUNT]) {
   int n = 0;
@@ -335,7 +339,6 @@ void sizeguide_amostra_catalogo(void) { amostra_catalogo(); }
 void sizeguide_open(void) { player_descartar_retido(); aberto = 1; item = -1; escolha = 0; okSegurado = 0; deGuia = 0; }
 
 void sizeguide_open_group(int group) {
-  _Static_assert((int)SIZEGUIDE_BANNER == (int)G_HERO && (int)SIZEGUIDE_HOME == (int)G_HOME && (int)SIZEGUIDE_MENU == (int)G_MENU && (int)SIZEGUIDE_LIBRARY == (int)G_LIBRARY, "sizeguide.h groups must match");
   sizeguide_open();
   if (step(-1, 1, group) >= 0) { escopo = group; item = step(-1, 1, group); passo = 0; deGuia = 1; }
 }
@@ -370,14 +373,18 @@ void sizeguide_embutir_fim(void) {
 static void ajustar(int dx, int dy) {
   const Item *it = &ITEMS[item];
   float w, h, row;
+  if (it->box == 2) size_freeze(it->id);
   size_get(it->id, &w, &h, &row);
   if (it->box && passo == 0) {   // the panel
-    if (dx) w += dx * 16.0f;
-    if (dy && it->box == 2) h += dy * 24.0f;
+    // The arrow points where the free edge goes: the pill's panels hang from the top right, the next episode sits bottom left.
+    int s = it->id == SIZE_NEXT_EPISODE ? 1 : -1;
+    if (dx) w += s * dx * 16.0f;
+    if (dy && it->box == 2) h += s * dy * 24.0f;
   } else row += dy * fmaxf(1.0f, floorf(row * 0.04f + 0.5f));   // one size: up and down only; whole steps, never less than 1, so small values move on one press and up/down undo each other
   size_set(it->id, w, h, row);
   size_get(it->id, &w, &h, &row);   // keep only what the limits allow
   if (it->id == SIZE_SEARCH_KEYS) row *= busca_teclado_cabe();   // and what the screen fits
+  if (it->box && passo) row = fminf(row, size_row_max(it->id));   // no dead presses past what the width holds
   size_set(it->id, w, h, row);
 }
 
@@ -530,7 +537,7 @@ static void cartao(void) {
     float dy = 0;   // the note under the title pushes the lines below it down
     linha(TXT_PAINEL_TITULO, titulo, 245, x + 32, ty, w - 64);
     if (it->id == SIZE_HOME_CONTINUE) { linha(TXT_PG_FIM, i18n("Só vale para o estilo Cartão"), 150, x + 32, ty + 34, w - 64); dy = 28; }
-    else if (it->box == 2 && passo == 0) { linha(TXT_PG_FIM, i18n("Esquerda e direita: largura · cima e baixo: altura"), 150, x + 32, ty + 34, w - 64); dy = 28; }
+    else if (it->box == 2 && passo == 0) { linha(TXT_PG_FIM, i18n("Esquerda e direita: largura · cima e baixo: altura"), 150, x + 32, ty + 40, w - 64); dy = 32; }
     ty += dy;
     if (it->box == 2 && passo == 0) snprintf(b, sizeof b, "%s: %.0f x %.0f", i18n(que), bw, bh);
     else snprintf(b, sizeof b, "%s: %.0f", i18n(que), it->box && passo == 0 ? bw : row);

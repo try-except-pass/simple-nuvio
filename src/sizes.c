@@ -14,9 +14,9 @@ typedef struct {
 
 // Defaults: NuvioDesktop's sizes where it has the element (redesign-prep/sizes.md).
 static const Entry LIST[SIZE_COUNT] = {
-  [SIZE_SOURCES]    = { "sources",      { 616, 360, 1200 }, { 1080, 360, 1080 }, { 84, 48, 140 }, 112,  820 },
-  [SIZE_TRACKS]     = { "tracks",       { 540, 320, 1100 }, { 1080, 360, 1080 }, { 66, 40, 110 },  88,  720 },
-  [SIZE_EPISODES]   = { "episodes",     { 616, 360, 1200 }, { 1080, 360, 1080 }, { 120, 68, 200 }, 160,  820 },
+  [SIZE_SOURCES]    = { "sources",      { 616, 360, 1200 }, { 1080, 360, 1080 }, { 84, 48, 140 }, 112,  620 },
+  [SIZE_TRACKS]     = { "tracks",       { 540, 320, 1100 }, { 1080, 360, 1080 }, { 66, 40, 110 },  88,  540 },
+  [SIZE_EPISODES]   = { "episodes",     { 616, 360, 1200 }, { 1080, 360, 1080 }, { 120, 68, 200 }, 160,  620 },
   [SIZE_WINDOW]   = { "window",       { 0, 0, 0 },       { 0, 0, 0 },        { 500, 280, 660 }, 414,    0 },
   [SIZE_CLOCK]      = { "clock",        { 0, 0, 0 }, { 0, 0, 0 },                { 64, 32, 112 },  56,    0 },
   [SIZE_PAUSE_PILL] = { "pause",        { 0, 0, 0 }, { 0, 0, 0 },                { 84, 34, 168 },  56,    0 },
@@ -95,9 +95,6 @@ void size_set(SizeId id, float w, float h, float row) {
 void size_get(SizeId id, float *w, float *h, float *row) {
   const Entry *e = &LIST[id];
   float vw = pick(chosen[id].w, e->w), vh = pick(chosen[id].h, e->h);
-  // Text size wins over width: the box widens to hold it (up to the screen).
-  float need = e->wDesign > 0.0f ? e->wDesign * pick(chosen[id].row, e->row) / e->rowDesign : 0.0f;
-  if (vw < need) vw = need;
   // A box cannot be larger than the screen, less the island's margins.
   float mw = NV_TELA_BASE_W - 2.0f * NV_ILHA_MARGEM_D * gfx_escala_ui();
   float mh = NV_TELA_BASE_H - 2.0f * NV_ILHA_Y * gfx_escala_ui();
@@ -119,7 +116,7 @@ static float fator(SizeId id) {
   e = &LIST[id];
   size_get(id, &w, 0, &row);
   f = row / e->rowDesign;
-  // Contents never leave their box: only when the screen stops it from widening.
+  // Text never resizes the box: it stops growing where the contents would leave it.
   if (e->wDesign > 0.0f && f > w / e->wDesign) f = w / e->wDesign;
   return f;
 }
@@ -138,6 +135,18 @@ float size_height(SizeId id) {
   float h;
   size_get(id, 0, &h, 0);
   return h / fator(id);
+}
+
+// A box panel follows its contents until a height is chosen; this is what it drew last, screen px.
+static float drawn[SIZE_COUNT];
+void size_drawn(SizeId id, float h) { drawn[id] = h * fator(id); }
+float size_fixed_height(SizeId id) { return chosen[id].h > 0.0f ? size_height(id) : 0.0f; }
+// Keeps what is on screen as the chosen height, so later changes start from it.
+void size_freeze(SizeId id) { if (chosen[id].h <= 0.0f && drawn[id] > 0.0f) chosen[id].h = drawn[id]; }
+float size_row_max(SizeId id) {
+  float w;
+  size_get(id, &w, 0, 0);
+  return LIST[id].wDesign > 0.0f ? (float)(int)(w / LIST[id].wDesign * LIST[id].rowDesign) : LIST[id].row.max;
 }
 
 // Names are the file's keys: never rename one.

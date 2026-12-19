@@ -1123,7 +1123,7 @@ static const char *V_TMDB_LING[] = {
   "Espanhol (América Latina)"
 };
 _Static_assert(sizeof V_TMDB_LING / sizeof *V_TMDB_LING == 34,
-               "V_TMDB_LING casa com ESC(..., 34), W_TMDB_LING e L[] de ajustes_tmdb_idioma");
+               "V_TMDB_LING casa com ESC(..., 34) e W_TMDB_LING");
 _Static_assert(sizeof V_IDIOMA / sizeof *V_IDIOMA == IDIOMA_PT + 1,
                "V_IDIOMA: \"Automático\" e um rotulo por idioma selecionavel");
 // Preenchido em rotulosDeIdioma(), no arranque: os nomes saem de linguas.c em
@@ -2321,7 +2321,9 @@ static int  nValores(int op);
 // setter de "onde o + salva" grava na hora e vem antes dela.
 static int inativa(int op);
 // The layout guide (ajustes_guia_layout.inc, included at the end).
-enum { LGP_BANNER, LGP_ROWS, LGP_GALLERY, LGP_COLLECTIONS, LGP_TITLE, LGP_PLAYER, LGP_MENU, LGP_LOOK, LGP_LIBRARY, LGP_PERF, LGP_N };
+// The size guide's first pages, in its order (sizeguide.h), then the performance guide.
+enum { LGP_BANNER, LGP_ROWS, LGP_GALLERY, LGP_COLLECTIONS, LGP_SEARCH, LGP_TITLE, LGP_ACTOR, LGP_SOURCES, LGP_CONTEXT,
+       LGP_PLAYER, LGP_MENU, LGP_CLOCK, LGP_LOOK, LGP_LIBRARY, LGP_PERF, LGP_N };
 static int lgMovida(int op);
 static int lgEntradaDe(int op);
 static void lgAbrir(int pagina);
@@ -3073,6 +3075,7 @@ float ajustes_tamanho_ajustes(void) {
 }
 // The phone always uses List. Keep the stored TV preference unchanged.
 static int ajOpcaoDisponivel(int op) {
+  if (op == AJ_TMDB_IDIOMA) return 0;   // metadata follows the interface language
   // These controls use active-profile stores rather than the edited value array.
   if (edPerfil && (ajFalhaBackend(op) || op == AJ_PROVEDORES_ESCOPO || op == AJ_FILTROS_FONTES ||
                    op == AJ_FALHA_PROVEDOR_ORDEM || op == AJ_FALHA_ADDON_ORDEM ||
@@ -3632,21 +3635,8 @@ int ajustes_tmdb_ligado(void)         { return lig(AJ_TMDB_LIGADO) && desc_tmdb_
 // segue o idioma do app, que e o comportamento que desc_tmdb_idioma() sempre
 // teve.
 const char *ajustes_tmdb_idioma(void) {
-  static const char *L[] = {
-    NULL, "pt-BR", "en-US", "es-ES", "fr-FR", "de-DE", "it-IT", "pt-PT",
-    "ja-JP", "ko-KR", "zh-CN", "ro-RO", "uk-UA", "ru-RU",
-    "nl-NL", "pl-PL", "tr-TR", "sv-SE", "da-DK", "nb-NO", "cs-CZ", "sk-SK",
-    "sl-SI", "hu-HU", "lt-LT", "bs-BA", "sr-RS", "bg-BG", "el-GR", "id-ID",
-    "vi-VN", "zh-TW", "ar-SA", "es-MX"
-  };
-  int v = valor[AJ_TMDB_IDIOMA];
-  if (v < 0 || v >= (int)(sizeof L / sizeof *L)) v = 0;
-  // "Da interface" resolve AQUI, na hora de perguntar, e nao na gravacao:
-  // trocar o idioma do app tem de refletir sem tocar neste ajuste.
-  if (!L[v]) {
-    return ajustes_idioma() == IDIOMA_EN ? "en-US" : "pt-PT";
-  }
-  return L[v];
+  // No setting of its own: metadata follows the interface, anything else gets English.
+  return ajustes_idioma() == IDIOMA_PTPT ? "pt-PT" : "en-US";
 }
 #define TMDB_USA(op) (ajustes_tmdb_ligado() && lig(op))
 int ajustes_tmdb_arte(void)           { return TMDB_USA(AJ_TMDB_ARTE); }
@@ -3736,19 +3726,7 @@ static const char *W_TMDB_LING[] = {
   "bg", "el", "id", "vi", "zh-tw", "ar", "es-419", NULL
 };
 
-// Indice de W_TMDB_LING para o texto da conta: exato, senao pela base antes do
-// '-' ("pt-BR" -> "pt"). -1 se a lista nao tem.
 static int igualSemCaixa(const char *a, const char *b);
-static int indiceTmdbLing(const char *texto) {
-  const char *const *lit = W_TMDB_LING;
-  char base[16]; int k; const char *h = strchr(texto, '-');
-  for (k = 0; lit[k]; k++) if (!igualSemCaixa(lit[k], texto)) return k;
-  if (h && h > texto && (size_t)(h - texto) < sizeof base) {
-    memcpy(base, texto, (size_t)(h - texto)); base[h - texto] = 0;
-    for (k = 1; lit[k]; k++) if (!igualSemCaixa(lit[k], base)) return k;
-  }
-  return -1;
-}
 
 // `heroSectionEnabled` -> `hero_section_enabled`. Uma sequencia de maiusculas
 // conta como uma palavra so (`homeImdbRatingsVisibility` ->
@@ -4791,14 +4769,9 @@ static void idiomaContaDoBlob(const char *json, const char *fim) {
 // blob que chega, aplicado ou nao. So leitura e printf.
 void ajustes_tmdb_idioma_relatar(const char *blob) {
   char conta[24] = "?";
-  int v = valor[AJ_TMDB_IDIOMA];
   if (!blob) return;
   textoCruDoBlob(blob, blob + strlen(blob), "tmdb_language", conta, sizeof conta);
-  printf("[tmdb] idioma dos metadados: %s (ajuste desta TV: %s); conta: tmdb_language=\"%s\"\n",
-         ajustes_tmdb_idioma(),
-         v <= 0 || v >= (int)(sizeof W_TMDB_LING / sizeof *W_TMDB_LING) - 1
-           ? "da interface" : W_TMDB_LING[v],
-         conta);
+  printf("[tmdb] idioma dos metadados: %s; conta: tmdb_language=\"%s\"\n", ajustes_tmdb_idioma(), conta);
   fflush(stdout);
 }
 
@@ -4938,8 +4911,7 @@ static int ajustesAplicarBlobBase(const char *json) {
       // web os escreve em minuscula. Ler so o codigo do web levava a rejeitar
       // o valor de verdade — e a rejeicao era CORRETA (melhor manter que
       // inventar), mas o efeito era o ajuste nunca chegar.
-      if (lit && i == AJ_TMDB_IDIOMA) novo = indiceTmdbLing(texto);
-      else if (lit) { int k; for (k = 0; lit[k]; k++) if (!igualSemCaixa(lit[k], texto)) { novo = k; break; } }
+      if (lit) { int k; for (k = 0; lit[k]; k++) if (!igualSemCaixa(lit[k], texto)) { novo = k; break; } }
       if (novo < 0) {
         // Valor que este app nao conhece (versao nova do web, opcao nova).
         // Manter o que esta e a resposta certa: escolher um padrao aqui
@@ -5002,6 +4974,7 @@ static int ajustesAplicarBlobBase(const char *json) {
 // exigiria adivinhar a feature e o `type`, e um blob com forma errada e pior
 // que uma chave a menos.
 static int somenteDesteAparelho(int op) {
+  if (op == AJ_TMDB_IDIOMA) return 1;   // retired: the account's own value is neither read into it nor overwritten
   if (ajLegendaPrincipal(op) || ajLegendaSecundaria(op)) return 1;
   if (op >= AJ_FALHA_PROVEDORES && op < AJ_N) return 1;
   if (op == AJ_LOGO_APP || op == AJ_ABERTURA) return 1;
@@ -5634,14 +5607,6 @@ static int textoDoValor(int op, const char *vi, const char *vf,
     int k, maiuscula = 0, temBaixa = 0;
     size_t i;
     if (!lit) return 0;
-    // "DA INTERFACE" NAO SOBE (#187). O indice 0 de W_TMDB_LING e um
-    // sentinela desta TV ("interface"), nao um idioma: o web nao o conhece. A
-    // 1.5.3 nao sabia ler "ru" e ficava no 0 — e a costura seguinte escrevia
-    // "interface" por cima do "ru" da conta (medido no registro da issue: "ru
-    // nao reconhecido; mantido" e, no mesmo arranque, "1 ajuste(s) desta TV
-    // entram no blob"). A conta perdia o idioma que a pessoa escolheu e nunca
-    // mais o devolvia. Sem forma fiel, a chave nao e tocada.
-    if (op == AJ_TMDB_IDIOMA && valor[op] == 0) return 0;
     for (k = 0; k <= valor[op]; k++) if (!lit[k]) return 0;   // fora da lista
     // A CAIXA DO SERVIDOR, e nao a do codigo JS. MEDIDO na TV: a conta guarda
     // estes enums em MAIUSCULA ("IN_SEARCH", "CARD") enquanto o web os escreve
@@ -5696,13 +5661,6 @@ static int ajustesMesclarWeb(const char *base, char **saida) {
         !acharValor(base, fim, chaveConta(i), &vi, &vf)) continue;
     // Valor embrulhado em {"type":...,"value":X}: o que se reescreve e o X.
     if (*vi == '{' && acharValor(vi, vf, "value", &ei, &ef)) { vi = ei; vf = ef; }
-    if (i == AJ_TMDB_IDIOMA) {
-      char conta[128];
-      // An equivalent local index must never shorten the account's region.
-      if ((textoCruDoBlob(base, fim, snake, conta, sizeof conta) ||
-           textoCruDoBlob(base, fim, chaveConta(i), conta, sizeof conta)) &&
-          indiceTmdbLing(conta) == valor[i]) continue;
-    }
     if (!textoDoValor(i, vi, vf, troca[n].texto, sizeof troca[n].texto)) {
       printf("[ajustes] %s nao tem forma para subir; mantido como esta na conta\n",
              CHAVE[i]);
