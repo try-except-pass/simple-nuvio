@@ -409,3 +409,4 @@
   0, /* transparency: full synopsis */
   0, /* transparency: side menu */
   0, /* clear saved picks: action */
+  0, /* save UI preferences: action */

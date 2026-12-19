@@ -95,6 +95,28 @@ static void a_damaged_file_is_never_overwritten(void) {
   sizes_load("build/test");
 }
 
+static void a_saved_copy_brings_one_element_back(void) {
+  float w;
+  remove("build/test/sizes-saved.txt");
+  remove("build/test/sizes.txt");
+  sizes_load("build/test");
+  CHECK_EQ(sizes_kept(), 0);
+  size_set(SIZE_SOURCES, 700.0f, 0.0f, 0.0f);
+  CHECK_EQ(sizes_keep(), 1);
+  CHECK_EQ(sizes_kept(), 1);
+  size_set(SIZE_SOURCES, 900.0f, 0.0f, 0.0f);
+  size_set(SIZE_TRACKS, 800.0f, 0.0f, 0.0f);
+  sizes_restore(SIZE_SOURCES);
+  size_get(SIZE_SOURCES, &w, 0, 0);
+  CHECK_EQ(w == 700.0f, 1);
+  size_get(SIZE_TRACKS, &w, 0, 0);
+  CHECK_EQ(w == 800.0f, 1);           // only the element asked for
+  sizes_restore(SIZE_TRACKS);         // not in the copy: back to the default
+  size_get(SIZE_TRACKS, &w, 0, 0);
+  CHECK_EQ(w == 540.0f, 1);
+  remove("build/test/sizes-saved.txt");
+}
+
 // The one-size-per-screen text of Home and the title page is retired: an old saved choice must not stick.
 static void a_retired_size_is_dropped_when_loaded(void) {
   put("home 0 0 22\ntitle 0 0 22\n");
@@ -126,6 +148,7 @@ int main(void) {
   RUN(a_global_scale_does_not_change_a_size);
   RUN(a_saved_size_survives_a_restart_and_unknown_lines_are_kept);
   RUN(a_damaged_file_is_never_overwritten);
+  RUN(a_saved_copy_brings_one_element_back);
   RUN(a_retired_size_is_dropped_when_loaded);
   RUN(an_element_scale_is_seen_by_its_screen_only);
   return T_END("sizes");

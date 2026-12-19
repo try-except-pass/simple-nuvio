@@ -36,6 +36,8 @@ static const Item TELA[] = {
       OPC(AJ_RESOLUCAO), OPC(AJ_GPU_EFEITOS), OPC(AJ_AMPLIACAO_ALGO), OPC(AJ_AMPLIACAO_NITIDEZ),
       OPC(AJ_QUALIDADE_IMG), OPC(AJ_NAV_RAPIDA), OPC(AJ_TEX_MB), OPC(AJ_ESPACO),
       OPC(AJ_FPS_UI), OPC(AJ_DIAGNOSTICO),
+  SEC("Salvar preferências de interface", "Para restaurar depois nos guias", "aj_bookmark"),
+    OPC(AJ_SALVAR_UI),
 
   SEC("Addons e fontes", "Addons, debrid e como o Nuvio escolhe a fonte", "aj_puzzle"),
     ROT("Addons"),
@@ -96,7 +98,7 @@ static const Item TELA[] = {
 };
 // A ordem dos SEC() acima: os tres guias abrem direto (layout, tamanhos, desempenho), depois as categorias.
 // Tres colunas: guias | addons, cartazes, biblioteca | reproducao, idiomas, conta.
-enum { AJN_GUIA_LAYOUT = 0, AJN_GUIA_TAMANHOS, AJN_GUIA_DESEMPENHO,
+enum { AJN_GUIA_LAYOUT = 0, AJN_GUIA_TAMANHOS, AJN_GUIA_DESEMPENHO, AJN_GUIA_SALVAR,
        AJN_ADDONS, AJN_CARTAZES, AJN_BIBLIOTECA, AJN_REPRODUCAO, AJN_IDIOMAS, AJN_CONTA, AJN_N };
 #define AJ_N_TELA (int)(sizeof TELA / sizeof *TELA)
 #define AJ_MAX_SECOES 16
@@ -106,6 +108,7 @@ static const char *SECAO_AJUDA[] = {
   "Muda o layout e a aparência vendo o resultado.",
   "Muda o tamanho de cada parte da tela vendo o resultado.",
   "Resolução, efeitos e memória de imagens, com um teste do aparelho.",
+  "Guarda a aparência de agora. Com ela guardada, os guias passam a ter \"Restaurar esta página\".",
   "Addons, debrid e como o Nuvio escolhe e confere a fonte.",
   "Cartaz em foco, arte, trailers e dados do título (TMDB).",
   "Escolhe títulos da biblioteca e tira todos de uma vez.",

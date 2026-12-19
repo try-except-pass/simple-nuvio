@@ -195,13 +195,14 @@ float size_row_max(SizeId id) {
 // Names are the file's keys: never rename one.
 static char file[600], other[4096];   // other: lines of a newer build, kept
 static int noSave;
+static int kept = -1;        // is there a saved copy; -1 = not looked yet
 
 void sizes_load(const char *dir) {
   char line[128], name[32];
   float w, h, row;
   FILE *f;
   memset(chosen, 0, sizeof chosen);
-  other[0] = 0; noSave = 0;
+  other[0] = 0; noSave = 0; kept = -1;
   snprintf(file, sizeof file, "%s/sizes.txt", dir);
   f = fopen(file, "r");
   if (!f) { noSave = errno != ENOENT; return; }
@@ -222,12 +223,11 @@ void sizes_load(const char *dir) {
   size_set(SIZE_GALLERY, 0, 0, 0);
 }
 
-int sizes_save(void) {
-  char tmp[620];
+static int escrever(const char *path) {
+  char tmp[640];
   FILE *f;
   int ok;
-  if (noSave || !file[0]) return 0;
-  snprintf(tmp, sizeof tmp, "%s.tmp", file);
+  snprintf(tmp, sizeof tmp, "%s.tmp", path);
   f = fopen(tmp, "w");
   if (!f) return 0;
   for (int i = 1; i < SIZE_COUNT; i++)
@@ -236,7 +236,38 @@ int sizes_save(void) {
   fputs(other, f);
   ok = !ferror(f);
   if (fclose(f)) ok = 0;
-  if (ok && rename(tmp, file)) ok = 0;
+  if (ok && rename(tmp, path)) ok = 0;
   if (!ok) remove(tmp);
   return ok;
+}
+
+int sizes_save(void) { return !noSave && file[0] && escrever(file); }
+
+static const char *savedPath(void) {
+  static char p[620];
+  snprintf(p, sizeof p, "%.*s-saved.txt", (int)strlen(file) - 4, file);
+  return p;
+}
+int sizes_keep(void) {
+  if (noSave || !file[0] || !escrever(savedPath())) return 0;
+  kept = 1;
+  return 1;
+}
+int sizes_kept(void) {
+  if (kept < 0 && file[0]) {
+    FILE *f = fopen(savedPath(), "r");
+    kept = f != NULL;
+    if (f) fclose(f);
+  }
+  return kept > 0;
+}
+void sizes_restore(SizeId id) {
+  char line[128], name[32];
+  float w, h, row;
+  FILE *f;
+  if (id <= SIZE_NONE || id >= SIZE_COUNT || !file[0] || !(f = fopen(savedPath(), "r"))) return;
+  size_set(id, 0, 0, 0);   // not in the file = it was the default
+  while (fgets(line, sizeof line, f))
+    if (sscanf(line, "%31s %f %f %f", name, &w, &h, &row) == 4 && !strcmp(name, LIST[id].name)) size_set(id, w, h, row);
+  fclose(f);
 }

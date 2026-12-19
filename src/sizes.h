@@ -63,6 +63,10 @@ float size_row_max(SizeId id);        // the largest row the box's width holds
 // The one file per device: only what the user changed, keyed by name.
 void sizes_load(const char *dir);   // forgets what was chosen, then reads <dir>/sizes.txt
 int  sizes_save(void);              // 0 = not written (unreadable file, or no room)
+// The saved copy ("Save current UI preferences"), beside sizes.txt. Restoring one element puts the saved choice back.
+int  sizes_keep(void);              // 0 = not written
+int  sizes_kept(void);              // 1 = there is a saved copy
+void sizes_restore(SizeId id);
 // What a draw call inside a layer scaled by gfx_escala_ui() multiplies by.
 float size_k(SizeId id);
 // The box in the element's own design px, never larger than the screen.

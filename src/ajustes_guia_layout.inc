@@ -101,11 +101,8 @@ static struct {
   int vis[LG_MAX], nvis;              // the listed options of the group (lgRecalc)
   int tela, vista;                    // preview now set up (-1 = none)
   int okSegurado; Uint32 okDesde;
-  unsigned char snapPeca[PIECE_COUNT];
-  int snapPagina, snap[AJ_N];         // "restore this page"
-  char *snapFileiras;
   int res, itens, galItens;           // as the guide found them: restart notice
-} lg = { .tela = -1, .snapPagina = -1 };
+} lg = { .tela = -1 };
 
 static int lgLimite(void) { return lg.escopo == LGP_PERF ? LG_N : LG_N_LAYOUT; }
 int layoutguide_open_now(void) { return lg.aberto; }
@@ -150,34 +147,66 @@ static int lgPrimeiro(int pagina) {
   return 0;
 }
 
-static void lgFotografar(int pagina) {
-  if (lg.snapPagina == pagina) return;
-  lg.snapPagina = pagina;
-  memcpy(lg.snap, valor, sizeof lg.snap);
-  for (int p = 0; p < PIECE_COUNT; p++) lg.snapPeca[p] = (unsigned char)piece_on((PieceId)p);
-  free(lg.snapFileiras);
-  lg.snapFileiras = fil_copia();
+// "Save current UI preferences" (Settings): every option the guides edit, every piece, the row order and, through
+// sizes_keep, every size. "Restore this page" in both guides reads it back and is only listed while it exists.
+// Lines: o<option> <value> (options are append-only, so the number holds), p<piece key> <0|1>, then the rows file.
+#define UI_SALVO "ui-salva.txt"
+static int uiTem = -1;   // is there a saved copy; -1 = not looked yet (asked for on every frame of a card)
+static int uiSalva(void) {
+  if (uiTem < 0) { char *t = dados_ler(UI_SALVO); uiTem = t != NULL; free(t); }
+  return uiTem;
+}
+int ajustes_ui_salvar(void) {
+  char *fil = fil_copia(), *t;
+  size_t cap = 32768 + (fil ? strlen(fil) : 0), n = 0;
+  int ok = 0;
+  if ((t = malloc(cap))) {
+    for (int op = 0; op < AJ_N && n < cap; op++) if (lgMovida(op)) n += (size_t)snprintf(t + n, cap - n, "o%d %d\n", op, valor[op]);
+    for (int p = 0; p < PIECE_COUNT && n < cap; p++) n += (size_t)snprintf(t + n, cap - n, "p%s %d\n", piece_key((PieceId)p), piece_on((PieceId)p));
+    if (fil && n < cap) n += (size_t)snprintf(t + n, cap - n, "=fileiras\n%s", fil);
+    ok = n < cap && sizes_keep() && dados_gravar(UI_SALVO, t);
+  }
+  free(t); free(fil);
+  if (ok) uiTem = 1;
+  return ok;
+}
+static void uiSalvarPedido(void) {
+  if (uiSalva() && sairArmado != AJ_SALVAR_UI) { sairArmado = AJ_SALVAR_UI; return; }   // the card asks before overwriting
+  sairArmado = 0;
+  uxNotificar(ajustes_ui_salvar() ? "Preferências de interface salvas." : "Não foi possível salvar. O valor anterior foi mantido.");
+}
+static int uiLer(const char *t, char tipo, const char *chave, int *v) {
+  size_t n = strlen(chave);
+  for (; t && *t; t = strchr(t, '\n'), t = t ? t + 1 : NULL)
+    if (*t == tipo && !strncmp(t + 1, chave, n) && t[n + 1] == ' ') { *v = atoi(t + n + 2); return 1; }
+  return 0;
 }
 static void lgRestaurar(void) {
-  char *agora;
+  int pagina = LG[lg.grupo].pagina, v;
+  char *t = dados_ler(UI_SALVO), *fil, *agora;
+  if (!t) return;
+  if ((fil = strstr(t, "\n=fileiras\n"))) { *fil = 0; fil += 11; }
   for (int g = 0; g < LG_N; g++) {
-    if (LG[g].pagina != lg.snapPagina) continue;
+    if (LG[g].pagina != pagina) continue;
     for (int i = 0; i < LG_MAX && LG[g].ops[i] >= 0; i++) {
       int op = LG[g].ops[i];
-      if (lgPeca(op)) { PieceId p = lgPecaId(op, LG[g].pagina); piece_set(p, lg.snapPeca[p]); continue; }
+      if (lgPeca(op)) { PieceId p = lgPecaId(op, pagina); if (uiLer(t, 'p', piece_key(p), &v)) piece_set(p, v); continue; }
       // The row limit lives in the rows file, restored below.
-      if (op != AJ_FIL_LIMITE && valor[op] != lg.snap[op]) definirValorDireto(op, lg.snap[op]);
+      char k[16];
+      snprintf(k, sizeof k, "%d", op);
+      if (op != AJ_FIL_LIMITE && uiLer(t, 'o', k, &v) && valor[op] != v) definirValorDireto(op, v);
     }
   }
-  if ((lg.snapPagina == LGP_ROWS || lg.snapPagina == LGP_GALLERY) && lg.snapFileiras) {   // row order, banner catalogs, row limit
+  if ((pagina == LGP_BANNER || pagina == LGP_ROWS || pagina == LGP_GALLERY) && fil) {   // row order, banner catalogs, row limit
     agora = fil_copia();
-    if (!agora || strcmp(agora, lg.snapFileiras)) {
-      fil_repor(lg.snapFileiras);
+    if (!agora || strcmp(agora, fil)) {
+      fil_repor(fil);
       valor[AJ_FIL_LIMITE] = fil_limite_gravado();
       sync_proteger_ajustes_locais();
     }
     free(agora);
   }
+  free(t);
   uxNotificar("Página restaurada.");
 }
 
@@ -235,7 +264,6 @@ static void lgFechar(void) {
   fil_confirmar_limite();
   lg.aberto = 0;
   lg.okSegurado = 0;
-  free(lg.snapFileiras); lg.snapFileiras = NULL;
   if (valor[AJ_RESOLUCAO] != lg.res)
     uxNotificar("Feche e abra o Nuvio para a nova resolução valer.");
   else if (valor[AJ_ITENS_FILEIRA] > lg.itens || valor[AJ_GAL_ITENS_FILEIRA] > lg.galItens)
@@ -252,11 +280,10 @@ static void lgFecharEVoltar(void) {
 static void lgEntrar(int grupo, int linha) {
   lg.grupo = grupo; lg.linha = linha; lg.fim = 0;
   lgRecalc();
-  lgFotografar(LG[grupo].pagina);
 }
 static void lgAbrir(int pagina) {
   player_descartar_retido();   // the previews use the player's state
-  lg.aberto = 1; lg.grupo = -1; lg.linha = 0; lg.fim = 0; lg.okSegurado = 0; lg.snapPagina = -1; lg.escopo = -1;
+  lg.aberto = 1; lg.grupo = -1; lg.linha = 0; lg.fim = 0; lg.okSegurado = 0; lg.escopo = -1;
   lg.res = valor[AJ_RESOLUCAO]; lg.itens = valor[AJ_ITENS_FILEIRA]; lg.galItens = valor[AJ_GAL_ITENS_FILEIRA];
   if (pagina >= 0) { lg.escopo = pagina; lgEntrar(lgPrimeiro(pagina), 0); }
 }
@@ -266,7 +293,7 @@ enum { LGF_TAMANHOS, LGF_SEGUIR, LGF_RESTAURAR };
 static int lgFimLinhas(int l[4]) {
   int n = 0;
   if (LG[lg.grupo].pagina != LGP_PERF && sizeguide_page_has_steps(LG[lg.grupo].pagina + 1)) l[n++] = LGF_TAMANHOS;
-  l[n++] = LGF_SEGUIR; l[n++] = LGF_RESTAURAR;
+  l[n++] = LGF_SEGUIR; if (uiSalva()) l[n++] = LGF_RESTAURAR;
   return n;
 }
 
@@ -347,14 +374,14 @@ static void lgOk(void) {
   }
   { int n = lgNOps(), op = lgOpVis(lg.linha);
     if (lg.linha < n && lgAcao(op)) lgAbrirAcao(op);
-    else if (lg.linha == n) lgRestaurar();
+    else if (lg.linha == n && uiSalva()) lgRestaurar();
     else lgSeguir(); }
 }
 
 static int lgTotalLinhas(void) {
   int l[4];
   if (lg.grupo < 0) return LGP_N;   // Tudo + the pages, without performance
-  return lg.fim ? lgFimLinhas(l) : lgNOps() + 2;   // options, restore, next
+  return lg.fim ? lgFimLinhas(l) : lgNOps() + 1 + uiSalva();   // options, restore (with a saved copy), next
 }
 
 void layoutguide_event(const SDL_Event *e) {
@@ -380,7 +407,7 @@ void layoutguide_event(const SDL_Event *e) {
 
 void layoutguide_update(float dt, Uint32 now) {
   lgRecalc();
-  if (lg.grupo >= 0 && !lg.fim && lg.linha >= lgNOps() + 2) lg.linha = lgNOps() + 1;   // a setting hid options under the focus
+  if (lg.grupo >= 0 && !lg.fim && lg.linha >= lgTotalLinhas()) lg.linha = lgTotalLinhas() - 1;   // a setting hid options under the focus
   if (lg.grupo < 0) { lgDesmontar(); return; }
   lgMontar(lgTela());
   if (lg.tela == LGT_SEARCH) { busca_amostra_foco(1, 0); busca_atualizar(dt, now); }
@@ -455,7 +482,7 @@ static void lgLinha(int i, const int *l, const char **rotulo, const char **val, 
   *val = ""; *cinza = 235;
   if (lg.grupo < 0) *rotulo = i == 0 ? "Tudo" : lgPagina(i - 1);
   else if (lg.fim) *rotulo = l[i] == LGF_TAMANHOS ? "Guia de tamanhos desta tela" :
-                             l[i] == LGF_RESTAURAR ? "Desfazer esta página" :
+                             l[i] == LGF_RESTAURAR ? "Restaurar esta página" :
                              lg.escopo < 0 && lg.grupo + 1 < LG_N ? "Próxima página" : "Terminar";
   else if (i < lgNOps()) {
     int op = lgOpVis(i);
@@ -468,7 +495,7 @@ static void lgLinha(int i, const int *l, const char **rotulo, const char **val, 
     *rotulo = lgSemGaleria(rotuloOpcao(op));
     *val = lgAcao(op) ? "OK ›" : textoValor(op);
     if (inativa(op)) *cinza = 110;
-  } else *rotulo = i == lgNOps() ? "Desfazer esta página" : "Continuar";
+  } else *rotulo = i == lgNOps() && uiSalva() ? "Restaurar esta página" : "Continuar";
 }
 
 // WHERE THE CARD GOES: not over what is being edited. Each preview screen has a region that matters (the banner,

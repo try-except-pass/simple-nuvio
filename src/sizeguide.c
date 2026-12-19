@@ -187,6 +187,7 @@ static int menu(int g[G_COUNT]) {
 static int pecaAmostra = -1;
 static int embutido;   // drawn and driven by the layout guide: no card, no keys, no layer of its own
 static int deGuia;     // opened inside one group by another guide: leaving the group leaves this guide
+static int fim, fimLinha, restaurado;   // a page's closing card (only while there is a saved copy)
 static int aberto, escolha, item, passo;   // item -1 = the first screen
 static int escopo;
 static Uint32 okDesde;
@@ -388,7 +389,7 @@ int sizeguide_open_now(void) { return aberto; }
 void sizeguide_amostra_catalogo(void) { amostra_catalogo(); }
 
 // The previews use the player's state, so a video held for instant resume is let go first (its progress is saved).
-void sizeguide_open(void) { player_descartar_retido(); aberto = 1; item = -1; escolha = 0; okSegurado = 0; deGuia = 0; }
+void sizeguide_open(void) { player_descartar_retido(); aberto = 1; fim = 0; item = -1; escolha = 0; okSegurado = 0; deGuia = 0; }
 
 void sizeguide_open_group(int group) {
   sizeguide_open();
@@ -403,7 +404,7 @@ static void fechar(void) {
 
 // Arrows: dx widens, dy raises. Each limit is the entry's own (size_set clamps on read).
 void sizeguide_show(SizeId id) {
-  item = -1;
+  item = -1; fim = 0;
   for (int i = 0; i < N && id != SIZE_NONE; i++) if (ITEMS[i].id == id) { item = i; break; }
 }
 void sizeguide_close(void) { desmontar(); aberto = 0; }
@@ -449,12 +450,20 @@ static void avancar(void) {
       return;
     }
     escopo = g[escolha]; item = step(-1, 1, escopo); passo = 0;
+  } else if (fim && fimLinha == 1) {
+    for (int i = 0; i < N; i++) if (ITEMS[i].group == ITEMS[item].group) sizes_restore(ITEMS[i].id);
+    restaurado = 1; fimLinha = 0;
   } else if (ITEMS[item].box && ITEMS[item].box < 3 && passo == 0) passo = 1;
-  else { item = step(item, 1, escopo); passo = 0; if (item < 0 && deGuia) fechar(); }   // the end of the group: back to the guide that opened it
+  else {
+    int prox = step(item, 1, escopo);
+    if (!fim && sizes_kept() && (prox < 0 || ITEMS[prox].group != ITEMS[item].group)) { fim = 1; fimLinha = restaurado = 0; return; }
+    fim = 0; item = prox; passo = 0; if (item < 0 && deGuia) fechar();   // the end of the group: back to the guide that opened it
+  }
 }
 
 static void voltar(void) {
   if (item < 0) { fechar(); return; }
+  if (fim) { fim = 0; return; }
   if (passo) { passo = 0; return; }
   item = step(item, -1, escopo);
   if (item < 0 && deGuia) { fechar(); return; }
@@ -480,6 +489,7 @@ void sizeguide_event(const SDL_Event *e) {
     int g[G_COUNT];
     if (k == SDLK_DOWN && escolha < menu(g)) escolha++;
   }
+  else if (fim) { if (k == SDLK_UP) fimLinha = 0; else if (k == SDLK_DOWN) fimLinha = 1; }
   else if (k == SDLK_LEFT) ajustar(-1, 0);
   else if (k == SDLK_RIGHT) ajustar(1, 0);
   else if (k == SDLK_UP) ajustar(0, 1);
@@ -564,13 +574,13 @@ static void painel(Uint32 now) {
 
 static void cartao(void) {
   int g[G_COUNT], n = menu(g);
-  float w = 680.0f, h = item < 0 ? 148.0f + (n + 1) * 52.0f : ITEMS[item].id == SIZE_HOME_CONTINUE || (ITEMS[item].box && (passo == 0 || ITEMS[item].box >= 3)) ? 188.0f : 160.0f;   // the first screen also holds the bubble line
+  float w = 680.0f, h = fim ? 220.0f : item < 0 ? 148.0f + (n + 1) * 52.0f : ITEMS[item].id == SIZE_HOME_CONTINUE || (ITEMS[item].box && (passo == 0 || ITEMS[item].box >= 3)) ? 188.0f : 160.0f;   // the first screen also holds the bubble line
   int alto = item >= 0 && (daHome(ITEMS[item].screen) || ITEMS[item].screen == SHOW_TITLE || ITEMS[item].screen == SHOW_EPTITLE ||   // these sit at the bottom
                            ITEMS[item].screen == SHOW_PLAYER || ITEMS[item].screen == SHOW_NEXT || ITEMS[item].screen == SHOW_PAUSED ||
                            ITEMS[item].screen == SHOW_MENUS || ITEMS[item].id == SIZE_SEARCH_KEYS ||   // the search keyboard is at the bottom
                            ITEMS[item].screen == SHOW_ACTOR || ITEMS[item].screen == SHOW_NESTE || ITEMS[item].screen == SHOW_LIBCLEAN);
   char b[200], titulo[200] = "";
-  if (item >= 0) {   // the card grows to the whole title
+  if (item >= 0 && !fim) {   // the card grows to the whole title
     int pos = 0, total = 0;
     for (int i = 0; i < N; i++) if (offered(i, escopo)) { total++; pos += i <= item; }
     guia_cartao_titulo(titulo, sizeof titulo, &w, pos, total, ITEMS[item].name);
@@ -583,6 +593,15 @@ static void cartao(void) {
   float x = painelDir ? 32.0f : alto ? NV_TELA_BASE_W - w - 32.0f : fminf(430.0f, NV_TELA_BASE_W - w - 32.0f);
   float y = alto && !painelDir ? 32.0f : NV_TELA_BASE_H - h - 32.0f, ty = y + 24.0f;
   ajustes_ui_ilha((GfxRect){ x, y, w, h }, 28.0f, 1);
+  if (fim) {
+    linha(TXT_PAINEL_TITULO, i18n(GROUPS[ITEMS[item].group]), 245, x + 32, ty, w - 64);
+    for (int i = 0; i < 2; i++) {
+      float ry = y + 92.0f + i * 52.0f;
+      if (i == fimLinha) plrui_linha_foco((GfxRect){ x + 16, ry, w - 32, 48 }, 16.0f, 1.0f);
+      linha(TXT_PAINEL_ITEM, i18n(i == 0 ? "Continuar" : restaurado ? "Página restaurada." : "Restaurar esta página"), 235, x + 32, ry + 10, w - 64);
+    }
+    return;
+  }
   if (item < 0) {
     linha(TXT_PAINEL_TITULO, i18n("Guia de tamanhos"), 245, x + 32, ty, w - 64);
     for (int i = 0; i <= n; i++) {

@@ -309,6 +309,7 @@ static const char *ajVisualIcone(int op) {
     case AJ_ELEMENTOS: return "aj_layout-list";
     case AJ_LIMPAR_BIB: return "aj_library";
     case AJ_LIMPAR_ESCOLHAS: return "aj_delete";
+    case AJ_SALVAR_UI: return "aj_bookmark";
     case AJ_DICASCONTROLE: return "aj_circle-dot";
     case AJ_VERSAO_I: return "aj_info";
     case AJ_AVISO_LEGAL: return "aj_file-text";
@@ -526,10 +527,10 @@ static const signed char ARTE_OP[AJ_N] = {
   [AJ_VER_REGISTRO] = 26, [AJ_ENVIAR_LOG] = 26, [AJ_ENVIO_AUTO] = 26, [AJ_LOG_REDE] = 26,
 };
 static const signed char FAMILIA_SEC[AJN_N] = {
-  AJS_N, AJS_N, AJS_N,   // os tres guias: sem familia
+  AJS_N, AJS_N, AJS_N, AJS_N,   // os tres guias e o salvar: sem familia
   AJS_FONTES, AJS_CARTAZES, AJS_CARTAZES,
   AJS_REPRODUCAO, AJS_IDIOMAS, AJS_CONTAS };
-static const signed char ARTE_SEC_NOVA[AJN_N] = { 12, 12, 12, 5, 13, 13, 18, 21, 23 };
+static const signed char ARTE_SEC_NOVA[AJN_N] = { 12, 12, 12, 12, 5, 13, 13, 18, 21, 23 };
 static int ajFam(int sec, int op) {
   if (op >= 0 && op < AJ_N && FAMILIA_OP[op]) return FAMILIA_OP[op] - 1;
   return sec >= 0 && sec < AJN_N ? FAMILIA_SEC[sec] : sec;

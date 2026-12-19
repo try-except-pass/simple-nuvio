@@ -1,7 +1,8 @@
-// The layout guide: changes are live, "restore this page" puts them back.
+// The layout guide: changes are live, "restore this page" puts the saved ones back.
 #include "ajustes.h"
 #include "dados.h"
 #include "layoutguide.h"
+#include "sizes.h"
 #include "t.h"
 #include <stdlib.h>
 
@@ -11,8 +12,9 @@ static void key(SDL_Keycode k) {
   e.type = SDL_KEYUP; layoutguide_event(&e);
 }
 
-static void a_change_is_live_and_restore_page_undoes_it(void) {
+static void a_change_is_live_and_restore_page_brings_the_saved_one_back(void) {
   int hero = ajustes_hero_ligado();
+  CHECK_EQ(ajustes_ui_salvar(), 1);
   layoutguide_open(0);   // Home banner page, first group, on "show banner"
   key(SDLK_RIGHT);
   CHECK_EQ(ajustes_hero_ligado() != hero, 1);
@@ -60,7 +62,8 @@ int main(int argc, char **argv) {
   system("rm -rf build/test/layout-data; mkdir -p build/test/layout-data");
   dados_iniciar("build/test/layout-data");
   ajustes_dir(dados_dir());
-  RUN(a_change_is_live_and_restore_page_undoes_it);
+  sizes_load(dados_dir());
+  RUN(a_change_is_live_and_restore_page_brings_the_saved_one_back);
   RUN(one_ok_on_the_page_list_starts_the_first_page);
   RUN(the_performance_guide_opens_on_its_page_and_closes);
   RUN(the_gallery_view_is_the_dynamic_layout);

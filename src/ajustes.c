@@ -756,6 +756,7 @@ typedef enum {
   AJ_TRANSP_SINOPSE,
   AJ_TRANSP_MENU,
   AJ_LIMPAR_ESCOLHAS,    // action: forgets this profile's saved source, audio and subtitle picks. append-only
+  AJ_SALVAR_UI,          // action: keeps the current look, for the guides' "restore this page". append-only
   AJ_N
 } OpcaoId;
 
@@ -1899,6 +1900,7 @@ static const Opcao OPCOES[AJ_N] = {
   NUM("Transparência: sinopse completa", 0, 100, 5, "%"),   // local: transpSinopseLocal
   NUM("Transparência: menu lateral", 0, 100, 5, "%"),   // local: transpMenuLocal
   ACAO("Limpar escolhas salvas"),
+  ACAO("Salvar preferências de interface"),
 };
 
 // Nome de cada opcao no arquivo. O formato era POSICIONAL — uma linha por
@@ -2232,6 +2234,7 @@ static const char *CHAVE[] = {
   "fontesTranspLocal", "atorVistaLocal",
   "transpContextoLocal", "transpFaixasLocal", "transpEpisodiosLocal", "transpElencoLocal", "transpProximoLocal", "transpPilulaLocal", "transpAvisosLocal", "transpSalvosLocal", "transpCelularLocal", "transpSinopseLocal", "transpMenuLocal",
   "-limparEscolhas",
+  "-salvarUi",
 };
 // QUATRO VETORES PARALELOS indexados pelo mesmo enum AJ_*: OPCOES, CHAVE,
 // valor e as secoes. OPCOES ja e declarado [AJ_N], e `valor` aceita inicializacao
@@ -2358,6 +2361,7 @@ enum { LGP_BANNER, LGP_ROWS, LGP_GALLERY, LGP_COLLECTIONS, LGP_SEARCH, LGP_TITLE
 static int lgMovida(int op);
 static int lgEntradaDe(int op);
 static void lgAbrir(int pagina);
+static void uiSalvarPedido(void);
 static void uxNotificar(const char *s);
 static int gravar(void);
 // Abre o guia da linha (os quatro do alto dos Ajustes; os parciais do layout ficam por compatibilidade).
@@ -2371,6 +2375,7 @@ static int ajAbrirGuia(int op) {
     case AJ_LG_MENU: lgAbrir(LGP_MENU); return 1;
     case AJ_DESEMPENHO_GUIA: lgAbrir(LGP_PERF); return 1;
     case AJ_LIMPAR_BIB: bibclean_abrir(); return 1;
+    case AJ_SALVAR_UI: uiSalvarPedido(); return 1;
     default: return 0;
   }
 }
@@ -3132,7 +3137,7 @@ static int ajOpcaoDisponivel(int op) {
   // These controls use active-profile stores rather than the edited value array.
   if (edPerfil && (ajFalhaBackend(op) || op == AJ_PROVEDORES_ESCOPO || op == AJ_FILTROS_FONTES ||
                    op == AJ_FALHA_PROVEDOR_ORDEM || op == AJ_FALHA_ADDON_ORDEM ||
-                   ajLegendaPrincipal(op) || op == AJ_LEG1_RESTAURAR || op == AJ_LIMPAR_ESCOLHAS ||
+                   ajLegendaPrincipal(op) || op == AJ_LEG1_RESTAURAR || op == AJ_LIMPAR_ESCOLHAS || op == AJ_SALVAR_UI ||
                    op == AJ_FONTE_ORDEM || op == AJ_FONTE_ADDONS_PERM ||
                    op == AJ_FONTE_PLUGINS_PERM || op == AJ_FONTE_REGEX_PADRAO ||
                    op == AJ_FONTE_REGEX_MODELO || op == AJ_ENQUETES ||
@@ -6558,8 +6563,9 @@ static const char *ajudaOpcaoBase(int op) {
     case AJ_BIB_ESPACO: return i18n("Espaço entre os cartazes na página Limpar biblioteca.");
     case AJ_FONTES_TRANSP: return i18n("Quanto dá para ver através do painel de fontes. 0% é opaco.");
     case AJ_TRANSP_CONTEXTO: case AJ_TRANSP_FAIXAS: case AJ_TRANSP_EPISODIOS: case AJ_TRANSP_ELENCO: case AJ_TRANSP_PROXIMO: case AJ_TRANSP_PILULA: case AJ_TRANSP_AVISOS: case AJ_TRANSP_SALVOS: case AJ_TRANSP_CELULAR: case AJ_TRANSP_SINOPSE: case AJ_TRANSP_MENU:
-      return i18n("Transparência só deste painel, somada à das bolhas do app. 0% segue as bolhas.");
+      return i18n("Transparência deste painel, no lugar da das bolhas do app. 0% é opaco, 100% some.");
     case AJ_ATOR_VISTA: return i18n("Na página de uma pessoa: os cartazes em grade ou em uma linha do tempo, por ano.");
+    case AJ_SALVAR_UI: return "Guarda a aparência de agora. Com ela guardada, os guias passam a ter \"Restaurar esta página\".";
     case AJ_LIMPAR_ESCOLHAS: return i18n("Esquece as escolhas guardadas neste perfil: fontes, faixas de áudio e legendas, também as que você escolheu à mão.");
     case AJ_PAUSA_ILHA_PCT: return i18n("Tamanho da bolha do canto superior direito quando o vídeo está em pausa. 150% é o padrão.");
     case AJ_RELOGIO_PCT: return i18n("Tamanho do relógio e dos avisos que saem dele. 100% é o padrão.");
@@ -8813,7 +8819,7 @@ static AjPreview familiaPreviaOpcao(int op) {
     case AJ_SALVOS_DEST: case AJ_TRAKT: case AJ_SIMKL: case AJ_HIST_CONTA: case AJ_SOCIAL:
       return AJPV_RASTREIO;
     case AJ_VERSAO_I: case AJ_ENVIAR_LOG: case AJ_GUIA: case AJ_DICASCONTROLE: case AJ_TAMANHOS: case AJ_ELEMENTOS:
-    case AJ_LG_TUDO: case AJ_LG_DESTAQUE: case AJ_LG_FILEIRAS: case AJ_LG_GALERIA: case AJ_LG_MENU: case AJ_DESEMPENHO_GUIA: case AJ_LIMPAR_BIB:
+    case AJ_LG_TUDO: case AJ_LG_DESTAQUE: case AJ_LG_FILEIRAS: case AJ_LG_GALERIA: case AJ_LG_MENU: case AJ_DESEMPENHO_GUIA: case AJ_LIMPAR_BIB: case AJ_SALVAR_UI:
     case AJ_ENVIO_AUTO: case AJ_VER_REGISTRO: case AJ_LOG_REDE: case AJ_WEB_AJUSTES:
       return AJPV_ABOUT;
     case AJ_TMDB_CHAVE: case AJ_TMDB_LIGADO: case AJ_TMDB_IDIOMA: case AJ_TMDB_ARTE:

@@ -61,6 +61,7 @@ static int aj2Degrau(void) {
 
 #define AJ2_NMENU (AJ_MAX_SECOES + 2)
 static const char *aj2MenuTitulo(int j) {
+  if (j - 2 == AJN_GUIA_SALVAR && sairArmado == AJ_SALVAR_UI) return "Substituir o que está salvo?";   // OK again overwrites
   return j == 0 ? "Buscar ajuste" : j == 1 ? "Diferentes do padrão" : TELA[secIni[j - 2]].titulo;
 }
 static const char *aj2MenuIcone(int j) {
