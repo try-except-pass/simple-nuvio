@@ -48,10 +48,11 @@
 // hora por cima ~60, e as margens de cima e de baixo.
 static int epVis(void) {
   int n = (int)((size_height(SIZE_EPISODES) - 60.0f - 251.0f) / 160.0f);
-  return n > 4 ? 4 : n < 1 ? 1 : n;
+  return n > 4 && size_fixed_height(SIZE_EPISODES) <= 0.0f ? 4 : n < 1 ? 1 : n;
 }
 #define EP_VIS    epVis()
 #define EP_PE_H   47.0f
+static float alturaLista(void);
 #define EP_VAZIO 120.0f
 static int aberto, titulo, atualT, atualE, temporada, foco, grupo;
 static int pedidoT, pedidoE;
@@ -840,7 +841,7 @@ void episodios_atualizar(float dt) {
   // O ALVO SEGUE O FOCO enquanto a lista existe — e assim que andar com o
   // direcional (ou trocar de aba) atualiza o que sera reencontrado depois.
   if (n) { const CatEp *l = epLinha(foco); if (l) alvoE = l->episodio; }
-  float area = EP_VIS * EP_ROW;
+  float area = alturaLista();
   float max = n * EP_ROW - area;
   float alvo = scroll;
   if(foco*EP_ROW<scroll) alvo=foco*EP_ROW;
@@ -882,6 +883,8 @@ static void equalizador(float x, float yb, float a) {
 
 static float alturaLista(void) {
   int n = nLinhas(), v = n < EP_VIS ? n : EP_VIS;
+  float fixo = size_fixed_height(SIZE_EPISODES);   // a chosen height: the list takes what the rest leaves (rows are clipped)
+  if (fixo > 0.0f) return fmaxf(EP_ROW, fixo - 64.0f - (EP_PAD_Y * 2 + EP_TIT_H + EP_SEG_H + EP_PE_H + 42.0f));
   return v > 0 ? v * EP_ROW : EP_VAZIO;
 }
 static float alturaCorpo(void) {
@@ -1066,6 +1069,7 @@ static void episodios_desenharCorpo_(void) {
     memset(&p, 0, sizeof p);
     p.w = EP_W;
     p.h = alturaCorpo();
+    if (size_fixed_height(SIZE_EPISODES) <= 0.0f) size_drawn(SIZE_EPISODES, p.h + 64.0f);
     p.tam = SIZE_EPISODES;
     p.corpo = corpoIlha;
     p.modal = vmAberto && !vmSo;

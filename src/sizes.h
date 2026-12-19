@@ -36,6 +36,11 @@ void size_get(SizeId id, float *w, float *h, float *row);
 float size_factor(SizeId id);
 // Shrinks one element on screen by k without changing its size; SIZE_NONE clears it.
 void size_previa(SizeId id, float k);
+// Box panels whose height follows the contents until one is chosen (design px, clock strip included).
+void size_drawn(SizeId id, float h);
+float size_fixed_height(SizeId id);   // 0 = follows the contents
+void size_freeze(SizeId id);
+float size_row_max(SizeId id);        // the largest row the box's width holds
 // The one file per device: only what the user changed, keyed by name.
 void sizes_load(const char *dir);   // forgets what was chosen, then reads <dir>/sizes.txt
 int  sizes_save(void);              // 0 = not written (unreadable file, or no room)

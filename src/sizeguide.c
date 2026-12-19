@@ -373,14 +373,18 @@ void sizeguide_embutir_fim(void) {
 static void ajustar(int dx, int dy) {
   const Item *it = &ITEMS[item];
   float w, h, row;
+  if (it->box == 2) size_freeze(it->id);
   size_get(it->id, &w, &h, &row);
   if (it->box && passo == 0) {   // the panel
-    if (dx) w += dx * 16.0f;
-    if (dy && it->box == 2) h += dy * 24.0f;
+    // The arrow points where the free edge goes: the pill's panels hang from the top right, the next episode sits bottom left.
+    int s = it->id == SIZE_NEXT_EPISODE ? 1 : -1;
+    if (dx) w += s * dx * 16.0f;
+    if (dy && it->box == 2) h += s * dy * 24.0f;
   } else row += dy * fmaxf(1.0f, floorf(row * 0.04f + 0.5f));   // one size: up and down only; whole steps, never less than 1, so small values move on one press and up/down undo each other
   size_set(it->id, w, h, row);
   size_get(it->id, &w, &h, &row);   // keep only what the limits allow
   if (it->id == SIZE_SEARCH_KEYS) row *= busca_teclado_cabe();   // and what the screen fits
+  if (it->box && passo) row = fminf(row, size_row_max(it->id));   // no dead presses past what the width holds
   size_set(it->id, w, h, row);
 }
 

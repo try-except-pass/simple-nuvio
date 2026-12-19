@@ -18,13 +18,24 @@ static void a_box_is_never_larger_than_the_screen(void) {
   }
 }
 
-static void a_narrow_box_widens_for_larger_text(void) {
+static void text_size_never_resizes_a_box(void) {
   float w;
   size_set(SIZE_SOURCES, 1.0f, 0.0f, 140.0f);   // narrowest box, tallest row
   size_get(SIZE_SOURCES, &w, 0, 0);
-  CHECK_EQ(size_factor(SIZE_SOURCES) == 1.25f && w == 1025.0f, 1);
-  CHECK_EQ(size_width(SIZE_SOURCES) >= 819.0f, 1);   // still the width it was drawn for
+  CHECK_EQ(w == 360.0f, 1);                              // the box stays as chosen
+  CHECK_EQ(size_factor(SIZE_SOURCES) * 620.0f <= 360.5f, 1);   // the text stops at what it holds
+  CHECK_EQ((int)size_row_max(SIZE_SOURCES), 65);
   size_set(SIZE_SOURCES, 0.0f, 0.0f, 0.0f);
+}
+
+static void a_panel_keeps_the_height_it_showed(void) {
+  CHECK_EQ(size_fixed_height(SIZE_TRACKS) == 0.0f, 1);   // follows its contents
+  size_freeze(SIZE_TRACKS);                              // nothing drawn yet: nothing to keep
+  CHECK_EQ(size_fixed_height(SIZE_TRACKS) == 0.0f, 1);
+  size_drawn(SIZE_TRACKS, 600.0f);
+  size_freeze(SIZE_TRACKS);
+  CHECK_EQ((int)(size_fixed_height(SIZE_TRACKS) + .5f), 600);
+  size_set(SIZE_TRACKS, 0.0f, 0.0f, 0.0f);
 }
 
 static void a_preview_shrink_keeps_the_chosen_size(void) {
@@ -109,7 +120,8 @@ static void an_element_scale_is_seen_by_its_screen_only(void) {
 
 int main(void) {
   RUN(a_box_is_never_larger_than_the_screen);
-  RUN(a_narrow_box_widens_for_larger_text);
+  RUN(text_size_never_resizes_a_box);
+  RUN(a_panel_keeps_the_height_it_showed);
   RUN(a_preview_shrink_keeps_the_chosen_size);
   RUN(a_global_scale_does_not_change_a_size);
   RUN(a_saved_size_survives_a_restart_and_unknown_lines_are_kept);

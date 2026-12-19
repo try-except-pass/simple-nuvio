@@ -1478,7 +1478,7 @@ static void ajustarRolagem(void) {
 // pilula da hora por cima (~60) e as margens de cima e de baixo.
 static int ilVisN(int extra) {
   int n = (int)((size_height(SIZE_TRACKS) - 60.0f - 183.0f + 4.0f) / (88.0f + 4.0f)) - extra;
-  return n > 6 ? 6 : n < 2 ? 2 : n;
+  return n > 6 && size_fixed_height(SIZE_TRACKS) <= 0.0f ? 6 : n < 2 ? 2 : n;
 }
 #define IL_VIS        ilVisN(0)
 // The audio sheet spends one line on the volume row (F07) and one more on the
@@ -1775,6 +1775,7 @@ static void corpoLista(GfxRect c, float a) {
   }
   if (!n) txt_bloco(TXT_ILHA_TEXTO, "Nenhuma faixa disponível nesta fonte.", 160, 160, 158, x0 + 10.0f, y + 12.0f, w - 20.0f, 28, a, 2);
   y += (n ? (fim - r) * IL_LN_H + (fim - r - 1) * IL_LN_VAO : 60.0f) + 14.0f;
+  y = fmaxf(y, c.y + c.h - IL_PE_H - IL_PAD_Y);   // the footer sits at the bottom of a taller panel
   // RODAPE: "2 de 4" e as dicas do codigo, sob um fio de 1 px.
   gfx_cor((GfxRect){ x0, y, w, 1.0f }, 0.0f, 1, 1, 1, 0.07f * a);
   { char q[32];
@@ -2074,6 +2075,11 @@ static void faixas_desenharCorpo_(Uint32 agora) {
       p.w = est ? (NV_TELA_BASE_W - 192.0f) / size_factor(SIZE_TRACKS) : IL_W;
       p.tam = SIZE_TRACKS;
       p.h = est ? alturaEstilo() : modo ? legendasui_altura() : alturaLista(0);
+      if (!est) {   // a chosen height holds whatever the list's length; 64 = the clock strip
+        float fixo = size_fixed_height(SIZE_TRACKS);
+        if (fixo <= 0.0f) size_drawn(SIZE_TRACKS, p.h + 64.0f);
+        else p.h = fmaxf(p.h, fixo - 64.0f);
+      }
       p.corpo = corpoIlha;
       plrilha_pedir(&p); } }
 }
