@@ -209,17 +209,17 @@ int ajustes_det_espaco(void);
 // numero desce 2 px para as duas bases cairem juntas — e nao escala com o
 // tamanho do card, senao a base andava junto com a miniatura e nao com o
 // Assistido.
-#define NV_DETP_EPM_SELO_Y    26.0f   // 26+38 = 18+46: bases alinhadas
-#define NV_DETP_EPM_META_DY   62.0f   // below the image: runtime and air date
+#define NV_DETP_EPM_SELO_Y    24.0f   // 26+38 = 18+46: bases alinhadas
+#define NV_DETP_EPM_META_DY   56.0f   // below the image: runtime and air date
 #define NV_DETP_EPM_BARRA_DY  24.0f   // da base da miniatura a barra de progresso
-#define NV_DETP_EPM_TIT_DY    16.0f   // base da miniatura ao topo do titulo
+#define NV_DETP_EPM_TIT_DY    12.0f   // base da miniatura ao topo do titulo
 #define NV_DETP_EPM_TEXTO_X   24.0f   // panel horizontal padding
-#define NV_DETP_EPM_SIN_DY   104.0f   // below title and metadata rows
+#define NV_DETP_EPM_SIN_DY   92.0f   // below title and metadata rows
 #define NV_DETP_EPM_SIN_LINHAS 5
 // Selo "Assistido": disco de check no canto superior direito da miniatura.
 // Medido no card de sempre; fixo nos tres tamanhos (nao escala), porque e
 // ele quem ancora a base do selo do numero.
-#define NV_DETP_EP_VISTO_Y    18.0f
+#define NV_DETP_EP_VISTO_Y    20.0f   // centred on the "EPISODE n" chip
 #define NV_DETP_EP_VISTO_H    46.0f
 #define NV_DETP_EP_STATUS     48.0f   // circulo tracejado de "nao assistido"
 // Anel de foco. O web usa 2px na miniatura do episodio e 4px nos botoes do
