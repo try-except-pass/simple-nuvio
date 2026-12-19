@@ -1158,12 +1158,13 @@ static void ponteiroOrdemToque(int i, int b) {
 static void ilhaCtx(GfxRect p, float raioPx, float a) {
   const int vid = ajustes_vidro();
   float raio = raioPx / p.h;
+  const float o = ajustes_bolha_opacidade();
   gfx_sombra_sob((GfxRect){ p.x - 18.0f, p.y - 8.0f, p.w + 36.0f, p.h + 40.0f }, 1.0f, 0, 0.5f,
-                 0, 0, 0, .42f * a, p, raioPx, vid ? 0.0f : .98f * a);
+                 0, 0, 0, .42f * a * o, p, raioPx, vid ? 0.0f : a * o);
   // dono (2026-10-26): o menu do cartaz (segurar OK) leva 30 % de acento sobre o escuro, bem opaco.
   { float cr, cg, cb;
     ajustes_acento_escuro(.30f, &cr, &cg, &cb);
-    gfx_cor(p, raio, cr, cg, cb, .94f * a * ajustes_bolha_opacidade()); }
+    gfx_cor(p, raio, cr, cg, cb, a * o); }
 }
 
 // KICKER das ilhas: 15/700 em caixa alta (a do idioma), espacado .14em,
@@ -1410,8 +1411,8 @@ static void desenhaEstilos(float a) {
   // quase solida de ilhaCtx, para seguir "Opacidade do vidro".
   if (ajustes_vidro()) {
     gfx_sombra_sob((GfxRect){ m.x - 18.0f, m.y - 8.0f, m.w + 36.0f, m.h + 40.0f }, 1.0f, 0, 0.5f,
-                   0, 0, 0, .42f * a, m, 30.0f, 0.0f);
-    gfx_vidro_folha(m, 30.0f / m.h, a);
+                   0, 0, 0, .42f * a * ajustes_bolha_opacidade(), m, 30.0f, 0.0f);
+    gfx_vidro_bolha(m, 30.0f / m.h, GFX_VIDRO_DENS, a, 0.082f, 0.086f, 0.102f);
   } else ilhaCtx(m, 30.0f, a);
   for (i = 0; i < n; i++) {
     GfxRect r = { m.x + EST_PAD, m.y + EST_PAD + (float)i * (lin + EST_GAP),

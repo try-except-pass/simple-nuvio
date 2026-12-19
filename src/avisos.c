@@ -896,7 +896,7 @@ static void avisos_desenharCorpo_(Uint32 agora) {
   // a nova superficie tonal sem retirar a profundidade aprovada da camada.
   { float ar, ag, ab; ajustes_acento(&ar, &ag, &ab);
     GfxRect p = { AVP_X + dx, 24.0f, AVP_W, NV_TELA_H - 48.0f };
-    gfx_vidro_ou_solido(p, 28.0f / AVP_W, GFX_VIDRO_DENS_MODAL, a, 0.055f, 0.058f, 0.068f, 0.94f);
+    gfx_vidro_bolha(p, 28.0f / AVP_W, GFX_VIDRO_DENS_MODAL, a, 0.055f, 0.058f, 0.068f);
     if (!ajustes_vidro()) gfx_luz_canto(p, 28.0f / AVP_W, AVP_W * 0.9f, -AVP_W * 0.1f, AVP_W * 0.65f, ar, ag, ab, 0.22f * a); }
   { TxtLinha t = txt_linha(TXT_HEADLINE, i18n("Avisos"), 240, 242, 248, 255);
     txt_desenhar_alpha(t, AVP_X + dx + AVP_MARG, 64.0f, a); }

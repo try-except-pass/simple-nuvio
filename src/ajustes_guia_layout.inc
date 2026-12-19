@@ -282,6 +282,10 @@ static void lgVoltar(void) {
   else { lg.linha = lg.escopo < 0 ? 0 : lg.escopo + 1; lg.grupo = -1; }
 }
 
+// Transparency lines are sliders, 0 (solid) to 100 (gone).
+#define LG_BARRA_W 180.0f
+static int lgTransp(int op) { return op == AJ_BOLHA_TRANSP || op == AJ_FONTES_TRANSP || (op >= AJ_TRANSP_CONTEXTO && op <= AJ_TRANSP_MENU); }
+
 // The lines that open something instead of changing a value.
 static int lgAcao(int op) { return !lgPeca(op) && OPCOES[op].tipo == OP_ACAO; }
 static void lgAbrirAcao(int op) {
@@ -306,6 +310,7 @@ static void lgMudar(int dir) {
   if (lgPeca(op)) { PieceId p = lgPecaId(op, LG[lg.grupo].pagina); if (!lgSemTmdb(p) && !lgSemPainel(p)) { piece_set(p, !piece_on(p)); lgRecalc(); } return; }   // either arrow flips it
   if (lgAcao(op)) { if (dir > 0) lgAbrirAcao(op); return; }
   if (inativa(op)) return;
+  if (lgTransp(op) && (dir < 0 ? valor[op] <= 0 : valor[op] >= 100)) return;
   if (op == AJ_BRILHO_PLAYER) dir = -dir;   // the list runs 100% down to 50%: right is brighter
   if (op == AJ_BRILHO_PLAYER || op == AJ_VIDRO_OPAC) {   // ordered scales stop at both ends instead of looping
     int i = (op == AJ_BRILHO_PLAYER ? ajustes_brilho_player() : valor[op]) + dir;
@@ -532,7 +537,8 @@ static void lgCartao(void) {
     const char *r, *v; int c;
     lgLinha(i, l, &r, &v, &c);
     colNome = fmaxf(colNome, (float)txt_largura(TXT_PAINEL_ITEM, i18n(r)));
-    if (v[0]) colVal = fmaxf(colVal, (float)txt_largura(TXT_PAINEL_ITEM, i18n(v)));
+    if (v[0]) colVal = fmaxf(colVal, (float)txt_largura(TXT_PAINEL_ITEM, i18n(v)) +
+                             (lg.grupo >= 0 && !lg.fim && i < lgNOps() && lgTransp(lgOpVis(i)) ? LG_BARRA_W + 18.0f : 0.0f));
   }
   if (colNome + colVal + 2 * margem + 48.0f > w) w = fminf(colNome + colVal + 2 * margem + 48.0f, NV_TELA_BASE_W - 64.0f);
   if (lg.grupo >= 0) {   // and to the title ("Page · Group"), which used to be cut
@@ -554,7 +560,17 @@ static void lgCartao(void) {
     lgLinha(i, l, &rotulo, &val, &cinza);
     if (i == lg.linha) plrui_linha_foco((GfxRect){ x + 16, ry, w - 32, passo - 4 }, 16.0f, 1.0f);
     lgTexto(TXT_PAINEL_ITEM, i18n(rotulo), cinza, x + 32, ry + 9, val[0] ? colNome + 8.0f : w - 64);
-    if (val[0]) lgTexto(TXT_PAINEL_ITEM, i18n(val), cinza, meio, ry + 9, x + w - 32 - meio);
+    if (val[0]) {
+      float vx = meio;
+      if (lg.grupo >= 0 && !lg.fim && i < lgNOps() && lgTransp(lgOpVis(i))) {
+        float ar, ag, ab, k = valor[lgOpVis(i)] / 100.0f;
+        ajustes_acento(&ar, &ag, &ab);
+        gfx_cor((GfxRect){ vx, ry + 19.0f, LG_BARRA_W, 8.0f }, 0.5f, 1, 1, 1, .18f);
+        if (k > 0.0f) gfx_cor((GfxRect){ vx, ry + 19.0f, LG_BARRA_W * (k > 1.0f ? 1.0f : k), 8.0f }, 0.5f, ar, ag, ab, 1.0f);
+        vx += LG_BARRA_W + 18.0f;
+      }
+      lgTexto(TXT_PAINEL_ITEM, i18n(val), cinza, vx, ry + 9, x + w - 32 - vx);
+    }
     ponteiro_alvo(x + 16, ry, w - 32, passo - 4, lgPonteiroFoco, lgPonteiroClique, i, 0);
   }
   if (uxAviso[0]) lgTexto(TXT_PG_FIM, i18n(uxAviso), 220, x + 32, y + h - 72, w - 64);

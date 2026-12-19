@@ -4265,6 +4265,16 @@ void gfx_vidro_material_solido(GfxRect r, float raio, float dens, float a) {
 void gfx_vidro_material(GfxRect r, float raio, float dens, float a) {
   gfx_vidro_material_solido(r, raio, dens, a * ajustes_bolha_opacidade());   // Ajustes > Transparencia das bolhas (app bubbles only)
 }
+// A panel's or bubble's background: transparency 0 is solid, 100 is gone, glass on or off. With glass, the frost
+// sits under a flat tone, weighted so the two together cover exactly the opacity.
+void gfx_vidro_bolha(GfxRect r, float raio, float dens, float a, float cr, float cg, float cb) {
+  float o = ajustes_bolha_opacidade();
+  if (!ajustes_vidro()) { gfx_cor(r, raio, cr, cg, cb, a * o); return; }
+  if (o < 0.999f) gfx_vidro_material_solido(r, raio, dens, a * o / (1.0f + o));
+  gfx_cor(r, raio, cr, cg, cb, a * o * o);
+  gfx_vidro_aro(r, raio, 1.0f, 1, 1, 1, 0.14f * a * o);
+  gfx_vidro_luz(r, raio, a * o);
+}
 void gfx_vidro_ou_solido(GfxRect r, float raio, float dens, float a,
                          float sr, float sg, float sb, float sa) {
   if (ajustes_vidro()) gfx_vidro_material(r, raio, dens, a);

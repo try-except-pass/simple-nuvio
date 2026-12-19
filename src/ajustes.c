@@ -1876,7 +1876,7 @@ static const Opcao OPCOES[AJ_N] = {
   ACAO("Guia de desempenho"),
   ACAO("Chave do TMDB"),
   ESC("Taxa de quadros da interface", V_FPS_UI, 6),   // local: fpsInterfaceLocal
-  NUM("Transparência das bolhas", 0, 70, 10, "%"),   // local: bolhaTranspLocal
+  NUM("Transparência das bolhas", 0, 100, 5, "%"),   // local: bolhaTranspLocal
   ACAO("Limpar biblioteca"),
   NUM("Espaço entre os cartazes", 8, 60, 4, " px"),   // local: bibEspacoLocal
   ESC("Prévia ao abrir um título", V_LIGA, 2),   // local: previaTituloLocal
@@ -1885,19 +1885,19 @@ static const Opcao OPCOES[AJ_N] = {
   NUM("Cantos do cartaz (Galeria)", 0, 40, 1, " dp"),   // local: galeriaRaioDpLocal
   ESC("Painel lateral", V_LIGA, 2),   // local: colecaoPainelLocal
   ESC("Detalhes do painel", V_COL_PAINEL_INFO, 3),   // local: colecaoPainelInfoLocal
-  NUM("Transparência do painel de fontes", 0, 70, 5, "%"),   // local: fontesTranspLocal
+  NUM("Transparência do painel de fontes", 0, 100, 5, "%"),   // local: fontesTranspLocal
   ESC("Vista dos cartazes", V_ATOR_VISTA, 2),   // local: atorVistaLocal
-  NUM("Transparência: menu de contexto", 0, 70, 10, "%"),   // local: transpContextoLocal
-  NUM("Transparência: áudio e legendas", 0, 70, 10, "%"),   // local: transpFaixasLocal
-  NUM("Transparência: episódios no player", 0, 70, 10, "%"),   // local: transpEpisodiosLocal
-  NUM("Transparência: neste episódio", 0, 70, 10, "%"),   // local: transpElencoLocal
-  NUM("Transparência: próximo episódio", 0, 70, 10, "%"),   // local: transpProximoLocal
-  NUM("Transparência: pílula e janelas do relógio", 0, 70, 10, "%"),   // local: transpPilulaLocal
-  NUM("Transparência: avisos", 0, 70, 10, "%"),   // local: transpAvisosLocal
-  NUM("Transparência: salvos", 0, 70, 10, "%"),   // local: transpSalvosLocal
-  NUM("Transparência: digitação pelo celular", 0, 70, 10, "%"),   // local: transpCelularLocal
-  NUM("Transparência: sinopse completa", 0, 70, 10, "%"),   // local: transpSinopseLocal
-  NUM("Transparência: menu lateral", 0, 70, 10, "%"),   // local: transpMenuLocal
+  NUM("Transparência: menu de contexto", 0, 100, 5, "%"),   // local: transpContextoLocal
+  NUM("Transparência: áudio e legendas", 0, 100, 5, "%"),   // local: transpFaixasLocal
+  NUM("Transparência: episódios no player", 0, 100, 5, "%"),   // local: transpEpisodiosLocal
+  NUM("Transparência: neste episódio", 0, 100, 5, "%"),   // local: transpElencoLocal
+  NUM("Transparência: próximo episódio", 0, 100, 5, "%"),   // local: transpProximoLocal
+  NUM("Transparência: pílula e janelas do relógio", 0, 100, 5, "%"),   // local: transpPilulaLocal
+  NUM("Transparência: avisos", 0, 100, 5, "%"),   // local: transpAvisosLocal
+  NUM("Transparência: salvos", 0, 100, 5, "%"),   // local: transpSalvosLocal
+  NUM("Transparência: digitação pelo celular", 0, 100, 5, "%"),   // local: transpCelularLocal
+  NUM("Transparência: sinopse completa", 0, 100, 5, "%"),   // local: transpSinopseLocal
+  NUM("Transparência: menu lateral", 0, 100, 5, "%"),   // local: transpMenuLocal
   ACAO("Limpar escolhas salvas"),
 };
 
@@ -3071,15 +3071,17 @@ static const struct { int op; SizeId id; } PAINEL_TRANSP[] = {
   { AJ_TRANSP_CELULAR, SIZE_PHONE },
   { AJ_TRANSP_SINOPSE, SIZE_SIDE_PANELS },
   { AJ_TRANSP_MENU, SIZE_MENU },
+  { AJ_FONTES_TRANSP, SIZE_SOURCES },
 };
 #define PAINEL_TRANSP_N (int)(sizeof PAINEL_TRANSP / sizeof *PAINEL_TRANSP)
-static float transpApp(void) { return 1.0f - pctEntre(AJ_BOLHA_TRANSP, 0, 70); }
-float ajustes_bolha_opacidade(void) {   // the app's bubbles, times the panel being drawn
+static float transpApp(void) { return 1.0f - pctEntre(AJ_BOLHA_TRANSP, 0, 100); }
+// A panel with its own transparency uses only that (0 = solid whatever the app-wide one says); the rest use the app-wide one.
+float ajustes_bolha_opacidade(void) {
   for (int i = 0; i < PAINEL_TRANSP_N; i++)
-    if (PAINEL_TRANSP[i].id == size_panel()) return transpApp() * (1.0f - pctEntre(PAINEL_TRANSP[i].op, 0, 70));
+    if (PAINEL_TRANSP[i].id == size_panel()) return 1.0f - pctEntre(PAINEL_TRANSP[i].op, 0, 100);
   return transpApp();
 }
-float ajustes_fontes_opacidade(void) { return 1.0f - pctEntre(AJ_FONTES_TRANSP, 0, 70); }
+float ajustes_fontes_opacidade(void) { return 1.0f - pctEntre(AJ_FONTES_TRANSP, 0, 100); }
 int ajustes_ator_linha(void) { return valor[AJ_ATOR_VISTA] == 1; }
 const char *ajustes_bolha_texto(void) {
   static char b[8];

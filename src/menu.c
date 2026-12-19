@@ -322,18 +322,15 @@ static void desenhaMaterial(const MenuGeo *g, float a) {
   if (padrao() && !topo()) { r.x -= g->raio; r.w += g->raio; }
   raio = g->raio / r.h;
   // Sem sombra (dono, 2026-10-26): nem a barra lateral, nem a do topo, nem o circulo do perfil.
-  if (topo()) { gfx_vidro_camada = 1; gfx_chrome(r, raio, a); gfx_vidro_camada = 0; }
-  else if (ajustes_vidro()) {
+  {
     // Fechada, os .80 do mockup (a rail fica sobre a arte do destaque).
     // Aberto, o painel cobre o TEXTO da home (titulo, sinopse, "Continuar
     // assistindo" em x 152..400), e a 80 % ele atravessava legivel entre os
     // rotulos (captura de tests/homelayouts_shot.sh): sobe a 86 %.
     float al = anim_mistura(.80f, .86f, limita01((g->w - NV_MENU_W_RAIL) / (NV_MENU_W_ABERTO - NV_MENU_W_RAIL)));
     gfx_vidro_camada = 1;   // frost over page glass too (detail pills, tabs, cards)
-    gfx_vidro_material(r, raio, al, a);
+    gfx_vidro_bolha(r, raio, al, a, 21.0f / 255.0f, 22.0f / 255.0f, 26.0f / 255.0f);
     gfx_vidro_camada = 0;
-  } else {
-    gfx_cor(r, raio, 21.0f / 255.0f, 22.0f / 255.0f, 26.0f / 255.0f, a * ajustes_bolha_opacidade());
   }
 }
 
@@ -1236,7 +1233,7 @@ static void tvDesenhar(void) {
   // 78 % the Home row titles read through the panel (TCL print). It follows
   // the slider like every other glass surface.
   gfx_vidro_camada = 1;   // frost over page glass too (detail pills, tabs, cards)
-  gfx_vidro_material(R, raioPx / R.h, TV_MIOLO_MIN, A);
+  gfx_vidro_bolha(R, raioPx / R.h, TV_MIOLO_MIN, A, 21.0f / 255.0f, 22.0f / 255.0f, 26.0f / 255.0f);
   gfx_vidro_camada = 0;
   gfx_vidro_matiz(R, raioPx / R.h, A);
 

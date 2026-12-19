@@ -665,6 +665,7 @@ void gfx_chrome_dens(float out[3]);
 #define GFX_VIDRO_DENS_MODAL 0.86f
 void gfx_vidro_material(GfxRect r, float raio, float dens, float a);
 void gfx_vidro_material_solido(GfxRect r, float raio, float dens, float a);
+void gfx_vidro_bolha(GfxRect r, float raio, float dens, float a, float cr, float cg, float cb);   // a panel's background, 0 % transparency = solid
 // 1 while drawing a glass LAYER above the screen (sidebar): earlier glasses it
 // covers no longer force it flat (set/cleared by the caller around the draw).
 extern int gfx_vidro_camada;
