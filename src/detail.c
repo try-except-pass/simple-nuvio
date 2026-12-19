@@ -1546,9 +1546,15 @@ void detail_fechar_seco(void) {
   t = 0.0f;
 }
 
+void detail_mostrar_pessoa(long tmdb, const char *nome, const char *foto);
 // The removal guide's sample: the actor page open on a made-up actor (on = 0 closes it).
 void detail_amostra_pessoa(int on) {
   if (!aberto || pessoaAberta == !!on) return;
+  if (on && !cat_em_amostra()) {   // the title's own first actor, once the cast has arrived
+    const CatItem *c = cat_item(idx);
+    if (c && c->nElenco > 0) detail_mostrar_pessoa(0, c->elenco[0].nome, "");
+    return;
+  }
   pessoaAberta = !!on; pessoaFoco = 0; pessoaLinha = 0; pesTempoN = -1;
   if (on) pessoa_amostra(18);
 }

@@ -1162,6 +1162,6 @@ void episodios_shot_foco(int linha) { grupo = 1; foco = linha; }
 
 void episodios_amostra(int indice) {
   if (indice < 0) { episodios_fechar(); anim = 0.0f; return; }
-  episodios_abrir(indice, 2, 3);
+  episodios_abrir(indice, cat_em_amostra() ? 2 : 1, cat_em_amostra() ? 3 : 1);
   anim = 1.0f;
 }

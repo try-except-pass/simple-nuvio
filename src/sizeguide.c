@@ -1,6 +1,7 @@
 // The size guide (redesign-plan.md). One thing per step: left/right = width,
 // up/down = height (or the size itself), OK = next, Back = previous, long OK =
 // finish. Sizes apply live and are saved on the way out.
+#include "descoberta.h"
 #include "sizeguide.h"
 #include "sizes.h"
 #include "pieces.h"
@@ -187,8 +188,8 @@ static int amostra = -1;   // the sample screen now set up
 static int vistaAntes;
 static int daHome(int tela) { return tela == SHOW_HOME || tela == SHOW_GALLERY; }
 
-// Made-up films and rows, so every screen has something to judge. Art is borrowed
-// from the real catalogue (already downloaded); ids are fake.
+// Previews show the user's own content. These made-up films and rows stand in only
+// when the catalogue is empty.
 enum { AM_N = 60, AM_FILS = 5 };
 static CatItem *amostraItens;
 static void amostra_catalogo(void) {
@@ -196,15 +197,11 @@ static void amostra_catalogo(void) {
                                        "The one with the very long name that gets cut", "Short" };
   static const char *const LINHAS[AM_FILS] = { "Continue watching", "Sample row", "Popular samples", "A row with a long sample name", "More samples" };
   static CatFileira fl[AM_FILS];
-  const CatItem *reais[30];
-  int nr = 0;
-  if (cat_em_amostra()) return;
-  for (int i = 0; i < cat_n() && nr < 30; i++) if (cat_item(i)->poster[0]) reais[nr++] = cat_item(i);
+  if (cat_n()) return;
   if (!amostraItens) amostraItens = calloc(AM_N, sizeof *amostraItens);
   if (!amostraItens) return;
   for (int i = 0; i < AM_N; i++) {
     CatItem *c = &amostraItens[i];
-    if (nr) *c = *reais[i % nr];
     snprintf(c->imdb, sizeof c->imdb, "nvsample%d", i);
     snprintf(c->titulo, sizeof c->titulo, "%s %d", NOMES[i % 5], i + 1);
     snprintf(c->tipo, sizeof c->tipo, "%s", i < 8 ? "series" : "movie");
@@ -255,12 +252,25 @@ static void amostra_catalogo(void) {
     cat_amostra_episodios(ep, 24); }
 }
 
+// The title a preview shows: the first of that kind with art (the first of that kind if none has it).
+int sizeguide_titulo(int serie) {
+  int so = -1;
+  for (int i = 0; i < cat_n(); i++) {
+    const CatItem *c = cat_item(i);
+    if (strcmp(c->tipo, serie ? "series" : "movie")) continue;
+    if (c->poster[0] && c->backdrop[0]) return i;
+    if (so < 0) so = i;
+  }
+  return so < 0 ? 0 : so;
+}
+
 static int sobreTitulo(int tela) { return tela == SHOW_SOURCES || tela == SHOW_MENUS || tela == SHOW_SIDE || tela == SHOW_ACTOR; }   // opened from the title page
 static int noTitulo(int tela) { return tela == SHOW_TITLE || tela == SHOW_EPTITLE || sobreTitulo(tela); }
 // Panels of the player and of the pill, drawn over a still of a sample title.
 static int sobreArte(int tela) { return tela >= SHOW_TRACKS && tela != SHOW_SETTINGS && !sobreTitulo(tela); }
 
 static void desmontar(void) {
+  int amostrado = cat_em_amostra();   // real sources are left alone
   if (daHome(amostra)) home_definir_vista(vistaAntes);
   if (noTitulo(amostra)) detail_fechar_seco();
   if (amostra == SHOW_TRACKS) faixas_amostra(0);
@@ -284,7 +294,7 @@ static void desmontar(void) {
     stream_amostra_sem_filtro(0);
     e.type = SDL_KEYDOWN; e.key.keysym.sym = SDLK_ESCAPE;
     stream_folha_evento(&e);
-    stream_invalidar("size guide sample");
+    if (amostrado) stream_invalidar("size guide sample");
   }
   amostra = -1;
 }
@@ -320,9 +330,11 @@ static void montar(int tela) {
   amostra = tela;
   if (tela != SHOW_PILL) amostra_catalogo();
   if (daHome(tela)) { vistaAntes = home_vista(); home_definir_vista(tela == SHOW_GALLERY); }
-  if (tela == SHOW_SEARCH) busca_iniciar();
-  if (noTitulo(tela) && cat_em_amostra()) {
-    int i = tela == SHOW_EPTITLE ? 0 : 8;   // a sample series for the episodes, a film for the rest
+  if (tela == SHOW_SEARCH) { busca_iniciar(); busca_amostra_modo(0); }
+  // The player's previews need the series' episode list, which only the title page asks for.
+  if (!cat_em_amostra() && sobreArte(tela)) desc_episodios(sizeguide_titulo(1), 0);
+  if (noTitulo(tela) && cat_n()) {
+    int i = sizeguide_titulo(tela == SHOW_EPTITLE);   // a series for the episodes, a film for the rest
     const CatItem *c = cat_item(i);
     HomeItem hi = { .indice = i, .rect = { 0, 0, NV_TELA_BASE_W, NV_TELA_BASE_H },
                     .titulo = c->titulo, .genero = c->genero, .meta = c->meta };
@@ -332,11 +344,11 @@ static void montar(int tela) {
   if (tela == SHOW_LIBCLEAN) bibclean_amostra(1);
   if (tela == SHOW_COLLECTION) vertudo_amostra_colecao();
   if (tela == SHOW_TRACKS) faixas_amostra(1);
-  if (tela == SHOW_EPISODES) episodios_amostra(0);
-  if (tela == SHOW_NEXT) posplay_amostra(0);
-  if (tela == SHOW_PAUSED || tela == SHOW_PAUSEPILL) pausao_amostra(removeguide_open_now() ? 0 : 8);   // an episode, so its line shows
-  if (tela == SHOW_WINDOW && cat_em_amostra()) {
-    const CatItem *c = cat_item(8);
+  if (tela == SHOW_EPISODES) episodios_amostra(sizeguide_titulo(1));
+  if (tela == SHOW_NEXT) posplay_amostra(sizeguide_titulo(1));
+  if (tela == SHOW_PAUSED || tela == SHOW_PAUSEPILL) pausao_amostra(sizeguide_titulo(removeguide_open_now()));   // the removal guide: an episode, so its line shows
+  if (tela == SHOW_WINDOW && cat_n()) {
+    const CatItem *c = cat_item(sizeguide_titulo(0));
     static IlhaCartao k;
     memset(&k, 0, sizeof k);
     snprintf(k.chave, sizeof k.chave, "sizeguide");
@@ -349,13 +361,18 @@ static void montar(int tela) {
     if (removeguide_open_now()) { k.serie = 1; k.t = 1; k.e = 4; snprintf(k.epNome, sizeof k.epNome, "An episode with a long name"); }   // the episode line
     ilha_amostra(&k);
   }
-  if (tela == SHOW_MENUS && cat_em_amostra())
-    ctx_abrir_cartaz(8, (GfxRect){ 560, 240, 260, 390 }, cat_item(8)->poster);
-  if (tela == SHOW_SIDE && cat_em_amostra()) sinopse_abrir(cat_item(8)->titulo, cat_item(8)->sinopse);
+  if (tela == SHOW_MENUS && cat_n()) {
+    int f = sizeguide_titulo(0);
+    ctx_abrir_cartaz(f, (GfxRect){ 560, 240, 260, 390 }, cat_item(f)->poster);
+  }
+  if (tela == SHOW_SIDE && cat_n()) { const CatItem *c = cat_item(sizeguide_titulo(0)); sinopse_abrir(c->titulo, c->sinopse); }
   if (tela == SHOW_SAVED) spainel_abrir();
   if (tela == SHOW_NOTICES) avisos_abrir();
   if (tela == SHOW_PHONE) celb_abrir(1, "Buscar");
-  if (tela == SHOW_SOURCES) { stream_amostra_sem_filtro(1); amostraFontes(); stream_folha_abrir(); }
+  if (tela == SHOW_SOURCES) {   // real titles: the app asks the add-ons for the open title, as usual
+    if (cat_em_amostra()) { stream_amostra_sem_filtro(1); amostraFontes(); }
+    stream_folha_abrir();
+  }
 }
 
 int sizeguide_open_now(void) { return aberto; }
@@ -471,7 +488,7 @@ static void aplicarPeca(void) {
   vazio = pecaAmostra == PIECE_SEARCH_PLACEHOLDER || pecaAmostra == PIECE_SEARCH_EMPTY;
   if (amostra == SHOW_SEARCH && vazio != modoBusca) busca_amostra_modo(modoBusca = vazio);
   if (amostra != SHOW_SEARCH) modoBusca = -1;
-  if (noTitulo(amostra)) extras_amostra();
+  if (noTitulo(amostra) && cat_em_amostra()) extras_amostra();
   if (amostra == SHOW_PAUSED && !pausaNota) { imdbnota_publicar("nvsample0", 78); pausaNota = 1; }
   if (amostra != SHOW_PAUSED) pausaNota = 0;
 }
@@ -516,7 +533,7 @@ void sizeguide_update(float dt, Uint32 now) {
   if (amostra == SHOW_WINDOW) ilha_modal_abrir();   // opens once the pill has taken the card
   if (amostra == SHOW_MENUS) ctx_atualizar(dt, now);
   // Also over the panels: a closed sources panel still has to finish fading, or it hides the player's controls.
-  if (amostra == SHOW_SOURCES && stream_n() != nFontesAmostra) amostraFontes();
+  if (amostra == SHOW_SOURCES && cat_em_amostra() && stream_n() != nFontesAmostra) amostraFontes();
   if (amostra == SHOW_SOURCES || sobreArte(amostra)) stream_folha_atualizar(dt, now);
 }
 
@@ -529,7 +546,7 @@ static void painel(Uint32 now) {
   int tocando = amostra == SHOW_PLAYER || amostra == SHOW_NEXT || amostra == SHOW_NESTE || amostra == SHOW_PAUSED || amostra == SHOW_PAUSEPILL;
   // the pause screen draws the same title as the still under it (the layout guide's sample is an episode)
   int pausa = amostra == SHOW_PAUSED || amostra == SHOW_PAUSEPILL;
-  player_amostra_desenhar(now, amostra == SHOW_NEXT || (pausa && removeguide_open_now()) ? 0 : 8, amostra == SHOW_PLAYER);
+  player_amostra_desenhar(now, sizeguide_titulo(amostra == SHOW_NEXT || (pausa && removeguide_open_now())), amostra == SHOW_PLAYER);
   if (!tocando) gfx_cor((GfxRect){ 0, 0, NV_TELA_BASE_W, NV_TELA_BASE_H }, 0, 0, 0, 0, .35f);
   if (amostra == SHOW_TRACKS) faixas_desenhar(now);
   if (amostra == SHOW_EPISODES) episodios_desenhar();

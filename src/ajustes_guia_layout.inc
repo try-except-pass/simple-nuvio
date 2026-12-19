@@ -190,12 +190,6 @@ static void lgDesmontar(void) {
   trailer_fechar();
   lg.tela = -1;
 }
-// The first film with art, for the title page and the player still.
-static int lgFilme(void) {
-  for (int i = 0; i < cat_n(); i++)
-    if (cat_item(i)->poster[0] && cat_item(i)->backdrop[0] && !strcmp(cat_item(i)->tipo, "movie")) return i;
-  return 0;
-}
 static void lgMontar(int tela) {
   if (tela == lg.tela) return;
   if ((tela == LGT_STAGE && lg.tela == LGT_POSTERS) || (tela == LGT_POSTERS && lg.tela == LGT_STAGE)) { lg.tela = tela; return; }   // same Home, only the focus differs
@@ -207,7 +201,7 @@ static void lgMontar(int tela) {
     home_definir_vista(tela == LGT_GALLERY);
   }
   if (tela == LGT_TITLE && cat_n()) {
-    int i = lgFilme();
+    int i = sizeguide_titulo(0);
     const CatItem *c = cat_item(i);
     HomeItem hi = { .indice = i, .rect = { 0, 0, NV_TELA_BASE_W, NV_TELA_BASE_H },
                     .titulo = c->titulo, .genero = c->genero, .meta = c->meta };
@@ -396,9 +390,9 @@ void layoutguide_update(float dt, Uint32 now) {
       parte = p == PIECE_TITLE_CAST ? 1 : p == PIECE_TITLE_DETAILS ? 2 : p == PIECE_TITLE_RELATED ? 4 : p == PIECE_TITLE_TRAILERS ? 5 :
               p == PIECE_TITLE_STUDIOS ? 6 : p == PIECE_TITLE_COLLECTION ? 7 : p == PIECE_TITLE_QUOTES || p == PIECE_TITLE_FACTS ? 8 : 0;
     }
-    seriefrases_amostra();
+    if (cat_em_amostra()) seriefrases_amostra();
     if (op == AJ_DET_REL_FORMA) parte = 4;
-    extras_amostra();   // made-up cast, studios, collection and quotes, so every section is there to look at
+    if (cat_em_amostra()) extras_amostra();   // made-up cast, studios, collection and quotes, so every section is there to look at
     detail_amostra_foco(parte);
     detail_atualizar(dt, now);
   }
@@ -582,7 +576,7 @@ void layoutguide_draw(Uint32 now) {
     else if (lg.tela == LGT_TITLE) { if (detail_aberto()) detail_desenhar(now); }
     else if (lg.tela == LGT_PLAYER_SUB || lg.tela == LGT_PLAYER) {
       gfx_osd_mult = player_osd_brilho();
-      player_amostra_desenhar(now, cat_n() ? lgFilme() : 0, lg.tela == LGT_PLAYER);
+      player_amostra_desenhar(now, sizeguide_titulo(0), lg.tela == LGT_PLAYER);
       gfx_osd_mult = 1.0f;
     } else if (lg.tela >= 0) { home_desenhar(now); menu_desenhar(now); }
   }

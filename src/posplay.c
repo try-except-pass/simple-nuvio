@@ -826,5 +826,5 @@ void posplay_shot(int idxCatalogo, int ehSerie, int t, int e, Uint32 fecha) {
 void posplay_amostra(int indice) {
   if (indice < 0) { posplay_fechar(); anim = 0.0f; return; }
   fixarTitulo(indice);
-  visivel = 1; anim = 1.0f; serie = 1; foco = 0; dispensado = 0; proxT = 2; proxE = 4; fecharEm = 0;
+  visivel = 1; anim = 1.0f; serie = 1; foco = 0; dispensado = 0; proxT = cat_em_amostra() ? 2 : 1; proxE = cat_em_amostra() ? 4 : 2; fecharEm = 0;   // a real series surely has 1x2
 }

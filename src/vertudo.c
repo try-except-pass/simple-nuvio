@@ -3479,6 +3479,7 @@ void vertudo_desenhar(Uint32 agora) {
 
 // A made-up collection over the catalogue titles on hand (the user's own, or the sample ones): the guides' previews never wait for the network.
 void vertudo_amostra_colecao(void) {
+    if (col_n()) { vertudo_colecao(col_folder(0)); return; }   // the user's own collection
     static ColFolder amostra;
     static ColSource fontes[COL_SOURCE_MAX + 1];   // the block ends with a zeroed spare, as colecoes.c keeps it
     {

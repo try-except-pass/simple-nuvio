@@ -427,7 +427,7 @@ static void redeDisparar(void) {
 // The size guide's results: the sample rows as they are. Nothing is sent anywhere.
 static int amostraModo;   // removal guide: 1 = an empty field (hint and "nothing yet" texts)
 static void resultadosAmostra(void) {
-  snprintf(consulta, sizeof consulta, "%s", amostraModo ? "" : "sample");
+  snprintf(consulta, sizeof consulta, "%s", amostraModo || !cat_n() ? "" : cat_em_amostra() ? "sample" : cat_item(0)->titulo);
   nConsulta = (int)strlen(consulta);
   snprintf(consultaFiltrada, sizeof consultaFiltrada, "%s", consulta);
   sugestao = 0; redePend = 0; nVelho = 0; nFil = 0; nPess = 0;
@@ -435,7 +435,7 @@ static void resultadosAmostra(void) {
     const CatFileira *cf = cat_fileira(r);
     memset(&fil[nFil], 0, sizeof fil[nFil]);
     fil[nFil].titulo = cf->titulo;
-    fil[nFil].origem = "Sample add-on";
+    fil[nFil].origem = cat_em_amostra() ? "Sample add-on" : "Add-on";
     for (int i = 0; i < cf->n && i < BU_MAX_POR_FIL; i++) fil[nFil].itens[fil[nFil].n++] = cf->ini + i;
     nFil++;
   }
