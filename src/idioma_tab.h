@@ -2208,6 +2208,7 @@
   { "Estado", "Status" },
   { "Estado da última troca de dados com a sua conta: addons, progresso, coleções e preferências.", "State of the last exchange with your account: add-ons, progress, collections and preferences." },
   { "Estados Unidos", "United States" },
+  { "Estas fontes não informam idiomas: nada muda aqui.", "These sources do not state their languages: nothing changes here." },
   { "Estatísticas", "Statistics" },
   { "Estatísticas ao vivo", "Live statistics" },
   { "Este aparelho", "This device" },

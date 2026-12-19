@@ -1744,6 +1744,11 @@ static const char *idiomaDa(const Stream *s) {
   if (temNoTexto(s, "legendado") || temNoTexto(s, "leg")) return "Legendado";
   return NULL;
 }
+// 1 = some listed source has language text to show (the "Audio:"/"Subtitles:" lines or the dubbed tag).
+int stream_tem_idiomas(void) {
+  for (int i = 0; i < stream_n(); i++) if (linhasFaixas(stream_item(i)) || idiomaDa(stream_item(i))) return 1;
+  return 0;
+}
 static int temAudioPreferido(const Stream *s) {
   const char *pref = idiomaFiltroAudio();
   // An explicit "All" (or an unresolved "Original") is not a guessed

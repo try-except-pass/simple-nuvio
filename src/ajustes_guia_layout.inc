@@ -17,6 +17,7 @@
 #include "plrui.h"
 #include "pieces.h"
 #include "removeguide.h"
+#include "streams.h"
 #include "trailer.h"
 #include "vertudo.h"
 
@@ -443,6 +444,12 @@ static const char *lgSemGaleria(const char *r) {
   if ((p = strstr(b, " (Galeria)")) || (p = strstr(b, " (Gallery)"))) *p = 0;
   return b;
 }
+// Why the focused line shows no change in the preview, or NULL.
+static const char *lgNota(void) {
+  if (lg.grupo >= 0 && !lg.fim && lgOpVis(lg.linha) == P(PIECE_SRC_LANGS) && stream_n() > 0 && !stream_tem_idiomas())
+    return "Estas fontes não informam idiomas: nada muda aqui.";
+  return NULL;
+}
 // What line i of the card says: the name, the value (or ""), and its grey.
 static void lgLinha(int i, const int *l, const char **rotulo, const char **val, int *cinza) {
   *val = ""; *cinza = 235;
@@ -537,6 +544,8 @@ static void lgCartao(void) {
   float h = 150.0f + n * passo + (lg.grupo < 0 ? 44.0f : 0.0f), w = 700.0f, colNome = 0, colVal = 0, x, y, meio;
   char b[200];
   if (lg.grupo >= 0) lgFimLinhas(l);
+  const char *nota = uxAviso[0] ? uxAviso : lgNota();
+  if (nota) w = fminf(fmaxf(w, (float)txt_largura(TXT_PG_FIM, i18n(nota)) + 2 * margem), NV_TELA_BASE_W - 64.0f);
   // The card grows to the longest name and the longest value, so none is cut.
   for (int i = 0; i < n; i++) {
     const char *r, *v; int c;
@@ -578,7 +587,7 @@ static void lgCartao(void) {
     }
     ponteiro_alvo(x + 16, ry, w - 32, passo - 4, lgPonteiroFoco, lgPonteiroClique, i, 0);
   }
-  if (uxAviso[0]) lgTexto(TXT_PG_FIM, i18n(uxAviso), 220, x + 32, y + h - 72, w - 64);
+  if (nota) lgTexto(TXT_PG_FIM, i18n(nota), 220, x + 32, y + h - 72, w - 64);
   lgTexto(TXT_PG_FIM, i18n("OK longo termina"), 150, x + 32, y + h - 40, w - 64);
   guiaok_barra(x + 32, y + h - 12, w - 64, lg.okSegurado, lg.okDesde);
 }

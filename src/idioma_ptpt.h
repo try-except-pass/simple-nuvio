@@ -2209,6 +2209,7 @@
   T("Estado", "Estado"),
   T("Estado da última troca de dados com a sua conta: addons, progresso, coleções e preferências.", "Estado da última troca de dados com a tua conta: add-ons, progresso, coleções e preferências."),
   T("Estados Unidos", "Estados Unidos"),
+  T("Estas fontes não informam idiomas: nada muda aqui.", "Estas fontes não indicam idiomas: nada muda aqui."),
   T("Estatísticas", "Estatísticas"),
   T("Estatísticas ao vivo", "Estatísticas em direto"),
   T("Este aparelho", "Este aparelho"),
