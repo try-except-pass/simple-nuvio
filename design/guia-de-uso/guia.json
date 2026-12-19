@@ -528,7 +528,7 @@
    "t": "Miniaturas na barra de tempo",
    "ic": "film",
    "txt": "Ao avançar ou voltar, uma miniatura mostra a cena. Precisa da sua chave gratuita do Seekr.",
-   "onde": "Ajustes › Reprodução › Miniaturas na barra de tempo",
+   "onde": "Ajustes › Reprodução › Chave do Seekr",
    "acao": [
     "Abrir em Ajustes"
    ],

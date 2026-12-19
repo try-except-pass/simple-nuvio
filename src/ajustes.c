@@ -2777,7 +2777,9 @@ static void desenhaFolhaHeroCat(void);
 static char seekrChave[96];
 static int lig(int op) {
   if (op == AJ_FALHA_PROVEDORES || op == AJ_FALHA_ADDONS) return ajFalhaValor(op) == 0;
-  return valor[op] == 0 && (op != AJ_SEEKR_LIGADO || seekrChave[0]);
+  // Seekr has no switch: on while a key is saved and Seekr has not refused it.
+  if (op == AJ_SEEKR_LIGADO) return seekrChave[0] && seekr_estado() != SEEKR_CHAVE_RECUSADA;
+  return valor[op] == 0;
 }
 // #311: "Buscar no Cinemeta" so governa a BUSCA (o add-on Cinemeta e a reserva
 // do catalogo do Nuvio). Sem o add-on instalado e com o ajuste no padrao ele nao
@@ -3917,7 +3919,7 @@ static const char *seekrMascarada(void) {
   snprintf(m, sizeof m, "····%s", n > 4 ? seekrChave + n - 4 : "");
   return m;
 }
-int ajustes_seekr_habilitado(void) { return valor[AJ_SEEKR_LIGADO] == 0; }
+int ajustes_seekr_habilitado(void) { return seekrChave[0] != 0; }
 int ajustes_seekr_ligado(void) { return lig(AJ_SEEKR_LIGADO); }
 int ajustes_seekr_fita(void)   { return lig(AJ_SEEKR_FITA); }
 int ajustes_seekr_ajuste_s(void) { return valor[AJ_SEEKR_AJUSTE]; }
@@ -5764,6 +5766,7 @@ static int foraDestaPlataforma(int op) {
   if (op == AJ_INTERFACE_MODO || op == AJ_LAYOUT_AJUSTES) return 1;
   if (op >= AJ_LG_DESTAQUE && op <= AJ_LG_MENU) return 1;   // os guias parciais de layout saíram da tela
   if (op == AJ_RELOGIO_POS) return 1;   // saiu da tela em 7d69643a: a ilha e sempre no canto direito
+  if (op == AJ_SEEKR_LIGADO) return 1;  // no row: follows the key (lig)
   // 2.0.3: o Descobrir do web nao existe na TV; "Avancadas" e a pilula do alto
   // do indice; os oito AJ_MDB_* seguem as "Notas no titulo" (notaLigarPar).
   if (op == AJ_DESCOBRIR || op == AJ_AVANCADAS) return 1;
@@ -6342,7 +6345,7 @@ static const char *ajudaOpcaoBase(int op) {
     // #238: estas cinco caiam na frase da profundidade, que nao tem nada a ver
     // com elas ("Espera pelos add-ons" mandava ligar o Efeito de profundidade).
     if (op == AJ_SEEKR_FITA || op == AJ_SEEKR_AJUSTE)
-      return "Ative Miniaturas na barra de tempo para ajustar as miniaturas.";
+      return "Use sua própria chave do Seekr, gratuita em seekr.tv.";
     if (op == AJ_AMPLIAR_UI && !ampliarUiVale())
       return "Na resolução Automática ou 4K quem amplia a interface é a TV. A escolha fica guardada e volta a valer em 1080p ou 720p.";
     if (op == AJ_SELOS_PACOTE_REM)

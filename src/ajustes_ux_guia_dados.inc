@@ -112,7 +112,7 @@ static const GuiaEnt GUIA_ENT[] = {
     "Ajustes › Reprodução › Durante e depois", AJ_PROPORCAO_PADRAO, GT_NADA, GV_NADA },
   { 3, "Miniaturas na barra de tempo", "aj_film", 0, "f-seekr",
     "Ao avançar ou voltar, uma miniatura mostra a cena. Precisa da sua chave gratuita do Seekr.",
-    "Ajustes › Reprodução › Miniaturas na barra de tempo", AJ_SEEKR_LIGADO, GT_NADA, GV_NADA },
+    "Ajustes › Reprodução › Chave do Seekr", AJ_SEEKR_CHAVE, GT_NADA, GV_NADA },
   { 3, "Quando conta como assistido", "aj_circle-check", 0, "f-assistido",
     "Escolha a partir de quanto do episódio ele vira assistido e a retomada passa ao próximo.",
     "Ajustes › Reprodução › Durante e depois › Percentual assistido", AJ_CW_CONCLUIDO, GT_NADA, GV_NADA },
