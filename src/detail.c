@@ -102,7 +102,7 @@ static float larguraLogoHero(void) {
   return detalheRetrato() ? fminf(NV_DETW_LOGO_MAXW, larguraTextoHero()) : NV_DETW_LOGO_MAXW;
 }
 static float larguraDetalhes(void) {
-  return detalheRetrato() ? fminf(NV_DETF_DET_W, NV_TELA_W - ANC(NV_DETP_X) * 2) : NV_DETF_DET_W;
+  return detalheRetrato() ? fminf(NV_DETF_DET_W, NV_TELA_W - ANC(NV_DETP_X) - ANC(NV_DETP_DIR)) : NV_DETF_DET_W;
 }
 static GfxRect heroAcaoRect(float *x, float *cy, float w, float h) {
   if (detalheRetrato() && *x + w > NV_TELA_W - 96.0f) {
@@ -159,7 +159,7 @@ static GfxRect heroAcaoRect(float *x, float *cy, float w, float h) {
 static float colecaoTopo(void) { return detalheRetrato() ? 480.0f : COLL_TOPO; }
 static GfxRect colecaoListaRect(void) {
   float x = detalheRetrato() ? ANC(NV_DETP_X) : COLL_X;
-  return (GfxRect){x, colecaoTopo(), NV_TELA_W - ANC(NV_DETP_X) - x, NV_TELA_H - colecaoTopo() - 60.0f};
+  return (GfxRect){x, colecaoTopo(), NV_TELA_W - ANC(NV_DETP_DIR) - x, NV_TELA_H - colecaoTopo() - 60.0f};
 }
 
 // Cartao de produtora/rede: o dobro aproximado do `.detail-company-card` do web
@@ -273,7 +273,8 @@ static int  ratSinc;
 #define PES_FOTO_W   (280.0f * gfx_poster_k())
 #define PES_FOTO_H   (420.0f * gfx_poster_k())
 #define PES_TRILHO   (ajustes_ator_linha() ? 140.0f : 0.0f)   // timeline view: the year rail left of the posters
-#define PES_COL_X    (ANC(NV_DETP_X) + PES_FOTO_W + 56.0f + PES_TRILHO)
+#define PES_ESQ      (NV_DETP_BASE + size_margin(SIZE_ACTOR_LEFT))
+#define PES_COL_X    (ANC(PES_ESQ) + PES_FOTO_W + 56.0f + PES_TRILHO)
 #define PES_CARD_W   (212.0f * gfx_poster_k() * size_factor(SIZE_ACTOR))   // the size guide: "Ator: cartazes"
 #define PES_TOPO_Y     96.0f   // the filmography's top edge (the photo too)
 #define PES_TITULO_VAO 28.0f   // gap under the focused-title line
@@ -284,8 +285,8 @@ static int  ratSinc;
 static int pessoaColunas(void) {
   // Landscape keeps its 6 at the default size; bigger posters give columns up (24 px kept at the right).
   int n = detalheRetrato()
-        ? (int)((NV_TELA_W - ANC(NV_DETP_X) - PES_COL_X + PES_CARD_GAP) / (PES_CARD_W + PES_CARD_GAP))
-        : (int)((NV_TELA_W - 24.0f - PES_COL_X + PES_CARD_GAP) / (PES_CARD_W + PES_CARD_GAP) + 0.01f);
+        ? (int)((NV_TELA_W - ANC(NV_DETP_BASE + size_margin(SIZE_ACTOR_RIGHT)) - PES_COL_X + PES_CARD_GAP) / (PES_CARD_W + PES_CARD_GAP))
+        : (int)((NV_TELA_W - 24.0f - ANC(size_margin(SIZE_ACTOR_RIGHT)) - PES_COL_X + PES_CARD_GAP) / (PES_CARD_W + PES_CARD_GAP) + 0.01f);
   return n < 1 ? 1 : n > PES_POR_LINHA ? PES_POR_LINHA : n;
 }
 // The timeline as last laid out: pessoaFoco is then a position in it, not a credit index.
@@ -922,7 +923,7 @@ static float alvoQueCabe(float h) {
 static void recalcularLayout(void) {
   int r;
   if (ehSerie()) medirLinhaEpisodios();
-  for (r = 0; r < N_SECOES; r++) { dxSec[r] = 0; wSec[r] = NV_TELA_W - ANC(NV_DETP_X) * 2; }
+  for (r = 0; r < N_SECOES; r++) { dxSec[r] = 0; wSec[r] = NV_TELA_W - ANC(NV_DETP_X) - ANC(NV_DETP_DIR); }
   if (ehSerie()) {
     const float cima[4] = { epTempY(), epRowY(), epAbasY(), epElencoY() };   // SEC_TEMPORADAS..SEC_ELENCO, as drawn
     float y;
@@ -3015,7 +3016,7 @@ static float larguraItemBase(int r, int c) {
     case SEC_NOTAS:
     case SEC_NOTAS_EP:
     case SEC_PROGTEMP:
-    case SEC_FRASES:      return NV_TELA_W - ANC(NV_DETP_X) * 2;
+    case SEC_FRASES:      return NV_TELA_W - ANC(NV_DETP_X) - ANC(NV_DETP_DIR);
     case SEC_COLECAO:     return COL_CARD_W;
     default:              return NV_DETP_EL_W;
   }
@@ -3473,7 +3474,7 @@ static void detail_atualizar_(float dt, Uint32 agora) {
     if (r >= 0 && r < N_SECOES && secaoN(r) > 0) {
       float x = xItem(r, foco.coluna) - ANC(NV_DETP_X);
       float w = larguraItem(r, foco.coluna);
-      float vista = NV_TELA_W - ANC(NV_DETP_X) * 2;
+      float vista = NV_TELA_W - ANC(NV_DETP_X) - ANC(NV_DETP_DIR);
       float alvo = scrollSec[r];
       if (r == SEC_EPISODIOS) alvo = x;
       else {
@@ -3896,7 +3897,7 @@ static void esqueletoSinopse(float x, float y, float a) {
 // bloco inteiro — sem tocar nas medidas do resto da pagina.
 #pragma push_macro("NV_DETW2_X")
 #undef NV_DETW2_X
-#define NV_DETW2_X (ANC(96.0f) + heroDx)
+#define NV_DETW2_X (ANC(96.0f + size_margin(SIZE_TITLE_LEFT)) + heroDx)
 // Unknown language is not evidence of a mismatch. Keep a loaded logo clean;
 // only a confirmed foreign image needs a caption. Missing images keep text.
 static int mostrarNomeLogo(const CatItem *ci, const char *url, int loaded,
@@ -5435,7 +5436,7 @@ static void desenhaNotasEpisodio(float x, float y, float a) {
   // JANELA: com mais temporadas do que cabem na faixa (South Park tem 27,
   // #79) a fileira mostra um trecho com a escolhida dentro, em vez de
   // desenhar chips fora da tela.
-  cabem = (int)((NV_TELA_W - ANC(NV_DETP_X) * 2 + RAT_TEMP_GAP) / (58.0f + RAT_TEMP_GAP));
+  cabem = (int)((NV_TELA_W - ANC(NV_DETP_X) - ANC(NV_DETP_DIR) + RAT_TEMP_GAP) / (58.0f + RAT_TEMP_GAP));
   if (cabem < 1) cabem = 1;
   if (nt > cabem) {
     primeira = ratTemp - cabem / 2;
@@ -5460,7 +5461,7 @@ static void desenhaNotasEpisodio(float x, float y, float a) {
       int nd = extras_ep_nota(ratTemp, i);
       float cr, cg, cb, tx;
       char ep[8], nv[8];
-      if (gx + RAT_PIL_W > NV_TELA_W - ANC(NV_DETP_X)) break;
+      if (gx + RAT_PIL_W > NV_TELA_W - ANC(NV_DETP_DIR)) break;
       corDaNota(nd, &cr, &cg, &cb, &tx);
       gfx_cor((GfxRect){ gx, gy, RAT_PIL_W, RAT_PIL_H }, 14.0f / RAT_PIL_H,
               cr, cg, cb, a);
@@ -5848,7 +5849,7 @@ static void desenhaListaColecao(float a) {
     float y, tx = ANC(NV_DETP_X), tw = COLL_ESQ_W;
     if (detalheRetrato()) {
       rc.w = COLL_PO_W; rc.h = COLL_PO_H;
-      tx += rc.w + 32.0f; tw = NV_TELA_W - ANC(NV_DETP_X) - tx;
+      tx += rc.w + 32.0f; tw = NV_TELA_W - ANC(NV_DETP_DIR) - tx;
     }
     char meta[64];
     if (!capa[0]) capa = extras_colecao_poster(0);
@@ -5973,9 +5974,9 @@ static float desenhaChamada(float x, float y, const char *titulo,
   // de apoio em 18 a 55% e 40%.
   TxtLinha lt = txt_linha(TXT_LOG_T34, i18n(titulo), 243, 242, 239, 255);
   TxtLinha lf = txt_linha_corta(TXT_G18R, i18n(fonte), 243, 242, 239, 140,
-                                NV_TELA_W - ANC(NV_DETP_X) * 2);
+                                NV_TELA_W - ANC(NV_DETP_X) - ANC(NV_DETP_DIR));
   TxtLinha lc = txt_linha_corta(TXT_G18R, i18n(custo), 243, 242, 239, 102,
-                                NV_TELA_W - ANC(NV_DETP_X) * 2);
+                                NV_TELA_W - ANC(NV_DETP_X) - ANC(NV_DETP_DIR));
   txt_desenhar_alpha(lt, x, y, a);
   txt_desenhar_alpha(lf, x, y + lt.h + 6.0f, a * 0.95f);
   txt_desenhar_alpha(lc, x, y + lt.h + 6.0f + lf.h + 10.0f, a * 0.9f);
@@ -5989,9 +5990,9 @@ static float desenhaChamada(float x, float y, const char *titulo,
 // impede a secao de ser uma tela inteira com uma linha de "nao tem" no meio.
 static GfxRect frasesColuna(float x, float y, float hq, int fatos) {
   if (detalheRetrato())
-    return (GfxRect){x, y + (fatos ? hq + 48.0f : 0), NV_TELA_W - ANC(NV_DETP_X) * 2, 0};
+    return (GfxRect){x, y + (fatos ? hq + 48.0f : 0), NV_TELA_W - ANC(NV_DETP_X) - ANC(NV_DETP_DIR), 0};
   return (GfxRect){x + (fatos ? FR_COL_W + FR_COL_GAP : 0), y,
-    fatos ? NV_TELA_W - ANC(NV_DETP_X) * 2 - FR_COL_W - FR_COL_GAP : FR_COL_W, 0};
+    fatos ? NV_TELA_W - ANC(NV_DETP_X) - ANC(NV_DETP_DIR) - FR_COL_W - FR_COL_GAP : FR_COL_W, 0};
 }
 static float desenhaFrases(float x, float y, float a) {
   // 1.7.4: o componente antigo (frases | ficha de producao), em filme e serie.
@@ -6204,7 +6205,7 @@ static void desenhaSecao(int r, float a, Uint32 agora) {
   if (r == SEC_PROGTEMP) {
     float kp;
     GfxElemento ant = detParte(SIZE_TITLE_SECTIONS, &kp);
-    tgraf_desenhar(tgraf_dados(idx), ANC(NV_DETP_X), y / kp, NV_TELA_W - ANC(NV_DETP_X) * 2,
+    tgraf_desenhar(tgraf_dados(idx), ANC(NV_DETP_X), y / kp, NV_TELA_W - ANC(NV_DETP_X) - ANC(NV_DETP_DIR),
                    nivel >= 1 && foco.fileira == SEC_PROGTEMP ? foco.coluna : -1,
                    temporadaEm(temporada), a, agora);
     gfx_elemento_sair(ant);
@@ -6359,7 +6360,7 @@ static void desenhaEsqueletoRelacionados(float y, float a) {
     GfxRect card = { x, y, REL_CARD_W, REL_CARD_H };
     GfxRect tit  = { x, y + REL_CARD_H + 12.0f, REL_CARD_W * 0.82f, 20.0f };
     GfxRect ano  = { x, y + REL_CARD_H + 40.0f, 62.0f, 15.0f };
-    if (x + REL_CARD_W > NV_TELA_W - ANC(NV_DETP_X)) break;
+    if (x + REL_CARD_W > NV_TELA_W - ANC(NV_DETP_DIR)) break;
     gfx_cor(card, raioCartaz(REL_CARD_W, REL_CARD_H), 0.133f, 0.133f, 0.133f, a * 0.82f);
     gfx_cor(tit, 0.5f, 0.22f, 0.23f, 0.25f, a * 0.55f);
     gfx_cor(ano, 0.5f, 0.20f, 0.21f, 0.23f, a * 0.45f);
@@ -6416,7 +6417,7 @@ static void desenhaPessoa(float a) {
   // tests/artemenor.c.
   if (piece_on(PIECE_ACTOR_PHOTO))
   { GLuint t = pessoa_foto()[0] ? tex_obter_larg(pessoa_foto(), PES_FOTO_W) : 0;
-    GfxRect r = { ANC(NV_DETP_X), PES_TOPO_Y, PES_FOTO_W, PES_FOTO_H };
+    GfxRect r = { ANC(PES_ESQ), PES_TOPO_Y, PES_FOTO_W, PES_FOTO_H };
     if (t) {
       gfx_tex_aspect_atual = tex_aspecto(pessoa_foto());
       gfx_rect(r, t, GFX_CARD, 0, 0, 0, raioCartaz(PES_FOTO_W, PES_FOTO_H), 0, 0, 0, a);
@@ -6429,7 +6430,7 @@ static void desenhaPessoa(float a) {
   if (piece_on(PIECE_ACTOR_NAME))
   { float y = PES_TOPO_Y + PES_FOTO_H + 32.0f;
     float lh = (float)txt_linha(TXT_TITULO3, "Ag", 245, 248, 255, 255).h;
-    txt_bloco(TXT_TITULO3, pessoa_nome(), 245, 248, 255, ANC(NV_DETP_X), y, PES_FOTO_W, lh, a, 0);
+    txt_bloco(TXT_TITULO3, pessoa_nome(), 245, 248, 255, ANC(PES_ESQ), y, PES_FOTO_W, lh, a, 0);
   }
 
   { int n = pessoa_n_creditos(), i;
@@ -6799,6 +6800,8 @@ static void detail_desenhar_(Uint32 agora) {
   if (sinopse_aberta()) sinopse_desenhar();
     return;
   }
+  { float e = size_margin(SIZE_TITLE_RIGHT);
+    if (e > 0.0f) gfx_recorte(0, 0, NV_TELA_W - ANC(e), NV_TELA_H); }
   desenhaEsqueletoEpisodios(a2 > pg ? a2 : pg);
   desenhaEsqueletoElenco(corpoAlpha(a2));
   // As duas fileiras da primeira tela da serie entram com o heroi, e nao com
@@ -6806,6 +6809,7 @@ static void detail_desenhar_(Uint32 agora) {
   for (int r = 0; r < N_SECOES; r++)
     desenhaSecao(r, (ehSerie() && (r == SEC_TEMPORADAS || r == SEC_EPISODIOS))
                     ? epLinhaAlfa() : corpoAlpha(a2), agora);
+  if (size_margin(SIZE_TITLE_RIGHT) > 0.0f) gfx_sem_recorte();
   // POR CIMA de tudo: a ficha e outra tela, nao uma secao desta.
   // O ponteiro (#99) nao alcanca a pagina por baixo de nenhuma das duas.
   if (pessoaAberta) { ponteiro_camada(); desenhaPessoa(s); }

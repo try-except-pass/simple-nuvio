@@ -26,12 +26,21 @@ typedef enum {
   SIZE_TITLE_EPISODES_STD,   // episode card width in the Standard layout
   SIZE_GALLERY_MARGIN,       // px from the window edge to where the Gallery posters start
   SIZE_SAVED, SIZE_NOTICES, SIZE_PHONE,   // split from SIZE_SIDE_PANELS (now the synopsis reader only)
+  // Side margins per page (size_margin). The Gallery's left one is SIZE_GALLERY_MARGIN.
+  SIZE_HOME_LEFT, SIZE_HOME_RIGHT, SIZE_GALLERY_RIGHT,
+  SIZE_SEARCH_LEFT, SIZE_SEARCH_RIGHT, SIZE_TITLE_LEFT,
+  SIZE_TITLE_RIGHT, SIZE_ACTOR_LEFT, SIZE_ACTOR_RIGHT,
+  SIZE_COLLECTION_LEFT, SIZE_COLLECTION_RIGHT, SIZE_LIBCLEAN_LEFT,
+  SIZE_LIBCLEAN_RIGHT, SIZE_PLAYER_LEFT, SIZE_PLAYER_RIGHT,
   SIZE_COUNT
 } SizeId;
 
 // w, h: the box (0 = follows its contents). row: the unit that sets text size.
 void size_set(SizeId id, float w, float h, float row);   // clamped to the entry's limits
 void size_get(SizeId id, float *w, float *h, float *row);
+
+// A page's side margin: px added to the page's own edge (negative: outwards).
+float size_margin(SizeId id);
 
 // The element being drawn, so its material can have its own transparency. enter returns the one before.
 SizeId size_panel_enter(SizeId id);

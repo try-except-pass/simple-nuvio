@@ -45,7 +45,7 @@ enum { SHOW_PILL, SHOW_SOURCES, SHOW_SEARCH, SHOW_HOME, SHOW_GALLERY, SHOW_TITLE
 enum { G_ALL, G_HERO, G_HOME, G_GALLERY, G_COLLECTION, G_SEARCH, G_TITLE, G_ACTOR, G_SOURCES, G_CONTEXT, G_PLAYER, G_MENU, G_PILL, G_LOOK, G_LIBRARY, G_SETTINGS, G_COUNT };
 _Static_assert(G_SETTINGS == SIZEGUIDE_PAGES + 1, "pages only the size guide has go after the shared ones");
 // on: the step is offered only while the element is switched on (NULL = always).
-typedef struct { SizeId id; int screen, box, group; const char *name; int (*on)(void); } Item;   // box: 0 size only, 1 width+row, 2 width+height+row
+typedef struct { SizeId id; int screen, box, group; const char *name; int (*on)(void); } Item;   // box: 0 size only, 1 width+row, 2 width+height+row, 3 left margin, 4 right margin
 static int heroOn(void)    { return ajustes_hero_ligado(); }
 // A piece hidden by the removal guide has no size to set.
 static int heroLogoOn(void)  { return heroOn() && piece_on(PIECE_HERO_LOGO); }
@@ -84,13 +84,16 @@ static const Item ITEMS[] = {
   { SIZE_HOME_ROWS,       SHOW_HOME,       0, G_HOME,    "Início: espaço entre fileiras", 0 },
   { SIZE_HOME_TITLES,     SHOW_HOME,       0, G_HOME,    "Início: espaço entre cartazes", 0 },
   { SIZE_HOME_CONTINUE,   SHOW_HOME,       0, G_HOME,    "Início: continuar assistindo", ajustes_cw_ligado },
+  { SIZE_HOME_LEFT,       SHOW_HOME,       3, G_HOME, "Início: margem à esquerda", 0 },
+  { SIZE_HOME_RIGHT,      SHOW_HOME,       4, G_HOME, "Início: margem à direita", 0 },
   { SIZE_GALLERY_HEADINGS,SHOW_GALLERY,    0, G_GALLERY, "Galeria: títulos das fileiras", galleryTitlesOn },
   { SIZE_GALLERY_CARD_TEXT,SHOW_GALLERY,   0, G_GALLERY, "Galeria: texto dos cartões", ajustes_menu_galeria },
   { SIZE_GALLERY_POSTERS, SHOW_GALLERY,    0, G_GALLERY, "Galeria: cartazes", ajustes_menu_galeria },
   { SIZE_GALLERY_HEADING_GAP,SHOW_GALLERY, 0, G_GALLERY, "Galeria: espaço abaixo dos títulos", galleryTitlesOn },
   { SIZE_GALLERY_ROWS,    SHOW_GALLERY,    0, G_GALLERY, "Galeria: espaço entre fileiras", ajustes_menu_galeria },
   { SIZE_GALLERY_TITLES,  SHOW_GALLERY,    0, G_GALLERY, "Galeria: espaço entre cartazes", ajustes_menu_galeria },
-  { SIZE_GALLERY_MARGIN,  SHOW_GALLERY,    0, G_GALLERY, "Galeria: margem à esquerda", ajustes_menu_galeria },
+  { SIZE_GALLERY_MARGIN,  SHOW_GALLERY,    3, G_GALLERY, "Galeria: margem à esquerda", ajustes_menu_galeria },
+  { SIZE_GALLERY_RIGHT,   SHOW_GALLERY,    4, G_GALLERY, "Galeria: margem à direita", ajustes_menu_galeria },
   { SIZE_COLLECTION,      SHOW_COLLECTION, 0, G_COLLECTION, "Coleções: cartazes", 0 },
   { SIZE_COLLECTION_PANEL,SHOW_COLLECTION, 0, G_COLLECTION, "Coleções: largura do painel", ajustes_colecao_painel },
   { SIZE_COLLECTION_TITLE,SHOW_COLLECTION, 0, G_COLLECTION, "Coleções: título", 0 },
@@ -98,6 +101,8 @@ static const Item ITEMS[] = {
   { SIZE_COLLECTION_DETAILS,SHOW_COLLECTION,0, G_COLLECTION, "Coleções: ano, gêneros e nota", colDetailsOn },
   { SIZE_COLLECTION_SYNOPSIS,SHOW_COLLECTION,0,G_COLLECTION, "Coleções: sinopse", colSynopsisOn },
   { SIZE_COLLECTION_CREDITS,SHOW_COLLECTION,0, G_COLLECTION, "Coleções: direção e elenco", colCreditsOn },
+  { SIZE_COLLECTION_LEFT, SHOW_COLLECTION, 3, G_COLLECTION, "Coleções: margem à esquerda", 0 },
+  { SIZE_COLLECTION_RIGHT,SHOW_COLLECTION, 4, G_COLLECTION, "Coleções: margem à direita", 0 },
   { SIZE_SEARCH,          SHOW_SEARCH,     0, G_SEARCH,  "Busca: títulos das fileiras", 0 },
   { SIZE_SEARCH_CARD_TEXT,SHOW_SEARCH,     0, G_SEARCH,  "Busca: nome do título em foco", 0 },
   { SIZE_SEARCH_POSTERS,  SHOW_SEARCH,     0, G_SEARCH,  "Busca: cartazes", 0 },
@@ -105,6 +110,8 @@ static const Item ITEMS[] = {
   { SIZE_SEARCH_ROWS,     SHOW_SEARCH,     0, G_SEARCH,  "Busca: espaço entre fileiras", 0 },
   { SIZE_SEARCH_GAP,      SHOW_SEARCH,     0, G_SEARCH,  "Busca: espaço entre cartazes", 0 },
   { SIZE_SEARCH_KEYS,     SHOW_SEARCH,     0, G_SEARCH,  "Busca: teclado e campo", 0 },
+  { SIZE_SEARCH_LEFT,     SHOW_SEARCH,     3, G_SEARCH, "Busca: margem à esquerda", 0 },
+  { SIZE_SEARCH_RIGHT,    SHOW_SEARCH,     4, G_SEARCH, "Busca: margem à direita", 0 },
   { SIZE_TITLE_LOGO,      SHOW_TITLE,      0, G_TITLE,   "Página do título: logo", titleLogoOn },
   { SIZE_TITLE_BUTTONS,   SHOW_TITLE,      0, G_TITLE,   "Página do título: botões", 0 },
   { SIZE_TITLE_SYNOPSIS,  SHOW_TITLE,      0, G_TITLE,   "Página do título: sinopse", titleSynOn },
@@ -117,7 +124,11 @@ static const Item ITEMS[] = {
   { SIZE_TITLE_EPISODES_STD,SHOW_EPTITLE,  0, G_TITLE,   "Página do título: episódios", cartoesPadrao },
   { SIZE_TITLE_EPISODE_TEXT,SHOW_EPTITLE,  0, G_TITLE,   "Página do título: texto dos episódios", 0 },
   { SIZE_SIDE_PANELS,     SHOW_SIDE,       0, G_TITLE,   "Sinopse completa", 0 },
+  { SIZE_TITLE_LEFT,      SHOW_TITLE,      3, G_TITLE, "Página do título: margem à esquerda", 0 },
+  { SIZE_TITLE_RIGHT,     SHOW_TITLE,      4, G_TITLE, "Página do título: margem à direita", 0 },
   { SIZE_ACTOR,           SHOW_ACTOR,      0, G_ACTOR,   "Página do ator: cartazes", 0 },
+  { SIZE_ACTOR_LEFT,      SHOW_ACTOR,      3, G_ACTOR, "Página do ator: margem à esquerda", 0 },
+  { SIZE_ACTOR_RIGHT,     SHOW_ACTOR,      4, G_ACTOR, "Página do ator: margem à direita", 0 },
   { SIZE_SOURCES,         SHOW_SOURCES,    2, G_SOURCES, "Painel de fontes", 0 },
   { SIZE_POPUPS,          SHOW_MENUS,      0, G_CONTEXT, "Menu de contexto", 0 },
   { SIZE_PLAYER,          SHOW_PLAYER,     0, G_PLAYER,  "Controles do player", 0 },
@@ -127,11 +138,15 @@ static const Item ITEMS[] = {
   { SIZE_EPISODE_CAST,    SHOW_NESTE,      0, G_PLAYER,  "Neste episódio: painel", 0 },
   { SIZE_PAUSE_PILL,      SHOW_PAUSEPILL,  0, G_PLAYER,  "Pílula de pausa", ajustes_pausa_overlay },
   { SIZE_PAUSE_SCREEN,    SHOW_PAUSED,     0, G_PLAYER,  "Tela de pausa", ajustes_pausa_overlay },
+  { SIZE_PLAYER_LEFT,     SHOW_PLAYER,     3, G_PLAYER, "Player: margem à esquerda", 0 },
+  { SIZE_PLAYER_RIGHT,    SHOW_PLAYER,     4, G_PLAYER, "Player: margem à direita", 0 },
   { SIZE_MENU,            SHOW_HOME,       0, G_MENU,    "Menu lateral", 0 },
   { SIZE_MENU_ICONS,      SHOW_HOME,       0, G_MENU,    "Menu lateral: ícones", 0 },
   { SIZE_CLOCK,           SHOW_PILL,       0, G_PILL,    "Pílula do relógio", ajustes_relogio_ligado },
   { SIZE_WINDOW,          SHOW_WINDOW,     0, G_PILL,    "Janelas que abrem da pílula", 0 },
   { SIZE_LIBCLEAN,        SHOW_LIBCLEAN,   0, G_LIBRARY, "Limpar biblioteca: cartazes", 0 },
+  { SIZE_LIBCLEAN_LEFT,   SHOW_LIBCLEAN,   3, G_LIBRARY, "Limpar biblioteca: margem à esquerda", 0 },
+  { SIZE_LIBCLEAN_RIGHT,  SHOW_LIBCLEAN,   4, G_LIBRARY, "Limpar biblioteca: margem à direita", 0 },
   { SIZE_SAVED,           SHOW_SAVED,      0, G_PILL,    "Painel Salvos", 0 },
   { SIZE_NOTICES,         SHOW_NOTICES,    0, G_PILL,    "Janela de avisos", 0 },
   { SIZE_PHONE,           SHOW_PHONE,      0, G_PILL,    "Painel de digitação pelo celular", celb_disponivel },
@@ -387,7 +402,8 @@ static void ajustar(int dx, int dy) {
   float w, h, row;
   if (it->box == 2) size_freeze(it->id);
   size_get(it->id, &w, &h, &row);
-  if (it->box && passo == 0) {   // the panel
+  if (it->box >= 3) row += (it->box == 3 ? dx : -dx) * 16.0f;   // the content moves the way the arrow points
+  else if (it->box && passo == 0) {   // the panel
     // The arrow points where the free edge goes: the pill's panels hang from the top right, the next episode sits bottom left.
     int s = it->id == SIZE_NEXT_EPISODE ? 1 : -1;
     if (dx) w += s * dx * 16.0f;
@@ -396,7 +412,7 @@ static void ajustar(int dx, int dy) {
   size_set(it->id, w, h, row);
   size_get(it->id, &w, &h, &row);   // keep only what the limits allow
   if (it->id == SIZE_SEARCH_KEYS) row *= busca_teclado_cabe();   // and what the screen fits
-  if (it->box && passo) row = fminf(row, size_row_max(it->id));   // no dead presses past what the width holds
+  if (it->box && it->box < 3 && passo) row = fminf(row, size_row_max(it->id));   // no dead presses past what the width holds
   size_set(it->id, w, h, row);
 }
 
@@ -408,7 +424,7 @@ static void avancar(void) {
       return;
     }
     escopo = g[escolha]; item = step(-1, 1, escopo); passo = 0;
-  } else if (ITEMS[item].box && passo == 0) passo = 1;
+  } else if (ITEMS[item].box && ITEMS[item].box < 3 && passo == 0) passo = 1;
   else { item = step(item, 1, escopo); passo = 0; if (item < 0 && deGuia) fechar(); }   // the end of the group: back to the guide that opened it
 }
 
@@ -417,7 +433,7 @@ static void voltar(void) {
   if (passo) { passo = 0; return; }
   item = step(item, -1, escopo);
   if (item < 0 && deGuia) { fechar(); return; }
-  if (item >= 0) passo = ITEMS[item].box ? 1 : 0;
+  if (item >= 0) passo = ITEMS[item].box && ITEMS[item].box < 3 ? 1 : 0;
 }
 
 void sizeguide_event(const SDL_Event *e) {
@@ -523,7 +539,7 @@ static void painel(Uint32 now) {
 
 static void cartao(void) {
   int g[G_COUNT], n = menu(g);
-  float w = 680.0f, h = item < 0 ? 148.0f + (n + 1) * 52.0f : ITEMS[item].id == SIZE_HOME_CONTINUE || (ITEMS[item].box && passo == 0) ? 188.0f : 160.0f;   // the first screen also holds the bubble line
+  float w = 680.0f, h = item < 0 ? 148.0f + (n + 1) * 52.0f : ITEMS[item].id == SIZE_HOME_CONTINUE || (ITEMS[item].box && (passo == 0 || ITEMS[item].box >= 3)) ? 188.0f : 160.0f;   // the first screen also holds the bubble line
   int alto = item >= 0 && (daHome(ITEMS[item].screen) || ITEMS[item].screen == SHOW_TITLE || ITEMS[item].screen == SHOW_EPTITLE ||   // these sit at the bottom
                            ITEMS[item].screen == SHOW_PLAYER || ITEMS[item].screen == SHOW_NEXT || ITEMS[item].screen == SHOW_PAUSED ||
                            ITEMS[item].screen == SHOW_MENUS || ITEMS[item].id == SIZE_SEARCH_KEYS ||   // the search keyboard is at the bottom
@@ -553,15 +569,16 @@ static void cartao(void) {
   }
   { const Item *it = &ITEMS[item];
     float bw, bh, row;
-    const char *que = it->box && passo == 0 ? "Tamanho do painel" : it->box ? "Tamanho das linhas e do texto" : "Tamanho";
+    const char *que = it->box >= 3 ? "Margem" : it->box && passo == 0 ? "Tamanho do painel" : it->box ? "Tamanho das linhas e do texto" : "Tamanho";
     size_get(it->id, &bw, &bh, &row);
     float dy = 0;   // the note under the title pushes the lines below it down
     linha(TXT_PAINEL_TITULO, titulo, 245, x + 32, ty, w - 64);
     if (it->id == SIZE_HOME_CONTINUE) { linha(TXT_PG_FIM, i18n("Só vale para o estilo Cartão"), 150, x + 32, ty + 34, w - 64); dy = 28; }
+    else if (it->box >= 3) { linha(TXT_PG_FIM, i18n("Esquerda e direita movem o conteúdo"), 150, x + 32, ty + 40, w - 64); dy = 32; }
     else if (it->box == 2 && passo == 0) { linha(TXT_PG_FIM, i18n("Esquerda e direita: largura · cima e baixo: altura"), 150, x + 32, ty + 40, w - 64); dy = 32; }
     ty += dy;
     if (it->box == 2 && passo == 0) snprintf(b, sizeof b, "%s: %.0f x %.0f", i18n(que), bw, bh);
-    else snprintf(b, sizeof b, "%s: %.0f", i18n(que), it->box && passo == 0 ? bw : row);
+    else snprintf(b, sizeof b, "%s: %.0f", i18n(que), it->box && it->box < 3 && passo == 0 ? bw : row);
     linha(TXT_PAINEL_ITEM, b, 235, x + 32, ty + 56, w - 64);
     linha(TXT_PG_FIM, i18n("OK longo termina"), 150, x + 32, ty + 96, w - 64);
     guiaok_barra(x + 32, ty + 128, w - 64, okSegurado, okDesde);

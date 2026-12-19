@@ -767,11 +767,14 @@ static float homeConteudoX(void) {
     if (rail > 0.0f) x = fmaxf(x, rail + NV_CONTENT_PAD - NV_MENU_RAIL_VAO + 16.0f);
     return ANC(x);
   }
-  return ANC(ajustes_conteudo_x());
+  return ANC(ajustes_conteudo_x() + size_margin(SIZE_HOME_LEFT));
 }
+static float homeExtraDireita(void) { return size_margin(home_vista() ? SIZE_GALLERY_RIGHT : SIZE_HOME_RIGHT); }
 static float homeMargemDireita(void) {
-  return homeRetratoTelefone() ? homeConteudoX() : ANC(NV_HOME_SAFE_RIGHT);
+  return homeRetratoTelefone() ? homeConteudoX() : ANC(NV_HOME_SAFE_RIGHT + homeExtraDireita());
 }
+// Rows bleed off the right edge: a right margin cuts them there.
+static float homeCorteW(void) { return NV_TELA_W - ANC(fmaxf(0.0f, homeExtraDireita())); }
 static float homeConteudoDireita(void) { return NV_TELA_W - homeMargemDireita(); }
 static float homeLarguraUtil(void) {
   return fmaxf(120.0f, homeConteudoDireita() - homeConteudoX());
@@ -7575,7 +7578,7 @@ static void home_desenhar_(Uint32 agora) {
   const float corte = corteFileiras();
   // Sem prateleira nem contorno na Dinamica (dono, 30/09): as fileiras ficam
   // direto sobre o fundo e o cartao rola ate a beira da tela, como nos outros.
-  gfx_recorte(0.0f, corte, NV_TELA_W, NV_TELA_H - corte);
+  gfx_recorte(0.0f, corte, homeCorteW(), NV_TELA_H - corte);
   const float topoFil = topoFileiras();
   float y = topoFil - scrollY + descida + bordaPag.x;
   // NENHUMA FILEIRA. Nao e o arranque (ali a home mostra o catalogo do pacote
@@ -7585,7 +7588,7 @@ static void home_desenhar_(Uint32 agora) {
   if (vazioQr && !fileirasOcultas) {
     gfx_sem_recorte();
     homevazio_desenhar(1.0f - pd);
-    gfx_recorte(0.0f, corte, NV_TELA_W, NV_TELA_H - corte);
+    gfx_recorte(0.0f, corte, homeCorteW(), NV_TELA_H - corte);
   } else if (nFileiras < 1 && !fileirasOcultas) {
     float tx = homeConteudoX();
     TxtLinha t = txt_linha(TXT_ROW_TITULO, "Nenhuma fileira ativa", 240, 241, 245, 255);
@@ -8013,7 +8016,7 @@ static void home_desenhar_(Uint32 agora) {
         }
       }
       if (tipo == FILEIRA_HEROI_DIVIDIDO)
-        gfx_recorte(0.0f, corte, NV_TELA_W, NV_TELA_H - corte);
+        gfx_recorte(0.0f, corte, homeCorteW(), NV_TELA_H - corte);
       tex_pedido_fora(0);
       // EM MOVIMENTO: pede a arte do proximo card que vai entrar na borda,
       // antes de a rolagem chegar nele. Parado, o lookahead de repouso cobre.

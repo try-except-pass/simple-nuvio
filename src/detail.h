@@ -6,6 +6,7 @@
 // apenas o titulo: e esse rect que da continuidade ao movimento.
 #ifndef NV_DETAIL_H
 #define NV_DETAIL_H
+#include "sizes.h"
 #include <stddef.h>
 #include <SDL2/SDL.h>
 #include "home.h"
@@ -106,7 +107,9 @@ int  detail_pediu_do_inicio(void);
 // titulo ate a fileira (+-6) andam junto. Tamanhos de card nao mudam.
 int ajustes_det_espaco(void);
 #define NV_DETP_ESP  ((float)(ajustes_det_espaco() - 1))   // -1, 0, +1
-#define NV_DETP_X    (ajustes_det_espaco() == 0 ? 80.0f : ajustes_det_espaco() == 2 ? 120.0f : 96.0f)
+#define NV_DETP_BASE (ajustes_det_espaco() == 0 ? 80.0f : ajustes_det_espaco() == 2 ? 120.0f : 96.0f)
+#define NV_DETP_X    (NV_DETP_BASE + size_margin(SIZE_TITLE_LEFT))    // left edge, with the chosen side margin
+#define NV_DETP_DIR  (NV_DETP_BASE + size_margin(SIZE_TITLE_RIGHT))   // right edge, same
 // Fim do documento rolavel. NAO e onde o elenco termina (2024): e o que o web
 // tem de altura rolavel, porque abaixo do elenco ele ainda monta as secoes de
 // comentarios e de produtoras, que este port nao tem.
@@ -272,7 +275,7 @@ int ajustes_det_espaco(void);
 //
 // Vivem em detail.h e nao em layout.h porque layout.h esta sendo mexido por
 // outros agentes nesta mesma sessao.
-#define NV_DETW2_X            96.0f   // coluna do conteudo (era 72, do web)
+#define NV_DETW2_X            (96.0f + size_margin(SIZE_TITLE_LEFT))   // coluna do conteudo (era 72, do web)
 // Base da pilha: a borda de baixo do selo de classificacao cai em 1047/1048 nas
 // DUAS capturas, com sinopses de tamanhos diferentes. E o mesmo valor que
 // NV_DETW_BASE ja tinha, e e o que ancora a pilha inteira.

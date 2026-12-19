@@ -65,8 +65,8 @@ static float animKb;
 static float buNomeK(void) { return size_factor(SIZE_SEARCH_CARD_TEXT) * 1.2f / size_factor(SIZE_SEARCH); }
 static float buCampoH(void) { return buTecladoNativo() ? 104.0f : 76.0f * buCampoK(); }
 static float buMargem(void) { return buTelefone() ? 48.0f : ANC(BU_MARG); }
-static float buX(void)   { return ANC(ajustes_rail_largura_fixa()) + (buTelefone() ? buMargem() : ANC(40.0f)); }
-static float buDir(void) { return NV_TELA_W - (buRetratoTelefone() ? buX() : buMargem()); }
+static float buX(void)   { return ANC(ajustes_rail_largura_fixa()) + (buTelefone() ? buMargem() : ANC(40.0f + size_margin(SIZE_SEARCH_LEFT))); }
+static float buDir(void) { return NV_TELA_W - (buRetratoTelefone() ? buX() : buMargem() + ANC(size_margin(SIZE_SEARCH_RIGHT))); }
 // The search bar grows with the keyboard setting; the name of the focused title follows it.
 static float buBarraW(void) {
   return buUmaColuna() ? buDir() - buX() : fminf(560.0f * buCampoK(), 0.5f * NV_TELA_W);

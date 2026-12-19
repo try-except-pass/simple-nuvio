@@ -290,7 +290,7 @@ float notasui_marca_cartao(int f, int cru, float xc, float yc, float h, float a)
 static int notasEmpilhadas(void) { return telefoneui_ativo() && NV_TELA_W < 1500; }
 static int notasB2(void) { return ajustes_vidro() && !notasEmpilhadas(); }
 #define TILE_COLS    (notasB2() ? 4 : 2)
-#define SEC_W       (NV_TELA_W - 2.0f * NV_DETP_X)
+#define SEC_W       (NV_TELA_W - NV_DETP_X - NV_DETP_DIR)
 #define SCORE_W     (notasEmpilhadas() ? SEC_W : notasB2() ? 420.0f : 520.0f)
 #define SCORE_MIN_H  448.0f
 #define COL_GAP      (28.0f + 8.0f * NV_DETP_ESP)

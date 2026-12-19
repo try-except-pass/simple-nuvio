@@ -48,6 +48,21 @@ static const Entry LIST[SIZE_COUNT] = {
   [SIZE_GALLERY_ROWS]   = { "gallery_rows",   { 0, 0, 0 }, { 0, 0, 0 }, { 40, 8, 160 },  80, 0 },
   [SIZE_GALLERY_TITLES] = { "gallery_titles", { 0, 0, 0 }, { 0, 0, 0 }, { 12, 4, 72 },  24, 0 },
   [SIZE_GALLERY_MARGIN] = { "gallery_margin", { 0, 0, 0 }, { 0, 0, 0 }, { 96, 32, 240 }, 96, 0 },
+  [SIZE_HOME_LEFT] = { "home_left", { 0, 0, 0 }, { 0, 0, 0 }, { 96, 48, 400 }, 96, 0 },
+  [SIZE_HOME_RIGHT] = { "home_right", { 0, 0, 0 }, { 0, 0, 0 }, { 96, 48, 400 }, 96, 0 },
+  [SIZE_GALLERY_RIGHT] = { "gallery_right", { 0, 0, 0 }, { 0, 0, 0 }, { 96, 48, 400 }, 96, 0 },
+  [SIZE_SEARCH_LEFT] = { "search_left", { 0, 0, 0 }, { 0, 0, 0 }, { 96, 48, 400 }, 96, 0 },
+  [SIZE_SEARCH_RIGHT] = { "search_right", { 0, 0, 0 }, { 0, 0, 0 }, { 96, 48, 400 }, 96, 0 },
+  [SIZE_TITLE_LEFT] = { "title_left", { 0, 0, 0 }, { 0, 0, 0 }, { 96, 48, 400 }, 96, 0 },
+  [SIZE_TITLE_RIGHT] = { "title_right", { 0, 0, 0 }, { 0, 0, 0 }, { 96, 48, 400 }, 96, 0 },
+  [SIZE_ACTOR_LEFT] = { "actor_left", { 0, 0, 0 }, { 0, 0, 0 }, { 96, 48, 400 }, 96, 0 },
+  [SIZE_ACTOR_RIGHT] = { "actor_right", { 0, 0, 0 }, { 0, 0, 0 }, { 96, 48, 400 }, 96, 0 },
+  [SIZE_COLLECTION_LEFT] = { "collection_left", { 0, 0, 0 }, { 0, 0, 0 }, { 96, 48, 400 }, 96, 0 },
+  [SIZE_COLLECTION_RIGHT] = { "collection_right", { 0, 0, 0 }, { 0, 0, 0 }, { 96, 48, 400 }, 96, 0 },
+  [SIZE_LIBCLEAN_LEFT] = { "libclean_left", { 0, 0, 0 }, { 0, 0, 0 }, { 96, 48, 400 }, 96, 0 },
+  [SIZE_LIBCLEAN_RIGHT] = { "libclean_right", { 0, 0, 0 }, { 0, 0, 0 }, { 96, 48, 400 }, 96, 0 },
+  [SIZE_PLAYER_LEFT] = { "player_left", { 0, 0, 0 }, { 0, 0, 0 }, { 96, 48, 400 }, 96, 0 },
+  [SIZE_PLAYER_RIGHT] = { "player_right", { 0, 0, 0 }, { 0, 0, 0 }, { 96, 48, 400 }, 96, 0 },
   [SIZE_TITLE]          = { "title",          { 0, 0, 0 }, { 0, 0, 0 }, {  30,  22,  37 },  25, 0 },
   [SIZE_TITLE_EPISODES] = { "title_episodes", { 0, 0, 0 }, { 0, 0, 0 }, { 512, 300, 800 }, 640, 0 },
   [SIZE_TITLE_EPISODES_STD] = { "title_episode_cards", { 0, 0, 0 }, { 0, 0, 0 }, { 420, 300, 640 }, 420, 0 },   // card width, Standard layout
@@ -111,6 +126,8 @@ void size_get(SizeId id, float *w, float *h, float *row) {
 static SizeId previaId;
 static float previaK = 1.0f;
 void size_previa(SizeId id, float k) { previaId = id; previaK = k; }
+
+float size_margin(SizeId id) { float v; size_get(id, 0, 0, &v); return v - 96.0f; }
 
 static SizeId painel;
 SizeId size_panel_enter(SizeId id) { SizeId ant = painel; painel = id; return ant; }
