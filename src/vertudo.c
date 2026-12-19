@@ -71,7 +71,7 @@ static float vtTituloD(void);   // defined under `collection`
 static int nAbas(void);
 static int legendaOculta(void);
 static int vtTelefone(void);
-#define VT_TOPO    ((collection ? 332.0f : 244.0f) + vtTituloD())
+#define VT_TOPO    ((collection ? 332.0f : 244.0f) + vtTituloD() + size_margin(SIZE_COLLECTION_TOP))
 // LARGURA UTIL DA GRADE: as 5 colunas de sempre (5 x 248 + 4 x 16). Toda
 // exibicao cabe nela, e o painel de detalhe a direita nunca e invadido.
 #define VT_CW      vtLarguraUtil()
@@ -1949,7 +1949,7 @@ static float vitPasso(void) {
   return VIT_TITULO_H + h + rot + 40.0f;
 }
 // Topo da primeira fileira: o do layout da Home (home_vitrine_topo).
-static float vitTopo(void) { return home_vitrine_topo(vitPasso()); }
+static float vitTopo(void) { return home_vitrine_topo(vitPasso()) + size_margin(SIZE_COLLECTION_TOP); }
 
 static void vitAtualizar(float dt, Uint32 agora) {
   float w, h, passo, rot, alvo;

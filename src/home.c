@@ -821,7 +821,7 @@ static float topoFileiras(void) {
   switch (layoutHome()) {
     case HOME_LAYOUT_PADRAO:
       return ANC(heroOn ? NV_PAD_TOPO_FIL : NV_DIN_TOPO_FIL - 10.0f);
-    case HOME_LAYOUT_DINAMICA: return ANC(NV_DIN_TOPO_FIL);
+    case HOME_LAYOUT_DINAMICA: return ANC(NV_DIN_TOPO_FIL + (homeVista ? size_margin(SIZE_GALLERY_TOP) : 0.0f));
     default:                   return ANC(NV_SHELF_TOP);
   }
 }
@@ -2032,7 +2032,7 @@ static float dinRolagemCentrada(int r, float off) {
     total += NV_LEGACY_ROW_HEAD_H + alturaTotalFil(i) + (i ? fileiraGap() : 0.0f);
   s = ANC(NV_DIN_TOPO_FIL) + off + 0.5f * (NV_LEGACY_ROW_HEAD_H + alturaTotalFil(r))
     - ANC(NV_DIN_CENTRO_FIL);
-  sMax = ANC(NV_DIN_TOPO_FIL) + total - (NV_TELA_H - ANC(NV_DIN_FOLGA_BASE));
+  sMax = topoFileiras() + total - (NV_TELA_H - ANC(NV_DIN_FOLGA_BASE));   // a lowered top line still shows the last row
   if (s > sMax) s = sMax;
   if (s < 0.0f) s = 0.0f;
   return s;

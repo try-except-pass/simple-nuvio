@@ -46,7 +46,7 @@ enum { SHOW_PILL, SHOW_SOURCES, SHOW_SEARCH, SHOW_HOME, SHOW_GALLERY, SHOW_TITLE
 enum { G_ALL, G_HERO, G_HOME, G_GALLERY, G_COLLECTION, G_SEARCH, G_TITLE, G_ACTOR, G_SOURCES, G_CONTEXT, G_PLAYER, G_MENU, G_PILL, G_LOOK, G_LIBRARY, G_SETTINGS, G_COUNT };
 _Static_assert(G_SETTINGS == SIZEGUIDE_PAGES + 1, "pages only the size guide has go after the shared ones");
 // on: the step is offered only while the element is switched on (NULL = always).
-typedef struct { SizeId id; int screen, box, group; const char *name; int (*on)(void); } Item;   // box: 0 size only, 1 width+row, 2 width+height+row, 3 left margin, 4 right margin
+typedef struct { SizeId id; int screen, box, group; const char *name; int (*on)(void); } Item;   // box: 0 size only, 1 width+row, 2 width+height+row, 3 left margin, 4 right margin, 5 top line
 static int heroOn(void)    { return ajustes_hero_ligado(); }
 // A piece hidden by the removal guide has no size to set.
 static int heroLogoOn(void)  { return heroOn() && piece_on(PIECE_HERO_LOGO); }
@@ -95,6 +95,7 @@ static const Item ITEMS[] = {
   { SIZE_GALLERY_TITLES,  SHOW_GALLERY,    0, G_GALLERY, "Galeria: espaço entre cartazes", ajustes_menu_galeria },
   { SIZE_GALLERY_MARGIN,  SHOW_GALLERY,    3, G_GALLERY, "Galeria: margem à esquerda", ajustes_menu_galeria },
   { SIZE_GALLERY_RIGHT,   SHOW_GALLERY,    4, G_GALLERY, "Galeria: margem à direita", ajustes_menu_galeria },
+  { SIZE_GALLERY_TOP,     SHOW_GALLERY,    5, G_GALLERY, "Galeria: onde o conteúdo começa", ajustes_menu_galeria },
   { SIZE_COLLECTION,      SHOW_COLLECTION, 0, G_COLLECTION, "Coleções: cartazes", 0 },
   { SIZE_COLLECTION_PANEL,SHOW_COLLECTION, 0, G_COLLECTION, "Coleções: largura do painel", ajustes_colecao_painel },
   { SIZE_COLLECTION_TITLE,SHOW_COLLECTION, 0, G_COLLECTION, "Coleções: título", 0 },
@@ -104,6 +105,7 @@ static const Item ITEMS[] = {
   { SIZE_COLLECTION_CREDITS,SHOW_COLLECTION,0, G_COLLECTION, "Coleções: direção e elenco", colCreditsOn },
   { SIZE_COLLECTION_LEFT, SHOW_COLLECTION, 3, G_COLLECTION, "Coleções: margem à esquerda", 0 },
   { SIZE_COLLECTION_RIGHT,SHOW_COLLECTION, 4, G_COLLECTION, "Coleções: margem à direita", 0 },
+  { SIZE_COLLECTION_TOP,  SHOW_COLLECTION, 5, G_COLLECTION, "Coleções: onde o conteúdo começa", 0 },
   { SIZE_SEARCH,          SHOW_SEARCH,     0, G_SEARCH,  "Busca: títulos das fileiras", 0 },
   { SIZE_SEARCH_CARD_TEXT,SHOW_SEARCH,     0, G_SEARCH,  "Busca: nome do título em foco", 0 },
   { SIZE_SEARCH_POSTERS,  SHOW_SEARCH,     0, G_SEARCH,  "Busca: cartazes", 0 },
@@ -428,7 +430,8 @@ static void ajustar(int dx, int dy) {
   float w, h, row;
   if (it->box == 2) size_freeze(it->id);
   size_get(it->id, &w, &h, &row);
-  if (it->box >= 3) row += (it->box == 3 ? dx : -dx) * 16.0f;   // the content moves the way the arrow points
+  if (it->box == 5) row -= dy * 16.0f;   // the line the content starts at
+  else if (it->box >= 3) row += (it->box == 3 ? dx : -dx) * 16.0f;   // the content moves the way the arrow points
   else if (it->box && passo == 0) {   // the panel
     // The arrow points where the free edge goes: the pill's panels hang from the top right, the next episode sits bottom left.
     int s = it->id == SIZE_NEXT_EPISODE ? 1 : -1;
@@ -613,12 +616,12 @@ static void cartao(void) {
   }
   { const Item *it = &ITEMS[item];
     float bw, bh, row;
-    const char *que = it->box >= 3 ? "Margem" : it->box && passo == 0 ? "Tamanho do painel" : it->box ? "Tamanho das linhas e do texto" : "Tamanho";
+    const char *que = it->box == 5 ? "Início do conteúdo" : it->box >= 3 ? "Margem" : it->box && passo == 0 ? "Tamanho do painel" : it->box ? "Tamanho das linhas e do texto" : "Tamanho";
     size_get(it->id, &bw, &bh, &row);
     float dy = 0;   // the note under the title pushes the lines below it down
     linha(TXT_PAINEL_TITULO, titulo, 245, x + 32, ty, w - 64);
     if (it->id == SIZE_HOME_CONTINUE) { linha(TXT_PG_FIM, i18n("Só vale para o estilo Cartão"), 150, x + 32, ty + 34, w - 64); dy = 28; }
-    else if (it->box >= 3) { linha(TXT_PG_FIM, i18n("Esquerda e direita movem o conteúdo"), 150, x + 32, ty + 40, w - 64); dy = 32; }
+    else if (it->box >= 3) { linha(TXT_PG_FIM, i18n(it->box == 5 ? "Cima e baixo movem o conteúdo" : "Esquerda e direita movem o conteúdo"), 150, x + 32, ty + 40, w - 64); dy = 32; }
     else if (it->box == 2 && passo == 0) { linha(TXT_PG_FIM, i18n("Esquerda e direita: largura · cima e baixo: altura"), 150, x + 32, ty + 40, w - 64); dy = 32; }
     ty += dy;
     if (it->box == 2 && passo == 0) snprintf(b, sizeof b, "%s: %.0f x %.0f", i18n(que), bw, bh);

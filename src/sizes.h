@@ -35,6 +35,7 @@ typedef enum {
   // Text-only size of the panels whose own size is one step (size_text_k).
   SIZE_TEXT_POPUPS, SIZE_TEXT_EPISODE_CAST, SIZE_TEXT_SIDE_PANELS, SIZE_TEXT_SAVED, SIZE_TEXT_NOTICES,
   SIZE_TEXT_PHONE, SIZE_TEXT_WINDOW, SIZE_TEXT_MENU,
+  SIZE_GALLERY_TOP, SIZE_COLLECTION_TOP,   // the line where the content starts
   SIZE_COUNT
 } SizeId;
 

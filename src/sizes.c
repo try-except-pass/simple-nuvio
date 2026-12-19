@@ -103,6 +103,8 @@ static const Entry LIST[SIZE_COUNT] = {
   [SIZE_TEXT_PHONE]           = { "phone_panel_text", { 0, 0, 0 }, { 0, 0, 0 }, { 30, 24, 39 }, 30, 0 },
   [SIZE_TEXT_WINDOW]          = { "window_text", { 0, 0, 0 }, { 0, 0, 0 }, { 30, 24, 39 }, 30, 0 },
   [SIZE_TEXT_MENU]            = { "menu_text", { 0, 0, 0 }, { 0, 0, 0 }, { 30, 24, 39 }, 30, 0 },
+  [SIZE_GALLERY_TOP]    = { "gallery_top",    { 0, 0, 0 }, { 0, 0, 0 }, { 150,  54, 406 }, 150, 0 },
+  [SIZE_COLLECTION_TOP] = { "collection_top", { 0, 0, 0 }, { 0, 0, 0 }, { 270, 174, 462 }, 270, 0 },
   [SIZE_LIBCLEAN]       = { "libclean",       { 0, 0, 0 }, { 0, 0, 0 }, { 210, 120, 330 }, 210, 0 },   // poster width
 };
 
@@ -135,7 +137,7 @@ static SizeId previaId;
 static float previaK = 1.0f;
 void size_previa(SizeId id, float k) { previaId = id; previaK = k; }
 
-float size_margin(SizeId id) { float v; size_get(id, 0, 0, &v); return v - 96.0f; }
+float size_margin(SizeId id) { float v; size_get(id, 0, 0, &v); return v - LIST[id].row.def; }
 
 static SizeId painel;
 SizeId size_panel_enter(SizeId id) { SizeId ant = painel; painel = id; return ant; }
