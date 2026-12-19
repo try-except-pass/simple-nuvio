@@ -513,7 +513,8 @@ static void lgLugar(float w, float h, float *x, float *y) {
     // A panel's transparency line: the panels that open on the right push the card to the left.
     int op = !lg.fim && lg.linha < lgNOps() ? lgOpVis(lg.linha) : -1;
     if (op == AJ_FONTES_TRANSP || op == AJ_TRANSP_FAIXAS || op == AJ_TRANSP_EPISODIOS || op == AJ_TRANSP_ELENCO ||
-        op == AJ_TRANSP_PILULA || op == AJ_TRANSP_AVISOS || op == AJ_TRANSP_SALVOS || op == AJ_TRANSP_CELULAR) { melhor = 0; tx = m; ty = m; }
+        op == AJ_TRANSP_PILULA || op == AJ_TRANSP_AVISOS || op == AJ_TRANSP_SALVOS || op == AJ_TRANSP_CELULAR ||
+        op == AJ_TRANSP_CONTEXTO) { melhor = 0; tx = m; ty = m; }
     else if (lgAmostraNoTopo() || lgAmostraColecao()) { melhor = 0; tx = cand[3][0]; ty = cand[3][1]; }
     else for (int i = doEsq ? 2 : 0; i < 4; i++) {
       float o = lgSobra((GfxRect){ cand[i][0], cand[i][1], w, h }, alvo);

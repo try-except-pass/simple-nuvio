@@ -1,6 +1,7 @@
 // Ver ctxlista.h.
 #include "ctxlista.h"
 #include "ctxmenu.h"
+#include "gfx.h"
 #include "catalogo.h"
 #include "ilha.h"
 #include "idioma.h"
@@ -82,13 +83,21 @@ int ctxlista_indice(const char *imdb, long tmdb) {
   return -1;
 }
 
-int ctxlista_abrir(int idx, GfxRect r, const char *arte) {
+// The caller's rect is in its own layer's units; the menu keeps it in screen px.
+static GfxRect naTela(GfxRect r) {
+  float e = gfx_escala_ui();
+  return (GfxRect){ r.x * e, r.y * e, r.w * e, r.h * e };
+}
+
+static int abrirNaTela(int idx, GfxRect r, const char *arte) {
   if (idx < 0 || idx >= cat_n() || !cat_item(idx)) return 0;
   ctx_fileira(NULL, NULL);          // lista de tela nao tem "Estilo da fileira"
   ctx_dispensar_retomar(0);
   ctx_abrir_cartaz(idx, r, arte);
   return ctx_aberto();
 }
+
+int ctxlista_abrir(int idx, GfxRect r, const char *arte) { return abrirNaTela(idx, naTela(r), arte); }
 
 // O pedido que espera o meta. Vale SPOT_PESSOA_PRAZO_MS (app.c): um titulo que
 // chegue depois disso e outro pedido, e abrir um menu que ninguem espera seria
@@ -101,7 +110,7 @@ int ctxlista_pedir(const char *imdb, long tmdb, const char *tipo,
                    GfxRect r, const char *arte) {
   if (desc_titulo_buscando()) return 0;
   if ((!imdb || !imdb[0]) && tmdb <= 0) return 0;
-  pend.vivo = 1; pend.solto = ponteiro_ok_longo(); pend.desde = SDL_GetTicks(); pend.r = r;
+  pend.vivo = 1; pend.solto = ponteiro_ok_longo(); pend.desde = SDL_GetTicks(); pend.r = naTela(r);
   snprintf(pend.arte, sizeof pend.arte, "%s", arte ? arte : "");
   desc_pedir_titulo_semente(imdb ? imdb : "", tmdb, tipo, titulo, ano, poster);
   return 1;
@@ -112,7 +121,7 @@ int ctxlista_tomar(int idx) {
   pend.vivo = 0;
   // Velho ou com outro menu na frente: engole, nao abre a pagina que ninguem pediu.
   if (SDL_GetTicks() - pend.desde <= CTXL_PRAZO_MS && !ctx_aberto()) {
-    ctxlista_abrir(idx, pend.r, pend.arte);
+    abrirNaTela(idx, pend.r, pend.arte);
     if (pend.solto && ctx_aberto()) {
       SDL_Event up; SDL_zero(up); up.type = SDL_KEYUP;
       up.key.keysym.sym = SDLK_RETURN; up.key.state = SDL_RELEASED;

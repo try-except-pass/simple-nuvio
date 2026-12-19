@@ -363,7 +363,7 @@ static void montar(int tela) {
   }
   if (tela == SHOW_MENUS && cat_n()) {
     int f = sizeguide_titulo(0);
-    ctx_abrir_cartaz(f, (GfxRect){ 560, 240, 260, 390 }, cat_item(f)->poster);
+    ctx_abrir_cartaz(f, (GfxRect){ 672, 288, 312, 468 }, cat_item(f)->poster);   // screen px
   }
   if (tela == SHOW_SIDE && cat_n()) { const CatItem *c = cat_item(sizeguide_titulo(0)); sinopse_abrir(c->titulo, c->sinopse); }
   if (tela == SHOW_SAVED) spainel_abrir();

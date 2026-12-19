@@ -95,7 +95,7 @@ void ctx_abrir_fileira(const char *chave, const char *titulo);
 // O retangulo (tela virtual) do menu de estilo aberto; 0 com ele fechado.
 int ctx_estilo_rect(GfxRect *out);
 // O MESMO MENU, aberto pela BIBLIOTECA (biblioteca.c) segurando OK num cartaz.
-// `r` e a caixa do cartaz na tela virtual (1920x1080) e `arte` o poster dele: o
+// `r` e a caixa do cartaz em px da tela (1920x1080) e `arte` o poster dele: o
 // menu nasce ao lado e o poster volta por cima do veu, como na home. Sem arte
 // nem caixa valida, o menu abre no meio, como ctx_abrir quando nao ha cartaz.
 void ctx_abrir_cartaz(int indice, GfxRect r, const char *arte);

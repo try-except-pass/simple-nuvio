@@ -498,9 +498,8 @@ static void montar(void) {
 static void abrirComum(int indice);
 static int inlineOn, inlinePend;
 static int modoInline(void);
-// O cartaz vem da HOME, em pixels da tela real; o menu e camada ampliada e
-// mede pela tela virtual (escala.h). Desenhado na virtual ele cai no mesmo
-// lugar e no mesmo tamanho da tela.
+// cartazRect and estAncora are kept in real screen px and converted here, inside the menu's element
+// layer, so the menu stays beside its card whatever its size is set to.
 static GfxRect ctxDaHome(GfxRect r) {
   float e = gfx_escala_ui();
   return (GfxRect){ r.x / e, r.y / e, r.w / e, r.h / e };
@@ -537,7 +536,7 @@ static void estAncorar(float dt) {
   GfxRect r, alvo;
   if (temAncora && dt > 0.0f) return;
   int tem = 0;
-  if (home_ancora_foco(&r) && r.w > 8.0f && r.h > 8.0f) { alvo = ctxDaHome(r); tem = 1; }
+  if (home_ancora_foco(&r) && r.w > 8.0f && r.h > 8.0f) { alvo = r; tem = 1; }
   else if (!temAncora && temCartaz) { alvo = cartazRect; tem = 1; }
   if (!tem) return;
   estAncora = alvo;
@@ -566,7 +565,7 @@ void ctx_abrir(int indice) {
     if (home_item_focado(&hi) && hi.indice == indice && hi.rect.w > 8.0f && hi.rect.h > 8.0f &&
         hi.rect.w < 1920.0f * 0.5f && hi.rect.h < 1080.0f * 0.7f) {
       temCartaz = 1;
-      cartazRect = ctxDaHome(hi.rect);
+      cartazRect = hi.rect;
       snprintf(cartazArte, sizeof cartazArte, "%s", hi.arte ? hi.arte : "");
     }
   }
@@ -1373,11 +1372,12 @@ static GfxRect estIlha(float h) {
   float x = NV_TELA_W - CTX_BORDA - EST_W, y;
   float maxX = NV_TELA_W - CTX_BORDA - EST_W;
   if (temAncora) {
-    float direita = estAncora.x + estAncora.w + EST_AO_LADO;
-    float esquerda = estAncora.x - EST_AO_LADO - EST_W;
+    GfxRect an = ctxDaHome(estAncora);
+    float direita = an.x + an.w + EST_AO_LADO;
+    float esquerda = an.x - EST_AO_LADO - EST_W;
     if (direita <= maxX) x = direita;
     else if (esquerda >= CTX_BORDA) x = esquerda;
-    y = estAncora.y + estAncora.h * 0.5f - h * 0.5f;
+    y = an.y + an.h * 0.5f - h * 0.5f;
   } else y = (NV_TELA_H - h) * 0.5f;
   if (x < CTX_BORDA) x = CTX_BORDA;
   if (y > NV_TELA_H - CTX_BORDA - h) y = NV_TELA_H - CTX_BORDA - h;
@@ -1798,19 +1798,11 @@ static void ctx_desenharCorpo_(Uint32 agora) {
   else if (estadoOperacao == CTX_FALHA)
     mensagem = "Não foi possível atualizar. Tente novamente.";
 
-  // O poster acompanha o cartao na home (a mola de foco ainda pode estar
-  // andando quando o menu abre): o retangulo e o deste quadro.
-  if (temCartaz && !doPainel && !cartazFixo) {
-    HomeItem hi;
-    if (home_item_focado(&hi) && hi.indice == idx && hi.rect.w > 8.0f && hi.rect.h > 8.0f)
-      cartazRect = ctxDaHome(hi.rect);
-  }
-
   // The card the menu sits beside may still be moving (the Home's focus spring): use this frame's rect.
   if (temCartaz && !doPainel && !cartazFixo) {
     HomeItem hi;
     if (home_item_focado(&hi) && hi.indice == idx && hi.rect.w > 8.0f && hi.rect.h > 8.0f)
-      cartazRect = ctxDaHome(hi.rect);
+      cartazRect = hi.rect;
   }
   // The Home stays drawn underneath, dimmed.
   gfx_cor((GfxRect){ 0, 0, NV_TELA_W, NV_TELA_H }, 0.0f, 0, 0, 0, 0.5f * a);
@@ -1821,9 +1813,10 @@ static void ctx_desenharCorpo_(Uint32 agora) {
   // Beside the pressed card, top aligned; with no card, the middle of the screen (or of the Saved panel).
   x = -1.0f;
   y = (NV_TELA_H - alt) * 0.5f;
+  GfxRect cz = ctxDaHome(cartazRect);
   if (temCartaz && !doPainel) {
-    x = ctxXCartaz(cartazRect);
-    y = cartazRect.y;
+    x = ctxXCartaz(cz);
+    y = cz.y;
   }
   if (x < 0.0f) x = (doPainel && dicaCx >= 0.0f ? dicaCx : NV_TELA_W * 0.5f) - CTX_W * 0.5f;
   if (y + alt > NV_TELA_H - CTX_BORDA) y = NV_TELA_H - CTX_BORDA - alt;
@@ -1833,7 +1826,7 @@ static void ctx_desenharCorpo_(Uint32 agora) {
     ponteiro_alvo(x, y, CTX_W, alt, NULL, NULL, 0, 0);
   }
   // Slides in 16 px from the card's side.
-  x += (1.0f - a) * (temCartaz && !doPainel && x < cartazRect.x ? 16.0f : -16.0f);
+  x += (1.0f - a) * (temCartaz && !doPainel && x < cz.x ? 16.0f : -16.0f);
   ilhaCtx((GfxRect){ x, y, CTX_W, alt }, CTX_ILHA_RAIO, a);
   if (mensagem) {
     int falha = estadoOperacao == CTX_FALHA;
