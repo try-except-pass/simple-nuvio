@@ -2388,6 +2388,8 @@ int player_recarregar_fonte(unsigned contexto) {
 // NESTE EPISODIO: painel da ilha com o elenco convidado (TMDB), sem sincronia.
 static int nesteAberto, nesteT, nesteE, amostraNeste;   // amostraNeste: the guide's sample draws the bubble open
 static char nesteImdb[16];
+static int nesteLinhas;   // rows the last draw listed: the panel is that tall
+#define NESTE_PASSO 48.0f
 static void corpoNeste(GfxRect r, float a, void *u) {
   NesteElenco el;
   float x = r.x + 36.0f, w = r.w - 72.0f, y = r.y + 18.0f;
@@ -2399,10 +2401,12 @@ static void corpoNeste(GfxRect r, float a, void *u) {
                     158, 157, 155, x, y + 8.0f, w, 30.0f, a, 2);
     return;
   }
-  for (int i = 0; i < el.n; i++) {
-    y += txt_bloco_corta(TXT_ILHA_PERGUNTA, el.p[i].nome, 243, 242, 239, x, y, w * 0.5f - 12.0f, 30.0f, a, 1);
-    txt_bloco_corta(TXT_ILHA_TEXTO, el.p[i].personagem, 158, 157, 155, x + w * 0.5f, y - 30.0f + 3.0f, w * 0.5f, 30.0f, a, 1);
-    y += 4.0f;
+  nesteLinhas = el.n;
+  for (int i = 0; i < el.n; i++, y += NESTE_PASSO) {   // one row each: the actor, the character beside
+    TxtLinha n = txt_linha_corta(TXT_ILHA_NOME, el.p[i].nome, 243, 242, 239, 255, w * 0.6f - 16.0f);
+    TxtLinha p = txt_linha_corta(TXT_ILHA_APOIO, el.p[i].personagem, 158, 157, 155, 255, w * 0.4f);
+    txt_desenhar_alpha(n, x, y + (NESTE_PASSO - (float)n.h) * 0.5f, a);
+    txt_desenhar_alpha(p, x + w * 0.6f, y + (NESTE_PASSO - (float)p.h) * 0.5f, a);
   }
 }
 
@@ -4995,7 +4999,7 @@ void player_desenhar(Uint32 agora) {
     pd.tam = SIZE_EPISODE_CAST;
     pd.icone = "pl_users"; pd.texto = i18n("Neste episódio");
     pd.semFim = 1; pd.aberta = 1; pd.video = 1;
-    pd.w = 640.0f; pd.h = 36.0f + 34.0f * NESTE_MAX; pd.corpo = corpoNeste;
+    pd.w = 640.0f; pd.h = 36.0f + NESTE_PASSO * (nesteLinhas > 0 ? nesteLinhas : NESTE_MAX); pd.corpo = corpoNeste;
     plrilha_pedir(&pd);
   }
 
