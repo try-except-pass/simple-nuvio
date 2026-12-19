@@ -36,6 +36,7 @@ typedef enum {
   SIZE_TEXT_POPUPS, SIZE_TEXT_EPISODE_CAST, SIZE_TEXT_SIDE_PANELS, SIZE_TEXT_SAVED, SIZE_TEXT_NOTICES,
   SIZE_TEXT_PHONE, SIZE_TEXT_WINDOW, SIZE_TEXT_MENU,
   SIZE_GALLERY_TOP, SIZE_COLLECTION_TOP,   // the line where the content starts
+  SIZE_TEXT_ACTOR, SIZE_ACTOR_ROWS,        // the person page's text and the gap between its poster rows
   SIZE_COUNT
 } SizeId;
 

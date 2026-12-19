@@ -757,6 +757,7 @@ typedef enum {
   AJ_TRANSP_MENU,
   AJ_LIMPAR_ESCOLHAS,    // action: forgets this profile's saved source, audio and subtitle picks. append-only
   AJ_SALVAR_UI,          // action: keeps the current look, for the guides' "restore this page". append-only
+  AJ_ATOR_ANO,           // actor page: the year under each poster. LOCAL, append-only
   AJ_N
 } OpcaoId;
 
@@ -1901,6 +1902,7 @@ static const Opcao OPCOES[AJ_N] = {
   NUM("Transparência: menu lateral", 0, 100, 5, "%"),   // local: transpMenuLocal
   ACAO("Limpar escolhas salvas"),
   ACAO("Salvar preferências de interface"),
+  ESC("Ano abaixo do cartaz", V_LIGA, 2),   // local: atorAnoLocal
 };
 
 // Nome de cada opcao no arquivo. O formato era POSICIONAL — uma linha por
@@ -2235,6 +2237,7 @@ static const char *CHAVE[] = {
   "transpContextoLocal", "transpFaixasLocal", "transpEpisodiosLocal", "transpElencoLocal", "transpProximoLocal", "transpPilulaLocal", "transpAvisosLocal", "transpSalvosLocal", "transpCelularLocal", "transpSinopseLocal", "transpMenuLocal",
   "-limparEscolhas",
   "-salvarUi",
+  "atorAnoLocal",
 };
 // QUATRO VETORES PARALELOS indexados pelo mesmo enum AJ_*: OPCOES, CHAVE,
 // valor e as secoes. OPCOES ja e declarado [AJ_N], e `valor` aceita inicializacao
@@ -3088,6 +3091,7 @@ float ajustes_bolha_opacidade(void) {
 }
 float ajustes_fontes_opacidade(void) { return 1.0f - pctEntre(AJ_FONTES_TRANSP, 0, 100); }
 int ajustes_ator_linha(void) { return valor[AJ_ATOR_VISTA] == 1; }
+int ajustes_ator_ano(void) { return lig(AJ_ATOR_ANO); }
 const char *ajustes_bolha_texto(void) {
   static char b[8];
   snprintf(b, sizeof b, "%d%%", (int)(100.0f - transpApp() * 100.0f + 0.5f));
@@ -5049,7 +5053,7 @@ static int somenteDesteAparelho(int op) {
     case AJ_DET_LOGO_TRAILER: /* OLED protection of this TV */
     case AJ_DET_REL_FORMA:
     case AJ_COLECAO_PAINEL: case AJ_COLECAO_PAINEL_INFO:
-    case AJ_FONTES_TRANSP: case AJ_ATOR_VISTA:
+    case AJ_FONTES_TRANSP: case AJ_ATOR_VISTA: case AJ_ATOR_ANO:
     case AJ_TRANSP_CONTEXTO: case AJ_TRANSP_FAIXAS: case AJ_TRANSP_EPISODIOS: case AJ_TRANSP_ELENCO: case AJ_TRANSP_PROXIMO: case AJ_TRANSP_PILULA: case AJ_TRANSP_AVISOS: case AJ_TRANSP_SALVOS: case AJ_TRANSP_CELULAR: case AJ_TRANSP_SINOPSE: case AJ_TRANSP_MENU:
     case AJ_RESOLUCAO:      /* pedir superficie 4K: depende do painel */
     case AJ_TEX_MB:         /* teto de memoria de imagem: depende da RAM */
@@ -6564,6 +6568,7 @@ static const char *ajudaOpcaoBase(int op) {
     case AJ_FONTES_TRANSP: return i18n("Quanto dá para ver através do painel de fontes. 0% é opaco.");
     case AJ_TRANSP_CONTEXTO: case AJ_TRANSP_FAIXAS: case AJ_TRANSP_EPISODIOS: case AJ_TRANSP_ELENCO: case AJ_TRANSP_PROXIMO: case AJ_TRANSP_PILULA: case AJ_TRANSP_AVISOS: case AJ_TRANSP_SALVOS: case AJ_TRANSP_CELULAR: case AJ_TRANSP_SINOPSE: case AJ_TRANSP_MENU:
       return i18n("Transparência deste painel, no lugar da das bolhas do app. 0% é opaco, 100% some.");
+    case AJ_ATOR_ANO: return i18n("Na página de uma pessoa: o ano de cada título embaixo do cartaz.");
     case AJ_ATOR_VISTA: return i18n("Na página de uma pessoa: os cartazes em grade ou em uma linha do tempo, por ano.");
     case AJ_SALVAR_UI: return "Guarda a aparência de agora. Com ela guardada, os guias passam a ter \"Restaurar esta página\".";
     case AJ_LIMPAR_ESCOLHAS: return i18n("Esquece as escolhas guardadas neste perfil: fontes, faixas de áudio e legendas, também as que você escolheu à mão.");

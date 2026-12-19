@@ -12,7 +12,7 @@ static void add(const char *fmt, ...) {
   va_start(ap, fmt); vsnprintf(body + n, sizeof body - n, fmt, ap); va_end(ap);
 }
 
-static void every_credit_is_kept_duplicates_go_and_the_popular_come_first(void) {
+static void every_credit_is_kept_duplicates_go_and_the_newest_come_first(void) {
   add("{\"name\":\"A\",\"combined_credits\":{\"cast\":[");
   for (int i = 0; i < 100; i++)   // 100 films, popularity i (so the last is the most popular)
     add("%s{\"id\":%d,\"media_type\":\"movie\",\"title\":\"Film %d\",\"popularity\":%d.5,\"release_date\":\"20%02d-01-01\"}",
@@ -22,10 +22,10 @@ static void every_credit_is_kept_duplicates_go_and_the_popular_come_first(void) 
   add(",{\"id\":7,\"media_type\":\"movie\",\"popularity\":50}");   // no title: dropped
   add("],\"crew\":[{\"id\":5,\"title\":\"Not an acting credit\"}]}}");
   CHECK_EQ(pessoa_ler_creditos(body), 101);
-  CHECK(!strcmp(pessoa_credito_titulo(0), "Film 99"));
-  CHECK(!strcmp(pessoa_credito_titulo(1), "Film 98"));
-  CHECK(!strcmp(pessoa_credito_ano(0), "2099"));
-  CHECK(!strcmp(pessoa_credito_tipo(100), "tv"));   // the least popular, last
+  CHECK(!strcmp(pessoa_credito_tipo(0), "tv"));    // the one with no year leads
+  CHECK(!strcmp(pessoa_credito_titulo(1), "Film 99"));
+  CHECK(!strcmp(pessoa_credito_ano(1), "2099"));
+  CHECK(!strcmp(pessoa_credito_titulo(100), "Film 0"));
   CHECK_EQ(pessoa_n_creditos(), 101);
 }
 
@@ -37,7 +37,7 @@ static void a_made_up_actor_has_the_asked_credits(void) {
 }
 
 int main(void) {
-  RUN(every_credit_is_kept_duplicates_go_and_the_popular_come_first);
+  RUN(every_credit_is_kept_duplicates_go_and_the_newest_come_first);
   RUN(a_made_up_actor_has_the_asked_credits);
   return T_END("pessoa");
 }

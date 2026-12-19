@@ -131,6 +131,8 @@ static const Item ITEMS[] = {
   { SIZE_TITLE_LEFT,      SHOW_TITLE,      3, G_TITLE, "Página do título: margem à esquerda", 0 },
   { SIZE_TITLE_RIGHT,     SHOW_TITLE,      4, G_TITLE, "Página do título: margem à direita", 0 },
   { SIZE_ACTOR,           SHOW_ACTOR,      0, G_ACTOR,   "Página do ator: cartazes", 0 },
+  { SIZE_TEXT_ACTOR,      SHOW_ACTOR,      0, G_ACTOR,   "Página do ator: texto", 0 },
+  { SIZE_ACTOR_ROWS,      SHOW_ACTOR,      0, G_ACTOR,   "Página do ator: espaço entre as fileiras", 0 },
   { SIZE_ACTOR_LEFT,      SHOW_ACTOR,      3, G_ACTOR, "Página do ator: margem à esquerda", 0 },
   { SIZE_ACTOR_RIGHT,     SHOW_ACTOR,      4, G_ACTOR, "Página do ator: margem à direita", 0 },
   { SIZE_SOURCES,         SHOW_SOURCES,    2, G_SOURCES, "Painel de fontes", 0 },

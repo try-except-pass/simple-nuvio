@@ -1288,7 +1288,7 @@ static float layoutModalAviso(GfxRect m, float a, int desenha) {
       } else {
         // Titulo que nao cabe em uma linha (a pergunta da enquete, "Voce nao vai
         // mais receber enquetes") quebra em ate duas, em vez de virar reticencias.
-        y += txt_bloco_corta(TXT_TITULO3, c->titulo, 246, 247, 252, cx, y, cw, (float)t.h * 1.02f, vale ? aa : 0.0f, 2);
+        y += txt_bloco_corta(TXT_TITULO3, c->titulo, 246, 247, 252, cx, y, cw, (float)t.h * 1.02f / size_text_k(size_panel()), vale ? aa : 0.0f, 2);
       } }
     if (c->linha[0]) {
       TxtLinha t = txt_linha_corta(TXT_DET_META2, c->linha, 190, 192, 198, 255, cw);

@@ -55,7 +55,7 @@ static const LgGrupo LG[] = {
   { LGP_TITLE, LGT_TITLE, "Informações do título", { P(PIECE_TITLE_LOGO), P(PIECE_TITLE_SYNOPSIS), P(PIECE_TITLE_GENRE), P(PIECE_TITLE_YEAR), P(PIECE_TITLE_DURATION), P(PIECE_TITLE_RATINGS), P(PIECE_TITLE_CAST), -1 } },
   { LGP_TITLE, LGT_TITLE, "Trailers", { AJ_DET_TRAILER_AUTO, AJ_DET_LOGO_TRAILER, AJ_TRAILER_ASPECTO, P(PIECE_TITLE_TRAILERS), P(PIECE_TITLE_RELATED), AJ_DET_REL_FORMA, P(PIECE_TITLE_STUDIOS), P(PIECE_TITLE_COLLECTION), P(PIECE_TITLE_DETAILS), P(PIECE_TITLE_QUOTES), P(PIECE_TITLE_FACTS), -1 } },
   { LGP_TITLE, LGT_AMOSTRA, "Episódios do título", { P(PIECE_EPCARD_SYNOPSIS), P(PIECE_TITLE_SEASONSUM), P(PIECE_TITLE_CHART), P(PIECE_EP_LABEL), P(PIECE_EP_DURATION), P(PIECE_EP_DATE), P(PIECE_EP_UNAIRED), P(PIECE_EP_WATCHED), P(PIECE_EP_PROGRESS), -1 } },
-  { LGP_ACTOR, LGT_AMOSTRA, "O que aparece", { AJ_ATOR_VISTA, P(PIECE_ACTOR_PHOTO), P(PIECE_ACTOR_NAME), P(PIECE_ACTOR_TITLE), -1 } },
+  { LGP_ACTOR, LGT_AMOSTRA, "O que aparece", { AJ_ATOR_VISTA, AJ_ATOR_ANO, P(PIECE_ACTOR_PHOTO), P(PIECE_ACTOR_NAME), P(PIECE_ACTOR_TITLE), -1 } },
   { LGP_SOURCES, LGT_AMOSTRA, "O que aparece", { P(PIECE_SRC_SIZE), P(PIECE_SRC_LANGS), P(PIECE_SRC_TABS), P(PIECE_SRC_CACHE), P(PIECE_SRC_PACK), AJ_FONTES_TRANSP, -1 } },
   { LGP_CONTEXT, LGT_AMOSTRA, "O que aparece", { AJ_TRANSP_CONTEXTO, -1 } },
   { LGP_PLAYER, LGT_PLAYER_SUB, "Legenda", { AJ_LEG1_TAMANHO, AJ_LEG1_FONTE, AJ_LEG1_COR, AJ_LEG1_OPACIDADE, AJ_LEG1_FUNDO, AJ_LEG1_POSICAO, -1 } },
@@ -441,7 +441,7 @@ void layoutguide_update(float dt, Uint32 now) {
     { float w; size_get(SIZE_EPISODES, &w, 0, 0); size_previa(SIZE_EPISODES, fminf(1.0f, 860.0f / w)); }
     if (lgPeca(op)) sizeguide_embutir((SizeId)removeguide_piece_look(op - LG_PECA), op - LG_PECA);
     else if (op == AJ_FONTES_TRANSP) sizeguide_embutir(SIZE_SOURCES, -1);
-    else if (op == AJ_ATOR_VISTA) sizeguide_embutir(SIZE_ACTOR, -1);
+    else if (op == AJ_ATOR_VISTA || op == AJ_ATOR_ANO) sizeguide_embutir(SIZE_ACTOR, -1);
     else for (int i = 0; i < PAINEL_TRANSP_N; i++)   // a panel's transparency: show that panel
       if (PAINEL_TRANSP[i].op == op) { sizeguide_embutir(PAINEL_TRANSP[i].id, -1); break; }
     sizeguide_update(dt, now);

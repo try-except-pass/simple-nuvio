@@ -159,11 +159,13 @@ static const char *traduzArea(const char *s) {
   return s;
 }
 
-// `combined_credits.cast` -> `ach`: duplicates out (the same title can be listed twice), most popular
-// first (the web's order; TMDB's own is chronological and buries what the person is known for).
+// `combined_credits.cast` -> `ach`: duplicates out (the same title can be listed twice), newest first; a credit
+// with no year leads (mostly announced work), and within a year the popular one comes first.
 // The array comes after the key and js_array finds the first "cast": the root has no other one.
-static int comparaPop(const void *a, const void *b) {
+static int comparaAno(const void *a, const void *b) {
   const Credito *x = a, *y = b;
+  int ax = x->y[0] ? atoi(x->y) : 10000, ay = y->y[0] ? atoi(y->y) : 10000;
+  if (ax != ay) return ay - ax;
   if (x->pop != y->pop) return x->pop < y->pop ? 1 : -1;
   return x->ord - y->ord;
 }
@@ -191,7 +193,7 @@ static int lerCreditos(const char *corpo, Credito *ach, int max) {
     if (c->t[0] && j == k) { c->ord = k; k++; }   // else untitled or already listed: the slot is reused
     p = js_prox(fim);
   }
-  qsort(ach, (size_t)k, sizeof *ach, comparaPop);
+  qsort(ach, (size_t)k, sizeof *ach, comparaAno);
   return k;
 }
 

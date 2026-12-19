@@ -278,7 +278,8 @@ static int  ratSinc;
 #define PES_CARD_W   (212.0f * gfx_poster_k() * size_factor(SIZE_ACTOR))   // the size guide: "Ator: cartazes"
 #define PES_TOPO_Y     96.0f   // the filmography's top edge (the photo too)
 #define PES_TITULO_VAO 28.0f   // gap under the focused-title line
-#define PES_LINHA_VAO  36.0f   // gap between card rows (closer, so the top of a third row shows under the second)
+#define PES_LINHA_VAO  (36.0f + size_margin(SIZE_ACTOR_ROWS))   // gap between card rows (size guide)
+static float pesAnoH;   // room under each poster for its year (setting), measured by the draw
 #define PES_CARD_H   (318.0f * gfx_poster_k() * size_factor(SIZE_ACTOR))
 #define PES_CARD_GAP  32.0f
 #define PES_POR_LINHA  6
@@ -6409,8 +6410,8 @@ static void desenhaEsqueletoElenco(float a) {
 static void pessoaTrilho(float rx, float y, const char *ano, int comAno, int emFoco, int passou, float a) {
   float ar, ag, ab, d = emFoco ? 26.0f : 16.0f, pc = y + 30.0f;
   ajustes_acento(&ar, &ag, &ab);
-  gfx_cor((GfxRect){ rx, y - PES_LINHA_VAO * 0.5f, 2.0f, PES_CARD_H + PES_LINHA_VAO }, 0, 0.48f, 0.47f, 0.46f, a * 0.45f);
-  if (passou) gfx_cor((GfxRect){ rx - 1.0f, y - PES_LINHA_VAO * 0.5f, 4.0f, emFoco ? 30.0f + PES_LINHA_VAO * 0.5f : PES_CARD_H + PES_LINHA_VAO }, 0, ar, ag, ab, a * 0.95f);
+  gfx_cor((GfxRect){ rx, y - PES_LINHA_VAO * 0.5f, 2.0f, PES_CARD_H + pesAnoH + PES_LINHA_VAO }, 0, 0.48f, 0.47f, 0.46f, a * 0.45f);
+  if (passou) gfx_cor((GfxRect){ rx - 1.0f, y - PES_LINHA_VAO * 0.5f, 4.0f, emFoco ? 30.0f + PES_LINHA_VAO * 0.5f : PES_CARD_H + pesAnoH + PES_LINHA_VAO }, 0, ar, ag, ab, a * 0.95f);
   if (!comAno) return;
   gfx_cor((GfxRect){ rx + 1.0f - d * 0.5f, pc - d * 0.5f, d, d }, 0.5f, emFoco ? 0.95f : passou ? ar : 0.30f,
           emFoco ? 0.95f : passou ? ag : 0.30f, emFoco ? 0.97f : passou ? ab : 0.32f, a);
@@ -6420,6 +6421,7 @@ static void pessoaTrilho(float rx, float y, const char *ano, int comAno, int emF
 
 static void desenhaPessoa(float a) {
   GfxRect tela = { 0, 0, NV_TELA_W, NV_TELA_H };
+  SizeId ant = size_panel_enter(SIZE_ACTOR);   // the page's own text size
   gfx_cor(tela, 0.0f, NV_COR_FUNDO_R, NV_COR_FUNDO_G, NV_COR_FUNDO_B, a);
 
   // Foto pedida pela largura com que desenha (PES_FOTO_W=280, cap 352) — o
@@ -6440,7 +6442,7 @@ static void desenhaPessoa(float a) {
   if (piece_on(PIECE_ACTOR_NAME))
   { float y = PES_TOPO_Y + PES_FOTO_H + 32.0f;
     float lh = (float)txt_linha(TXT_TITULO3, "Ag", 245, 248, 255, 255).h;
-    txt_bloco(TXT_TITULO3, pessoa_nome(), 245, 248, 255, ANC(PES_ESQ), y, PES_FOTO_W, lh, a, 0);
+    txt_bloco(TXT_TITULO3, pessoa_nome(), 245, 248, 255, ANC(PES_ESQ), y, PES_FOTO_W, lh / size_text_k(SIZE_ACTOR), a, 0);   // lh already carries the text size
   }
 
   { int n = pessoa_n_creditos(), i;
@@ -6452,8 +6454,9 @@ static void desenhaPessoa(float a) {
     TxtLinha lt = txt_linha_corta(TXT_TITULO2, ft, 245, 248, 255, 255, NV_TELA_W - x0 - 96.0f);
     if (piece_on(PIECE_ACTOR_TITLE)) txt_desenhar_alpha(lt, x0, 48.0f, a);
     float topo = PES_TOPO_Y + ltH + PES_TITULO_VAO;
+    pesAnoH = ajustes_ator_ano() ? (float)txt_linha(TXT_HERO_META, "2000", 219, 210, 195, 255).h + 8.0f : 0.0f;
     if (n > 0) {
-      pessoaVis = pes_linhas_visiveis(NV_TELA_H, topo, PES_CARD_H, PES_LINHA_VAO);
+      pessoaVis = pes_linhas_visiveis(NV_TELA_H, topo, PES_CARD_H + pesAnoH, PES_LINHA_VAO);
       pessoaLinha = tempo ? pes_primeira_linha(pesLin[pessoaFoco < n ? pessoaFoco : 0], 1, pessoaLinha, pesLinhas, pessoaVis)
                           : pes_primeira_linha(pessoaFoco, pessoaColunas(), pessoaLinha, n, pessoaVis);
     }
@@ -6463,7 +6466,7 @@ static void desenhaPessoa(float a) {
       const int cr = tempo ? pesOrdem[i] : i;
       if (lin < pessoaLinha) continue;
       float x = x0 + col * (PES_CARD_W + PES_CARD_GAP);
-      float y = topo + (lin - pessoaLinha) * (PES_CARD_H + PES_LINHA_VAO);
+      float y = topo + (lin - pessoaLinha) * (PES_CARD_H + pesAnoH + PES_LINHA_VAO);
       if (y > NV_TELA_H - 40.0f) break;   // past the visible rows (the next row may peek in from the bottom)
       GfxRect r = { x, y, PES_CARD_W, PES_CARD_H };
       if (tempo && col == 0)   // one rail piece per row: it reaches half way into the gaps, so they join
@@ -6490,8 +6493,14 @@ static void desenhaPessoa(float a) {
       } else {
         gfx_cor(r, raioCartaz(PES_CARD_W, PES_CARD_H), 0.13f, 0.13f, 0.13f, a);
       }
+      if (pesAnoH > 0.0f) {
+        const char *ano = pessoa_credito_ano(cr);
+        TxtLinha l = txt_linha(TXT_HERO_META, ano[0] ? ano : "\xe2\x80\x94", 219, 210, 195, 255);
+        txt_desenhar_alpha(l, x + (PES_CARD_W - (float)l.w) * 0.5f, y + PES_CARD_H + 8.0f, a);
+      }
     }
   }
+  size_panel_enter(ant);
 }
 
 
