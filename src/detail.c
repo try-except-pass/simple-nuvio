@@ -2068,9 +2068,12 @@ static float epExtraAltura(void) { return epAppleExtra() + notasBloco() + epResp
 static float epAbasY(void) { return ANC(NV_DETP_ABA_Y) + epExtraAltura(); }
 static float epElencoY(void) { return ANC(NV_DETP_EL_Y) + epExtraAltura(); }
 
+// Name top to role top: the names have their own size, so the role and the card follow it.
+static float elencoPapelDy(void) { return NV_DETP_EL_PAPEL_DY * size_factor(SIZE_TITLE_CAST_NAMES); }
+
 static GfxRect elencoCartao(float x, float y) {
   return (GfxRect){ x, y - 14.0f, NV_DETP_EL_W,
-    NV_DETP_EL_AVATAR + NV_DETP_EL_NOME_DY + NV_DETP_EL_PAPEL_DY + 49.0f };
+    NV_DETP_EL_AVATAR + NV_DETP_EL_NOME_DY + elencoPapelDy() + 49.0f };
 }
 
 static float alturaSecaoBase(int r);
@@ -2080,7 +2083,7 @@ static float alturaSecaoBase(int r) {
     case SEC_TEMPORADAS: return NV_DETP_TEMP_H;
     case SEC_EPISODIOS:  return epCardH();
     case SEC_ABAS_INFO:  return NV_DETP_ABA_H;
-    case SEC_ELENCO:     return ajustes_vidro() ? elencoCartao(0, 0).h : NV_DETF_EL_ALT;
+    case SEC_ELENCO:     return ajustes_vidro() ? elencoCartao(0, 0).h : NV_DETF_EL_ALT + elencoPapelDy() - NV_DETP_EL_PAPEL_DY;
     // B2 (glass): trailer title and poster caption live inside the art.
     case SEC_TRAILERS:     return ajustes_vidro() ? NV_DETF_TR_VIDEO_H : NV_DETF_TR_ALT;
     case SEC_RELACIONADOS: return REL_CARD_H + (ajustes_vidro() ? 0.0f : 56.0f);   // cartaz + titulo/ano
@@ -5167,6 +5170,15 @@ static void desenhaDetalhes(float x, float y, float f, float a) {
   }
 }
 
+// Actor name, centred on its card, at its own size on top of the cast row's.
+static void nomeElenco(const char *nome, int r, int g, int b, float larg, float x, float y, float a) {
+  float k = size_factor(SIZE_TITLE_CAST_NAMES);
+  GfxElemento ant = gfx_elemento_entrar(gfx_escala() * k);
+  TxtLinha ln = txt_linha_corta(TXT_CALLOUT, nome, r, g, b, 255, larg / k);
+  txt_desenhar_alpha(ln, (x + NV_DETP_EL_W * .5f) / k - ln.w * .5f, y / k, a);
+  gfx_elemento_sair(ant);
+}
+
 static void desenhaElenco(float x, float y, int c, float f, float a) {
   if (a > 0.05f) titulo_tempo_info(&detalheTempo, "detalhe", cat_item(idx), 1);
   const CatItem *ci = cat_item(idx);
@@ -5189,7 +5201,7 @@ static void desenhaElenco(float x, float y, int c, float f, float a) {
 
   if (!ajustes_vidro() && epApple() && f > .005f) {
     float top = y + NV_DETP_EL_AVATAR + NV_DETP_EL_NOME_DY - 8;
-    GfxRect info = { x - 12, top, NV_DETP_EL_W + 24, 76 };
+    GfxRect info = { x - 12, top, NV_DETP_EL_W + 24, 76 + elencoPapelDy() - NV_DETP_EL_PAPEL_DY };
     gfx_cor(info, 18.0f / info.h, .19f, .21f, .23f, .6f * f * a);
   }
   // B2: the tile edge sits on the side margin, flush with the row header.
@@ -5225,20 +5237,18 @@ static void desenhaElenco(float x, float y, int c, float f, float a) {
   float yn = y + NV_DETP_EL_AVATAR + NV_DETP_EL_NOME_DY;
   if (ajustes_vidro()) {   // B2: light text, dark on the focused ink tile
     int cn = (int)(240.0f - 222.0f * f), cp = (int)(196.0f - 150.0f * f);
-    TxtLinha ln = txt_linha_corta(TXT_CALLOUT, nome, cn, cn, cn, 255, NV_DETP_EL_W - 20.0f);
-    txt_desenhar_alpha(ln, x + (NV_DETP_EL_W-ln.w)*.5f, yn, a);
+    nomeElenco(nome, cn, cn, cn, NV_DETP_EL_W - 20.0f, x, yn, a);
     if (papel && papel[0]) {
       TxtLinha lp = txt_linha_corta(TXT_CAPTION2, papel, cp, cp, cp, 255, NV_DETP_EL_W - 20.0f);
-      txt_desenhar_alpha(lp, x + (NV_DETP_EL_W-lp.w)*.5f, yn + NV_DETP_EL_PAPEL_DY, a);
+      txt_desenhar_alpha(lp, x + (NV_DETP_EL_W-lp.w)*.5f, yn + elencoPapelDy(), a);
     }
     return;
   }
-  TxtLinha ln = txt_linha_corta(TXT_CALLOUT, nome, epApple()?238:179, epApple()?240:179, epApple()?244:179, 255, NV_DETP_EL_W);
-  txt_desenhar_alpha(ln, x + (NV_DETP_EL_W-ln.w)*.5f, yn, a);
+  nomeElenco(nome, epApple()?238:179, epApple()?240:179, epApple()?244:179, NV_DETP_EL_W, x, yn, a);
   if (papel && papel[0]) {
     TxtLinha lp = txt_linha_corta(TXT_CAPTION2, papel, epApple()?166:128, epApple()?172:128, epApple()?180:128, 255,
                                   NV_DETP_EL_W);
-    txt_desenhar_alpha(lp, x + (NV_DETP_EL_W-lp.w)*.5f, yn + NV_DETP_EL_PAPEL_DY, a * 0.95f);
+    txt_desenhar_alpha(lp, x + (NV_DETP_EL_W-lp.w)*.5f, yn + elencoPapelDy(), a * 0.95f);
   }
 }
 
@@ -5996,7 +6006,7 @@ static float alturaAlvoBase(int r) {
     case SEC_ESTUDIOS:   return EST_CARD_H;
     case SEC_RELACIONADOS: return REL_CARD_H + 72.0f;
     case SEC_COLECAO:    return COL_CARD_H;
-    case SEC_ELENCO:     return NV_DETP_EL_AVATAR + 90.0f;
+    case SEC_ELENCO:     return NV_DETP_EL_AVATAR + 90.0f + elencoPapelDy() - NV_DETP_EL_PAPEL_DY;
     default:             return 0.0f;
   }
 }

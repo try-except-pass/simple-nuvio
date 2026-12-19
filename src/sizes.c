@@ -54,6 +54,7 @@ static const Entry LIST[SIZE_COUNT] = {
   [SIZE_TITLE_BUTTONS] = { "title_buttons", { 0, 0, 0 }, { 0, 0, 0 }, { 30, 16, 60 },  30, 0 },
   [SIZE_TITLE_INFO] = { "title_info", { 0, 0, 0 }, { 0, 0, 0 }, { 30, 16, 60 },  30, 0 },
   [SIZE_TITLE_CAST] = { "title_cast", { 0, 0, 0 }, { 0, 0, 0 }, { 30, 16, 60 },  30, 0 },
+  [SIZE_TITLE_CAST_NAMES] = { "title_cast_names", { 0, 0, 0 }, { 0, 0, 0 }, { 30, 16, 60 },  30, 0 },
   [SIZE_TITLE_SECTIONS] = { "title_sections", { 0, 0, 0 }, { 0, 0, 0 }, { 30, 16, 60 },  30, 0 },
   [SIZE_PLAYER]         = { "player",         { 0, 0, 0 }, { 0, 0, 0 }, { 30, 16, 36 },  25, 0 },
   [SIZE_NEXT_EPISODE]   = { "next_episode",   { 1416, 840, 1800 }, { 370, 276, 720 }, { 30, 16, 36 },  25, 900 },

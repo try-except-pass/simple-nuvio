@@ -4617,6 +4617,7 @@
   T("Página do título: faixas de audiência", "Página do título: faixas de audiência"),
   T("Página do título: gráfico de progresso", "Página do título: gráfico de progresso"),
   T("Página do título: gênero e ano", "Página do título: género e ano"),
+  T("Página do título: nomes do elenco", "Página do título: nomes do elenco"),
   T("Página do título: outras informações", "Página do título: outras informações"),
   T("Página do título: seção de notas", "Página do título: secção de notas"),
   T("Página do título: tempo restante do episódio", "Página do título: tempo restante do episódio"),
