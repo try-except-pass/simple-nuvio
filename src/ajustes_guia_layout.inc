@@ -60,7 +60,8 @@ static const LgGrupo LG[] = {
   { LGP_PLAYER, LGT_PLAYER_SUB, "Legenda", { AJ_LEG1_TAMANHO, AJ_LEG1_FONTE, AJ_LEG1_COR, AJ_LEG1_OPACIDADE, AJ_LEG1_FUNDO, AJ_LEG1_POSICAO, -1 } },
   { LGP_PLAYER, LGT_PLAYER_SUB, "Borda da legenda", { AJ_LEG1_BORDA, AJ_LEG1_COR_BORDA, AJ_LEG1_NEGRITO, AJ_LEG_CONTORNO_COR, AJ_LEG1_RESTAURAR, -1 } },
   { LGP_PLAYER, LGT_PLAYER, "Player", { AJ_PROPORCAO_PADRAO, AJ_BRILHO_PLAYER, AJ_HDR_UI, AJ_SEEKR_FITA, -1 } },
-  { LGP_PLAYER, LGT_PLAYER, "Elementos do player", { P(PIECE_PLR_TITLE), P(PIECE_PLR_EPLINE), P(PIECE_PLR_TIME), P(PIECE_PLR_BUFFER), P(PIECE_PLR_CAPS), P(PIECE_PLR_BTNLABEL), P(PIECE_PLR_SKIP), P(PIECE_PLAYER_FORMAT), P(PIECE_PLAYER_CODEC), AJ_TRANSP_ELENCO, -1 } },
+  { LGP_PLAYER, LGT_PLAYER, "Elementos do player", { P(PIECE_PLR_TITLE), P(PIECE_PLR_EPLINE), P(PIECE_PLR_TIME), P(PIECE_PLR_BUFFER), P(PIECE_PLR_CAPS), P(PIECE_PLR_BTNLABEL), P(PIECE_PLR_SKIP), P(PIECE_PLAYER_FORMAT), P(PIECE_PLAYER_CODEC), -1 } },
+  { LGP_PLAYER, LGT_AMOSTRA, "Neste episódio", { AJ_TRANSP_ELENCO, -1 } },
   { LGP_PLAYER, LGT_AMOSTRA, "Áudio e legendas", { P(PIECE_TRK_VOLUME), P(PIECE_TRK_SPEED), P(PIECE_TRK_FACE), P(PIECE_TRK_COUNT), P(PIECE_TRACK_DETAIL), AJ_TRANSP_FAIXAS, -1 } },
   { LGP_PLAYER, LGT_AMOSTRA, "Episódios no player", { P(PIECE_EPL_PROGRESS), P(PIECE_EPL_WATCHED), P(PIECE_EPL_KICKER), P(PIECE_EPL_PLAYING), P(PIECE_EPL_TITLE), P(PIECE_EPL_SEASONS), P(PIECE_EPL_HINT), P(PIECE_EPISODES_DATE), P(PIECE_EPISODES_SYNOPSIS), P(PIECE_EPISODES_COUNT), AJ_TRANSP_EPISODIOS, -1 } },
   { LGP_PLAYER, LGT_AMOSTRA, "Próximo episódio", { P(PIECE_NX_CHIP), P(PIECE_NX_COUNTDOWN), P(PIECE_NX_HINT), P(PIECE_NEXT_DATE), P(PIECE_NEXT_SYNOPSIS), AJ_TRANSP_PROXIMO, -1 } },
@@ -213,12 +214,17 @@ static void lgMontar(int tela) {
   if (tela == LGT_PLAYER_SUB) { player_leg_estilo_carregar(); player_amostra_legenda(1); }
 }
 
+// Transparency lines are sliders, 0 (solid) to 100 (gone).
+#define LG_BARRA_W 180.0f
+static int lgTransp(int op) { return op == AJ_BOLHA_TRANSP || op == AJ_FONTES_TRANSP || (op >= AJ_TRANSP_CONTEXTO && op <= AJ_TRANSP_MENU); }
+
 // The preview in use: the stage backdrop line shows the Home focused on a Stage row, whatever the group's own screen.
 static int lgTela(void) {
   int op = lg.fim ? -1 : lgOpVis(lg.linha);
   if (op == AJ_PALCO_FUNDO && !inativa(AJ_PALCO_FUNDO)) return LGT_STAGE;
   if (op == AJ_HERO_ARTE_DIF && !inativa(AJ_HERO_ARTE_DIF)) return ajustes_cw_ligado() ? LGT_ROWS : LGT_POSTERS;   // the landscape cards it changes
   if (op == AJ_VIDRO_CONTORNO) return LGT_POSTERS;   // the outline of rows and cards: a poster row in focus
+  if (lgTransp(op) && op != AJ_BOLHA_TRANSP && op != AJ_TRANSP_MENU) return LGT_AMOSTRA;   // a panel's transparency: that panel
   return LG[lg.grupo].tela;
 }
 static void lgFechar(void) {
@@ -281,10 +287,6 @@ static void lgVoltar(void) {
   if (lg.escopo == LGP_PERF) lgFechar();   // Back leaves the guide; only finishing it brings the page list back
   else { lg.linha = lg.escopo < 0 ? 0 : lg.escopo + 1; lg.grupo = -1; }
 }
-
-// Transparency lines are sliders, 0 (solid) to 100 (gone).
-#define LG_BARRA_W 180.0f
-static int lgTransp(int op) { return op == AJ_BOLHA_TRANSP || op == AJ_FONTES_TRANSP || (op >= AJ_TRANSP_CONTEXTO && op <= AJ_TRANSP_MENU); }
 
 // The lines that open something instead of changing a value.
 static int lgAcao(int op) { return !lgPeca(op) && OPCOES[op].tipo == OP_ACAO; }
@@ -511,10 +513,10 @@ static void lgLugar(float w, float h, float *x, float *y) {
     // The scroll dots and arrows sit at the banner's right edge: while that line is in focus the card keeps to the left.
     int doEsq = lg.tela == LGT_BANNER && !lg.fim && lgOpVis(lg.linha) == P(PIECE_HERO_DOTS);
     // A panel's transparency line: the panels that open on the right push the card to the left.
-    int op = !lg.fim && lg.linha < lgNOps() ? lgOpVis(lg.linha) : -1;
+    int op = lgOpVis(lg.fim || lg.linha >= lgNOps() ? 0 : lg.linha);
     if (op == AJ_FONTES_TRANSP || op == AJ_TRANSP_FAIXAS || op == AJ_TRANSP_EPISODIOS || op == AJ_TRANSP_ELENCO ||
         op == AJ_TRANSP_PILULA || op == AJ_TRANSP_AVISOS || op == AJ_TRANSP_SALVOS || op == AJ_TRANSP_CELULAR ||
-        op == AJ_TRANSP_CONTEXTO) { melhor = 0; tx = m; ty = m; }
+        op == AJ_TRANSP_CONTEXTO || op == AJ_TRANSP_SINOPSE) { melhor = 0; tx = m; ty = m; }
     else if (lgAmostraNoTopo() || lgAmostraColecao()) { melhor = 0; tx = cand[3][0]; ty = cand[3][1]; }
     else for (int i = doEsq ? 2 : 0; i < 4; i++) {
       float o = lgSobra((GfxRect){ cand[i][0], cand[i][1], w, h }, alvo);
