@@ -16,6 +16,7 @@
 static float galeriaOu(SizeId home, SizeId galeria);   // Home or Gallery entry
 #include "ajweb.h"
 #include "legfontes.h"
+#include "legmemoria.h"
 #include "logrede.h"
 #include "jsw.h"
 #include <limits.h>
@@ -739,6 +740,7 @@ typedef enum {
   AJ_COLECAO_PAINEL_INFO, // collection page side panel: Completo / Sem créditos / Só título. LOCAL, append-only
   AJ_FONTES_TRANSP,      // how see-through the sources panel is, percent. LOCAL, append-only
   AJ_ATOR_VISTA,         // actor page posters: grid (0) or timeline (1). LOCAL, append-only
+  AJ_LIMPAR_ESCOLHAS,    // action: forgets the subtitle picks the app made (legmemoria.h). append-only
   AJ_N
 } OpcaoId;
 
@@ -1870,6 +1872,7 @@ static const Opcao OPCOES[AJ_N] = {
   ESC("Detalhes do painel", V_COL_PAINEL_INFO, 3),   // local: colecaoPainelInfoLocal
   NUM("Transparência do painel de fontes", 0, 70, 5, "%"),   // local: fontesTranspLocal
   ESC("Vista dos cartazes", V_ATOR_VISTA, 2),   // local: atorVistaLocal
+  ACAO("Limpar escolhas salvas"),
 };
 
 // Nome de cada opcao no arquivo. O formato era POSICIONAL — uma linha por
@@ -2201,6 +2204,7 @@ static const char *CHAVE[] = {
   "ajustesWebLocal",
   "bordaFocoBuscaLocal", "menuTamPctLocal", "menuEspacoPctLocal", "menuSoIconesLocal", "buscaEspacoPctLocal", "filTitulosLocal", "menuGaleriaLocal", "heroDetalhesPctLocal", "cwTamPctLocal", "relogioPctLocal", "menuIconePctLocal", "buscaCartazGapPctLocal", "galeriaLandscapeLocal", "galeriaItensFileiraLocal", "galeriaEspacoFileirasLocal", "galeriaEspacoTitulosLocal", "galeriaFilTitulosLocal", "galeriaNotasHomeLocal", "galeriaSeloVistoLocal", "galeriaAbasEstiloLocal", "galeriaOcultarFilmesVistosLocal", "galeriaAmigosEstiloLocal", "galeriaColecaoExibicaoLocal", "galeriaBordaFocoLocal", "galeriaSombraFocoLocal", "galeriaHomeLayoutLocal", "pausaIlhaPctLocal", "heroSombraPctLocal", "-tamanhos", "-elementos", "-layout", "-layoutDestaque", "-layoutFileiras", "-layoutGaleria", "-layoutMenu", "-desempenho", "-tmdbChave", "fpsInterfaceLocal", "bolhaTranspLocal", "-limparBiblioteca", "bibEspacoLocal", "previaTituloLocal", "logoTrailerTituloLocal", "relFormaTituloLocal", "galeriaRaioDpLocal", "colecaoPainelLocal", "colecaoPainelInfoLocal",
   "fontesTranspLocal", "atorVistaLocal",
+  "-limparEscolhas",
 };
 // QUATRO VETORES PARALELOS indexados pelo mesmo enum AJ_*: OPCOES, CHAVE,
 // valor e as secoes. OPCOES ja e declarado [AJ_N], e `valor` aceita inicializacao
@@ -3079,7 +3083,7 @@ static int ajOpcaoDisponivel(int op) {
   // These controls use active-profile stores rather than the edited value array.
   if (edPerfil && (ajFalhaBackend(op) || op == AJ_PROVEDORES_ESCOPO || op == AJ_FILTROS_FONTES ||
                    op == AJ_FALHA_PROVEDOR_ORDEM || op == AJ_FALHA_ADDON_ORDEM ||
-                   ajLegendaPrincipal(op) || op == AJ_LEG1_RESTAURAR ||
+                   ajLegendaPrincipal(op) || op == AJ_LEG1_RESTAURAR || op == AJ_LIMPAR_ESCOLHAS ||
                    op == AJ_FONTE_ORDEM || op == AJ_FONTE_ADDONS_PERM ||
                    op == AJ_FONTE_PLUGINS_PERM || op == AJ_FONTE_REGEX_PADRAO ||
                    op == AJ_FONTE_REGEX_MODELO || op == AJ_ENQUETES ||
@@ -6505,6 +6509,7 @@ static const char *ajudaOpcaoBase(int op) {
     case AJ_BIB_ESPACO: return i18n("Espaço entre os cartazes na página Limpar biblioteca.");
     case AJ_FONTES_TRANSP: return i18n("Quanto dá para ver através do painel de fontes. 0% é opaco.");
     case AJ_ATOR_VISTA: return i18n("Na página de uma pessoa: os cartazes em grade ou em uma linha do tempo, por ano.");
+    case AJ_LIMPAR_ESCOLHAS: return i18n("Esquece as legendas que o app escolheu sozinho neste perfil, para escolher de novo. As que você escolheu à mão ficam.");
     case AJ_PAUSA_ILHA_PCT: return i18n("Tamanho da bolha do canto superior direito quando o vídeo está em pausa. 150% é o padrão.");
     case AJ_RELOGIO_PCT: return i18n("Tamanho do relógio e dos avisos que saem dele. 100% é o padrão.");
     case AJ_MENU_ICONE_PCT: return i18n("Tamanho dos ícones da barra lateral, sem mudar o resto da barra. 100% é o padrão.");
@@ -8228,6 +8233,12 @@ static void eventoTela(const SDL_Event *e) {
       return;
     }
     if (focoOp == AJ_HERO_CATALOGOS) { if (!inativa(focoOp)) hcAbrir(); return; }
+    // No second OK: nothing the person chose is lost, the app just picks again.
+    if (focoOp == AJ_LIMPAR_ESCOLHAS) {
+      if (legmem_esquecer_do_app()) sync_proteger_ajustes_locais();   // or the account copy brings them back
+      uxNotificar("Escolhas salvas apagadas.");
+      return;
+    }
     // O primeiro OK so arma (ver pedeConfirmacao); o segundo age.
     if (pedeConfirmacao(focoOp) && sairArmado != focoOp) { sairArmado = focoOp; return; }
     sairArmado = 0;
@@ -8773,7 +8784,7 @@ static AjPreview familiaPreviaOpcao(int op) {
     case AJ_ADDONS: case AJ_PLUGINS: case AJ_STALKER_PORTAL: case AJ_STALKER_MAC:
     case AJ_STALKER_LIMPAR: case AJ_XTREAM_SERVIDOR: case AJ_XTREAM_USUARIO:
     case AJ_XTREAM_SENHA: case AJ_XTREAM_LIMPAR: case AJ_FANART_CHAVE:
-    case AJ_SEEKR_CHAVE: case AJ_SEEKR_TESTAR:
+    case AJ_SEEKR_CHAVE: case AJ_SEEKR_TESTAR: case AJ_LIMPAR_ESCOLHAS:
     case AJ_SELOS_PACOTE_ADD: case AJ_SELOS_PACOTE_REM:
     case AJ_URL_LISTA: case AJ_URL_M3U_ADD: case AJ_URL_XMLTV_ADD: case AJ_URL_REM:
     case AJ_XTREAM_CONEXOES: case AJ_XTREAM_CONTA: case AJ_GUIA_RECARREGAR: case AJ_M3U_URL: case AJ_M3U_EPG: case AJ_M3U_LIMPAR:

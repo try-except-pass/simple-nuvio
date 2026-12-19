@@ -397,3 +397,4 @@
   0, /* collection page: side panel details: full */
   5, /* sources panel transparency, percent */
   0, /* actor page posters: grid */
+0, /* clear saved picks: action */

@@ -60,6 +60,9 @@ typedef struct {
 void legmem_definir_perfil(int perfil);
 // Apaga do aparelho, de todos os perfis (sync_esquecer_usuario).
 void legmem_esquecer(void);
+// Settings "Clear saved picks": forgets this profile's titles the app chose itself.
+// Hand picks stay. Returns how many were forgotten.
+int legmem_esquecer_do_app(void);
 
 // "tt1234567:2:4" -> "tt1234567": a serie inteira segue a mesma legenda.
 void legmem_id_titulo(const char *id, char *dst, unsigned tam);

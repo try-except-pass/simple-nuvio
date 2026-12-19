@@ -107,6 +107,18 @@ void legmem_esquecer(void) {
   carregado = 1;
 }
 
+// `ultima` stays: app picks only follow a language Settings or a hand pick asked for.
+int legmem_esquecer_do_app(void) {
+  int i, n = 0, fora;
+  carregar();
+  for (i = 0; i < nTab; i++)
+    if (!tabela[i].doApp) tabela[n++] = tabela[i];
+  fora = nTab - n;
+  nTab = n;
+  if (fora) gravar();
+  return fora;
+}
+
 void legmem_id_titulo(const char *id, char *dst, unsigned tam) {
   const char *c;
   size_t n;
