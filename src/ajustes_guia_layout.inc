@@ -117,6 +117,8 @@ static int lgModal(void) { return teclado_aberto() || riscoFolha || hcAberta || 
 static int lgSemTmdb(PieceId p) { return (p == PIECE_TITLE_COLLECTION || p == PIECE_TITLE_STUDIOS) && !ajustes_tmdb_ligado(); }
 // The side panel's pieces do nothing while the panel is off.
 static int lgSemPainel(PieceId p) { return p >= PIECE_COL_POSTER && p <= PIECE_COL_CAST && !ajustes_colecao_painel(); }
+// Lines that cannot do anything right now: listed, grey. The audio codec is part of the video and audio format line.
+static int lgCinzaPeca(PieceId p) { return lgSemTmdb(p) || lgSemPainel(p) || (p == PIECE_PLAYER_CODEC && !piece_on(PIECE_PLAYER_FORMAT)); }
 static int lgPeca(int op) { return op >= LG_PECA; }
 // The Gallery page edits the Gallery's copy of a piece that has one; a piece the layout does not hold is not listed.
 static PieceId lgPecaId(int op, int pagina) { return (PieceId)removeguide_piece_for(op - LG_PECA, pagina == LGP_GALLERY); }
@@ -309,7 +311,7 @@ static void lgMudar(int dir) {
   if (lg.grupo < 0) return;   // the page list has nothing to change
   if (lg.fim || lg.linha >= lgNOps()) return;
   op = lgOpVis(lg.linha);
-  if (lgPeca(op)) { PieceId p = lgPecaId(op, LG[lg.grupo].pagina); if (!lgSemTmdb(p) && !lgSemPainel(p)) { piece_set(p, !piece_on(p)); lgRecalc(); } return; }   // either arrow flips it
+  if (lgPeca(op)) { PieceId p = lgPecaId(op, LG[lg.grupo].pagina); if (!lgCinzaPeca(p)) { piece_set(p, !piece_on(p)); lgRecalc(); } return; }   // either arrow flips it
   if (lgAcao(op)) { if (dir > 0) lgAbrirAcao(op); return; }
   if (inativa(op)) return;
   if (lgTransp(op) && (dir < 0 ? valor[op] <= 0 : valor[op] >= 100)) return;
@@ -453,7 +455,7 @@ static void lgLinha(int i, const int *l, const char **rotulo, const char **val, 
     if (lgPeca(op)) {
       PieceId p = lgPecaId(op, LG[lg.grupo].pagina);
       *rotulo = piece_name(p); *val = lgSemTmdb(p) ? "Falta a chave do TMDB" : piece_on(p) ? "Mostrando" : "Escondido";
-      if (lgSemTmdb(p) || lgSemPainel(p)) *cinza = 110;
+      if (lgCinzaPeca(p)) *cinza = 110;
       return;
     }
     *rotulo = lgSemGaleria(rotuloOpcao(op));
