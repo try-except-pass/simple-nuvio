@@ -51,6 +51,7 @@ static const struct { const char *cod, *nome; } NOMES[] = {
 #define NOMES_N ((int)(sizeof NOMES / sizeof *NOMES))
 
 static const char *familia(const char *c, char *buf);
+static int temPalavra(const char *nome, const char *w);
 
 const char *ling_nome(const char *c) {
   int i;
@@ -240,6 +241,8 @@ void ling_normalizar(const char *raw, char *out, unsigned tam) {
     if (i == n) { if (n > 2 && t[2] == '_') t[2] = '-'; snprintf(out, tam, "%s", t); return; }
   }
   c = ling_do_nome(t);
+  // "Portuguese (BR)" (AIOStreams). Only here: in a release name "BR" is as likely "BR-Rip".
+  if (c && !strcmp(c, "por") && temPalavra(t, "br")) c = "pob";
   if (c) { snprintf(out, tam, "%s", c); return; }
   snprintf(out, tam, "%.7s", t);
 }

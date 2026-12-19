@@ -31,6 +31,9 @@ static void R21_other_languages(void) {
 static void R21_language_names(void) {
   CHECK_EQ(ling_nivel("English", "en"), 2);
   CHECK_EQ(ling_nivel("Portuguese (Brazil)", "pt-BR"), 2);
+  CHECK_EQ(ling_nivel("Portuguese (BR)", "pt-BR"), 2);
+  CHECK_EQ(ling_nivel("Portuguese (BR)", "pt"), 0);
+  CHECK_EQ(ling_nivel("English (British)", "en"), 2);
   CHECK_EQ(ling_nivel("Portuguese", "pt-PT"), 1);
   CHECK(ling_mesma("Latino", "es") == 1);
   CHECK(ling_vaga("Multi") == 1);

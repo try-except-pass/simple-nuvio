@@ -1,6 +1,7 @@
 // Ver legref.h. Coletor INDEPENDENTE de uma faixa de texto embutida no MKV,
 // para servir de referencia ao AutoSync. Nao conversa com mkvass/overlay.
 #include "legref.h"
+#include "linguas.h"
 #include "rede.h"
 #include <pthread.h>
 #include <stdio.h>
@@ -194,6 +195,7 @@ typedef struct {
   char url[4096], idioma[24], cabs[2048];
   int excl[16], nExcl;
   int soCabeca;   // 1 = so a cabeca (legref_pedir_audio)
+  char original[8];   // the title's own language; "en" when unknown
   LegRefOrcamento orc;
   LegendaDocumento *(*local)(const char *, uint64_t, const int *, int);
 } Pedido;
@@ -436,7 +438,7 @@ static int letreiro(const Faixa *f) {
 // ISO 639-2 (o que MP4 e muito MKV gravam) para as duas letras do 639-1 que
 // a pessoa escolhe. Fora da tabela, as duas primeiras letras.
 static void idioma2(const char *x, char o[3]) {
-  static const char *const t[] = { "eng","en","por","pt","spa","es","fra","fr","fre","fr","deu","de","ger","de",
+  static const char *const t[] = { "eng","en","por","pt","pob","pt","spa","es","fra","fr","fre","fr","deu","de","ger","de",
     "ita","it","jpn","ja","kor","ko","zho","zh","chi","zh","rus","ru","nld","nl","dut","nl","pol","pl","tur","tr",
     "ara","ar","swe","sv","nor","no","nob","no","dan","da","fin","fi","ces","cs","cze","cs","hun","hu","ron","ro",
     "rum","ro","ell","el","gre","el","heb","he","hin","hi","tha","th","vie","vi","ind","id","ukr","uk","cat","ca",
@@ -521,9 +523,9 @@ static void publicarDuracao(Job *j, LegRefStatus *st, long ms) {
 }
 
 // --- ESCOLHA E VALIDACAO CRUZADA DAS FAIXAS --------------------------------------
-// Ordem de preferencia: o idioma pedido antes; dentro dele, a faixa comum
-// antes da SDH/CC (que traz [porta batendo] a mais). Comentario fica de fora:
-// nao e o dialogo do filme.
+// Order of preference: the wanted language, then the title's own (timed to the voices),
+// then file order; within each, plain before SDH/CC (which adds [door slams]).
+// Comment tracks are out: they are not the film's dialogue.
 static int comentario(const char *nome) {
   return contemSemCaixa(nome, "comment") || contemSemCaixa(nome, "coment");
 }
@@ -532,14 +534,13 @@ static int sdh(const char *nome) {
          contemSemCaixa(nome, "surdo");
 }
 static int ordenar(const char *const *idiomas, const char *const *nomes, const int *ok, int n,
-                   const char *quer, int *ordem) {
+                   const char *quer, const char *original, int *ordem) {
   int k = 0;
-  for (int passo = 0; passo < 4; passo++)
+  for (int passo = 0; passo < 6; passo++)
     for (int i = 0; i < n; i++) {
       if (!ok[i]) continue;
-      int mesmo = mesmoIdioma(idiomas[i], quer), s = sdh(nomes[i]);
-      if ((passo == 0 && mesmo && !s) || (passo == 1 && mesmo && s) || (passo == 2 && !mesmo && !s) ||
-          (passo == 3 && !mesmo && s)) ordem[k++] = i;
+      int nivel = mesmoIdioma(idiomas[i], quer) ? 0 : mesmoIdioma(idiomas[i], original) ? 1 : 2;
+      if (passo == nivel * 2 + sdh(nomes[i])) ordem[k++] = i;
     }
   return k;
 }
@@ -568,6 +569,9 @@ static int comparar(const Tempo *a, int na, const Tempo *b, int nb) {
 // A preferida cai so se discorda (deslocada) de DUAS outras que concordam
 // entre si: com uma so, nao ha como saber qual das duas esta fora. Devolve a
 // posicao em v[] da faixa a usar (0 = a preferida).
+// Never called for a track in the title's own language: translations often copy
+// one another's timing, so two of them agreeing proves nothing against it.
+// shortcut: a mistimed original-language track is no longer caught; compare with the audio if one shows up.
 static int validar(Tempo *const *v, const int *n, int nv, int *descartou) {
   *descartou = 0;
   for (int x = 1; x < nv; x++) {
@@ -771,12 +775,12 @@ static LegendaDocumento *coletarMp4(Job *j, LegRefStatus *st, const unsigned cha
       ok[i] = !letreiroMp4(&fx[i]) && !comentario(fx[i].nome);
       for (e = 0; e < j->p.nExcl; e++) if (j->p.excl[e] == fx[i].numero) ok[i] = 0;
     }
-    nCand = ordenar(ids, nms, ok, nF, j->p.idioma, cand);
+    nCand = ordenar(ids, nms, ok, nF, j->p.idioma, j->p.original, cand);
     if (!nCand) { free(moov); j->erro = LEGREF_SEM_FAIXA; return NULL; }
     // Todas as tabelas ja estao no moov: validacao cruzada sem Range a mais.
     nv = nCand < 8 ? nCand : 8;
     for (x = 0; x < nv; x++) { nt[x] = mp4Tempos(&fx[cand[x]], &v[x]); if (nt[x] < 0) { free(v[x]); v[x] = NULL; nt[x] = 0; } }
-    x = v[0] ? validar(v, nt, nv, &desc) : 0;
+    x = v[0] && !mesmoIdioma(fx[cand[0]].idioma, j->p.original) ? validar(v, nt, nv, &desc) : 0;
     if (desc) fprintf(stderr, "[legref] cross_check dropped track=%d (shifted against two agreeing tracks) using=%d\n",
                       fx[cand[0]].numero, fx[cand[x]].numero);
     escolhida = cand[x];
@@ -1034,7 +1038,7 @@ static LegendaDocumento *coletar(Job *j, LegRefStatus *st) {
       ok[i] = textoFaixa(&fx[i]) && !letreiro(&fx[i]) && !comentario(fx[i].nome);
       for (e = 0; e < j->p.nExcl; e++) if (j->p.excl[e] == fx[i].numero) ok[i] = 0;
     }
-    nCand = ordenar(ids, nms, ok, nF, j->p.idioma, cand);
+    nCand = ordenar(ids, nms, ok, nF, j->p.idioma, j->p.original, cand);
     // Sem texto: faixa de imagem, so pelos tempos. VOBSUB antes de PGS: cada bloco e uma fala inteira e o Cues ja traz a
     // duracao (zero leitura de bloco); no PGS e preciso amostrar blocos para separar MOSTRA de LIMPA.
     for (int img = 0; img < 2 && !nCand; img++) {
@@ -1043,7 +1047,7 @@ static LegendaDocumento *coletar(Job *j, LegRefStatus *st) {
         ok[i] = (img ? pgsFaixa(&fx[i]) : vobsubFaixa(&fx[i])) && !letreiro(&fx[i]) && !comentario(fx[i].nome);
         for (e = 0; e < j->p.nExcl; e++) if (j->p.excl[e] == fx[i].numero) ok[i] = 0;
       }
-      nCand = ordenar(ids, nms, ok, nF, j->p.idioma, cand);
+      nCand = ordenar(ids, nms, ok, nF, j->p.idioma, j->p.original, cand);
       pgsModo = nCand > 0 && img;
     }
   }
@@ -1064,7 +1068,7 @@ static LegendaDocumento *coletar(Job *j, LegRefStatus *st) {
   if (!cues) goto fim;
   // 3b. Validacao cruzada: o mesmo Cues traz os tempos das outras faixas de
   // texto (com CueDuration). Custa zero Range a mais.
-  if (nCand > 1) {
+  if (nCand > 1 && !mesmoIdioma(fx[cand[0]].idioma, j->p.original)) {
     Tempo *tv[8] = { 0 }; int nt[8] = { 0 }, nv = nCand < 8 ? nCand : 8, desc = 0, x;
     for (x = 0; x < nv; x++) {
       LegRefPonto *pp = NULL; int sr = 0, np = legref_cues(cues + oCu, nCu, fx[cand[x]].numero, escala, &pp, &sr), todos = np > 0 && !sr;
@@ -1313,6 +1317,7 @@ static uint64_t pedir(LegRef *r, const char *url, uint64_t sessao, const char *i
   r->ped.id = id; r->ped.sessao = sessao; r->ped.orc = *orc; r->ped.local = fonteLocal; r->ped.soCabeca = soCabeca;
   snprintf(r->ped.url, sizeof r->ped.url, "%s", url);
   snprintf(r->ped.idioma, sizeof r->ped.idioma, "%s", idioma ? idioma : "");
+  snprintf(r->ped.original, sizeof r->ped.original, "%s", ling_original()[0] ? ling_original() : "en");
   snprintf(r->ped.cabs, sizeof r->ped.cabs, "%s", fonteCabs && fonteCabs() ? fonteCabs() : "");
   for (i = 0; i < nExcluidas && i < 16; i++) r->ped.excl[i] = excluidas[i];
   r->ped.nExcl = i;
