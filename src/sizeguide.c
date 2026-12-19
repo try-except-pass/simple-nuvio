@@ -1,12 +1,16 @@
 // The size guide (redesign-plan.md). One thing per step: left/right = width,
 // up/down = height (or the size itself), OK = next, Back = previous, long OK =
 // finish. Sizes apply live and are saved on the way out.
+#include "descoberta.h"
 #include "sizeguide.h"
 #include "sizes.h"
 #include "pieces.h"
 #include "removeguide.h"
 #include "ajustes.h"
+#include "avisos.h"
 #include "bibclean.h"
+#include "celbotao.h"
+#include "salvospainel.h"
 #include "vertudo.h"
 #include "busca.h"
 #include "catalogo.h"
@@ -38,11 +42,11 @@
 
 enum { SHOW_PILL, SHOW_SOURCES, SHOW_SEARCH, SHOW_HOME, SHOW_GALLERY, SHOW_TITLE, SHOW_EPTITLE,
        SHOW_TRACKS, SHOW_EPISODES, SHOW_WINDOW, SHOW_PAUSEPILL, SHOW_PLAYER, SHOW_NEXT, SHOW_PAUSED, SHOW_MENUS, SHOW_SIDE, SHOW_SETTINGS,
-       SHOW_ACTOR, SHOW_NESTE, SHOW_LIBCLEAN, SHOW_COLLECTION };   // appended: actor page, "in this episode" bubble, "Limpar biblioteca"
+       SHOW_ACTOR, SHOW_NESTE, SHOW_LIBCLEAN, SHOW_COLLECTION, SHOW_SAVED, SHOW_NOTICES, SHOW_PHONE };   // appended: actor page, "in this episode" bubble, "Limpar biblioteca"
 enum { G_ALL, G_HERO, G_HOME, G_GALLERY, G_COLLECTION, G_SEARCH, G_TITLE, G_ACTOR, G_SOURCES, G_CONTEXT, G_PLAYER, G_MENU, G_PILL, G_LOOK, G_LIBRARY, G_SETTINGS, G_COUNT };
 _Static_assert(G_SETTINGS == SIZEGUIDE_PAGES + 1, "pages only the size guide has go after the shared ones");
 // on: the step is offered only while the element is switched on (NULL = always).
-typedef struct { SizeId id; int screen, box, group; const char *name; int (*on)(void); } Item;   // box: 0 size only, 1 width+row, 2 width+height+row
+typedef struct { SizeId id; int screen, box, group; const char *name; int (*on)(void); } Item;   // box: 0 size only, 1 width+row, 2 width+height+row, 3 left margin, 4 right margin
 static int heroOn(void)    { return ajustes_hero_ligado(); }
 // A piece hidden by the removal guide has no size to set.
 static int heroLogoOn(void)  { return heroOn() && piece_on(PIECE_HERO_LOGO); }
@@ -81,13 +85,16 @@ static const Item ITEMS[] = {
   { SIZE_HOME_ROWS,       SHOW_HOME,       0, G_HOME,    "Início: espaço entre fileiras", 0 },
   { SIZE_HOME_TITLES,     SHOW_HOME,       0, G_HOME,    "Início: espaço entre cartazes", 0 },
   { SIZE_HOME_CONTINUE,   SHOW_HOME,       0, G_HOME,    "Início: continuar assistindo", ajustes_cw_ligado },
+  { SIZE_HOME_LEFT,       SHOW_HOME,       3, G_HOME, "Início: margem à esquerda", 0 },
+  { SIZE_HOME_RIGHT,      SHOW_HOME,       4, G_HOME, "Início: margem à direita", 0 },
   { SIZE_GALLERY_HEADINGS,SHOW_GALLERY,    0, G_GALLERY, "Galeria: títulos das fileiras", galleryTitlesOn },
   { SIZE_GALLERY_CARD_TEXT,SHOW_GALLERY,   0, G_GALLERY, "Galeria: texto dos cartões", ajustes_menu_galeria },
   { SIZE_GALLERY_POSTERS, SHOW_GALLERY,    0, G_GALLERY, "Galeria: cartazes", ajustes_menu_galeria },
   { SIZE_GALLERY_HEADING_GAP,SHOW_GALLERY, 0, G_GALLERY, "Galeria: espaço abaixo dos títulos", galleryTitlesOn },
   { SIZE_GALLERY_ROWS,    SHOW_GALLERY,    0, G_GALLERY, "Galeria: espaço entre fileiras", ajustes_menu_galeria },
   { SIZE_GALLERY_TITLES,  SHOW_GALLERY,    0, G_GALLERY, "Galeria: espaço entre cartazes", ajustes_menu_galeria },
-  { SIZE_GALLERY_MARGIN,  SHOW_GALLERY,    0, G_GALLERY, "Galeria: margem à esquerda", ajustes_menu_galeria },
+  { SIZE_GALLERY_MARGIN,  SHOW_GALLERY,    3, G_GALLERY, "Galeria: margem à esquerda", ajustes_menu_galeria },
+  { SIZE_GALLERY_RIGHT,   SHOW_GALLERY,    4, G_GALLERY, "Galeria: margem à direita", ajustes_menu_galeria },
   { SIZE_COLLECTION,      SHOW_COLLECTION, 0, G_COLLECTION, "Coleções: cartazes", 0 },
   { SIZE_COLLECTION_PANEL,SHOW_COLLECTION, 0, G_COLLECTION, "Coleções: largura do painel", ajustes_colecao_painel },
   { SIZE_COLLECTION_TITLE,SHOW_COLLECTION, 0, G_COLLECTION, "Coleções: título", 0 },
@@ -95,6 +102,8 @@ static const Item ITEMS[] = {
   { SIZE_COLLECTION_DETAILS,SHOW_COLLECTION,0, G_COLLECTION, "Coleções: ano, gêneros e nota", colDetailsOn },
   { SIZE_COLLECTION_SYNOPSIS,SHOW_COLLECTION,0,G_COLLECTION, "Coleções: sinopse", colSynopsisOn },
   { SIZE_COLLECTION_CREDITS,SHOW_COLLECTION,0, G_COLLECTION, "Coleções: direção e elenco", colCreditsOn },
+  { SIZE_COLLECTION_LEFT, SHOW_COLLECTION, 3, G_COLLECTION, "Coleções: margem à esquerda", 0 },
+  { SIZE_COLLECTION_RIGHT,SHOW_COLLECTION, 4, G_COLLECTION, "Coleções: margem à direita", 0 },
   { SIZE_SEARCH,          SHOW_SEARCH,     0, G_SEARCH,  "Busca: títulos das fileiras", 0 },
   { SIZE_SEARCH_CARD_TEXT,SHOW_SEARCH,     0, G_SEARCH,  "Busca: nome do título em foco", 0 },
   { SIZE_SEARCH_POSTERS,  SHOW_SEARCH,     0, G_SEARCH,  "Busca: cartazes", 0 },
@@ -102,6 +111,8 @@ static const Item ITEMS[] = {
   { SIZE_SEARCH_ROWS,     SHOW_SEARCH,     0, G_SEARCH,  "Busca: espaço entre fileiras", 0 },
   { SIZE_SEARCH_GAP,      SHOW_SEARCH,     0, G_SEARCH,  "Busca: espaço entre cartazes", 0 },
   { SIZE_SEARCH_KEYS,     SHOW_SEARCH,     0, G_SEARCH,  "Busca: teclado e campo", 0 },
+  { SIZE_SEARCH_LEFT,     SHOW_SEARCH,     3, G_SEARCH, "Busca: margem à esquerda", 0 },
+  { SIZE_SEARCH_RIGHT,    SHOW_SEARCH,     4, G_SEARCH, "Busca: margem à direita", 0 },
   { SIZE_TITLE_LOGO,      SHOW_TITLE,      0, G_TITLE,   "Página do título: logo", titleLogoOn },
   { SIZE_TITLE_BUTTONS,   SHOW_TITLE,      0, G_TITLE,   "Página do título: botões", 0 },
   { SIZE_TITLE_SYNOPSIS,  SHOW_TITLE,      0, G_TITLE,   "Página do título: sinopse", titleSynOn },
@@ -113,8 +124,12 @@ static const Item ITEMS[] = {
   { SIZE_TITLE_EPISODES,  SHOW_EPTITLE,    0, G_TITLE,   "Página do título: episódios", cartoesDeEpisodio },
   { SIZE_TITLE_EPISODES_STD,SHOW_EPTITLE,  0, G_TITLE,   "Página do título: episódios", cartoesPadrao },
   { SIZE_TITLE_EPISODE_TEXT,SHOW_EPTITLE,  0, G_TITLE,   "Página do título: texto dos episódios", 0 },
-  { SIZE_SIDE_PANELS,     SHOW_SIDE,       0, G_TITLE,   "Sinopse completa e outros painéis", 0 },
+  { SIZE_SIDE_PANELS,     SHOW_SIDE,       0, G_TITLE,   "Sinopse completa", 0 },
+  { SIZE_TITLE_LEFT,      SHOW_TITLE,      3, G_TITLE, "Página do título: margem à esquerda", 0 },
+  { SIZE_TITLE_RIGHT,     SHOW_TITLE,      4, G_TITLE, "Página do título: margem à direita", 0 },
   { SIZE_ACTOR,           SHOW_ACTOR,      0, G_ACTOR,   "Página do ator: cartazes", 0 },
+  { SIZE_ACTOR_LEFT,      SHOW_ACTOR,      3, G_ACTOR, "Página do ator: margem à esquerda", 0 },
+  { SIZE_ACTOR_RIGHT,     SHOW_ACTOR,      4, G_ACTOR, "Página do ator: margem à direita", 0 },
   { SIZE_SOURCES,         SHOW_SOURCES,    2, G_SOURCES, "Painel de fontes", 0 },
   { SIZE_POPUPS,          SHOW_MENUS,      0, G_CONTEXT, "Menu de contexto", 0 },
   { SIZE_PLAYER,          SHOW_PLAYER,     0, G_PLAYER,  "Controles do player", 0 },
@@ -124,11 +139,18 @@ static const Item ITEMS[] = {
   { SIZE_EPISODE_CAST,    SHOW_NESTE,      0, G_PLAYER,  "Neste episódio: painel", 0 },
   { SIZE_PAUSE_PILL,      SHOW_PAUSEPILL,  0, G_PLAYER,  "Pílula de pausa", ajustes_pausa_overlay },
   { SIZE_PAUSE_SCREEN,    SHOW_PAUSED,     0, G_PLAYER,  "Tela de pausa", ajustes_pausa_overlay },
+  { SIZE_PLAYER_LEFT,     SHOW_PLAYER,     3, G_PLAYER, "Player: margem à esquerda", 0 },
+  { SIZE_PLAYER_RIGHT,    SHOW_PLAYER,     4, G_PLAYER, "Player: margem à direita", 0 },
   { SIZE_MENU,            SHOW_HOME,       0, G_MENU,    "Menu lateral", 0 },
   { SIZE_MENU_ICONS,      SHOW_HOME,       0, G_MENU,    "Menu lateral: ícones", 0 },
   { SIZE_CLOCK,           SHOW_PILL,       0, G_PILL,    "Pílula do relógio", ajustes_relogio_ligado },
   { SIZE_WINDOW,          SHOW_WINDOW,     0, G_PILL,    "Janelas que abrem da pílula", 0 },
   { SIZE_LIBCLEAN,        SHOW_LIBCLEAN,   0, G_LIBRARY, "Limpar biblioteca: cartazes", 0 },
+  { SIZE_LIBCLEAN_LEFT,   SHOW_LIBCLEAN,   3, G_LIBRARY, "Limpar biblioteca: margem à esquerda", 0 },
+  { SIZE_LIBCLEAN_RIGHT,  SHOW_LIBCLEAN,   4, G_LIBRARY, "Limpar biblioteca: margem à direita", 0 },
+  { SIZE_SAVED,           SHOW_SAVED,      0, G_PILL,    "Painel Salvos", 0 },
+  { SIZE_NOTICES,         SHOW_NOTICES,    0, G_PILL,    "Janela de avisos", 0 },
+  { SIZE_PHONE,           SHOW_PHONE,      0, G_PILL,    "Painel de digitação pelo celular", celb_disponivel },
   { SIZE_SETTINGS,        SHOW_SETTINGS,   0, G_SETTINGS,"Ajustes: elementos e texto", 0 },
 };
 #define N (int)(sizeof ITEMS / sizeof *ITEMS)
@@ -166,8 +188,8 @@ static int amostra = -1;   // the sample screen now set up
 static int vistaAntes;
 static int daHome(int tela) { return tela == SHOW_HOME || tela == SHOW_GALLERY; }
 
-// Made-up films and rows, so every screen has something to judge. Art is borrowed
-// from the real catalogue (already downloaded); ids are fake.
+// Previews show the user's own content. These made-up films and rows stand in only
+// when the catalogue is empty.
 enum { AM_N = 60, AM_FILS = 5 };
 static CatItem *amostraItens;
 static void amostra_catalogo(void) {
@@ -175,15 +197,11 @@ static void amostra_catalogo(void) {
                                        "The one with the very long name that gets cut", "Short" };
   static const char *const LINHAS[AM_FILS] = { "Continue watching", "Sample row", "Popular samples", "A row with a long sample name", "More samples" };
   static CatFileira fl[AM_FILS];
-  const CatItem *reais[30];
-  int nr = 0;
-  if (cat_em_amostra()) return;
-  for (int i = 0; i < cat_n() && nr < 30; i++) if (cat_item(i)->poster[0]) reais[nr++] = cat_item(i);
+  if (cat_n()) return;
   if (!amostraItens) amostraItens = calloc(AM_N, sizeof *amostraItens);
   if (!amostraItens) return;
   for (int i = 0; i < AM_N; i++) {
     CatItem *c = &amostraItens[i];
-    if (nr) *c = *reais[i % nr];
     snprintf(c->imdb, sizeof c->imdb, "nvsample%d", i);
     snprintf(c->titulo, sizeof c->titulo, "%s %d", NOMES[i % 5], i + 1);
     snprintf(c->tipo, sizeof c->tipo, "%s", i < 8 ? "series" : "movie");
@@ -234,12 +252,25 @@ static void amostra_catalogo(void) {
     cat_amostra_episodios(ep, 24); }
 }
 
+// The title a preview shows: the first of that kind with art (the first of that kind if none has it).
+int sizeguide_titulo(int serie) {
+  int so = -1;
+  for (int i = 0; i < cat_n(); i++) {
+    const CatItem *c = cat_item(i);
+    if (strcmp(c->tipo, serie ? "series" : "movie")) continue;
+    if (c->poster[0] && c->backdrop[0]) return i;
+    if (so < 0) so = i;
+  }
+  return so < 0 ? 0 : so;
+}
+
 static int sobreTitulo(int tela) { return tela == SHOW_SOURCES || tela == SHOW_MENUS || tela == SHOW_SIDE || tela == SHOW_ACTOR; }   // opened from the title page
 static int noTitulo(int tela) { return tela == SHOW_TITLE || tela == SHOW_EPTITLE || sobreTitulo(tela); }
 // Panels of the player and of the pill, drawn over a still of a sample title.
 static int sobreArte(int tela) { return tela >= SHOW_TRACKS && tela != SHOW_SETTINGS && !sobreTitulo(tela); }
 
 static void desmontar(void) {
+  int amostrado = cat_em_amostra();   // real sources are left alone
   if (daHome(amostra)) home_definir_vista(vistaAntes);
   if (noTitulo(amostra)) detail_fechar_seco();
   if (amostra == SHOW_TRACKS) faixas_amostra(0);
@@ -252,6 +283,9 @@ static void desmontar(void) {
   if (amostra == SHOW_SIDE) sinopse_fechar();
   if (amostra == SHOW_LIBCLEAN) bibclean_amostra(0);
   if (amostra == SHOW_COLLECTION) vertudo_fechar_seco();
+  if (amostra == SHOW_SAVED) spainel_fechar();
+  if (amostra == SHOW_NOTICES) { SDL_Event e = {0}; e.type = SDL_KEYDOWN; e.key.keysym.sym = SDLK_ESCAPE; avisos_evento(&e); }
+  if (amostra == SHOW_PHONE) celb_fechar();
   cat_amostra_episodios(NULL, 0);
   cat_amostra(NULL, 0, NULL, 0);
   menu_fechar();
@@ -260,7 +294,7 @@ static void desmontar(void) {
     stream_amostra_sem_filtro(0);
     e.type = SDL_KEYDOWN; e.key.keysym.sym = SDLK_ESCAPE;
     stream_folha_evento(&e);
-    stream_invalidar("size guide sample");
+    if (amostrado) stream_invalidar("size guide sample");
   }
   amostra = -1;
 }
@@ -296,9 +330,11 @@ static void montar(int tela) {
   amostra = tela;
   if (tela != SHOW_PILL) amostra_catalogo();
   if (daHome(tela)) { vistaAntes = home_vista(); home_definir_vista(tela == SHOW_GALLERY); }
-  if (tela == SHOW_SEARCH) busca_iniciar();
-  if (noTitulo(tela) && cat_em_amostra()) {
-    int i = tela == SHOW_EPTITLE ? 0 : 8;   // a sample series for the episodes, a film for the rest
+  if (tela == SHOW_SEARCH) { busca_iniciar(); busca_amostra_modo(0); }
+  // The player's previews need the series' episode list, which only the title page asks for.
+  if (!cat_em_amostra() && sobreArte(tela)) desc_episodios(sizeguide_titulo(1), 0);
+  if (noTitulo(tela) && cat_n()) {
+    int i = sizeguide_titulo(tela == SHOW_EPTITLE);   // a series for the episodes, a film for the rest
     const CatItem *c = cat_item(i);
     HomeItem hi = { .indice = i, .rect = { 0, 0, NV_TELA_BASE_W, NV_TELA_BASE_H },
                     .titulo = c->titulo, .genero = c->genero, .meta = c->meta };
@@ -308,11 +344,11 @@ static void montar(int tela) {
   if (tela == SHOW_LIBCLEAN) bibclean_amostra(1);
   if (tela == SHOW_COLLECTION) vertudo_amostra_colecao();
   if (tela == SHOW_TRACKS) faixas_amostra(1);
-  if (tela == SHOW_EPISODES) episodios_amostra(0);
-  if (tela == SHOW_NEXT) posplay_amostra(0);
-  if (tela == SHOW_PAUSED || tela == SHOW_PAUSEPILL) pausao_amostra(removeguide_open_now() ? 0 : 8);   // an episode, so its line shows
-  if (tela == SHOW_WINDOW && cat_em_amostra()) {
-    const CatItem *c = cat_item(8);
+  if (tela == SHOW_EPISODES) episodios_amostra(sizeguide_titulo(1));
+  if (tela == SHOW_NEXT) posplay_amostra(sizeguide_titulo(1));
+  if (tela == SHOW_PAUSED || tela == SHOW_PAUSEPILL) pausao_amostra(sizeguide_titulo(removeguide_open_now()));   // the removal guide: an episode, so its line shows
+  if (tela == SHOW_WINDOW && cat_n()) {
+    const CatItem *c = cat_item(sizeguide_titulo(0));
     static IlhaCartao k;
     memset(&k, 0, sizeof k);
     snprintf(k.chave, sizeof k.chave, "sizeguide");
@@ -325,10 +361,18 @@ static void montar(int tela) {
     if (removeguide_open_now()) { k.serie = 1; k.t = 1; k.e = 4; snprintf(k.epNome, sizeof k.epNome, "An episode with a long name"); }   // the episode line
     ilha_amostra(&k);
   }
-  if (tela == SHOW_MENUS && cat_em_amostra())
-    ctx_abrir_cartaz(8, (GfxRect){ 560, 240, 260, 390 }, cat_item(8)->poster);
-  if (tela == SHOW_SIDE && cat_em_amostra()) sinopse_abrir(cat_item(8)->titulo, cat_item(8)->sinopse);
-  if (tela == SHOW_SOURCES) { stream_amostra_sem_filtro(1); amostraFontes(); stream_folha_abrir(); }
+  if (tela == SHOW_MENUS && cat_n()) {
+    int f = sizeguide_titulo(0);
+    ctx_abrir_cartaz(f, (GfxRect){ 560, 240, 260, 390 }, cat_item(f)->poster);
+  }
+  if (tela == SHOW_SIDE && cat_n()) { const CatItem *c = cat_item(sizeguide_titulo(0)); sinopse_abrir(c->titulo, c->sinopse); }
+  if (tela == SHOW_SAVED) spainel_abrir();
+  if (tela == SHOW_NOTICES) avisos_abrir();
+  if (tela == SHOW_PHONE) celb_abrir(1, "Buscar");
+  if (tela == SHOW_SOURCES) {   // real titles: the app asks the add-ons for the open title, as usual
+    if (cat_em_amostra()) { stream_amostra_sem_filtro(1); amostraFontes(); }
+    stream_folha_abrir();
+  }
 }
 
 int sizeguide_open_now(void) { return aberto; }
@@ -375,7 +419,8 @@ static void ajustar(int dx, int dy) {
   float w, h, row;
   if (it->box == 2) size_freeze(it->id);
   size_get(it->id, &w, &h, &row);
-  if (it->box && passo == 0) {   // the panel
+  if (it->box >= 3) row += (it->box == 3 ? dx : -dx) * 16.0f;   // the content moves the way the arrow points
+  else if (it->box && passo == 0) {   // the panel
     // The arrow points where the free edge goes: the pill's panels hang from the top right, the next episode sits bottom left.
     int s = it->id == SIZE_NEXT_EPISODE ? 1 : -1;
     if (dx) w += s * dx * 16.0f;
@@ -384,7 +429,7 @@ static void ajustar(int dx, int dy) {
   size_set(it->id, w, h, row);
   size_get(it->id, &w, &h, &row);   // keep only what the limits allow
   if (it->id == SIZE_SEARCH_KEYS) row *= busca_teclado_cabe();   // and what the screen fits
-  if (it->box && passo) row = fminf(row, size_row_max(it->id));   // no dead presses past what the width holds
+  if (it->box && it->box < 3 && passo) row = fminf(row, size_row_max(it->id));   // no dead presses past what the width holds
   size_set(it->id, w, h, row);
 }
 
@@ -396,7 +441,7 @@ static void avancar(void) {
       return;
     }
     escopo = g[escolha]; item = step(-1, 1, escopo); passo = 0;
-  } else if (ITEMS[item].box && passo == 0) passo = 1;
+  } else if (ITEMS[item].box && ITEMS[item].box < 3 && passo == 0) passo = 1;
   else { item = step(item, 1, escopo); passo = 0; if (item < 0 && deGuia) fechar(); }   // the end of the group: back to the guide that opened it
 }
 
@@ -405,7 +450,7 @@ static void voltar(void) {
   if (passo) { passo = 0; return; }
   item = step(item, -1, escopo);
   if (item < 0 && deGuia) { fechar(); return; }
-  if (item >= 0) passo = ITEMS[item].box ? 1 : 0;
+  if (item >= 0) passo = ITEMS[item].box && ITEMS[item].box < 3 ? 1 : 0;
 }
 
 void sizeguide_event(const SDL_Event *e) {
@@ -443,7 +488,7 @@ static void aplicarPeca(void) {
   vazio = pecaAmostra == PIECE_SEARCH_PLACEHOLDER || pecaAmostra == PIECE_SEARCH_EMPTY;
   if (amostra == SHOW_SEARCH && vazio != modoBusca) busca_amostra_modo(modoBusca = vazio);
   if (amostra != SHOW_SEARCH) modoBusca = -1;
-  if (noTitulo(amostra)) extras_amostra();
+  if (noTitulo(amostra) && cat_em_amostra()) extras_amostra();
   if (amostra == SHOW_PAUSED && !pausaNota) { imdbnota_publicar("nvsample0", 78); pausaNota = 1; }
   if (amostra != SHOW_PAUSED) pausaNota = 0;
 }
@@ -452,7 +497,7 @@ void sizeguide_update(float dt, Uint32 now) {
   if (item >= 0) montar(ITEMS[item].screen);
   else desmontar();
   if (amostra == SHOW_SEARCH) {
-    busca_amostra_foco(ITEMS[item].id == SIZE_SEARCH_CARD_TEXT);
+    busca_amostra_foco(ITEMS[item].id == SIZE_SEARCH_CARD_TEXT, ITEMS[item].id == SIZE_SEARCH_KEYS);
     busca_atualizar(dt, now);
   }
   if (daHome(amostra)) {
@@ -479,13 +524,16 @@ void sizeguide_update(float dt, Uint32 now) {
   }
   aplicarPeca();
   if (amostra == SHOW_EPISODES) episodios_atualizar(dt);
+  if (amostra == SHOW_SAVED) spainel_atualizar(dt, now);
+  if (amostra == SHOW_NOTICES) avisos_atualizar(dt, now);
+  if (amostra == SHOW_PHONE) celb_atualizar(dt);
   if (amostra == SHOW_SETTINGS) ajustes_atualizar(dt, now);
   if (amostra == SHOW_LIBCLEAN) bibclean_update(dt, now);
   if (amostra == SHOW_COLLECTION && vertudo_aberta()) vertudo_atualizar(dt, now);
   if (amostra == SHOW_WINDOW) ilha_modal_abrir();   // opens once the pill has taken the card
   if (amostra == SHOW_MENUS) ctx_atualizar(dt, now);
   // Also over the panels: a closed sources panel still has to finish fading, or it hides the player's controls.
-  if (amostra == SHOW_SOURCES && stream_n() != nFontesAmostra) amostraFontes();
+  if (amostra == SHOW_SOURCES && cat_em_amostra() && stream_n() != nFontesAmostra) amostraFontes();
   if (amostra == SHOW_SOURCES || sobreArte(amostra)) stream_folha_atualizar(dt, now);
 }
 
@@ -498,7 +546,7 @@ static void painel(Uint32 now) {
   int tocando = amostra == SHOW_PLAYER || amostra == SHOW_NEXT || amostra == SHOW_NESTE || amostra == SHOW_PAUSED || amostra == SHOW_PAUSEPILL;
   // the pause screen draws the same title as the still under it (the layout guide's sample is an episode)
   int pausa = amostra == SHOW_PAUSED || amostra == SHOW_PAUSEPILL;
-  player_amostra_desenhar(now, amostra == SHOW_NEXT || (pausa && removeguide_open_now()) ? 0 : 8, amostra == SHOW_PLAYER);
+  player_amostra_desenhar(now, sizeguide_titulo(amostra == SHOW_NEXT || (pausa && removeguide_open_now())), amostra == SHOW_PLAYER);
   if (!tocando) gfx_cor((GfxRect){ 0, 0, NV_TELA_BASE_W, NV_TELA_BASE_H }, 0, 0, 0, 0, .35f);
   if (amostra == SHOW_TRACKS) faixas_desenhar(now);
   if (amostra == SHOW_EPISODES) episodios_desenhar();
@@ -508,10 +556,10 @@ static void painel(Uint32 now) {
 
 static void cartao(void) {
   int g[G_COUNT], n = menu(g);
-  float w = 680.0f, h = item < 0 ? 148.0f + (n + 1) * 52.0f : ITEMS[item].id == SIZE_HOME_CONTINUE || (ITEMS[item].box && passo == 0) ? 188.0f : 160.0f;   // the first screen also holds the bubble line
+  float w = 680.0f, h = item < 0 ? 148.0f + (n + 1) * 52.0f : ITEMS[item].id == SIZE_HOME_CONTINUE || (ITEMS[item].box && (passo == 0 || ITEMS[item].box >= 3)) ? 188.0f : 160.0f;   // the first screen also holds the bubble line
   int alto = item >= 0 && (daHome(ITEMS[item].screen) || ITEMS[item].screen == SHOW_TITLE || ITEMS[item].screen == SHOW_EPTITLE ||   // these sit at the bottom
                            ITEMS[item].screen == SHOW_PLAYER || ITEMS[item].screen == SHOW_NEXT || ITEMS[item].screen == SHOW_PAUSED ||
-                           ITEMS[item].screen == SHOW_MENUS ||
+                           ITEMS[item].screen == SHOW_MENUS || ITEMS[item].id == SIZE_SEARCH_KEYS ||   // the search keyboard is at the bottom
                            ITEMS[item].screen == SHOW_ACTOR || ITEMS[item].screen == SHOW_NESTE || ITEMS[item].screen == SHOW_LIBCLEAN);
   char b[200], titulo[200] = "";
   if (item >= 0) {   // the card grows to the whole title
@@ -519,7 +567,13 @@ static void cartao(void) {
     for (int i = 0; i < N; i++) if (offered(i, escopo)) { total++; pos += i <= item; }
     guia_cartao_titulo(titulo, sizeof titulo, &w, pos, total, ITEMS[item].name);
   }
-  float x = alto ? NV_TELA_BASE_W - w - 32.0f : fminf(430.0f, NV_TELA_BASE_W - w - 32.0f), y = alto ? 32.0f : NV_TELA_BASE_H - h - 32.0f, ty = y + 24.0f;
+  // A panel opens on the right: the card goes to the left edge, off what it edits.
+  int painelDir = item >= 0 && (ITEMS[item].screen == SHOW_SOURCES || ITEMS[item].screen == SHOW_TRACKS || ITEMS[item].screen == SHOW_EPISODES ||
+                                ITEMS[item].screen == SHOW_NESTE || ITEMS[item].screen == SHOW_WINDOW || ITEMS[item].screen == SHOW_SAVED ||
+                                ITEMS[item].screen == SHOW_NOTICES || ITEMS[item].screen == SHOW_PHONE || ITEMS[item].screen == SHOW_PILL ||
+                                ITEMS[item].screen == SHOW_COLLECTION);
+  float x = painelDir ? 32.0f : alto ? NV_TELA_BASE_W - w - 32.0f : fminf(430.0f, NV_TELA_BASE_W - w - 32.0f);
+  float y = alto && !painelDir ? 32.0f : NV_TELA_BASE_H - h - 32.0f, ty = y + 24.0f;
   ajustes_ui_ilha((GfxRect){ x, y, w, h }, 28.0f, 1);
   if (item < 0) {
     linha(TXT_PAINEL_TITULO, i18n("Guia de tamanhos"), 245, x + 32, ty, w - 64);
@@ -532,15 +586,16 @@ static void cartao(void) {
   }
   { const Item *it = &ITEMS[item];
     float bw, bh, row;
-    const char *que = it->box && passo == 0 ? "Tamanho do painel" : it->box ? "Tamanho das linhas e do texto" : "Tamanho";
+    const char *que = it->box >= 3 ? "Margem" : it->box && passo == 0 ? "Tamanho do painel" : it->box ? "Tamanho das linhas e do texto" : "Tamanho";
     size_get(it->id, &bw, &bh, &row);
     float dy = 0;   // the note under the title pushes the lines below it down
     linha(TXT_PAINEL_TITULO, titulo, 245, x + 32, ty, w - 64);
     if (it->id == SIZE_HOME_CONTINUE) { linha(TXT_PG_FIM, i18n("Só vale para o estilo Cartão"), 150, x + 32, ty + 34, w - 64); dy = 28; }
+    else if (it->box >= 3) { linha(TXT_PG_FIM, i18n("Esquerda e direita movem o conteúdo"), 150, x + 32, ty + 40, w - 64); dy = 32; }
     else if (it->box == 2 && passo == 0) { linha(TXT_PG_FIM, i18n("Esquerda e direita: largura · cima e baixo: altura"), 150, x + 32, ty + 40, w - 64); dy = 32; }
     ty += dy;
     if (it->box == 2 && passo == 0) snprintf(b, sizeof b, "%s: %.0f x %.0f", i18n(que), bw, bh);
-    else snprintf(b, sizeof b, "%s: %.0f", i18n(que), it->box && passo == 0 ? bw : row);
+    else snprintf(b, sizeof b, "%s: %.0f", i18n(que), it->box && it->box < 3 && passo == 0 ? bw : row);
     linha(TXT_PAINEL_ITEM, b, 235, x + 32, ty + 56, w - 64);
     linha(TXT_PG_FIM, i18n("OK longo termina"), 150, x + 32, ty + 96, w - 64);
     guiaok_barra(x + 32, ty + 128, w - 64, okSegurado, okDesde);
@@ -566,6 +621,9 @@ void sizeguide_draw(Uint32 now) {
     if (amostra == SHOW_MENUS) ctx_desenhar(now);
     if (amostra == SHOW_SIDE) sinopse_desenhar();
     if (amostra == SHOW_SOURCES) stream_folha_desenhar(now);
+    if (amostra == SHOW_SAVED) spainel_desenhar(now);
+    if (amostra == SHOW_NOTICES) avisos_desenhar(now);
+    if (amostra == SHOW_PHONE) celb_desenhar();
     if (amostra == SHOW_SOURCES || amostra == SHOW_WINDOW || it->screen == SHOW_PILL) {
       ilha_relogio_visivel(!removeguide_open_now() || ajustes_relogio_ligado());
       ilha_posicionar(1);

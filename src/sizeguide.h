@@ -11,7 +11,8 @@ void sizeguide_open(void);
 const char *sizeguide_page_name(int page);
 void sizeguide_open_group(int page);     // the guide already inside one page (the layout guide's link)
 int  sizeguide_page_has_steps(int page); // 0 = nothing to size there right now
-void sizeguide_amostra_catalogo(void);   // made-up films and rows, undone by cat_amostra(NULL, ...)
+void sizeguide_amostra_catalogo(void);   // made-up films and rows when there is no catalogue, undone by cat_amostra(NULL, ...)
+int sizeguide_titulo(int serie);          // the catalogue title a preview shows: a series or a film
 int  sizeguide_open_now(void);
 void sizeguide_event(const SDL_Event *e);
 void sizeguide_update(float dt, Uint32 now);

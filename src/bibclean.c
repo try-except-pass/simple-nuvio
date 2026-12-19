@@ -91,8 +91,10 @@ int bibclean_confirmar(void) {
 
 // --- geometry ---------------------------------------------------------------------------------
 static float gap(void) { return (float)ajustes_bib_espaco(); }
+static float esq(void) { return MARGEM + size_margin(SIZE_LIBCLEAN_LEFT); }
+static float larguraUtil(void) { return NV_TELA_BASE_W - esq() - MARGEM - size_margin(SIZE_LIBCLEAN_RIGHT); }
 static float larg(void) { return size_factor(SIZE_LIBCLEAN) * 210.0f; }       // the poster; its size entry is in px
-static int   colunas(void) { int c = (int)((NV_TELA_BASE_W - 2.0f * MARGEM + gap()) / (larg() + gap())); return c < 1 ? 1 : c; }
+static int   colunas(void) { int c = (int)((larguraUtil() + gap()) / (larg() + gap())); return c < 1 ? 1 : c; }
 static float cartaoH(void) { return larg() * 1.5f + (piece_on(PIECE_LIB_NAMES) ? 56.0f : 14.0f) + gap(); }
 static float linhaY(int fileira) { return TOPO + fileira * cartaoH(); }   // before scrolling
 
@@ -164,7 +166,7 @@ static void cartao(int i, float x, float y, float w, int focado) {
 static void pagina(Uint32 now) {
   float w = larg(), ar, ag, ab, alvo = 0;
   int c = colunas(), q = bibclean_marcados();
-  float x0 = (NV_TELA_BASE_W - (c * w + (c - 1) * gap())) * 0.5f;
+  float x0 = esq() + (larguraUtil() - (c * w + (c - 1) * gap())) * 0.5f;
   char b[160];
   ajustes_acento(&ar, &ag, &ab);
   gfx_cor((GfxRect){ 0, 0, NV_TELA_BASE_W, NV_TELA_BASE_H }, 0, .05f, .05f, .06f, 1);
@@ -178,22 +180,22 @@ static void pagina(Uint32 now) {
   // The header and the footer cover what scrolls under them.
   gfx_cor((GfxRect){ 0, 0, NV_TELA_BASE_W, TOPO - 8 }, 0, .05f, .05f, .06f, 1);
   gfx_cor((GfxRect){ 0, BASE + 8, NV_TELA_BASE_W, NV_TELA_BASE_H - BASE - 8 }, 0, .05f, .05f, .06f, 1);
-  texto(TXT_PAINEL_TITULO, i18n("Limpar biblioteca"), 245, MARGEM, 70, 900, 1);
+  texto(TXT_PAINEL_TITULO, i18n("Limpar biblioteca"), 245, esq(), 70, 900, 1);
   if (piece_on(PIECE_LIB_COUNT)) {
     snprintf(b, sizeof b, n ? i18n("%d de %d escolhidos") : "%d", q, n);
     if (!n) b[0] = 0;
-    texto(TXT_PAINEL_ITEM, b, q ? 245 : 150, MARGEM, 126, 700, 1);
+    texto(TXT_PAINEL_ITEM, b, q ? 245 : 150, esq(), 126, 700, 1);
   }
-  if (!n) texto(TXT_PAINEL_ITEM, i18n("A biblioteca está vazia."), 190, MARGEM, TOPO + 20, 900, 1);
+  if (!n) texto(TXT_PAINEL_ITEM, i18n("A biblioteca está vazia."), 190, esq(), TOPO + 20, 900, 1);
   if (aberto && okSegurado && now - okDesde > 150) alvo = (now - okDesde - 150) / (float)(NV_HOLD_MS - 150);
   if (alvo > 1.0f) alvo = 1.0f;
   if (alvo > 0.0f) {
-    gfx_cor((GfxRect){ MARGEM, BASE + 14, NV_TELA_BASE_W - 2 * MARGEM, 6 }, 0.5f, 1, 1, 1, 0.16f);
-    gfx_cor((GfxRect){ MARGEM, BASE + 14, (NV_TELA_BASE_W - 2 * MARGEM) * alvo, 6 }, 0.5f, ar, ag, ab, 1);
+    gfx_cor((GfxRect){ esq(), BASE + 14, larguraUtil(), 6 }, 0.5f, 1, 1, 1, 0.16f);
+    gfx_cor((GfxRect){ esq(), BASE + 14, (larguraUtil()) * alvo, 6 }, 0.5f, ar, ag, ab, 1);
   }
   if (piece_on(PIECE_LIB_HINT))
     texto(TXT_PG_FIM, q ? i18n("OK escolhe · OK longo remove os escolhidos · Voltar cancela")
-                        : i18n("OK escolhe · OK longo sai · Voltar cancela"), 150, MARGEM, BASE + 30, NV_TELA_BASE_W - 2 * MARGEM, 1);
+                        : i18n("OK escolhe · OK longo sai · Voltar cancela"), 150, esq(), BASE + 30, larguraUtil(), 1);
 }
 
 void bibclean_draw(Uint32 now) { if (aberto) pagina(now); }

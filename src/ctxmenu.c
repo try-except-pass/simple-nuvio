@@ -66,9 +66,6 @@ enum { CTX_PENDENTE = 1, CTX_CONFIRMADA = 2, CTX_FALHA = 3 };
 // 02/10 sobre o mockup): uma caixa de 300 x 52 reservada sempre que o titulo
 // TEM logo (logotitulo_url), carregado ou nao — o cabecalho nao pula quando o
 // arquivo chega. Sem logo nenhum, o nome em texto e o cabecalho curto.
-#define CTX_LOGO_W   300.0f
-#define CTX_LOGO_H    52.0f
-#define CTX_CAB_LOGO (12.0f + CTX_LOGO_H + 6.0f + 19.0f + 10.0f)
 // COM A EXTENSAO AO LADO (ctxinfo.h) o logo e a meta moram nela, e o menu fica
 // so com uma linha de cabecalho: o nome, ou o estado da escrita em curso.
 #define CTX_CAB_CURTO 44.0f
@@ -159,9 +156,6 @@ static GfxRect cartazRect;
 static char    cartazArte[NV_TEX_URL_MAX];
 // A EXTENSAO DE INFORMACOES (ctxinfo.h): a mola dela (entra depois do menu), a
 // altura suavizada (o resumo chega aos poucos) e a caixa do ultimo quadro.
-static float   infoT, infoH;
-static int     infoDesenhada, infoLadoUlt;
-static GfxRect infoCaixa, menuCaixa;
 
 static int teclaOk(SDL_Keycode k) {
   return k == SDLK_RETURN || k == SDLK_KP_ENTER || k == SDLK_SPACE;
@@ -343,13 +337,6 @@ static const CatItem *itemAtual(void) {
   const CatItem *ci = i >= 0 ? cat_item(i) : NULL;
   if (!ci && doPainel && (copiaPainel.imdb[0] || doSocial)) ci = &copiaPainel;
   return ci;
-}
-
-// A extensao existe para TITULO: nao para a linha de um amigo (sem IMDb) nem
-// para o menu de lista ou de estilo.
-static int infoPossivel(const CatItem *ci) {
-  return !ajustes_menu_cartaz_simples() && ci && !doLista && !soFileira && ci->imdb[0] && ci->titulo[0] &&
-         strcmp(ci->tipo, "channel") && strcmp(ci->tipo, "tv");
 }
 
 // -1 nao consultado, 0 nao visto, 1 visto. Por id, para valer tambem na copia.
@@ -660,11 +647,9 @@ static void abrirComum(int indice) {
   memset(focoAnim, 0, sizeof focoAnim);
   montar();
   if (pagina == 1) estAncorar(0.0f);
-  infoT = 0.0f; infoH = 0.0f; infoDesenhada = 0;
   // Sem "Ver detalhes", um titulo sem id nenhum nao tem acao: um menu vazio
   // seria pior que nenhum (o toque continua abrindo o titulo).
   if (!doLista && pagina == 0 && nOps == 0) { aberto = 0; return; }
-  if (infoPossivel(itemAtual())) ctxinfo_abrir(itemAtual());
 }
 
 void ctx_abrir_salvo(const CatItem *titulo) {
@@ -715,13 +700,6 @@ int ctx_do_painel(void) { return aberto && doPainel; }
 void ctx_centro_dica(float cx) { dicaCx = cx; }
 
 int ctx_aberto(void) { return aberto; }
-int ctx_info_caixa(GfxRect *info, GfxRect *menu, int *lado) {
-  if (!infoDesenhada) return 0;
-  if (info) *info = infoCaixa;
-  if (menu) *menu = menuCaixa;
-  if (lado) *lado = infoLadoUlt;
-  return 1;
-}
 const CatItem *ctx_titulo(void) { return aberto && !doLista && !soFileira ? itemAtual() : NULL; }
 const char *ctx_pediu_categoria(void) {
   static char s[24];
@@ -1101,9 +1079,6 @@ void ctx_atualizar(float dt, Uint32 agora) {
     anim = anim_mola(anim, aberto ? 1.0f : 0.0f, dt, NV_MOLA_TELA);
   // A extensao sai da borda do menu DEPOIS que ele assentou (meio caminho da
   // mola): primeiro as opcoes, logo em seguida as informacoes.
-  { float alvo = (aberto && pagina == 0 && infoPossivel(itemAtual()) && anim > 0.5f) ? 1.0f : 0.0f;
-    if (!aberto) alvo = 0.0f;
-    infoT = ajustes_animacoes_reduzidas() ? alvo : anim_mola(infoT, alvo, dt, NV_MOLA_TELA); }
   for (i = 0; i < CTX_MAX; i++)
     focoAnim[i] = ajustes_animacoes_reduzidas()
       ? (aberto && foco == i ? 1.0f : 0.0f)
@@ -1188,7 +1163,7 @@ static void ilhaCtx(GfxRect p, float raioPx, float a) {
   // dono (2026-10-26): o menu do cartaz (segurar OK) leva 30 % de acento sobre o escuro, bem opaco.
   { float cr, cg, cb;
     ajustes_acento_escuro(.30f, &cr, &cg, &cb);
-    gfx_cor(p, raio, cr, cg, cb, .94f * a); }
+    gfx_cor(p, raio, cr, cg, cb, .94f * a * ajustes_bolha_opacidade()); }
 }
 
 // KICKER das ilhas: 15/700 em caixa alta (a do idioma), espacado .14em,
@@ -1773,24 +1748,12 @@ void ctx_desenhar(Uint32 agora) {
   if (estSaindo && anim >= 0.01f && !(modoInline() && pagina == 0)) desenhaEstilos(anim);
   ELEM_FIM();
 }
-// O cartao da home e em pixels reais; o menu desenha na tela virtual.
-static int cartaoDaHome(void) {
-  int ok;
-  ESCALA_REAL_INI();
-  ok = home_cartao_foco_por_cima(idx);
-  ESCALA_REAL_FIM();
-  return ok;
-}
 static void ctx_desenharCorpo_(Uint32 agora) {
   const CatItem *ci;
   const char *mensagem = NULL;
-  float a = anim, alt, x, y, cab, grupoH;
-  int i, comLogo, infoOn, morph = 0, grande = 0;
-  CtxInfoGeo geo;
-  CtxCartaoGeo cg;
-  CtxInfoEstado est;
+  float a = anim, alt, x, y, cab;
+  int i;
   (void)agora;
-  infoDesenhada = 0;
   // So no painel de Salvos (dicaCx): na home o cartao pressionado ja tem a
   // propria barra (home.c), e esta, no meio da tela, era a sobra duplicada.
   if (!aberto && holdAtivo && dicaCx >= 0.0f) {
@@ -1842,180 +1805,44 @@ static void ctx_desenharCorpo_(Uint32 agora) {
       cartazRect = ctxDaHome(hi.rect);
   }
 
-  infoOn = infoPossivel(ci);
-  // The Home stays drawn underneath: one dim veil, and the glass panels frost
-  // what the rows show through it. No full-screen art or extra blur here.
+  // The card the menu sits beside may still be moving (the Home's focus spring): use this frame's rect.
+  if (temCartaz && !doPainel && !cartazFixo) {
+    HomeItem hi;
+    if (home_item_focado(&hi) && hi.indice == idx && hi.rect.w > 8.0f && hi.rect.h > 8.0f)
+      cartazRect = ctxDaHome(hi.rect);
+  }
+  // The Home stays drawn underneath, dimmed.
   gfx_cor((GfxRect){ 0, 0, NV_TELA_W, NV_TELA_H }, 0.0f, 0, 0, 0, 0.5f * a);
 
-  est.salvo = tituloSalvo(ci);
-  est.visto = historicoDe(ci);
-  comLogo = !infoOn && logotitulo_url(ci, CTX_LOGO_W) != NULL;
-  cab = infoOn ? CTX_CAB_CURTO : comLogo ? CTX_CAB_LOGO : CTX_CAB;
-  alt = CTX_ILHA_PAD * 2.0f + cab + (float)nOps * (CTX_LINHA + CTX_GAP);
-  // AO LADO DO CARTAZ, alinhada ao topo: tenta a direita, depois a esquerda.
-  // Se ambos os lados forem estreitos, ctxXCartaz escolhe o de maior espaco e
-  // prende a ilha na viewport para manter todas as opcoes acessiveis.
-  // Sem cartaz: no meio da tela, ou do painel de Salvos (dicaCx).
+  // Only the options: the line above them is there just to report a write in progress or failed.
+  cab = mensagem ? CTX_CAB_CURTO + CTX_GAP : 0.0f;
+  alt = CTX_ILHA_PAD * 2.0f + cab + (float)nOps * (CTX_LINHA + CTX_GAP) - CTX_GAP;
+  // Beside the pressed card, top aligned; with no card, the middle of the screen (or of the Saved panel).
   x = -1.0f;
   y = (NV_TELA_H - alt) * 0.5f;
   if (temCartaz && !doPainel) {
     x = ctxXCartaz(cartazRect);
     y = cartazRect.y;
   }
-  if (x < 0.0f) {
-    float cx = doPainel && dicaCx >= 0.0f ? dicaCx : NV_TELA_W * 0.5f;
-    x = cx - CTX_W * 0.5f;
-  }
-  // A EXTENSAO muda o lugar do menu: os dois juntos ao lado do cartaz (ou no
-  // meio), e o grupo inteiro dentro da tela. Ver ctxinfo_geometria.
-  memset(&geo, 0, sizeof geo);
-  memset(&cg, 0, sizeof cg);
-  grupoH = alt;
-  // O CARTAZ VIRA O CARTAO: com cartaz focado o cartao de informacoes e o
-  // proprio cartaz crescido (ctxinfo_cartao_geo) e o menu fica colado a ele.
-  morph = infoOn && temCartaz && !doPainel;
-  if (morph) {
-    float hAlvo, wCart;
-    grande = cartazRect.w > cartazRect.h * 1.2f && cartazRect.w < cartazRect.h * 1.5f;   // so o 4:3 (Destaque)
-    // Cartao grande LEVANTA ao abrir o menu: ~+22% de largura e de altura.
-    wCart = grande ? (cartazRect.w * 1.22f < 480.0f ? 480.0f : cartazRect.w * 1.22f)
-                   : (CTXI_CARTAO_W < cartazRect.w ? cartazRect.w : CTXI_CARTAO_W);
-    hAlvo = grande ? ctxinfo_sobre_altura(ci, &est, wCart) : ctxinfo_altura(ci, &est, wCart);
-    if (grande && hAlvo < cartazRect.h * 1.22f) hAlvo = cartazRect.h * 1.22f;
-    if (hAlvo < cartazRect.h) hAlvo = cartazRect.h;   // do tamanho do conteudo
-    if (infoH < 1.0f || ajustes_animacoes_reduzidas()) infoH = hAlvo;
-    else infoH += (hAlvo - infoH) * 0.22f;
-    ctxinfo_cartao_geo_w(&cartazRect, wCart, infoH, CTX_W, &cg);
-    x = cg.menuX; y = cg.cartao.y; grupoH = cg.cartao.h;
-  } else
-  if (infoOn) {
-    float pedido = doPainel && dicaCx >= 0.0f ? dicaCx : -1.0f;
-    ctxinfo_geometria(temCartaz && !doPainel ? &cartazRect : NULL, x, pedido, CTX_W, &geo);
-    x = geo.menuX;
-    if (geo.infoW > 0.0f) {
-      float hAlvo = ctxinfo_altura(ci, &est, geo.infoW);
-      if (hAlvo < alt) hAlvo = alt;          // nunca mais baixa que o menu
-      // A altura anda com o que chega (notas, sinopse), sem pular.
-      if (infoH < 1.0f || ajustes_animacoes_reduzidas()) infoH = hAlvo;
-      else infoH += (hAlvo - infoH) * 0.22f;
-      if (infoH > grupoH) grupoH = infoH;
-      if (!(temCartaz && !doPainel)) y = (NV_TELA_H - grupoH) * 0.5f;
-    }
-  }
-  if (y + grupoH > NV_TELA_H - CTX_BORDA) y = NV_TELA_H - CTX_BORDA - grupoH;
+  if (x < 0.0f) x = (doPainel && dicaCx >= 0.0f ? dicaCx : NV_TELA_W * 0.5f) - CTX_W * 0.5f;
+  if (y + alt > NV_TELA_H - CTX_BORDA) y = NV_TELA_H - CTX_BORDA - alt;
   if (y < CTX_BORDA) y = CTX_BORDA;
   if (aberto && a > 0.5f && ponteiro_ativo()) {
     ponteiro_alvo(0, 0, NV_TELA_W, NV_TELA_H, NULL, ponteiroCtxFora, 0, 0);
     ponteiro_alvo(x, y, CTX_W, alt, NULL, NULL, 0, 0);
-    // A extensao e parte do menu: clicar nela nao fecha nada.
-    if (geo.infoW > 0.0f) ponteiro_alvo(geo.infoX, y, geo.infoW, infoH, NULL, NULL, 0, 0);
   }
-
-  // O POSTER POR CIMA DO VEU, na mesma caixa e no mesmo raio do cartao da
-  // home (ajustes_raio_poster_px): com `a` ele so desvela o que ja estava la.
-  // DA HOME: o proprio cartao, pintado pela mesma funcao da fileira (arte,
-  // recorte, veus, rotulo, logo, anel), em pixels reais — nada de refazer a
-  // arte aqui com outro aspecto. So o que nao e da home (Biblioteca) cai na
-  // arte solta abaixo.
-  if (morph) {
-    // O CARTAZ CRESCE ATE O CARTAO. `e` anda com a mola de abertura, entao
-    // fechar desfaz o mesmo caminho de volta ate o cartaz. A arte do cartaz
-    // some na primeira metade e o conteudo so acende no fim (ele e posto na
-    // caixa final: antes disso a caixa ainda nao o contem).
-    float e = a < 0.0f ? 0.0f : a > 1.0f ? 1.0f : a;
-    GfxRect P = cartazRect, C = cg.cartao, r;
-    float raioP = ajustes_raio_poster_px() / gfx_escala_ui(), raioPx, sa, ca, artA;
-    r.x = P.x + (C.x - P.x) * e; r.y = P.y + (C.y - P.y) * e;
-    r.w = P.w + (C.w - P.w) * e; r.h = P.h + (C.h - P.h) * e;
-    raioPx = raioP + (CTX_ILHA_RAIO - raioP) * e;
-    if (raioPx > 0.5f * (r.h < r.w ? r.h : r.w)) raioPx = 0.5f * (r.h < r.w ? r.h : r.w);
-    sa = anim_clamp(e * 3.0f, 0.0f, 1.0f);
-    ca = anim_clamp((e - 0.8f) / 0.2f, 0.0f, 1.0f);
-    artA = grande ? 1.0f : 1.0f - anim_clamp((e - 0.15f) / 0.55f, 0.0f, 1.0f);
-    ilhaCtx(r, raioPx, sa);
-    if (artA > 0.01f && cartazArte[0]) {
-      GLuint t = tex_obter_larg(cartazArte, P.w);
-      if (t) {
-        gfx_tex_aspect_atual = tex_aspecto(cartazArte);
-        gfx_card_forcar_cover_atual = 1.0f;
-        gfx_rect(r, t, GFX_CARD, 0, 0, 0, raioPx / r.h, 0, 0, 0, artA);
-        gfx_card_forcar_cover_atual = 0.0f;
-        gfx_tex_aspect_atual = 0.0f;
-      }
-    }
-    if (ca > 0.01f) {
-      if (grande) ctxinfo_sobre_arte(ci, &est, C, raioPx, ca);
-      else ctxinfo_desenhar(ci, &est, C.x, C.y, C.w, sa, ca);
-    }
-    infoDesenhada = 1; infoLadoUlt = cg.lado;
-    infoCaixa = C;
-    menuCaixa = (GfxRect){ cg.menuX, y, CTX_W, alt };
-    // O menu sai da borda do cartao, acendendo depois dele.
-    x -= (float)cg.lado * (1.0f - e) * 40.0f;
-    a = anim_clamp((e - 0.35f) / 0.65f, 0.0f, 1.0f);
-  } else
-  if (temCartaz && !doPainel && !cartazFixo && cartaoDaHome()) {
-    /* feito */
-  } else
-  if (temCartaz && !doPainel && cartazArte[0]) {
-    GLuint t = tex_obter_larg(cartazArte, cartazRect.w);
-    if (t) {
-      float raio = ajustes_raio_poster_px() / gfx_escala_ui() / cartazRect.h, teto = 0.5f * cartazRect.w / cartazRect.h;
-      if (raio > teto) raio = teto;
-      gfx_tex_aspect_atual = tex_aspecto(cartazArte);
-      gfx_rect(cartazRect, t, GFX_CARD, 0, 0, 0, raio, 0, 0, 0, a);
-      gfx_tex_aspect_atual = 0.0f;
-    }
-  }
-
-  // A EXTENSAO, POR BAIXO DO MENU: sai da borda dele (ou do cartaz, quando
-  // ficou do outro lado) deslizando 40 px e acendendo; o conteudo entra um
-  // pouco depois da superficie. Mesmo vidro do menu (ilhaCtx), sem borrao novo.
-  if (geo.infoW > 0.0f && infoT > 0.01f) {
-    float e = infoT > 1.0f ? 1.0f : infoT;
-    float ix = geo.infoX - (float)geo.lado * (1.0f - e) * 40.0f;
-    float sa = a * (e * 1.6f > 1.0f ? 1.0f : e * 1.6f);
-    float ca = a * anim_clamp((e - 0.3f) / 0.7f, 0.0f, 1.0f);
-    ilhaCtx((GfxRect){ ix, y, geo.infoW, infoH }, CTX_ILHA_RAIO, sa);
-    ctxinfo_desenhar(ci, &est, ix, y, geo.infoW, sa, ca);
-    infoDesenhada = 1; infoLadoUlt = -geo.lado;
-    infoCaixa = (GfxRect){ geo.infoX, y, geo.infoW, infoH };
-    menuCaixa = (GfxRect){ geo.menuX, y, CTX_W, alt };
-  }
-
-  // Entra deslizando 16 px a partir do lado do poster, como as folhas do app.
-  if (!morph) x += (1.0f - a) * (temCartaz && !doPainel && x < cartazRect.x ? 16.0f : -16.0f);
+  // Slides in 16 px from the card's side.
+  x += (1.0f - a) * (temCartaz && !doPainel && x < cartazRect.x ? 16.0f : -16.0f);
   ilhaCtx((GfxRect){ x, y, CTX_W, alt }, CTX_ILHA_RAIO, a);
-
-  // CABECALHO: o nome e, embaixo, o que o titulo e ("Serie · 2024 · ...") —
-  // ou, enquanto ha uma escrita, o estado dela. Com a extensao ao lado, uma
-  // linha so: o nome (ou o estado), porque o resto esta nela.
-  { float hx = x + CTX_ILHA_PAD + 20.0f, hy = y + CTX_ILHA_PAD + 12.0f, hw = CTX_W - 2.0f * (CTX_ILHA_PAD + 20.0f);
-    char meta[200];
-    const char *tp = !strcmp(ci->tipo, "movie") ? i18n("Filme")
-                   : !strcmp(ci->tipo, "series") ? i18n("Série") : "";
-    TxtLinha m;
-    float my;
+  if (mensagem) {
     int falha = estadoOperacao == CTX_FALHA;
-    if (mensagem) snprintf(meta, sizeof meta, "%s", i18n(mensagem));
-    else if (infoOn) snprintf(meta, sizeof meta, "%s", ci->titulo);
-    else snprintf(meta, sizeof meta, "%s%s%s", tp, tp[0] && ci->meta[0] ? " \xc2\xb7 " : "", ci->meta);
-    m = txt_linha_corta(TXT_ILHA_APOIO, meta, falha ? 240 : 243, falha ? 190 : 242, falha ? 130 : 239, 255, hw);
-    if (infoOn) {
-      my = hy + (CTX_CAB_CURTO - 22.0f - (float)m.h) * 0.5f;
-    } else if (comLogo) {
-      // Logo (ou, enquanto ele chega, o nome) na caixa reservada.
-      logotitulo_desenhar(ci, ci->titulo, TXT_ILHA_NOME, hx, hy, CTX_LOGO_W, CTX_LOGO_H, hw, a);
-      my = hy + CTX_LOGO_H + 6.0f;
-    } else {
-      TxtLinha n = txt_linha_corta(TXT_ILHA_NOME, ci->titulo, 243, 242, 239, 255, hw);
-      txt_desenhar_alpha(n, hx, hy, a);
-      my = hy + n.h + 4.0f;
-    }
-    txt_desenhar_alpha(m, hx, my, (mensagem ? .8f : infoOn ? .62f : .5f) * a); }
+    TxtLinha m = txt_linha_corta(TXT_ILHA_APOIO, i18n(mensagem), falha ? 240 : 243, falha ? 190 : 242, falha ? 130 : 239, 255,
+                                 CTX_W - 2.0f * (CTX_ILHA_PAD + 20.0f));
+    txt_desenhar_alpha(m, x + CTX_ILHA_PAD + 20.0f, y + CTX_ILHA_PAD + (CTX_CAB_CURTO - (float)m.h) * 0.5f, .8f * a);
+  }
 
   for (i = 0; i < nOps; i++) {
-    float by = y + CTX_ILHA_PAD + cab + CTX_GAP + (float)i * (CTX_LINHA + CTX_GAP);
+    float by = y + CTX_ILHA_PAD + cab + (float)i * (CTX_LINHA + CTX_GAP);
     GfxRect r = { x + CTX_ILHA_PAD, by, CTX_W - CTX_ILHA_PAD * 2.0f, CTX_LINHA };
     float f = focoAnim[i];
     if (aberto && a > 0.5f)
@@ -2082,10 +1909,6 @@ void ctx_abrir_sessao(void) {
   temCartaz = 0;
   cartazArte[0] = 0;
   memset(&cartazRect, 0, sizeof cartazRect);
-  infoT = infoH = 0.0f;
-  infoDesenhada = infoLadoUlt = 0;
-  memset(&infoCaixa, 0, sizeof infoCaixa);
-  memset(&menuCaixa, 0, sizeof menuCaixa);
   dicaCx = -1.0f;
 }
 

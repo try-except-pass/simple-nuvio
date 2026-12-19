@@ -89,7 +89,7 @@ static int vtTelefone(void);
 // descia. Aqui nao ha fluxo nenhum — ele so nao recebe scrollY.
 static float vtPanLargura(void) { float r; size_get(SIZE_COLLECTION_PANEL, 0, 0, &r); return r; }   // the side panel's width (size guide)
 #define VT_PAN_W   vtPanLargura()
-#define VT_PAN_X   (NV_TELA_W - NV_ILHA_MARGEM_D - VT_PAN_W)
+#define VT_PAN_X   (NV_TELA_W - NV_ILHA_MARGEM_D - size_margin(SIZE_COLLECTION_RIGHT) - VT_PAN_W)
 #define VT_PAN_VAO  24.0f   // vao minimo entre a ultima coluna e o painel
 #define VT_PAN_Y   VT_TOPO
 #define VT_PAN_ART_H (330.0f / gfx_escala_txt())
@@ -124,10 +124,10 @@ static float vtEscala(void) { return vtTelefone() ? gfx_escala_ui() : gfx_escala
 #define NV_TELA_H (NV_LAYOUT_REAL_H / vtEscala())
 static int vtTimelineRetrato(void) { return timeline && vtTelefone() && NV_TELA_H > NV_TELA_W; }
 static float vtInicio(void) {
-  return vtTelefone() ? 48.0f + ajustes_rail_largura_fixa() / vtEscala() : ajustes_conteudo_x();
+  return vtTelefone() ? 48.0f + ajustes_rail_largura_fixa() / vtEscala() : ajustes_conteudo_x() + size_margin(SIZE_COLLECTION_LEFT);
 }
 static int vtPainel(void) { return !vtTelefone() && ajustes_colecao_painel(); }   // side panel: only on TV/desktop, and when on
-static float vtFim(void) { return vtTelefone() ? NV_TELA_W - 48.0f : vtPainel() ? VT_PAN_X - VT_PAN_VAO : NV_TELA_W - NV_ILHA_MARGEM_D; }
+static float vtFim(void) { return vtTelefone() ? NV_TELA_W - 48.0f : vtPainel() ? VT_PAN_X - VT_PAN_VAO : NV_TELA_W - NV_ILHA_MARGEM_D - size_margin(SIZE_COLLECTION_RIGHT); }
 static float vtCabecalhoLargura(float x, float original) {
   if (!vtTelefone()) return original;
   float fim = NV_TELA_W - 48.0f;
@@ -3479,6 +3479,7 @@ void vertudo_desenhar(Uint32 agora) {
 
 // A made-up collection over the catalogue titles on hand (the user's own, or the sample ones): the guides' previews never wait for the network.
 void vertudo_amostra_colecao(void) {
+    if (col_n()) { vertudo_colecao(col_folder(0)); return; }   // the user's own collection
     static ColFolder amostra;
     static ColSource fontes[COL_SOURCE_MAX + 1];   // the block ends with a zeroed spare, as colecoes.c keeps it
     {

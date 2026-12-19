@@ -45,7 +45,7 @@ static const Item TELA[] = {
 
   SEC("Cartazes e conteúdo", "Cartaz em foco, arte, trailers e dados do título", "aj_clapperboard"),
     ROT("Cartaz em foco"),
-      OPC(AJ_EXPANDIR), OPC(AJ_EXPANDIR_ATRASO), OPC(AJ_BORDA_FOCO), OPC(AJ_SOMBRA_FOCO), OPC(AJ_BORDA_FOCO_BUSCA), OPC(AJ_MENU_CARTAZ),
+      OPC(AJ_EXPANDIR), OPC(AJ_EXPANDIR_ATRASO), OPC(AJ_BORDA_FOCO), OPC(AJ_SOMBRA_FOCO), OPC(AJ_BORDA_FOCO_BUSCA),
       OPC(AJ_GRAD_CLASSICO), OPC(AJ_MURAL_TITULOS),
     ROT("Forma"),
       OPC(AJ_PROF), OPC(AJ_PROF_BRILHO),

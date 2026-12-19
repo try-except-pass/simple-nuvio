@@ -6,6 +6,7 @@
 // apenas o titulo: e esse rect que da continuidade ao movimento.
 #ifndef NV_DETAIL_H
 #define NV_DETAIL_H
+#include "sizes.h"
 #include <stddef.h>
 #include <SDL2/SDL.h>
 #include "home.h"
@@ -106,7 +107,9 @@ int  detail_pediu_do_inicio(void);
 // titulo ate a fileira (+-6) andam junto. Tamanhos de card nao mudam.
 int ajustes_det_espaco(void);
 #define NV_DETP_ESP  ((float)(ajustes_det_espaco() - 1))   // -1, 0, +1
-#define NV_DETP_X    (ajustes_det_espaco() == 0 ? 80.0f : ajustes_det_espaco() == 2 ? 120.0f : 96.0f)
+#define NV_DETP_BASE (ajustes_det_espaco() == 0 ? 80.0f : ajustes_det_espaco() == 2 ? 120.0f : 96.0f)
+#define NV_DETP_X    (NV_DETP_BASE + size_margin(SIZE_TITLE_LEFT))    // left edge, with the chosen side margin
+#define NV_DETP_DIR  (NV_DETP_BASE + size_margin(SIZE_TITLE_RIGHT))   // right edge, same
 // Fim do documento rolavel. NAO e onde o elenco termina (2024): e o que o web
 // tem de altura rolavel, porque abaixo do elenco ele ainda monta as secoes de
 // comentarios e de produtoras, que este port nao tem.
@@ -209,17 +212,17 @@ int ajustes_det_espaco(void);
 // numero desce 2 px para as duas bases cairem juntas — e nao escala com o
 // tamanho do card, senao a base andava junto com a miniatura e nao com o
 // Assistido.
-#define NV_DETP_EPM_SELO_Y    26.0f   // 26+38 = 18+46: bases alinhadas
-#define NV_DETP_EPM_META_DY   62.0f   // below the image: runtime and air date
+#define NV_DETP_EPM_SELO_Y    24.0f   // 26+38 = 18+46: bases alinhadas
+#define NV_DETP_EPM_META_DY   56.0f   // below the image: runtime and air date
 #define NV_DETP_EPM_BARRA_DY  24.0f   // da base da miniatura a barra de progresso
-#define NV_DETP_EPM_TIT_DY    16.0f   // base da miniatura ao topo do titulo
+#define NV_DETP_EPM_TIT_DY    12.0f   // base da miniatura ao topo do titulo
 #define NV_DETP_EPM_TEXTO_X   24.0f   // panel horizontal padding
-#define NV_DETP_EPM_SIN_DY   104.0f   // below title and metadata rows
+#define NV_DETP_EPM_SIN_DY   92.0f   // below title and metadata rows
 #define NV_DETP_EPM_SIN_LINHAS 5
 // Selo "Assistido": disco de check no canto superior direito da miniatura.
 // Medido no card de sempre; fixo nos tres tamanhos (nao escala), porque e
 // ele quem ancora a base do selo do numero.
-#define NV_DETP_EP_VISTO_Y    18.0f
+#define NV_DETP_EP_VISTO_Y    20.0f   // centred on the "EPISODE n" chip
 #define NV_DETP_EP_VISTO_H    46.0f
 #define NV_DETP_EP_STATUS     48.0f   // circulo tracejado de "nao assistido"
 // Anel de foco. O web usa 2px na miniatura do episodio e 4px nos botoes do
@@ -272,7 +275,7 @@ int ajustes_det_espaco(void);
 //
 // Vivem em detail.h e nao em layout.h porque layout.h esta sendo mexido por
 // outros agentes nesta mesma sessao.
-#define NV_DETW2_X            96.0f   // coluna do conteudo (era 72, do web)
+#define NV_DETW2_X            (96.0f + size_margin(SIZE_TITLE_LEFT))   // coluna do conteudo (era 72, do web)
 // Base da pilha: a borda de baixo do selo de classificacao cai em 1047/1048 nas
 // DUAS capturas, com sinopses de tamanhos diferentes. E o mesmo valor que
 // NV_DETW_BASE ja tinha, e e o que ancora a pilha inteira.

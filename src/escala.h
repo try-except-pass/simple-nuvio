@@ -63,8 +63,8 @@ static inline float escala_min(float m) {
 
 // ONE SIZE-LIST ENTRY (sizes.h): a screen or layer at its own factor, in place
 // of TXT_INI / ESCALA_INI. Needs "sizes.h".
-#define ELEM_INI(id) GfxElemento elemAnt_ = gfx_elemento_entrar(size_factor(id))
-#define ELEM_FIM() gfx_elemento_sair(elemAnt_)
+#define ELEM_INI(id) GfxElemento elemAnt_ = gfx_elemento_entrar(size_factor(id)); SizeId painelAnt_ = size_panel_enter(id)
+#define ELEM_FIM() (size_panel_enter(painelAnt_), gfx_elemento_sair(elemAnt_))
 
 #endif
 

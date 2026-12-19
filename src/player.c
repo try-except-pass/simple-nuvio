@@ -153,6 +153,8 @@ static void avisarCascaAberto(int v) { (void)v; tex_pressao_reproducao(v); }
 #define PLR_PAD_X         PLR_MARGEM
 #define PLR_PAD_Y         48.0f
 #define PLR_MARGEM        NV_ILHA_MARGEM_D   // a margem da ilha do relogio (Home e player)
+#define PLR_ESQ           (PLR_MARGEM + size_margin(SIZE_PLAYER_LEFT))
+#define PLR_DIR           (PLR_MARGEM + size_margin(SIZE_PLAYER_RIGHT))
 #define PLR_BTN_D         68.0f
 #define PLR_BTN_GAP       12.0f
 #define PLR_GAP_ROW       38.0f   // topo da barra -> topo dos botoes
@@ -2388,6 +2390,8 @@ int player_recarregar_fonte(unsigned contexto) {
 // NESTE EPISODIO: painel da ilha com o elenco convidado (TMDB), sem sincronia.
 static int nesteAberto, nesteT, nesteE, amostraNeste;   // amostraNeste: the guide's sample draws the bubble open
 static char nesteImdb[16];
+static int nesteLinhas;   // rows the last draw listed: the panel is that tall
+#define NESTE_PASSO 48.0f
 static void corpoNeste(GfxRect r, float a, void *u) {
   NesteElenco el;
   float x = r.x + 36.0f, w = r.w - 72.0f, y = r.y + 18.0f;
@@ -2399,10 +2403,12 @@ static void corpoNeste(GfxRect r, float a, void *u) {
                     158, 157, 155, x, y + 8.0f, w, 30.0f, a, 2);
     return;
   }
-  for (int i = 0; i < el.n; i++) {
-    y += txt_bloco_corta(TXT_ILHA_PERGUNTA, el.p[i].nome, 243, 242, 239, x, y, w * 0.5f - 12.0f, 30.0f, a, 1);
-    txt_bloco_corta(TXT_ILHA_TEXTO, el.p[i].personagem, 158, 157, 155, x + w * 0.5f, y - 30.0f + 3.0f, w * 0.5f, 30.0f, a, 1);
-    y += 4.0f;
+  nesteLinhas = el.n;
+  for (int i = 0; i < el.n; i++, y += NESTE_PASSO) {   // one row each: the actor, the character beside
+    TxtLinha n = txt_linha_corta(TXT_ILHA_NOME, el.p[i].nome, 243, 242, 239, 255, w * 0.6f - 16.0f);
+    TxtLinha p = txt_linha_corta(TXT_ILHA_APOIO, el.p[i].personagem, 158, 157, 155, 255, w * 0.4f);
+    txt_desenhar_alpha(n, x, y + (NESTE_PASSO - (float)n.h) * 0.5f, a);
+    txt_desenhar_alpha(p, x + w * 0.6f, y + (NESTE_PASSO - (float)p.h) * 0.5f, a);
   }
 }
 
@@ -3732,7 +3738,7 @@ static void seekrStatus(float bx, float bw, float frac, float yBarra, float a, i
   if (w > 760.0f) w = 760.0f;
   h = 32.0f + (float)n * 30.0f;
   x = bx + bw * frac - w * 0.5f;
-  if (x < PLR_MARGEM) x = PLR_MARGEM;
+  if (x < PLR_ESQ) x = PLR_ESQ;
   if (x + w > bx + bw) x = bx + bw - w;
   y = yBarra - 24.0f - h;
   plrui_material((GfxRect){x, y, w, h}, 26.0f, 0, a);
@@ -3768,7 +3774,7 @@ static void seekrMiniatura(float bx, float bw, float frac, float yBarra, float a
   if (cue[n == 1 ? 0 : 1] < 0.0) cue[n == 1 ? 0 : 1] = pv + ajustes_seekr_ajuste_s(); }
   tot = fita ? 20.0f + ws * 2.0f + w + vao * 2.0f : w + 20.0f;
   x = bx + bw * frac - tot * 0.5f;
-  if (x < PLR_MARGEM) x = PLR_MARGEM;
+  if (x < PLR_ESQ) x = PLR_ESQ;
   if (x + tot > bx + bw) x = bx + bw - tot;
   y = yBarra - 24.0f - (10.0f + h + linha);
   plrui_material((GfxRect){ x, y, tot, 10.0f + h + linha }, 26.0f, 0, a);
@@ -4314,8 +4320,8 @@ static void desenharAcoesEpisodioCorpo(void){
     TxtLinha t=txt_linha(TXT_G21B,rot,255,255,255,255);
     const float h=64.0f;
     float w=22.0f+26.0f+12.0f+(float)t.w+28.0f;
-    float k=anim, xa=posplay_visivel() ? NV_VTELA_W-PLR_MARGEM-w : PLR_MARGEM, ya=NV_VTELA_H-120.0f;
-    float xb=NV_VTELA_W-PLR_MARGEM-w, yb=transporteBarraY()-36.0f-h;
+    float k=anim, xa=posplay_visivel() ? NV_VTELA_W-PLR_DIR-w : PLR_ESQ, ya=NV_VTELA_H-120.0f;
+    float xb=NV_VTELA_W-PLR_DIR-w, yb=transporteBarraY()-36.0f-h;
     GfxRect p={xa+(xb-xa)*k,ya+(yb-ya)*k,w,h};
     int tinta=sel?plrui_tinta():243;
     float kt=tinta/255.0f;
@@ -4995,7 +5001,7 @@ void player_desenhar(Uint32 agora) {
     pd.tam = SIZE_EPISODE_CAST;
     pd.icone = "pl_users"; pd.texto = i18n("Neste episódio");
     pd.semFim = 1; pd.aberta = 1; pd.video = 1;
-    pd.w = 640.0f; pd.h = 36.0f + 34.0f * NESTE_MAX; pd.corpo = corpoNeste;
+    pd.w = 640.0f; pd.h = 36.0f + NESTE_PASSO * (nesteLinhas > 0 ? nesteLinhas : NESTE_MAX); pd.corpo = corpoNeste;
     plrilha_pedir(&pd);
   }
 
@@ -5309,8 +5315,8 @@ static void desenharOsdCorpo(Uint32 agora, float a, float ac, const CatItem *c) 
   float yBarra   = (yCheio + (ySo - yCheio) * (1.0f - cheio)) + desce;
   float yRowTopo = yBarra + PLR_GAP_ROW;
   float cyBotoes = yRowTopo + PLR_BTN_D * 0.5f;
-  float bx = PLR_MARGEM, bw = NV_VTELA_W - PLR_MARGEM * 2.0f;
-  float cx = PLR_MARGEM;
+  float bx = PLR_ESQ, bw = NV_VTELA_W - PLR_ESQ - PLR_DIR;
+  float cx = PLR_ESQ;
   float cw = bw;
   float cyTempo = cyBotoes;
   float frac = duracaoSeg > 0.0f ? anim_clamp(posVis / duracaoSeg, 0.0f, 1.0f) : 0.0f;

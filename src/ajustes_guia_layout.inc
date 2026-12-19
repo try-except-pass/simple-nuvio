@@ -49,25 +49,25 @@ static const LgGrupo LG[] = {
   { LGP_GALLERY, LGT_GALLERY, "Continuar assistindo", { P(PIECE_CW_BADGE), P(PIECE_CW_EPISODE), P(PIECE_CW_NUMBER), P(PIECE_CW_BAR), -1 } },
   { LGP_COLLECTIONS, LGT_COLECAO, "Painel lateral", { AJ_COLECAO_PAINEL, P(PIECE_COL_LOGO), P(PIECE_COL_YEAR), P(PIECE_COL_GENRE), P(PIECE_COL_RATING), P(PIECE_COL_SYNOPSIS), P(PIECE_COL_DIRECTOR), P(PIECE_COL_CAST), -1 } },
   { LGP_COLLECTIONS, LGT_COLECAO, "O que aparece", { AJ_MURAL_TITULOS, AJ_COL_ARTE_CONTA, -1 } },
-  { LGP_SEARCH, LGT_SEARCH, "O que aparece", { AJ_BORDA_FOCO_BUSCA, P(PIECE_SEARCH_HEADINGS), P(PIECE_SEARCH_ORIGIN), P(PIECE_SEARCH_TITLE), P(PIECE_SEARCH_MIC), P(PIECE_SEARCH_PLACEHOLDER), P(PIECE_SEARCH_EMPTY), -1 } },
-  { LGP_TITLE, LGT_TITLE, "O que aparece", { AJ_DET_BLUR_NAO_VISTOS, AJ_SINOPSE_COMPLETA, AJ_ADDON_LOGO, -1 } },
+  { LGP_SEARCH, LGT_SEARCH, "O que aparece", { AJ_BORDA_FOCO_BUSCA, P(PIECE_SEARCH_HEADINGS), P(PIECE_SEARCH_ORIGIN), P(PIECE_SEARCH_TITLE), P(PIECE_SEARCH_MIC), P(PIECE_SEARCH_PLACEHOLDER), P(PIECE_SEARCH_EMPTY), AJ_TRANSP_CELULAR, -1 } },
+  { LGP_TITLE, LGT_TITLE, "O que aparece", { AJ_DET_BLUR_NAO_VISTOS, AJ_SINOPSE_COMPLETA, AJ_ADDON_LOGO, AJ_TRANSP_SINOPSE, -1 } },
   { LGP_TITLE, LGT_TITLE, "Informações do título", { P(PIECE_TITLE_LOGO), P(PIECE_TITLE_SYNOPSIS), P(PIECE_TITLE_GENRE), P(PIECE_TITLE_YEAR), P(PIECE_TITLE_DURATION), P(PIECE_TITLE_RATINGS), P(PIECE_TITLE_CAST), -1 } },
   { LGP_TITLE, LGT_TITLE, "Trailers", { AJ_DET_TRAILER_AUTO, AJ_DET_LOGO_TRAILER, AJ_TRAILER_ASPECTO, P(PIECE_TITLE_TRAILERS), P(PIECE_TITLE_RELATED), AJ_DET_REL_FORMA, P(PIECE_TITLE_STUDIOS), P(PIECE_TITLE_COLLECTION), P(PIECE_TITLE_DETAILS), P(PIECE_TITLE_QUOTES), P(PIECE_TITLE_FACTS), -1 } },
   { LGP_TITLE, LGT_AMOSTRA, "Episódios do título", { P(PIECE_EPCARD_SYNOPSIS), P(PIECE_TITLE_SEASONSUM), P(PIECE_TITLE_CHART), P(PIECE_EP_LABEL), P(PIECE_EP_DURATION), P(PIECE_EP_DATE), P(PIECE_EP_UNAIRED), P(PIECE_EP_WATCHED), P(PIECE_EP_PROGRESS), -1 } },
   { LGP_ACTOR, LGT_AMOSTRA, "O que aparece", { AJ_ATOR_VISTA, P(PIECE_ACTOR_PHOTO), P(PIECE_ACTOR_NAME), P(PIECE_ACTOR_TITLE), -1 } },
   { LGP_SOURCES, LGT_AMOSTRA, "O que aparece", { P(PIECE_SRC_SIZE), P(PIECE_SRC_LANGS), P(PIECE_SRC_TABS), P(PIECE_SRC_CACHE), P(PIECE_SRC_PACK), AJ_FONTES_TRANSP, -1 } },
-  { LGP_CONTEXT, LGT_AMOSTRA, "O que aparece", { AJ_MENU_CARTAZ, P(PIECE_MENU_META), P(PIECE_CTX_GENRE), P(PIECE_CTX_RATING), P(PIECE_CTX_SYNOPSIS), -1 } },
+  { LGP_CONTEXT, LGT_AMOSTRA, "O que aparece", { AJ_TRANSP_CONTEXTO, -1 } },
   { LGP_PLAYER, LGT_PLAYER_SUB, "Legenda", { AJ_LEG1_TAMANHO, AJ_LEG1_FONTE, AJ_LEG1_COR, AJ_LEG1_OPACIDADE, AJ_LEG1_FUNDO, AJ_LEG1_POSICAO, -1 } },
   { LGP_PLAYER, LGT_PLAYER_SUB, "Borda da legenda", { AJ_LEG1_BORDA, AJ_LEG1_COR_BORDA, AJ_LEG1_NEGRITO, AJ_LEG_CONTORNO_COR, AJ_LEG1_RESTAURAR, -1 } },
   { LGP_PLAYER, LGT_PLAYER, "Player", { AJ_PROPORCAO_PADRAO, AJ_BRILHO_PLAYER, AJ_HDR_UI, AJ_SEEKR_FITA, -1 } },
-  { LGP_PLAYER, LGT_PLAYER, "Elementos do player", { P(PIECE_PLR_TITLE), P(PIECE_PLR_EPLINE), P(PIECE_PLR_TIME), P(PIECE_PLR_BUFFER), P(PIECE_PLR_CAPS), P(PIECE_PLR_BTNLABEL), P(PIECE_PLR_SKIP), P(PIECE_PLAYER_FORMAT), P(PIECE_PLAYER_CODEC), -1 } },
-  { LGP_PLAYER, LGT_AMOSTRA, "Áudio e legendas", { P(PIECE_TRK_VOLUME), P(PIECE_TRK_SPEED), P(PIECE_TRK_FACE), P(PIECE_TRK_COUNT), P(PIECE_TRACK_DETAIL), -1 } },
-  { LGP_PLAYER, LGT_AMOSTRA, "Episódios no player", { P(PIECE_EPL_PROGRESS), P(PIECE_EPL_WATCHED), P(PIECE_EPL_KICKER), P(PIECE_EPL_PLAYING), P(PIECE_EPL_TITLE), P(PIECE_EPL_SEASONS), P(PIECE_EPL_HINT), P(PIECE_EPISODES_DATE), P(PIECE_EPISODES_SYNOPSIS), P(PIECE_EPISODES_COUNT), -1 } },
-  { LGP_PLAYER, LGT_AMOSTRA, "Próximo episódio", { P(PIECE_NX_CHIP), P(PIECE_NX_COUNTDOWN), P(PIECE_NX_HINT), P(PIECE_NEXT_DATE), P(PIECE_NEXT_SYNOPSIS), -1 } },
+  { LGP_PLAYER, LGT_PLAYER, "Elementos do player", { P(PIECE_PLR_TITLE), P(PIECE_PLR_EPLINE), P(PIECE_PLR_TIME), P(PIECE_PLR_BUFFER), P(PIECE_PLR_CAPS), P(PIECE_PLR_BTNLABEL), P(PIECE_PLR_SKIP), P(PIECE_PLAYER_FORMAT), P(PIECE_PLAYER_CODEC), AJ_TRANSP_ELENCO, -1 } },
+  { LGP_PLAYER, LGT_AMOSTRA, "Áudio e legendas", { P(PIECE_TRK_VOLUME), P(PIECE_TRK_SPEED), P(PIECE_TRK_FACE), P(PIECE_TRK_COUNT), P(PIECE_TRACK_DETAIL), AJ_TRANSP_FAIXAS, -1 } },
+  { LGP_PLAYER, LGT_AMOSTRA, "Episódios no player", { P(PIECE_EPL_PROGRESS), P(PIECE_EPL_WATCHED), P(PIECE_EPL_KICKER), P(PIECE_EPL_PLAYING), P(PIECE_EPL_TITLE), P(PIECE_EPL_SEASONS), P(PIECE_EPL_HINT), P(PIECE_EPISODES_DATE), P(PIECE_EPISODES_SYNOPSIS), P(PIECE_EPISODES_COUNT), AJ_TRANSP_EPISODIOS, -1 } },
+  { LGP_PLAYER, LGT_AMOSTRA, "Próximo episódio", { P(PIECE_NX_CHIP), P(PIECE_NX_COUNTDOWN), P(PIECE_NX_HINT), P(PIECE_NEXT_DATE), P(PIECE_NEXT_SYNOPSIS), AJ_TRANSP_PROXIMO, -1 } },
   { LGP_PLAYER, LGT_AMOSTRA, "Tela de pausa", { P(PIECE_PAUSE_OVERLAY), P(PIECE_PAUSE_KICKER), P(PIECE_PAUSE_EPISODE), P(PIECE_PAUSE_META), P(PIECE_PAUSE_BAR), P(PIECE_PAUSE_RATING), -1 } },
-  { LGP_MENU, LGT_MENU, "Layout", { AJ_MENU_TOPO, AJ_MENU_GALERIA, AJ_MENU_ESPACO_PCT, P(PIECE_MENU_NAME), P(PIECE_PROFILE_ACTION), -1 } },
-  { LGP_CLOCK, LGT_AMOSTRA, "O que aparece", { P(PIECE_CLOCK), P(PIECE_WIN_LINE), P(PIECE_WIN_REMAIN), P(PIECE_WIN_BAR), P(PIECE_PILL_END), P(PIECE_PILL_SPEED), -1 } },
-  { LGP_LOOK, LGT_MENU, "Vidro", { AJ_VIDRO, AJ_VIDRO_CONTORNO, AJ_VIDRO_OPAC, AJ_VIDRO_FOSCO, AJ_VIDRO_QUALIDADE, -1 } },
+  { LGP_MENU, LGT_MENU, "Layout", { AJ_MENU_TOPO, AJ_MENU_GALERIA, AJ_MENU_ESPACO_PCT, P(PIECE_MENU_NAME), P(PIECE_PROFILE_ACTION), AJ_TRANSP_MENU, -1 } },
+  { LGP_CLOCK, LGT_AMOSTRA, "O que aparece", { P(PIECE_CLOCK), P(PIECE_WIN_LINE), P(PIECE_WIN_REMAIN), P(PIECE_WIN_BAR), P(PIECE_PILL_END), P(PIECE_PILL_SPEED), AJ_TRANSP_PILULA, AJ_TRANSP_AVISOS, AJ_TRANSP_SALVOS, -1 } },
+  { LGP_LOOK, LGT_MENU, "Vidro", { AJ_VIDRO, AJ_VIDRO_CONTORNO, AJ_VIDRO_OPAC, AJ_VIDRO_FOSCO, AJ_VIDRO_QUALIDADE, AJ_BOLHA_TRANSP, -1 } },
   { LGP_LOOK, LGT_POSTERS, "Letra e profundidade", { AJ_FONTE_UI, AJ_PROF, AJ_PROF_BRILHO, -1 } },
   { LGP_LOOK, LGT_POSTERS, "Cartaz em foco", { AJ_BORDA_FOCO, AJ_SOMBRA_FOCO, AJ_GRAD_CLASSICO, AJ_EXPANDIR, AJ_EXPANDIR_ATRASO, -1 } },
   { LGP_LIBRARY, LGT_LIBRARY, "Cartazes", { AJ_BIB_ESPACO, P(PIECE_LIB_NAMES), P(PIECE_LIB_COUNT), P(PIECE_LIB_HINT), -1 } },
@@ -114,10 +114,6 @@ static int lgModal(void) { return teclado_aberto() || riscoFolha || hcAberta || 
 // listed, instead of sitting there greyed out; options that are grey for any other reason stay listed.
 // Sections fed only by TMDB: without the key (or with TMDB off) they cannot appear, so their line is grey and says why.
 static int lgSemTmdb(PieceId p) { return (p == PIECE_TITLE_COLLECTION || p == PIECE_TITLE_STUDIOS) && !ajustes_tmdb_ligado(); }
-// The context menu's own pieces only shape the enriched card: with "Menu de contexto enriquecido" off they do nothing.
-static int lgSemMenuRico(PieceId p) {
-  return (p == PIECE_MENU_META || p == PIECE_CTX_GENRE || p == PIECE_CTX_RATING || p == PIECE_CTX_SYNOPSIS) && ajustes_menu_cartaz_simples();
-}
 // The side panel's pieces do nothing while the panel is off.
 static int lgSemPainel(PieceId p) { return p >= PIECE_COL_POSTER && p <= PIECE_COL_CAST && !ajustes_colecao_painel(); }
 static int lgPeca(int op) { return op >= LG_PECA; }
@@ -194,12 +190,6 @@ static void lgDesmontar(void) {
   trailer_fechar();
   lg.tela = -1;
 }
-// The first film with art, for the title page and the player still.
-static int lgFilme(void) {
-  for (int i = 0; i < cat_n(); i++)
-    if (cat_item(i)->poster[0] && cat_item(i)->backdrop[0] && !strcmp(cat_item(i)->tipo, "movie")) return i;
-  return 0;
-}
 static void lgMontar(int tela) {
   if (tela == lg.tela) return;
   if ((tela == LGT_STAGE && lg.tela == LGT_POSTERS) || (tela == LGT_POSTERS && lg.tela == LGT_STAGE)) { lg.tela = tela; return; }   // same Home, only the focus differs
@@ -211,7 +201,7 @@ static void lgMontar(int tela) {
     home_definir_vista(tela == LGT_GALLERY);
   }
   if (tela == LGT_TITLE && cat_n()) {
-    int i = lgFilme();
+    int i = sizeguide_titulo(0);
     const CatItem *c = cat_item(i);
     HomeItem hi = { .indice = i, .rect = { 0, 0, NV_TELA_BASE_W, NV_TELA_BASE_H },
                     .titulo = c->titulo, .genero = c->genero, .meta = c->meta };
@@ -229,7 +219,6 @@ static int lgTela(void) {
   if (op == AJ_PALCO_FUNDO && !inativa(AJ_PALCO_FUNDO)) return LGT_STAGE;
   if (op == AJ_HERO_ARTE_DIF && !inativa(AJ_HERO_ARTE_DIF)) return ajustes_cw_ligado() ? LGT_ROWS : LGT_POSTERS;   // the landscape cards it changes
   if (op == AJ_VIDRO_CONTORNO) return LGT_POSTERS;   // the outline of rows and cards: a poster row in focus
-  if (op == AJ_MENU_CARTAZ) return LGT_AMOSTRA;      // the context menu it enriches
   return LG[lg.grupo].tela;
 }
 static void lgFechar(void) {
@@ -314,7 +303,7 @@ static void lgMudar(int dir) {
   if (lg.grupo < 0) return;   // the page list has nothing to change
   if (lg.fim || lg.linha >= lgNOps()) return;
   op = lgOpVis(lg.linha);
-  if (lgPeca(op)) { PieceId p = lgPecaId(op, LG[lg.grupo].pagina); if (!lgSemTmdb(p) && !lgSemMenuRico(p) && !lgSemPainel(p)) { piece_set(p, !piece_on(p)); lgRecalc(); } return; }   // either arrow flips it
+  if (lgPeca(op)) { PieceId p = lgPecaId(op, LG[lg.grupo].pagina); if (!lgSemTmdb(p) && !lgSemPainel(p)) { piece_set(p, !piece_on(p)); lgRecalc(); } return; }   // either arrow flips it
   if (lgAcao(op)) { if (dir > 0) lgAbrirAcao(op); return; }
   if (inativa(op)) return;
   if (op == AJ_BRILHO_PLAYER) dir = -dir;   // the list runs 100% down to 50%: right is brighter
@@ -384,7 +373,7 @@ void layoutguide_update(float dt, Uint32 now) {
   if (lg.grupo >= 0 && !lg.fim && lg.linha >= lgNOps() + 2) lg.linha = lgNOps() + 1;   // a setting hid options under the focus
   if (lg.grupo < 0) { lgDesmontar(); return; }
   lgMontar(lgTela());
-  if (lg.tela == LGT_SEARCH) { busca_amostra_foco(1); busca_atualizar(dt, now); }
+  if (lg.tela == LGT_SEARCH) { busca_amostra_foco(1, 0); busca_atualizar(dt, now); }
   if (lgEhHome(lg.tela)) {
     if (lg.tela == LGT_MENU) menu_abrir(); else menu_fechar();
     { int op = lg.fim ? -1 : lgOpVis(lg.linha), fil = lg.tela == LGT_ROWS ? 1 : lg.tela == LGT_STAGE ? 2 : 0;
@@ -401,9 +390,9 @@ void layoutguide_update(float dt, Uint32 now) {
       parte = p == PIECE_TITLE_CAST ? 1 : p == PIECE_TITLE_DETAILS ? 2 : p == PIECE_TITLE_RELATED ? 4 : p == PIECE_TITLE_TRAILERS ? 5 :
               p == PIECE_TITLE_STUDIOS ? 6 : p == PIECE_TITLE_COLLECTION ? 7 : p == PIECE_TITLE_QUOTES || p == PIECE_TITLE_FACTS ? 8 : 0;
     }
-    seriefrases_amostra();
+    if (cat_em_amostra()) seriefrases_amostra();
     if (op == AJ_DET_REL_FORMA) parte = 4;
-    extras_amostra();   // made-up cast, studios, collection and quotes, so every section is there to look at
+    if (cat_em_amostra()) extras_amostra();   // made-up cast, studios, collection and quotes, so every section is there to look at
     detail_amostra_foco(parte);
     detail_atualizar(dt, now);
   }
@@ -414,9 +403,10 @@ void layoutguide_update(float dt, Uint32 now) {
     // A player panel sized wide ran under this card: its preview alone is kept to its half of the screen.
     { float w; size_get(SIZE_EPISODES, &w, 0, 0); size_previa(SIZE_EPISODES, fminf(1.0f, 860.0f / w)); }
     if (lgPeca(op)) sizeguide_embutir((SizeId)removeguide_piece_look(op - LG_PECA), op - LG_PECA);
-    else if (op == AJ_MENU_CARTAZ) sizeguide_embutir(SIZE_POPUPS, -1);
     else if (op == AJ_FONTES_TRANSP) sizeguide_embutir(SIZE_SOURCES, -1);
     else if (op == AJ_ATOR_VISTA) sizeguide_embutir(SIZE_ACTOR, -1);
+    else for (int i = 0; i < PAINEL_TRANSP_N; i++)   // a panel's transparency: show that panel
+      if (PAINEL_TRANSP[i].op == op) { sizeguide_embutir(PAINEL_TRANSP[i].id, -1); break; }
     sizeguide_update(dt, now);
   }
 }
@@ -456,7 +446,7 @@ static void lgLinha(int i, const int *l, const char **rotulo, const char **val, 
     if (lgPeca(op)) {
       PieceId p = lgPecaId(op, LG[lg.grupo].pagina);
       *rotulo = piece_name(p); *val = lgSemTmdb(p) ? "Falta a chave do TMDB" : piece_on(p) ? "Mostrando" : "Escondido";
-      if (lgSemTmdb(p) || lgSemMenuRico(p) || lgSemPainel(p)) *cinza = 110;
+      if (lgSemTmdb(p) || lgSemPainel(p)) *cinza = 110;
       return;
     }
     *rotulo = lgSemGaleria(rotuloOpcao(op));
@@ -515,7 +505,11 @@ static void lgLugar(float w, float h, float *x, float *y) {
     const float cand[4][2] = { { NV_TELA_BASE_W - w - m, m }, { NV_TELA_BASE_W - w - m, NV_TELA_BASE_H - h - m }, { m, m }, { m, NV_TELA_BASE_H - h - m } };
     // The scroll dots and arrows sit at the banner's right edge: while that line is in focus the card keeps to the left.
     int doEsq = lg.tela == LGT_BANNER && !lg.fim && lgOpVis(lg.linha) == P(PIECE_HERO_DOTS);
-    if (lgAmostraNoTopo() || lgAmostraColecao()) { melhor = 0; tx = cand[3][0]; ty = cand[3][1]; }
+    // A panel's transparency line: the panels that open on the right push the card to the left.
+    int op = !lg.fim && lg.linha < lgNOps() ? lgOpVis(lg.linha) : -1;
+    if (op == AJ_FONTES_TRANSP || op == AJ_TRANSP_FAIXAS || op == AJ_TRANSP_EPISODIOS || op == AJ_TRANSP_ELENCO ||
+        op == AJ_TRANSP_PILULA || op == AJ_TRANSP_AVISOS || op == AJ_TRANSP_SALVOS || op == AJ_TRANSP_CELULAR) { melhor = 0; tx = m; ty = m; }
+    else if (lgAmostraNoTopo() || lgAmostraColecao()) { melhor = 0; tx = cand[3][0]; ty = cand[3][1]; }
     else for (int i = doEsq ? 2 : 0; i < 4; i++) {
       float o = lgSobra((GfxRect){ cand[i][0], cand[i][1], w, h }, alvo);
       if (o < melhor - 1.0f) { melhor = o; tx = cand[i][0]; ty = cand[i][1]; }   // ties keep the earlier corner
@@ -582,7 +576,7 @@ void layoutguide_draw(Uint32 now) {
     else if (lg.tela == LGT_TITLE) { if (detail_aberto()) detail_desenhar(now); }
     else if (lg.tela == LGT_PLAYER_SUB || lg.tela == LGT_PLAYER) {
       gfx_osd_mult = player_osd_brilho();
-      player_amostra_desenhar(now, cat_n() ? lgFilme() : 0, lg.tela == LGT_PLAYER);
+      player_amostra_desenhar(now, sizeguide_titulo(0), lg.tela == LGT_PLAYER);
       gfx_osd_mult = 1.0f;
     } else if (lg.tela >= 0) { home_desenhar(now); menu_desenhar(now); }
   }
