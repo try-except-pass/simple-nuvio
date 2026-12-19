@@ -227,9 +227,9 @@ static void acrescentarSalvosFaltando(int fonte) {
   free(v);
 }
 // The library is one row, in Home (by its setting) and always in Gallery: local
-// saves newest first, then the account's.
+// saves newest first, then the account's. Returns 0 (row left out) when there is nothing in it.
 // shortcut: the row holds BIB_MAX titles; older ones are reached by search.
-static void montarBiblioteca(Fileira *f) {
+static int montarBiblioteca(Fileira *f) {
   int fonte = ajustes_fonte_biblioteca();
   acrescentarSalvosFaltando(fonte);
   memset(f, 0, sizeof *f);
@@ -251,6 +251,7 @@ static void montarBiblioteca(Fileira *f) {
   f->catTipo[0] = 'x';   // catTipo vazio casaria com um tipo de canal
   snprintf(f->titulo, sizeof f->titulo, "%s", i18n("Biblioteca"));
   snprintf(f->chave, sizeof f->chave, "library");
+  return f->n > 0;
 }
 static void filtrarFilmesVistos(Fileira *f, const CatFileira *cf) {
   if (!f || !cf || !ajustes_ocultar_filmes_vistos() ||
@@ -2844,7 +2845,7 @@ static void sincronizarFileiras(void) {
   // que troca fils[].
   static unsigned ultCatRev, ultFilRev, ultColRev, ultFilLim, ultCwoRev, ultOrdemRev, ultRetRev, ultItensRev, ultCurRev;
   unsigned catRev = cat_revisao(), filRev = fil_revisao();
-  unsigned itensRev = ajustes_ocultar_filmes_vistos() || ajustes_bib_home() ? cat_revisao_itens() : 0;
+  unsigned itensRev = ajustes_ocultar_filmes_vistos() || ajustes_bib_home() || homeVista ? cat_revisao_itens() : 0;
   int filLim = fil_limite();
   // A CURADORIA da fileira Herói entra na guarda: a recomendação chega DEPOIS
   // do catálogo (e volta a cada 30 min), e sem este termo o cartão só trocaria
@@ -3025,10 +3026,10 @@ static void sincronizarFileiras(void) {
     destino++;
     // #507: the Library row sits right below Continue Watching.
     if (bib && !strcmp(cf->chave, "continue_watching") && destino < MAX_FIL - 1) {
-      montarBiblioteca(&fileiras[destino++]); bib = 0;
+      destino += montarBiblioteca(&fileiras[destino]); bib = 0;
     }
   }
-  if (bib && destino < MAX_FIL - 1) montarBiblioteca(&fileiras[destino++]);
+  if (bib && destino < MAX_FIL - 1) destino += montarBiblioteca(&fileiras[destino]);
   // UMA TERCEIRA OPÇÃO NO DESTAQUE. A fonte principal continua sendo a
   // primeira fileira escolhida pela conta; quando ela tem só dois títulos, a
   // terceira posição vem do próximo catálogo que já foi carregado. Assim o
