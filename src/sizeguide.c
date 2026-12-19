@@ -534,7 +534,13 @@ static void cartao(void) {
     for (int i = 0; i < N; i++) if (offered(i, escopo)) { total++; pos += i <= item; }
     guia_cartao_titulo(titulo, sizeof titulo, &w, pos, total, ITEMS[item].name);
   }
-  float x = alto ? NV_TELA_BASE_W - w - 32.0f : fminf(430.0f, NV_TELA_BASE_W - w - 32.0f), y = alto ? 32.0f : NV_TELA_BASE_H - h - 32.0f, ty = y + 24.0f;
+  // A panel opens on the right: the card goes to the left edge, off what it edits.
+  int painelDir = item >= 0 && (ITEMS[item].screen == SHOW_SOURCES || ITEMS[item].screen == SHOW_TRACKS || ITEMS[item].screen == SHOW_EPISODES ||
+                                ITEMS[item].screen == SHOW_NESTE || ITEMS[item].screen == SHOW_WINDOW || ITEMS[item].screen == SHOW_SAVED ||
+                                ITEMS[item].screen == SHOW_NOTICES || ITEMS[item].screen == SHOW_PHONE || ITEMS[item].screen == SHOW_PILL ||
+                                ITEMS[item].screen == SHOW_COLLECTION);
+  float x = painelDir ? 32.0f : alto ? NV_TELA_BASE_W - w - 32.0f : fminf(430.0f, NV_TELA_BASE_W - w - 32.0f);
+  float y = alto && !painelDir ? 32.0f : NV_TELA_BASE_H - h - 32.0f, ty = y + 24.0f;
   ajustes_ui_ilha((GfxRect){ x, y, w, h }, 28.0f, 1);
   if (item < 0) {
     linha(TXT_PAINEL_TITULO, i18n("Guia de tamanhos"), 245, x + 32, ty, w - 64);
