@@ -17,6 +17,9 @@ static float galeriaOu(SizeId home, SizeId galeria);   // Home or Gallery entry
 #include "ajweb.h"
 #include "legfontes.h"
 #include "legmemoria.h"
+#include "audiomemoria.h"
+#include "fontepref.h"
+#include "fontevolta.h"
 #include "logrede.h"
 #include "jsw.h"
 #include <limits.h>
@@ -2698,7 +2701,7 @@ int ajustes_foco_no_indice(void) { return focoIndice; }
 static int sairArmado;
 static int pedeConfirmacao(int op) {
   return op == AJ_SAIR || op == AJ_JF_SAIR ||
-         op == AJ_EM_SAIR || op == AJ_PX_SAIR;
+         op == AJ_EM_SAIR || op == AJ_PX_SAIR || op == AJ_LIMPAR_ESCOLHAS;
 }
 
 // --- folha "Ordenar e ativar fileiras" --------------------------------------
@@ -6007,6 +6010,7 @@ static const char *textoLeitura(int op) {
     return sairArmado != op ? ""
          : sync_servidor_fora() ? i18n("Servidor da conta fora do ar: OK de novo sai mesmo assim")
          : i18n("OK de novo para sair");
+  if (op == AJ_LIMPAR_ESCOLHAS) return sairArmado != op ? "" : i18n("OK de novo para limpar");
   if (op == AJ_MDB_CHAVE) {
     // A chave chega pela CONTA (sync.c -> extras_definir_chave) ou pelo
     // arquivo art/mdblist.txt. Mostra so o estado, nunca os caracteres — a
@@ -6509,7 +6513,7 @@ static const char *ajudaOpcaoBase(int op) {
     case AJ_BIB_ESPACO: return i18n("Espaço entre os cartazes na página Limpar biblioteca.");
     case AJ_FONTES_TRANSP: return i18n("Quanto dá para ver através do painel de fontes. 0% é opaco.");
     case AJ_ATOR_VISTA: return i18n("Na página de uma pessoa: os cartazes em grade ou em uma linha do tempo, por ano.");
-    case AJ_LIMPAR_ESCOLHAS: return i18n("Esquece as legendas que o app escolheu sozinho neste perfil, para escolher de novo. As que você escolheu à mão ficam.");
+    case AJ_LIMPAR_ESCOLHAS: return i18n("Esquece neste perfil as fontes e as faixas de áudio guardadas, e as legendas que o app escolheu sozinho. As legendas que você escolheu à mão ficam.");
     case AJ_PAUSA_ILHA_PCT: return i18n("Tamanho da bolha do canto superior direito quando o vídeo está em pausa. 150% é o padrão.");
     case AJ_RELOGIO_PCT: return i18n("Tamanho do relógio e dos avisos que saem dele. 100% é o padrão.");
     case AJ_MENU_ICONE_PCT: return i18n("Tamanho dos ícones da barra lateral, sem mudar o resto da barra. 100% é o padrão.");
@@ -8233,15 +8237,18 @@ static void eventoTela(const SDL_Event *e) {
       return;
     }
     if (focoOp == AJ_HERO_CATALOGOS) { if (!inativa(focoOp)) hcAbrir(); return; }
-    // No second OK: nothing the person chose is lost, the app just picks again.
-    if (focoOp == AJ_LIMPAR_ESCOLHAS) {
-      if (legmem_esquecer_do_app()) sync_proteger_ajustes_locais();   // or the account copy brings them back
-      uxNotificar("Escolhas salvas apagadas.");
-      return;
-    }
     // O primeiro OK so arma (ver pedeConfirmacao); o segundo age.
     if (pedeConfirmacao(focoOp) && sairArmado != focoOp) { sairArmado = focoOp; return; }
     sairArmado = 0;
+    if (focoOp == AJ_LIMPAR_ESCOLHAS) {
+      legmem_esquecer_do_app();
+      audiomem_esquecer_perfil();
+      fontepref_esquecer_perfil();
+      fontevolta_esquecer("limpou as escolhas salvas");   // the warm-resume source, in memory only
+      sync_proteger_ajustes_locais();   // or the account copy brings them back
+      uxNotificar("Escolhas salvas apagadas.");
+      return;
+    }
     if (focoOp == AJ_SEEKR_CHAVE) {
       // Como o fanart: a chave NUNCA volta para o campo; vazio apaga.
       stCampo = focoOp;

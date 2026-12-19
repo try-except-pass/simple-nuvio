@@ -239,6 +239,8 @@ void fontepref_definir_perfil(int perfil);
 // e recomenda_esquecer: o que a pessoa assiste e com que audio e tao pessoal
 // quanto a lista dela.
 void fontepref_esquecer(void);
+// Settings "Clear saved picks": this profile only, hand picks and the automatic memory.
+void fontepref_esquecer_perfil(void);
 
 // "tt1234567:2:4" -> "tt1234567". A preferencia e do TITULO e nao do episodio:
 // e a serie inteira que tem de continuar no mesmo audio (issue #56).

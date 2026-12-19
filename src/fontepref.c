@@ -843,6 +843,15 @@ void fontepref_esquecer(void) {
   carregado = 1; revisao++;   // ja sabemos o que ha no disco: nada
 }
 
+void fontepref_esquecer_perfil(void) {
+  esquecerTocando();
+  nTab = 0;
+  nAuto = 0;
+  carregado = 1;
+  gravar();
+  autoGravar();   // both bump the revision
+}
+
 // VENCEU? Ver FONTEPREF_VALIDADE_S em fontepref.h para o prazo e o porque.
 // Aqui ficam as duas bordas, que sao as que mordem numa TV:
 //

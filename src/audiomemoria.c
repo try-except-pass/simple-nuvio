@@ -123,6 +123,13 @@ void audiomem_esquecer(void) {
   audioesc_soltar();
 }
 
+void audiomem_esquecer_perfil(void) {
+  nTab = 0;
+  carregado = 1;
+  gravarArquivo();
+  audioesc_soltar();
+}
+
 const AudioLembrada *audiomem_ler(const char *titulo) {
   char tit[64];
   int i;

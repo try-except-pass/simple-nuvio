@@ -29,6 +29,8 @@
 void audiomem_definir_perfil(int perfil);
 // Apaga do aparelho, de todos os perfis (sync_esquecer_usuario).
 void audiomem_esquecer(void);
+// Settings "Clear saved picks": this profile only.
+void audiomem_esquecer_perfil(void);
 
 // A escolha gravada deste titulo, ou NULL. "tt123:2:4" vale a serie tt123.
 const AudioLembrada *audiomem_ler(const char *titulo);
