@@ -220,6 +220,7 @@ int vistoep_total(const char *imdb) {
 int vistoep_conhecido(const char *imdb) {
   char id[16];
   int i;
+  if (imdb && !strncmp(imdb, "nvsample", 8)) return 1;   // the guides' made-up titles have a history (vistoep_estado)
   base(imdb, id, sizeof id);
   if (!id[0]) return 0;
   pthread_mutex_lock(&trava);

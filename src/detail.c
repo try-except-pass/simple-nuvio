@@ -1521,9 +1521,9 @@ void detail_fechar(void) {
 // saida, com o logo restaurado), sem a pagina recolher por cima da home.
 void detail_amostra_foco(int parte) {
   nivel = parte ? 1 : 0;
-  // 1 cast, 3 episodes, 4 recommendations, 5 trailers, 6 studios, 7 collection, 8 quotes, else the details (sample screens)
+  // 1 cast, 3 episodes, 4 recommendations, 5 trailers, 6 studios, 7 collection, 8 quotes, 9 progress chart, else the details (sample screens)
   if (parte) { foco.fileira = parte == 1 ? SEC_ELENCO : parte == 3 ? SEC_EPISODIOS : parte == 4 ? SEC_RELACIONADOS : parte == 5 ? SEC_TRAILERS :
-                              parte == 6 ? SEC_ESTUDIOS : parte == 7 ? SEC_COLECAO : parte == 8 ? SEC_FRASES : SEC_DETALHES; foco.coluna = 0; }
+                              parte == 6 ? SEC_ESTUDIOS : parte == 7 ? SEC_COLECAO : parte == 8 ? SEC_FRASES : parte == 9 ? SEC_PROGTEMP : SEC_DETALHES; foco.coluna = 0; }
 }
 void detail_fechar_seco(void) {
   pessoaBuscaCancelar();

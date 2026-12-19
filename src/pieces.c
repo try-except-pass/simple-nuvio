@@ -99,7 +99,6 @@ static const Piece LIST[PIECE_COUNT] = {
   [PIECE_SRC_TABS] = { "src_tabs", 0, 0, "Contagem nas abas" },
   [PIECE_SRC_CACHE] = { "src_cache", 0, 0, "Selo \"Em cache\" e \"Fora do cache\"" },
   [PIECE_SRC_SEEDS] = { "src_seeds", 0, 0, "Fontes: seeds e provedor" },
-  [PIECE_SRC_BEST] = { "src_best", 0, 0, "\"Melhor para esta TV\"" },
   [PIECE_SRC_PACK] = { "src_pack", 0, 0, "Selos dos filtros" },
   [PIECE_PLR_TITLE] = { "plr_title", 0, 0, "Logo ou título" },
   [PIECE_PLR_EPLINE] = { "plr_epline", 0, 0, "Linha do episódio ou do filme" },

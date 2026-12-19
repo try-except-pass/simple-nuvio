@@ -374,7 +374,7 @@ static void guiaCenaFontes(void) {
   ajSeg(SEG, NUM, 3, 0, 0, f.x + 26 + 14, y + 91 + 27.5f, 55, 1);
   x = f.x + 26; w = f.w - 52; y = f.y + 40 + 69 + 22 + 55 + 22;
   y += guiaSecFonte("4K", "Ultra HD · HDR", "3 fontes", x, y, w);
-  y += guiaFonteLinha(1, "Melhor para esta TV", 1, "9,8", B1, 3, "MP4", 1, "AIOStreams",
+  y += guiaFonteLinha(1, NULL, 1, "9,8", B1, 3, "MP4", 1, "AIOStreams",
                       "3.Body.Problem.S01E03.2160p.DV.Atmos.mp4", x, y, w);
   y += guiaFonteLinha(0, "Reproduzindo agora", 0, "11,1", B2, 3, NULL, 0, "AIOStreams", NULL, x, y, w);
   y += guiaFonteLinha(0, NULL, 0, "7,4", B3, 2, "Fora do cache", 0, "Torrentio", NULL, x, y, w);

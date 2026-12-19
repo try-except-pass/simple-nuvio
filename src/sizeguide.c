@@ -462,6 +462,7 @@ void sizeguide_update(float dt, Uint32 now) {
       if (removeguide_open_now() && parte == 2)   // the section the piece belongs to
         parte = pecaAmostra == PIECE_TITLE_RELATED ? 4 : pecaAmostra == PIECE_TITLE_TRAILERS ? 5 :
                 pecaAmostra == PIECE_TITLE_STUDIOS ? 6 : pecaAmostra == PIECE_TITLE_COLLECTION ? 7 : 2;
+      if (removeguide_open_now() && pecaAmostra == PIECE_TITLE_CHART) parte = 9;   // under the episode cards
       detail_amostra_foco(parte); }
     if (amostra == SHOW_ACTOR) detail_amostra_pessoa(1);
     detail_atualizar(dt, now);

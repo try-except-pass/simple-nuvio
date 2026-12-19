@@ -619,7 +619,7 @@ static void menuDesenhar(GfxRect area, float a0) {
   if (vmFeito) meta = vmMsg;
   else if (vmModoTemp) { const CatItem *ci = cat_item(vmIdx); meta = ci ? ci->titulo : ""; }
   else if (vmFoco<0) meta = "← / →";
-  else if (vmAcoes[vmFoco] == VM_SINOPSE) meta = "Ler sinopse";
+  else if (vmAcoes[vmFoco] == VM_SINOPSE || vmAcoes[vmFoco] == VM_FONTES) meta = "";   // not watched actions
   else meta = vmAcoes[vmFoco] != VM_DAQUI && vmVisto ? "Marcar como assistido" : "Desmarcar como assistido";
   float content=a;
   if (vmSo && !vmModoTemp) {

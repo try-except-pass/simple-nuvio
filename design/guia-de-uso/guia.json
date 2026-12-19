@@ -424,19 +424,6 @@
    "visual": "Folha de Fontes (glass-ilha tela 4)"
   },
   {
-   "id": "f-melhor",
-   "cap": "fontes",
-   "t": "Melhor para esta TV",
-   "ic": "badge-check",
-   "novo": 0,
-   "txt": "A fonte que o automático tocaria vem primeiro, com o selo Melhor para esta TV. A que está tocando e a sua escolha anterior também ficam marcadas.",
-   "onde": "Folha de Fontes, primeira linha",
-   "acao": [],
-   "fonte": "Glass UI 1.8.0 (commit f56d468e)",
-   "prova": "streams.c:1374, streams.c:1406, streams.c:1922",
-   "visual": "Linha Melhor para esta TV em foco"
-  },
-  {
    "id": "f-filtros",
    "cap": "fontes",
    "t": "Só MP4, Em cache e Dublado",

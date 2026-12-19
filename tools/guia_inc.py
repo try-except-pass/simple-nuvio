@@ -58,7 +58,7 @@ TELA = {"Abrir a Biblioteca": "GT_BIBLIOTECA",
         "Abrir Perfil e Stats": "GT_PERFIL"}
 VISUAL = {
     "c-guia": "GV_GUIA", "h-layout": "GV_LAYOUTS", "h-fileiras": "GV_FILEIRAS",
-    "f-folha": "GV_FONTES", "f-melhor": "GV_FONTES", "f-filtros": "GV_FONTES", "f-texto": "GV_FONTES",
+    "f-folha": "GV_FONTES", "f-filtros": "GV_FONTES", "f-texto": "GV_FONTES",
     "i-avisos": "GV_ILHA", "p-rede": "GV_ILHA", "p-addon": "GV_ILHA",
     "l-ass": "GV_ASS", "a-vidro": "GV_VIDRO",
     "i-ilha": "GV_ILHA", "s-salvos": "GV_ILHA",
@@ -72,7 +72,7 @@ def main():
     caps = g["caps"]
     ids = [k["id"] for k in caps]
     ent = g["entradas"]
-    assert len(ent) == 68 and len(caps) == 11, (len(ent), len(caps))
+    assert len(ent) == 67 and len(caps) == 11, (len(ent), len(caps))
     for k in list(ALVO) + list(VISUAL):
         assert any(e["id"] == k for e in ent), k
     out = ["// GERADO por tools/guia_inc.py a partir de design/guia-de-uso/guia.json.",

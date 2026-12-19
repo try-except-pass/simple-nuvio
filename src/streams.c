@@ -1946,15 +1946,11 @@ static const char *arquivoDa(const Stream *s) {
   return ult;
 }
 
-// A linha de marca e so para o que esta tocando e para a escolha anterior.
-// A fonte que o automatico tocaria ganha o selo "Melhor para esta TV" ao
-// lado do titulo (melhorDaFolha), e nao mais uma linha "Escolha automatica".
-static int melhorFolha = -1;   // stream_automatico() do quadro, posto antes de montar()
+// A linha de marca e so para o que esta tocando, a escolha anterior e os avisos.
 static int temMarca(int i, int automatica) {
   (void)automatica;
   // StreamFit (F03): a measured-heavy source carries its reason on the mark line.
-  return i >= 0 && (i == atual || i == preferida || (i == melhorFolha && nFiltrados() > 1) ||
-                    fitPesada(i) || lista[i].foraCache || (stream_vod_falhou_ha(i) >= 0));
+  return i >= 0 && (i == atual || i == preferida || fitPesada(i) || lista[i].foraCache || (stream_vod_falhou_ha(i) >= 0));
 }
 // Altura de uma linha: base, marca, e o nome do arquivo que abre por mola na
 // linha em foco. Usa nOrdem como o indice que a linha vai receber.
@@ -2104,7 +2100,6 @@ static void montar(int automatica) {
   if (versao != folhaDadosVersao) {
     int oldGrupo = grupo, oldAnt = linhaAnt;
     grupo = 0; linhaAnt = -1;
-    melhorFolha = folhaAuto;
     montarBase(automatica);
     grupo = oldGrupo; linhaAnt = oldAnt;
     base = alturaTotal;
@@ -2194,8 +2189,7 @@ void stream_folha_abrir(void) {
   int excl, aut, alvo;
   fitAbrir();
   aberta=1; escolha=-1; grupo=1; filtro=0; filtroVisto=-2; pillW=-1.0f; trocaDesde=0; soMp4=0; soCache=0; soDub=0; recarregar=0;
-  { float ix, iy, iw, ih;
-    folhaRelogio = !player_aberto() && ajustes_relogio_ligado() && ilha_rect(&ix, &iy, &iw, &ih); }
+  folhaRelogio = !player_aberto();   // the island body brings the pill up by itself
   recarregarFonteConfirmacao = 0;
   recarregarFontePerfil = nv_perfil_sessao_ler();
   recarregarFonteContexto = player_recarregar_contexto();
@@ -2207,7 +2201,6 @@ void stream_folha_abrir(void) {
   // nao e a de maior pontuacao, entao abrir na linha 0 poria o realce numa
   // fonte qualquer de 4K enquanto a marca "automatica" fica la embaixo.
   aut = automaticaDaFolha();
-  melhorFolha = automaticoDaFolhaModo();
   alvo = atual >= 0 ? atual : aut;
   abreFoco = 1; abreAnt = 0; linhaAnt = -1; foco = 0;
   montar(aut);
@@ -2461,7 +2454,6 @@ void stream_folha_atualizar(float dt, Uint32 agora) {
   }
   abreFoco = anim_mola(abreFoco, 1, dt, NV_MOLA_TELA);
   abreAnt  = anim_mola(abreAnt, 0, dt, NV_MOLA_TELA);
-  melhorFolha = automaticoDaFolhaModo();
   montar(automaticaDaFolha());
   if (focoFixo >= 0) {
     int r = grupo == 1 ? linhaDe(focoFixo) : -1;
@@ -2921,7 +2913,7 @@ static float trocaEase(Uint32 agora) {
 }
 static void corpoFolha(float x, float w, float anim, Uint32 agora, int ilha) {
   float ar, ag, ab;
-  int ai, nf, automatica, melhor;
+  int ai, nf, automatica;
   float lx=x+FOLHA_PAD_E, rw=w-FOLHA_PAD_E-FOLHA_PAD_D;
   float tx=lx+FOLHA_TXT, tr=lx+rw-FOLHA_TXT;
   const float oy=folhaOY;
@@ -3059,7 +3051,6 @@ static void corpoFolha(float x, float w, float anim, Uint32 agora, int ilha) {
   const float animLista=anim, dxLista=trocaDir*28.0f*(1-trocaEase(agora));
   { float e=trocaEase(agora); anim*=.3f+.7f*e; lx+=dxLista; tx+=dxLista; tr+=dxLista; }
   automatica = automaticaDaFolha();
-  melhor = melhorFolha = automaticoDaFolhaModo();
   montar(automatica);
   nf=nOrdem;
   { float cy = FOLHA_TOPO - (rolagem > 1.0f ? 0.0f : 8.0f);   // scrolled: no sliver of a cut row above the first card
@@ -3154,13 +3145,8 @@ static void corpoFolha(float x, float w, float anim, Uint32 agora, int ilha) {
     // A MARCA: o que esta tocando (com o equalizador), a escolha anterior e a
     // automatica. Texto espacado no acento, e nao pilula: a pilula cheia era a
     // forma mais pesada da linha e o olho ia nela antes da qualidade.
-    // O SELO "MELHOR PARA ESTA TV" mora na linha de marca, depois do texto
-    // dela (ou sozinho): ao lado do titulo ele cortava o nome do conteudo.
-    // So na fonte de maior pontuacao (stream_automatico: MP4/DV que a LG toca
-    // primeiro), e e a unica forma cheia da lista — o olho vai nela.
     if(temMarca(i,automatica)){
       float mx=tx;
-      int tf=ajustes_tinta_foco();
       if(i==atual){
         float w=caixaAlta("Reproduzindo agora",ai,(int)(ag*255),(int)(ab*255),tx,cy,anim);
         desenharAudioBars(tx+w+12,cy+1,14,anim,agora);
@@ -3169,26 +3155,6 @@ static void corpoFolha(float x, float w, float anim, Uint32 agora, int ilha) {
         const char *rot = i == automatica ? "Sua escolha anterior · automática" : "Sua escolha anterior";
         gfx_cor((GfxRect){tx,cy+5,7,7},.5f,ar,ag,ab,anim);
         mx=tx+16+caixaAlta(rot,ai,(int)(ag*255),(int)(ab*255),tx+16,cy,anim)+18;
-      }
-      // "MELHOR PARA ESTA TV" E MARCA, nao botao (Glass UI do player, 03/10):
-      // o ponto e o texto espacado no acento, como as outras marcas — a
-      // pilula cheia de acento era a forma mais pesada da lista.
-      if(i==melhor && nOrdem>1 && piece_on(PIECE_SRC_BEST)){
-        (void)tf;
-        gfx_cor((GfxRect){mx,cy+5,7,7},.5f,ar,ag,ab,anim);
-        // StreamFit (F03): the automatic pick is NOT changed by the measurement.
-        // When its host was measured too slow for it, the mark keeps naming the
-        // real choice but stops calling it the best for this TV.
-        mx+=16+caixaAlta(fitPesada(i) ? "Escolha automática" : "Melhor para esta TV",
-                         ai,(int)(ag*255),(int)(ab*255),mx+16,cy,anim)+18;
-        // #284: no modo "do addon" a fileira de selos nao existe e a linha
-        // nao dizia a resolucao; ela vai junto da marca ("4K · HDR10").
-        if(ajustes_fonte_texto_addon()){
-          char rs[16], fx[16], rq[40]; int hd;
-          rotuloQualidade(s,rs,sizeof rs,fx,sizeof fx,&hd);
-          snprintf(rq,sizeof rq,"%s · %s",rs,fx);
-          mx+=caixaAlta(rq,ai,(int)(ag*255),(int)(ab*255),mx,cy,anim)+18;
-        }
       }
       // StreamFit (F03): "above the connection" is a condition of this source on
       // this network, not a defect: champagne-grey like the HDR label, after any
@@ -3208,9 +3174,6 @@ static void corpoFolha(float x, float w, float anim, Uint32 agora, int ilha) {
     // TITULO: o nome do conteudo (tituloConteudo). Fora do foco o titulo apaga um
     // degrau: com todas as linhas no mesmo branco a lista lia como uma massa
     // so (dono, 02/10: "tudo muito parecido").
-    // O SELO "MELHOR PARA ESTA TV" vai ao lado do titulo, so na fonte de maior
-    // pontuacao (stream_automatico: MP4/DV que a LG toca primeiro). E a unica
-    // forma cheia da lista inteira, e por isso o olho vai nela.
     { char nome[96];
       int c=(s->naoVideo || stream_vod_falhou_ha(i) >= 0)?(sel?150:105):(sel?255:205);   // apagada: aviso ou fonte falhada
       char ep[64]="";

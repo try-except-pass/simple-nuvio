@@ -57,7 +57,7 @@ static void a_piece_with_a_setting_flips_that_setting(void) {
 // cannot be put in the size guide's sample (they need a live stream, live data or a
 // moment of the player), so a switch there could not be seen working.
 static const int NOT_OFFERED[] = {
-  PIECE_TITLE_NOTES, PIECE_HOME_CUTNOTE, PIECE_TITLE_CHART, PIECE_TITLE_AUDIENCE, PIECE_TITLE_COMMENTS, PIECE_EP_REMAINING,
+  PIECE_TITLE_NOTES, PIECE_HOME_CUTNOTE, PIECE_TITLE_AUDIENCE, PIECE_TITLE_COMMENTS, PIECE_EP_REMAINING,
   PIECE_SRC_SEEDS, PIECE_TRK_HINTS, PIECE_PLR_SEEKR, PIECE_OPEN_EPISODE, PIECE_OPEN_ADDON, PIECE_OPEN_WAIT, PIECE_SIDE_HEADER, PIECE_NESTE_ROLE,
 };
 static int listed(int id) {
