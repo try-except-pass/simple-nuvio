@@ -107,6 +107,7 @@ static const Entry LIST[SIZE_COUNT] = {
   [SIZE_COLLECTION_TOP] = { "collection_top", { 0, 0, 0 }, { 0, 0, 0 }, { 270, 174, 462 }, 270, 0 },
   [SIZE_TEXT_ACTOR]     = { "actor_text",     { 0, 0, 0 }, { 0, 0, 0 }, { 30, 24, 39 }, 30, 0 },
   [SIZE_ACTOR_ROWS]     = { "actor_rows",     { 0, 0, 0 }, { 0, 0, 0 }, { 36,  4, 132 }, 36, 0 },
+  [SIZE_TEXT_SETTINGS]  = { "settings_text",  { 0, 0, 0 }, { 0, 0, 0 }, { 30, 24, 39 }, 30, 0 },
   [SIZE_SEARCH_KB]      = { "search_keyboard", { 100, 60, 180 }, { 100, 60, 150 }, { 30, 30, 30 }, 30, 0 },
   [SIZE_LIBCLEAN]       = { "libclean",       { 0, 0, 0 }, { 0, 0, 0 }, { 210, 120, 330 }, 210, 0 },   // poster width
 };
@@ -150,7 +151,7 @@ float size_text_k(SizeId panel) {
   static const SizeId T[][2] = {
     { SIZE_POPUPS, SIZE_TEXT_POPUPS }, { SIZE_EPISODE_CAST, SIZE_TEXT_EPISODE_CAST }, { SIZE_SIDE_PANELS, SIZE_TEXT_SIDE_PANELS },
     { SIZE_SAVED, SIZE_TEXT_SAVED }, { SIZE_NOTICES, SIZE_TEXT_NOTICES }, { SIZE_PHONE, SIZE_TEXT_PHONE },
-    { SIZE_WINDOW, SIZE_TEXT_WINDOW }, { SIZE_MENU, SIZE_TEXT_MENU }, { SIZE_ACTOR, SIZE_TEXT_ACTOR },
+    { SIZE_WINDOW, SIZE_TEXT_WINDOW }, { SIZE_MENU, SIZE_TEXT_MENU }, { SIZE_ACTOR, SIZE_TEXT_ACTOR }, { SIZE_SETTINGS, SIZE_TEXT_SETTINGS },
   };
   for (unsigned i = 0; i < sizeof T / sizeof *T; i++)
     if (T[i][0] == panel) { float row; size_get(T[i][1], 0, 0, &row); return row / 30.0f; }

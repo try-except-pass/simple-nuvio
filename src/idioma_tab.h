@@ -665,6 +665,7 @@
   { "Ajustes › Plugins", "Settings › Plugins" },
   { "Ajustes › Reprodução", "Settings › Playback" },
   { "Ajustes: elementos e texto", "Settings: elements and text" },
+  { "Ajustes: texto", "Settings: text" },
   { "Aleatória", "Random" },
   { "Aleatório", "Shuffle" },
   { "Aleatório do catálogo", "Random from the catalog" },

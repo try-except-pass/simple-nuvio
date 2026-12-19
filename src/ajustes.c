@@ -8879,9 +8879,11 @@ static int ajQuadroAddons;   // captura: a tela de addons no lugar de Ajustes
 static void ajDesenharTudo(Uint32 agora);
 // Own Settings scale: the virtual canvas and the active drawing factor agree.
 void ajustes_desenhar(Uint32 agora) {
+  SizeId painel = size_panel_enter(SIZE_SETTINGS);   // its own text size (size guide)
   AJ_ESCALA_INI();
   ajDesenharTudo(agora);
   AJ_ESCALA_FIM();
+  size_panel_enter(painel);
 }
 static void ajDesenharTudo(Uint32 agora) {
   // A TELA E DONA DO PROPRIO FUNDO (Glass UI): a arte do titulo com o veu, e

@@ -165,6 +165,7 @@ static const Item ITEMS[] = {
   { SIZE_PHONE,           SHOW_PHONE,      0, G_PILL,    "Painel de digitação pelo celular", celb_disponivel },
   { SIZE_TEXT_PHONE,      SHOW_PHONE,      0, G_PILL,    "Painel de digitação pelo celular: texto", celb_disponivel },
   { SIZE_SETTINGS,        SHOW_SETTINGS,   0, G_SETTINGS,"Ajustes: elementos e texto", 0 },
+  { SIZE_TEXT_SETTINGS,   SHOW_SETTINGS,   0, G_SETTINGS,"Ajustes: texto", 0 },
 };
 #define N (int)(sizeof ITEMS / sizeof *ITEMS)
 

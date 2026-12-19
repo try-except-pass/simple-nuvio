@@ -37,6 +37,7 @@ typedef enum {
   SIZE_TEXT_PHONE, SIZE_TEXT_WINDOW, SIZE_TEXT_MENU,
   SIZE_GALLERY_TOP, SIZE_COLLECTION_TOP,   // the line where the content starts
   SIZE_TEXT_ACTOR, SIZE_ACTOR_ROWS,        // the person page's text and the gap between its poster rows
+  SIZE_TEXT_SETTINGS,
   SIZE_SEARCH_KB,                          // the search keyboard: width and height, in percent (SIZE_SEARCH_KEYS is the box)
   SIZE_COUNT
 } SizeId;

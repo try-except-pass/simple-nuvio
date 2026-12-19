@@ -666,6 +666,7 @@
   T("Ajustes › Plugins", "Definições › Plugins"),
   T("Ajustes › Reprodução", "Definições › Reprodução"),
   T("Ajustes: elementos e texto", "Definições: elementos e texto"),
+  T("Ajustes: texto", "Definições: texto"),
   T("Aleatória", "Aleatória"),
   T("Aleatório", "Aleatório"),
   T("Aleatório do catálogo", "Aleatório do catálogo"),
