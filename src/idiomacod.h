@@ -14,6 +14,13 @@
 // These numbers are not the saved ones: see idioma_de_disco/idioma_para_disco.
 enum { IDIOMA_PTPT = 0, IDIOMA_EN = 1, IDIOMA_PT = 2, IDIOMA_N = 3 };
 
+// TMDB fills a title it has no translation for with the original one. 1 = `title`
+// is that filler, so the English title already held stays.
+static inline int tmdb_titulo_sem_traducao(const char *title, const char *original,
+                                           const char *origLang, const char *asked) {
+  return title[0] && !strcmp(title, original) && strcmp(origLang, "en") && strncmp(origLang, asked, 2);
+}
+
 // ajustes.txt keeps the numbers of the old 31-language list: 0 pt-BR, 1 English,
 // 12 pt-PT, 2..30 the other (removed) languages.
 #define IDIOMA_DISCO_N 31

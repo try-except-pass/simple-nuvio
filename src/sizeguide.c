@@ -530,7 +530,7 @@ static void cartao(void) {
     float dy = 0;   // the note under the title pushes the lines below it down
     linha(TXT_PAINEL_TITULO, titulo, 245, x + 32, ty, w - 64);
     if (it->id == SIZE_HOME_CONTINUE) { linha(TXT_PG_FIM, i18n("Só vale para o estilo Cartão"), 150, x + 32, ty + 34, w - 64); dy = 28; }
-    else if (it->box == 2 && passo == 0) { linha(TXT_PG_FIM, i18n("Esquerda e direita: largura · cima e baixo: altura"), 150, x + 32, ty + 34, w - 64); dy = 28; }
+    else if (it->box == 2 && passo == 0) { linha(TXT_PG_FIM, i18n("Esquerda e direita: largura · cima e baixo: altura"), 150, x + 32, ty + 40, w - 64); dy = 32; }
     ty += dy;
     if (it->box == 2 && passo == 0) snprintf(b, sizeof b, "%s: %.0f x %.0f", i18n(que), bw, bh);
     else snprintf(b, sizeof b, "%s: %.0f", i18n(que), it->box && passo == 0 ? bw : row);

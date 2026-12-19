@@ -869,10 +869,6 @@ static void ajcIdiInterface(int A) {
   gfx_veu_css(CR(266, 120, 338, 106), 0, 0, 1.0f, 0.85f);
   ajLogo(ajArte(AJA_LOGO, A), CX(284), CY(150), 150 * ajc.s, 46 * ajc.s, 1);
   CBAR(266, 244, 300, 0.55f); CBAR(266, 260, 260, 0.55f); CBAR(266, 276, 180, 0.55f);
-  { float w2 = ajcTxt(textoValor(AJ_TMDB_IDIOMA), 11, 1, 0, 0, 200, 0) + 44;
-    CVID(266, 296, w2, 28, 14); CICON("aj_file-text", 276, 301, 16, 0.85f);
-    ajcTxt(textoValor(AJ_TMDB_IDIOMA), 11, 1, 300, 303, 200, 0.9f); }
-  ajcFoco(AJ_TMDB_IDIOMA, 266, 36, 338, 288, 16);
 }
 // Audio e legendas: o player com a legenda e o painel de faixas.
 static void ajcIdiFaixas(int A) {
