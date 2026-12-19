@@ -2032,6 +2032,7 @@ static void ilha_desenharCorpo_(Uint32 agora) {
     // dono (2026-10-26): o relogio em repouso usa o mesmo frost da barra lateral (vidro), nao o cromado da barra do topo.
     // gfx_vidro_camada: sobre vidro de pagina (botoes, abas) o relogio tambem pega o frost do fundo,
     // como a barra do topo; sem isso ele virava uma pilula chapada escura (dono, 2026-10-26).
+    SizeId antes = size_panel_enter(corpoT > 0.0f && corpoTam ? (SizeId)corpoTam : SIZE_CLOCK);
     const float proprio = corpoOpaco > 0.0f && corpoT > 0.0f ? corpoOpaco : 0.0f;
     const float Af = proprio > 0.0f ? A * proprio : A;
     if (repouso && !ajustes_vidro()) gfx_chrome(R, raio, A * ajustes_bolha_opacidade());
@@ -2058,8 +2059,9 @@ static void ilha_desenharCorpo_(Uint32 agora) {
     if (modalT > 0.0f || corpoT > 0.0f) {
       float er, eg, eb, ka = modalT > corpoT ? modalT : corpoT;
       ajustes_acento_escuro(.12f, &er, &eg, &eb);
-      gfx_cor(R, raio, er, eg, eb, (proprio > 0.0f ? proprio : 0.95f) * (ka > 1.0f ? 1.0f : ka) * A);
+      gfx_cor(R, raio, er, eg, eb, (proprio > 0.0f ? proprio : 0.95f * ajustes_bolha_opacidade()) * (ka > 1.0f ? 1.0f : ka) * A);
     }
+    size_panel_enter(antes);
     desenharFocoRelogio(R, raio, A);
     // O "vidro": um brilho largo e fraco por cima, branco no relogio e na cor
     // do aviso quando ele abre.

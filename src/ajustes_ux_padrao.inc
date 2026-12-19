@@ -397,3 +397,14 @@
   0, /* collection page: side panel details: full */
   5, /* sources panel transparency, percent */
   0, /* actor page posters: grid */
+  0, /* transparency: context menu */
+  0, /* transparency: audio and subtitles */
+  0, /* transparency: episodes in the player */
+  0, /* transparency: in this episode */
+  0, /* transparency: next episode */
+  0, /* transparency: clock pill and windows */
+  0, /* transparency: notices */
+  0, /* transparency: saved */
+  0, /* transparency: phone typing */
+  0, /* transparency: full synopsis */
+  0, /* transparency: side menu */

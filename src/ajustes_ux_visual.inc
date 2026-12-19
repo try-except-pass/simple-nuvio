@@ -232,7 +232,8 @@ static const char *ajVisualIcone(int op) {
     case AJ_MANTER_VIDEO: return "aj_memory-stick";
     case AJ_RELOGIO: case AJ_RELOGIO_12H: return "aj_clock";
     case AJ_VIDRO_CONTORNO: case AJ_FOCO_ACENTO: return "aj_layers";
-    case AJ_VIDRO_OPAC: case AJ_BOLHA_TRANSP: case AJ_FONTES_TRANSP: return "aj_layers";
+    case AJ_VIDRO_OPAC: case AJ_BOLHA_TRANSP: case AJ_FONTES_TRANSP:
+    case AJ_TRANSP_CONTEXTO: case AJ_TRANSP_FAIXAS: case AJ_TRANSP_EPISODIOS: case AJ_TRANSP_ELENCO: case AJ_TRANSP_PROXIMO: case AJ_TRANSP_PILULA: case AJ_TRANSP_AVISOS: case AJ_TRANSP_SALVOS: case AJ_TRANSP_CELULAR: case AJ_TRANSP_SINOPSE: case AJ_TRANSP_MENU: return "aj_layers";
     case AJ_SUAVIZAR_DEGRADES: case AJ_VIDRO_FOSCO: case AJ_VIDRO_QUALIDADE: return "aj_layers";
     case AJ_XTREAM_SERVIDOR: return "aj_server";
     case AJ_XTREAM_USUARIO: return "aj_server";
