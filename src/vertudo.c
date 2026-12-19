@@ -2249,12 +2249,16 @@ static void painel(float a) {
   // escrito com a fonte da interface (dono, 14/10: "quando tem poster nas
   // infos nao colocar a logo"). Sem o cartaz ele cresce e e a ancora da ficha.
   if (piece_on(PIECE_COL_LOGO)) { float kp = size_factor(SIZE_COLLECTION_LOGO);
-    float maxW = VT_PAN_W, maxH = (cartaz ? 82.0f : 128.0f) * kp;
+    float maxW = VT_PAN_W;
     GLuint tl = !cartaz && it.logo[0] ? tex_obter_logo_larg(it.logo, maxW) : 0;
     float ap = tl ? tex_aspecto(it.logo) : 0.0f;
     if (tl && ap > 0.0f) {
-      float wL = maxW, hL = wL / ap;
-      if (hL > maxH) { hL = maxH; wL = hL * ap; }
+      // Every step changes every logo, wide or tall: a share of the biggest that fits (panel wide, 170 high),
+      // 40 % at the smallest step, 75 % at the default (30), all of it at the largest (60).
+      float row, wL = maxW, hL = wL / ap;
+      if (hL > 170.0f) { hL = 170.0f; wL = hL * ap; }
+      size_get(SIZE_COLLECTION_LOGO, 0, 0, &row);
+      { float s = row <= 30.0f ? 0.75f * row / 30.0f : 0.75f + 0.25f * (row - 30.0f) / 30.0f; wL *= s; hL *= s; }
       { GfxRect rl = { VT_PAN_X, y, wL, hL };
         GfxModo m = tex_marca_escura(it.logo) ? GFX_MARCA : GFX_TEXTO;
         gfx_tex_aspect_atual = 0.0f;
