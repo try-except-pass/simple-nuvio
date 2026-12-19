@@ -95,6 +95,14 @@ static const Entry LIST[SIZE_COUNT] = {
   [SIZE_COLLECTION_CREDITS]  = { "collection_credits",  { 0, 0, 0 }, { 0, 0, 0 }, { 30, 16, 60 }, 30, 0 },
   [SIZE_COLLECTION_TITLE]    = { "collection_title",    { 0, 0, 0 }, { 0, 0, 0 }, { 30, 16, 60 }, 30, 0 },
   [SIZE_COLLECTION_PANEL]    = { "collection_panel",    { 0, 0, 0 }, { 0, 0, 0 }, { 336, 240, 640 }, 336, 0 },   // the side panel width
+  [SIZE_TEXT_POPUPS]          = { "popups_text", { 0, 0, 0 }, { 0, 0, 0 }, { 30, 24, 39 }, 30, 0 },
+  [SIZE_TEXT_EPISODE_CAST]    = { "episode_cast_text", { 0, 0, 0 }, { 0, 0, 0 }, { 30, 24, 39 }, 30, 0 },
+  [SIZE_TEXT_SIDE_PANELS]     = { "side_panels_text", { 0, 0, 0 }, { 0, 0, 0 }, { 30, 24, 39 }, 30, 0 },
+  [SIZE_TEXT_SAVED]           = { "saved_panel_text", { 0, 0, 0 }, { 0, 0, 0 }, { 30, 24, 39 }, 30, 0 },
+  [SIZE_TEXT_NOTICES]         = { "notices_text", { 0, 0, 0 }, { 0, 0, 0 }, { 30, 24, 39 }, 30, 0 },
+  [SIZE_TEXT_PHONE]           = { "phone_panel_text", { 0, 0, 0 }, { 0, 0, 0 }, { 30, 24, 39 }, 30, 0 },
+  [SIZE_TEXT_WINDOW]          = { "window_text", { 0, 0, 0 }, { 0, 0, 0 }, { 30, 24, 39 }, 30, 0 },
+  [SIZE_TEXT_MENU]            = { "menu_text", { 0, 0, 0 }, { 0, 0, 0 }, { 30, 24, 39 }, 30, 0 },
   [SIZE_LIBCLEAN]       = { "libclean",       { 0, 0, 0 }, { 0, 0, 0 }, { 210, 120, 330 }, 210, 0 },   // poster width
 };
 
@@ -132,6 +140,17 @@ float size_margin(SizeId id) { float v; size_get(id, 0, 0, &v); return v - 96.0f
 static SizeId painel;
 SizeId size_panel_enter(SizeId id) { SizeId ant = painel; painel = id; return ant; }
 SizeId size_panel(void) { return painel; }
+
+float size_text_k(SizeId panel) {
+  static const SizeId T[][2] = {
+    { SIZE_POPUPS, SIZE_TEXT_POPUPS }, { SIZE_EPISODE_CAST, SIZE_TEXT_EPISODE_CAST }, { SIZE_SIDE_PANELS, SIZE_TEXT_SIDE_PANELS },
+    { SIZE_SAVED, SIZE_TEXT_SAVED }, { SIZE_NOTICES, SIZE_TEXT_NOTICES }, { SIZE_PHONE, SIZE_TEXT_PHONE },
+    { SIZE_WINDOW, SIZE_TEXT_WINDOW }, { SIZE_MENU, SIZE_TEXT_MENU },
+  };
+  for (unsigned i = 0; i < sizeof T / sizeof *T; i++)
+    if (T[i][0] == panel) { float row; size_get(T[i][1], 0, 0, &row); return row / 30.0f; }
+  return 1.0f;
+}
 
 static float fator(SizeId id) {
   const Entry *e;

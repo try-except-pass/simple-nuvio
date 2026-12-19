@@ -125,6 +125,7 @@ static const Item ITEMS[] = {
   { SIZE_TITLE_EPISODES_STD,SHOW_EPTITLE,  0, G_TITLE,   "Página do título: episódios", cartoesPadrao },
   { SIZE_TITLE_EPISODE_TEXT,SHOW_EPTITLE,  0, G_TITLE,   "Página do título: texto dos episódios", 0 },
   { SIZE_SIDE_PANELS,     SHOW_SIDE,       0, G_TITLE,   "Sinopse completa", 0 },
+  { SIZE_TEXT_SIDE_PANELS,SHOW_SIDE,       0, G_TITLE,   "Sinopse completa: texto", 0 },
   { SIZE_TITLE_LEFT,      SHOW_TITLE,      3, G_TITLE, "Página do título: margem à esquerda", 0 },
   { SIZE_TITLE_RIGHT,     SHOW_TITLE,      4, G_TITLE, "Página do título: margem à direita", 0 },
   { SIZE_ACTOR,           SHOW_ACTOR,      0, G_ACTOR,   "Página do ator: cartazes", 0 },
@@ -132,25 +133,32 @@ static const Item ITEMS[] = {
   { SIZE_ACTOR_RIGHT,     SHOW_ACTOR,      4, G_ACTOR, "Página do ator: margem à direita", 0 },
   { SIZE_SOURCES,         SHOW_SOURCES,    2, G_SOURCES, "Painel de fontes", 0 },
   { SIZE_POPUPS,          SHOW_MENUS,      0, G_CONTEXT, "Menu de contexto", 0 },
+  { SIZE_TEXT_POPUPS,     SHOW_MENUS,      0, G_CONTEXT, "Menu de contexto: texto", 0 },
   { SIZE_PLAYER,          SHOW_PLAYER,     0, G_PLAYER,  "Controles do player", 0 },
   { SIZE_TRACKS,          SHOW_TRACKS,     2, G_PLAYER,  "Painel de áudio e legendas", 0 },
   { SIZE_EPISODES,        SHOW_EPISODES,   2, G_PLAYER,  "Painel de episódios", 0 },
   { SIZE_NEXT_EPISODE,    SHOW_NEXT,       2, G_PLAYER,  "Próximo episódio", 0 },
   { SIZE_EPISODE_CAST,    SHOW_NESTE,      0, G_PLAYER,  "Neste episódio: painel", 0 },
+  { SIZE_TEXT_EPISODE_CAST,SHOW_NESTE,     0, G_PLAYER,  "Neste episódio: texto", 0 },
   { SIZE_PAUSE_PILL,      SHOW_PAUSEPILL,  0, G_PLAYER,  "Pílula de pausa", ajustes_pausa_overlay },
   { SIZE_PAUSE_SCREEN,    SHOW_PAUSED,     0, G_PLAYER,  "Tela de pausa", ajustes_pausa_overlay },
   { SIZE_PLAYER_LEFT,     SHOW_PLAYER,     3, G_PLAYER, "Player: margem à esquerda", 0 },
   { SIZE_PLAYER_RIGHT,    SHOW_PLAYER,     4, G_PLAYER, "Player: margem à direita", 0 },
   { SIZE_MENU,            SHOW_HOME,       0, G_MENU,    "Menu lateral", 0 },
   { SIZE_MENU_ICONS,      SHOW_HOME,       0, G_MENU,    "Menu lateral: ícones", 0 },
+  { SIZE_TEXT_MENU,       SHOW_HOME,       0, G_MENU,    "Menu lateral: texto", 0 },
   { SIZE_CLOCK,           SHOW_PILL,       0, G_PILL,    "Pílula do relógio", ajustes_relogio_ligado },
   { SIZE_WINDOW,          SHOW_WINDOW,     0, G_PILL,    "Janelas que abrem da pílula", 0 },
+  { SIZE_TEXT_WINDOW,     SHOW_WINDOW,     0, G_PILL,    "Janelas que abrem da pílula: texto", 0 },
   { SIZE_LIBCLEAN,        SHOW_LIBCLEAN,   0, G_LIBRARY, "Limpar biblioteca: cartazes", 0 },
   { SIZE_LIBCLEAN_LEFT,   SHOW_LIBCLEAN,   3, G_LIBRARY, "Limpar biblioteca: margem à esquerda", 0 },
   { SIZE_LIBCLEAN_RIGHT,  SHOW_LIBCLEAN,   4, G_LIBRARY, "Limpar biblioteca: margem à direita", 0 },
   { SIZE_SAVED,           SHOW_SAVED,      0, G_PILL,    "Painel Salvos", 0 },
+  { SIZE_TEXT_SAVED,      SHOW_SAVED,      0, G_PILL,    "Painel Salvos: texto", 0 },
   { SIZE_NOTICES,         SHOW_NOTICES,    0, G_PILL,    "Janela de avisos", 0 },
+  { SIZE_TEXT_NOTICES,    SHOW_NOTICES,    0, G_PILL,    "Janela de avisos: texto", 0 },
   { SIZE_PHONE,           SHOW_PHONE,      0, G_PILL,    "Painel de digitação pelo celular", celb_disponivel },
+  { SIZE_TEXT_PHONE,      SHOW_PHONE,      0, G_PILL,    "Painel de digitação pelo celular: texto", celb_disponivel },
   { SIZE_SETTINGS,        SHOW_SETTINGS,   0, G_SETTINGS,"Ajustes: elementos e texto", 0 },
 };
 #define N (int)(sizeof ITEMS / sizeof *ITEMS)
@@ -501,7 +509,7 @@ void sizeguide_update(float dt, Uint32 now) {
     busca_atualizar(dt, now);
   }
   if (daHome(amostra)) {
-    if (ITEMS[item].id == SIZE_MENU || ITEMS[item].id == SIZE_MENU_ICONS) menu_abrir(); else menu_fechar();
+    if (ITEMS[item].id == SIZE_MENU || ITEMS[item].id == SIZE_MENU_ICONS || ITEMS[item].id == SIZE_TEXT_MENU) menu_abrir(); else menu_fechar();
     { SizeId id = ITEMS[item].id;
       home_amostra_foco(id == SIZE_HOME_BUTTON || id == SIZE_HOME_SYNOPSIS || id == SIZE_HOME_LOGO || id == SIZE_HOME_DETAILS,
                         id == SIZE_HOME_CONTINUE || (id == SIZE_HOME_CARD_TEXT && ajustes_cw_ligado())); }

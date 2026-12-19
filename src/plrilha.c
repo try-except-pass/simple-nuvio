@@ -303,7 +303,10 @@ static void cartaoCentro(Uint32 agora) {
     gfx_recorte(R.x, R.y, R.w, R.h);
     // O corpo fica no tamanho final e o recorte da forma o corta (centrado, ou
     // preso ao topo da forma com `ancoraTopo`).
-    if (c->corpo && cenCorpoA > 0.01f) c->corpo(F, cenCorpoA * cenA, c->u);
+    if (c->corpo && cenCorpoA > 0.01f) {
+      SizeId ant = size_panel_enter((SizeId)c->tam);
+      c->corpo(F, cenCorpoA * cenA, c->u);
+      size_panel_enter(ant); }
     gfx_sem_recorte(); }
 }
 
@@ -439,8 +442,10 @@ static void plrilha_desenharCorpo_(Uint32 agora) {
       else if (titulo[0] && k > 0.0f && !(p->insetEsq > 0.0f)) {
         float max = alvoW - L.w - 28.0f - ie - 24.0f;
         if (max > 40.0f) {
+          SizeId ant = size_panel_enter(temUlt ? (SizeId)ult.tam : SIZE_NONE);
           TxtLinha t = txt_linha_corta(TXT_G19M, titulo, 243, 242, 239, 200, max);
           txt_desenhar_alpha(t, R.x + ie, yc - (float)t.h * 0.5f + 1.0f, A * k);
+          size_panel_enter(ant);
         }
       }
       // Fio de 1 px sob o cabecalho, so com o corpo de pe.
@@ -448,7 +453,9 @@ static void plrilha_desenharCorpo_(Uint32 agora) {
         gfx_cor((GfxRect){ R.x, R.y + CAB_H, R.w, 1.0f }, 0.0f, 1, 1, 1, 0.07f * A * cresce); }
     if (temUlt && corpoA > 0.01f && ult.corpo && h > CAB_H + 4.0f) {
       GfxRect c = { R.x, R.y + CAB_H, R.w, h - CAB_H };
+      SizeId ant = size_panel_enter((SizeId)ult.tam);
       ult.corpo(c, A * corpoA, ult.u);
+      size_panel_enter(ant);
     }
     gfx_sem_recorte(); }
 }

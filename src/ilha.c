@@ -2028,7 +2028,7 @@ static void ilha_desenharCorpo_(Uint32 agora) {
     // dono (2026-10-26): o relogio em repouso usa o mesmo frost da barra lateral (vidro), nao o cromado da barra do topo.
     // gfx_vidro_camada: sobre vidro de pagina (botoes, abas) o relogio tambem pega o frost do fundo,
     // como a barra do topo; sem isso ele virava uma pilula chapada escura (dono, 2026-10-26).
-    SizeId antes = size_panel_enter(corpoT > 0.0f && corpoTam ? (SizeId)corpoTam : SIZE_CLOCK);
+    SizeId antes = size_panel_enter(corpoT > 0.0f && corpoTam ? (SizeId)corpoTam : modalT > 0.0f ? SIZE_WINDOW : SIZE_CLOCK);
     // dono (2026-10-26): aberta (modal ou painel de Salvos/Continuar) a ilha fica quase neutra, com 12 % de acento;
     // o acento destaca so o que se seleciona.
     float ka = modalT > corpoT ? modalT : corpoT;
@@ -2076,10 +2076,19 @@ static void ilha_desenharCorpo_(Uint32 agora) {
       if (mostra == M_CARTAO) desenharCartao(&mostraC, r, A * conteudoA * aPil);
       else desenharConteudo(mostra, r, A * conteudoA * aPil, agora);
     }
-    if (aMod > 0.0f && modalT > 0.0f) desenharModal(modalAlvo(r, dir), A * aMod);
+    if (aMod > 0.0f && modalT > 0.0f) {
+      GfxRect m = modalAlvo(r, dir);   // sized outside the panel: the window's text size never resizes it
+      SizeId ant = size_panel_enter(SIZE_WINDOW);
+      desenharModal(m, A * aMod);
+      size_panel_enter(ant);
+    }
     if (corpoT > 0.0f && corpoFn && modalT <= 0.0f) {
       horaNoLugar(x, dir, y, A * aHora);
-      if (aMod > 0.0f) corpoFn((GfxRect){ dir ? x - corpoWa : x, y, corpoWa, corpoHa }, A * aMod, corpoU);
+      if (aMod > 0.0f) {
+        SizeId ant = size_panel_enter(corpoTam ? (SizeId)corpoTam : SIZE_NONE);
+        corpoFn((GfxRect){ dir ? x - corpoWa : x, y, corpoWa, corpoHa }, A * aMod, corpoU);
+        size_panel_enter(ant);
+      }
     }
     gfx_sem_recorte();
     // Magic Remote: o clique na pilula com um cartao abre o modal.

@@ -32,6 +32,9 @@ typedef enum {
   SIZE_TITLE_RIGHT, SIZE_ACTOR_LEFT, SIZE_ACTOR_RIGHT,
   SIZE_COLLECTION_LEFT, SIZE_COLLECTION_RIGHT, SIZE_LIBCLEAN_LEFT,
   SIZE_LIBCLEAN_RIGHT, SIZE_PLAYER_LEFT, SIZE_PLAYER_RIGHT,
+  // Text-only size of the panels whose own size is one step (size_text_k).
+  SIZE_TEXT_POPUPS, SIZE_TEXT_EPISODE_CAST, SIZE_TEXT_SIDE_PANELS, SIZE_TEXT_SAVED, SIZE_TEXT_NOTICES,
+  SIZE_TEXT_PHONE, SIZE_TEXT_WINDOW, SIZE_TEXT_MENU,
   SIZE_COUNT
 } SizeId;
 
@@ -45,6 +48,8 @@ float size_margin(SizeId id);
 // The element being drawn, so its material can have its own transparency. enter returns the one before.
 SizeId size_panel_enter(SizeId id);
 SizeId size_panel(void);
+// A panel's text-only multiplier: glyphs grow or shrink, the panel's box does not. 1 = untouched.
+float size_text_k(SizeId panel);
 
 // Canvas px per design px of the element's contents.
 float size_factor(SizeId id);

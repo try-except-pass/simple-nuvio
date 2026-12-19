@@ -90,6 +90,9 @@ static struct {
   char titulo[160], *texto;
   float scroll, max, pagina, passo;
   float largura, escala;
+  float alturaBase, baseLargura, baseEscala;   // height at the default text size: it alone sizes the window
+  TxtFamilia baseFamilia;
+  TxtEstilo baseEstilo;
   TxtFamilia familia;
   TxtEstilo estilo;
   int nLinhas;
@@ -149,14 +152,14 @@ static size_t proximo(const char *p) {
 static float textoCompleto(TxtEstilo estilo, float x, float y, float w, float lead, int desenhar) {
   char linha[2048];
   int i;
-  if (!leitor.nLinhas || leitor.largura != w || leitor.estilo != estilo || leitor.escala != gfx_escala() || leitor.familia != txt_fonte_interface()) {
+  if (!leitor.nLinhas || leitor.largura != w || leitor.estilo != estilo || leitor.escala != gfx_escala() * size_text_k(size_panel()) || leitor.familia != txt_fonte_interface()) {
     const char *p = leitor.texto;
     size_t bytes = strlen(p);
     struct SinopseLinha *linhas = realloc(leitor.linhas, (bytes + 1) * sizeof *linhas);
     if (!linhas) return 0;
     leitor.linhas = linhas;
     leitor.nLinhas = 0; leitor.largura = w; leitor.estilo = estilo;
-    leitor.escala = gfx_escala(); leitor.familia = txt_fonte_interface();
+    leitor.escala = gfx_escala() * size_text_k(size_panel()); leitor.familia = txt_fonte_interface();
     while (*p) {
       size_t n = 0, quebra = 0;
       const char *inicio;
@@ -207,7 +210,15 @@ void sinopse_desenhar(void) {
   botao = txt_linha_corta(TXT_PG_ROTULO, i18n("Fechar"), 243, 242, 239, 255, w - 2 * pad - 40);
   // dono (2026-10-26): a janela acompanha o tamanho do texto; sinopse curta nao ocupa a tela toda.
   {
-    float th = textoCompleto(estilo, 0, 0, w - 2 * pad - 12, sinopse_entrelinha(TXT_DET_SIN, 40), 0);
+    if (leitor.baseLargura != w - 2 * pad - 12 || leitor.baseEscala != gfx_escala() ||
+        leitor.baseEstilo != estilo || leitor.baseFamilia != txt_fonte_interface()) {
+      SizeId painel = size_panel_enter(SIZE_NONE);   // measured once, not per frame: it re-wraps every line
+      leitor.alturaBase = textoCompleto(estilo, 0, 0, w - 2 * pad - 12, sinopse_entrelinha(TXT_DET_SIN, 40), 0);
+      size_panel_enter(painel);
+      leitor.baseLargura = w - 2 * pad - 12; leitor.baseEscala = gfx_escala();
+      leitor.baseEstilo = estilo; leitor.baseFamilia = txt_fonte_interface();
+    }
+    float th = leitor.alturaBase;
     float need = pad + th + 24 + fmaxf(56, botao.h + 24) + pad;
     if (need < h) { h = fmaxf(need, 300.0f); y = (NV_TELA_H - h) * .5f; folha = (GfxRect){ x, y, w, h }; }
   }
@@ -218,7 +229,7 @@ void sinopse_desenhar(void) {
   texto = (GfxRect){ x + pad, y + pad, w - 2 * pad - 12, 0 };
   texto.h = toqueFechar.y - 24 - texto.y;
   if (texto.h < 1) texto.h = 1;
-  lead = sinopse_entrelinha(TXT_DET_SIN, 40);
+  lead = sinopse_entrelinha(TXT_DET_SIN, 40) * size_text_k(SIZE_SIDE_PANELS);
   leitor.pagina = texto.h; leitor.passo = lead;
   altura = textoCompleto(estilo, texto.x, texto.y, texto.w, lead, 0);
   leitor.max = fmaxf(0, altura - texto.h);

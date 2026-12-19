@@ -1,4 +1,5 @@
 #include "text.h"
+#include "sizes.h"
 #include "utf8limpo.h"
 #include "legfontes.h"
 #include "sdlcompat.h"
@@ -83,7 +84,11 @@ static float escCamSlot[TXT_NCAM];   // o fator de cada casa (0 = livre; a 0 e s
 static unsigned long usoCam[TXT_NCAM];
 static unsigned long relogioCam;
 #define escCam (escCamSlot[camada])
-#define ESC_T (camada ? escalaTxt * escCam : escalaTxt)
+// A panel's own text size (sizes.h size_text_k): the glyphs are rasterized at the layer's factor times it (ESC_R),
+// while measures are still divided by the layer's factor alone (ESC_T), so the layout sees bigger or smaller text.
+static float kCam[TXT_NCAM];
+#define ESC_R (camada ? escalaTxt * escCam : escalaTxt)
+#define ESC_T (camada ? escalaTxt * escCam / kCam[camada] : escalaTxt)
 static TTF_Font *fontesCam[TXT_NCAM][TXT_FAMILIA_N][TXT_NFONTES];
 #define fontes (fontesCam[camada])
 static TxtFamilia fonteInterface = TXT_FAMILIA_INTER;
@@ -664,7 +669,7 @@ static TTF_Font *reservaDe(Escrita e, TxtEstilo estilo, const char *s) {
     int falta;
     if (!f && !reservaFalhou[e][c][estilo]) {
       f = reservas[e][c][estilo] = TTF_OpenFont(caminhoReserva[e][c],
-                                                (int)(corpoAtual(estilo) * ESC_T + 0.5f));
+                                                (int)(corpoAtual(estilo) * ESC_R + 0.5f));
       if (!f) reservaFalhou[e][c][estilo] = 1;
     }
     if (!f) continue;
@@ -756,7 +761,7 @@ static void importadasAtualizar(void) {
 static TTF_Font *importadaDe(TxtFamilia familia, TxtEstilo estilo) {
   int ui = familia == TXT_FAMILIA_IMPORTADA_UI;
   int slot = ui ? LEGFONTE_INTERFACE : familia == TXT_FAMILIA_IMPORTADA2;
-  int corpo = (int)(corpoAtual(estilo) * ESC_T + 0.5f);
+  int corpo = (int)(corpoAtual(estilo) * ESC_R + 0.5f);
   importadasAtualizar();
   if (ui) {
     // Keep the diagnostic log's fixed-width columns aligned.
@@ -1011,7 +1016,7 @@ static TTF_Font *fonteLegendaDe(TxtEstilo estilo, const char *s,
     if (!fontesLegendaLG[i] && !tentouLegendaLG[i]) {
       tentouLegendaLG[i] = 1;
       fontesLegendaLG[i] = TTF_OpenFont("/usr/share/fonts/LG_Display-Regular.ttf",
-          (int)(corpoAtual(estilo) * ESC_T + 0.5f));
+          (int)(corpoAtual(estilo) * ESC_R + 0.5f));
       if (!fontesLegendaLG[i] && !avisoFallback[TXT_FAMILIA_LG]) {
         printf("fonte de legenda LG Display indisponivel; usando fallback\n");
         avisoFallback[TXT_FAMILIA_LG] = 1;
@@ -1076,7 +1081,7 @@ static TTF_Font *fonteNegritoReal(TxtFamilia familia, TxtEstilo estilo, TTF_Font
     SDL_RWops *rw = SDL_RWFromConstMem(bytesPeso[familia][PESO_BOLD], (int)tamPeso[familia][PESO_BOLD]);
     tentouNegCam[camada][familia][i] = 1;
     if (rw) {
-      int corpo = (int)(corpoAtual(estilo) * ESC_T + 0.5f);
+      int corpo = (int)(corpoAtual(estilo) * ESC_R + 0.5f);
       TTF_Font *bold = TTF_OpenFontRW(rw, 0, corpo);
       int ajustado = bold ? corpoNegrito(fonte, bold, corpo, 0) : corpo;
       if (bold && ajustado != corpo && ajustado >= 4) {
@@ -1182,7 +1187,7 @@ static int carregarFamilia(TxtFamilia familia) {
     } else { buf = bytesPeso[familia][peso]; tam = tamPeso[familia][peso]; }
     rw = SDL_RWFromConstMem(buf, (int)tam);
     fontes[familia][i] = rw
-      ? TTF_OpenFontRW(rw, 0, (int)(corpoAtual(i) * ESC_T + 0.5f))
+      ? TTF_OpenFontRW(rw, 0, (int)(corpoAtual(i) * ESC_R + 0.5f))
       : NULL;
     rwFonte[familia][i] = rw;
     if (!fontes[familia][i]) {
@@ -1222,7 +1227,7 @@ static void abrirEstiloCamada(TxtFamilia familia, int i) {
   if (!buf) return;
   rw = SDL_RWFromConstMem(buf, (int)tam);
   if (!rw) return;
-  fontes[familia][i] = TTF_OpenFontRW(rw, 0, (int)(corpoAtual(i) * ESC_T + 0.5f));
+  fontes[familia][i] = TTF_OpenFontRW(rw, 0, (int)(corpoAtual(i) * ESC_R + 0.5f));
   if (!fontes[familia][i]) { SDL_FreeRW(rw); return; }
   rwFonte[familia][i] = rw;
   if ((familia == TXT_FAMILIA_LG || familia == TXT_FAMILIA_DROID) && peso == PESO_BOLD)
@@ -1255,7 +1260,7 @@ static void fecharCamadaAmpliada(int k) {
         if (reservasCam[k][e][c][i]) { TTF_CloseFont(reservasCam[k][e][c][i]); reservasCam[k][e][c][i] = NULL; }
   memset(reservaFalhouCam[k], 0, sizeof reservaFalhouCam[k]);
   // Remove only this factor and floor policy from the text cache.
-  snprintf(pre, sizeof pre, "E%dF%d:", (int)(escCamSlot[k] * 100.0f + 0.5f), pisoCam[k]);
+  snprintf(pre, sizeof pre, "E%dF%dK%d:", (int)(escCamSlot[k] * 100.0f + 0.5f), pisoCam[k], (int)(kCam[k] * 100.0f + 0.5f));
   np = strlen(pre);
   for (int i = 0; i < MAX_LINHAS; i++)
     if (cache[i].ocupado && escCamSlot[k] > 0.0f && !strncmp(cache[i].chave, pre, np)) {
@@ -1272,13 +1277,13 @@ static void fecharCamadaAmpliada(int k) {
 // Qual camada vale agora: a casa do fator do gfx (gfx_escala). Barata — uma
 // comparacao por casa — e chamada na entrada de quem rasteriza, mede ou desenha.
 static void camadaAtualizar(void) {
-  float e = gfx_escala();
+  float kt = size_text_k(size_panel()), e = gfx_escala() * kt;
   int floor = e < 1 && gfx_escala_ui() < 1;
   int k, livre = -1, velha = 1;
-  if (e == 1.0f) { camada = 0; return; }
-  if (camada > 0 && escCamSlot[camada] == e && pisoCam[camada] == floor) { usoCam[camada] = ++relogioCam; return; }
+  if (e == 1.0f && kt == 1.0f) { camada = 0; return; }
+  if (camada > 0 && escCamSlot[camada] == e && pisoCam[camada] == floor && kCam[camada] == kt) { usoCam[camada] = ++relogioCam; return; }
   for (k = 1; k < TXT_NCAM; k++) {
-    if (escCamSlot[k] == e && pisoCam[k] == floor) { camada = k; usoCam[k] = ++relogioCam; return; }
+    if (escCamSlot[k] == e && pisoCam[k] == floor && kCam[k] == kt) { camada = k; usoCam[k] = ++relogioCam; return; }
     if (escCamSlot[k] <= 0.0f && livre < 0) livre = k;
     if (usoCam[k] < usoCam[velha]) velha = k;
   }
@@ -1287,6 +1292,7 @@ static void camadaAtualizar(void) {
   if (livre < 0) fecharCamadaAmpliada(k);
   escCamSlot[k] = e;
   pisoCam[k] = floor;
+  kCam[k] = kt;
   usoCam[k] = ++relogioCam;
   camada = k;
 }
@@ -1683,7 +1689,7 @@ static TxtLinha linhaCache(TxtEstilo estilo, const char *s, int r, int g, int b,
 
   char chave[288];
   if (camada)
-    snprintf(chave, sizeof chave, "%sE%dF%d:%d:%d:%d|%02x%02x%02x|%.226s", pre, (int)(escCam * 100.0f + 0.5f), pisoCam[camada],
+    snprintf(chave, sizeof chave, "%sE%dF%dK%d:%d:%d:%d|%02x%02x%02x|%.222s", pre, (int)(escCam * 100.0f + 0.5f), pisoCam[camada], (int)(kCam[camada] * 100.0f + 0.5f),
              (int)familia, (int)estilo, enfase & 3, r & 255, g & 255, b & 255, s);
   else
     snprintf(chave, sizeof chave, "%s%d:%d:%d|%02x%02x%02x|%.232s", pre, (int)familia,
@@ -1801,7 +1807,7 @@ static SDL_Surface *rasterLinha(TxtEstilo estilo, const char *s, SDL_Color cor,
   // reserva nascem com TTF_STYLE_BOLD ligado (ver txt_iniciar); zerar aqui
   // tiraria delas o peso que o app inteiro conta com.
   int estiloAnt, novo = 0;
-  arabeCorpo = (int)(corpoAtual(estilo) * ESC_T + 0.5f);
+  arabeCorpo = (int)(corpoAtual(estilo) * ESC_R + 0.5f);
   if (bidi_tem_arabe(v) && !txtTemLatim(v)) {   // #335, #205: Naskh Bold em todo peso
     TTF_Font *bf = arabeBoldFace(fonte);
     if (bf) { fonte = bf; enfase &= ~TXT_ENF_NEGRITO; }
@@ -1945,7 +1951,7 @@ static int larguraLinhaMedir(TxtEstilo estilo, const char *s, TxtFamilia familia
   altDe(familia, estilo, fonte, &a1, &a2);
   const char *v = visualDe(fonte, s, vis, sizeof vis);
   int estiloAnt, novo = 0;
-  arabeCorpo = (int)(corpoAtual(estilo) * ESC_T + 0.5f);
+  arabeCorpo = (int)(corpoAtual(estilo) * ESC_R + 0.5f);
   if (bidi_tem_arabe(v) && !txtTemLatim(v)) {   // #335, #205: Naskh Bold em todo peso
     TTF_Font *bf = arabeBoldFace(fonte);
     if (bf) { fonte = bf; enfase &= ~TXT_ENF_NEGRITO; }
@@ -2272,6 +2278,7 @@ static float txt_bloco_impl(TxtEstilo estilo, const char *s, int r, int g, int b
   // Mesma razao do corte: a quebra de linha e feita no texto final.
   s = i18n(s);
   if (!s || !*s) return 0.0f;
+  leading *= size_text_k(size_panel());
   char linha[512]; linha[0] = 0;
   float usado = 0.0f;
   int nLinhas = 0;
@@ -2400,6 +2407,7 @@ float txt_bloco_dir(TxtEstilo estilo, const char *s, int r, int g, int b,
   // Mesma razao do corte: a quebra de linha e feita no texto final.
   s = i18n(s);
   if (!s || !*s) return 0.0f;
+  leading *= size_text_k(size_panel());
   char linha[512]; linha[0] = 0;
   float usado = 0.0f;
   int nLinhas = 0;
