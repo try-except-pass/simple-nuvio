@@ -25,6 +25,7 @@ typedef enum {
   SIZE_COLLECTION_LOGO, SIZE_COLLECTION_DETAILS, SIZE_COLLECTION_SYNOPSIS, SIZE_COLLECTION_CREDITS, SIZE_COLLECTION_TITLE, SIZE_COLLECTION_PANEL,   // its side panel
   SIZE_TITLE_EPISODES_STD,   // episode card width in the Standard layout
   SIZE_GALLERY_MARGIN,       // px from the window edge to where the Gallery posters start
+  SIZE_SAVED, SIZE_NOTICES, SIZE_PHONE,   // split from SIZE_SIDE_PANELS (now the synopsis reader only)
   SIZE_COUNT
 } SizeId;
 

@@ -6,7 +6,10 @@
 #include "pieces.h"
 #include "removeguide.h"
 #include "ajustes.h"
+#include "avisos.h"
 #include "bibclean.h"
+#include "celbotao.h"
+#include "salvospainel.h"
 #include "vertudo.h"
 #include "busca.h"
 #include "catalogo.h"
@@ -38,7 +41,7 @@
 
 enum { SHOW_PILL, SHOW_SOURCES, SHOW_SEARCH, SHOW_HOME, SHOW_GALLERY, SHOW_TITLE, SHOW_EPTITLE,
        SHOW_TRACKS, SHOW_EPISODES, SHOW_WINDOW, SHOW_PAUSEPILL, SHOW_PLAYER, SHOW_NEXT, SHOW_PAUSED, SHOW_MENUS, SHOW_SIDE, SHOW_SETTINGS,
-       SHOW_ACTOR, SHOW_NESTE, SHOW_LIBCLEAN, SHOW_COLLECTION };   // appended: actor page, "in this episode" bubble, "Limpar biblioteca"
+       SHOW_ACTOR, SHOW_NESTE, SHOW_LIBCLEAN, SHOW_COLLECTION, SHOW_SAVED, SHOW_NOTICES, SHOW_PHONE };   // appended: actor page, "in this episode" bubble, "Limpar biblioteca"
 enum { G_ALL, G_HERO, G_HOME, G_GALLERY, G_COLLECTION, G_SEARCH, G_TITLE, G_ACTOR, G_SOURCES, G_CONTEXT, G_PLAYER, G_MENU, G_PILL, G_LOOK, G_LIBRARY, G_SETTINGS, G_COUNT };
 _Static_assert(G_SETTINGS == SIZEGUIDE_PAGES + 1, "pages only the size guide has go after the shared ones");
 // on: the step is offered only while the element is switched on (NULL = always).
@@ -113,7 +116,7 @@ static const Item ITEMS[] = {
   { SIZE_TITLE_EPISODES,  SHOW_EPTITLE,    0, G_TITLE,   "Página do título: episódios", cartoesDeEpisodio },
   { SIZE_TITLE_EPISODES_STD,SHOW_EPTITLE,  0, G_TITLE,   "Página do título: episódios", cartoesPadrao },
   { SIZE_TITLE_EPISODE_TEXT,SHOW_EPTITLE,  0, G_TITLE,   "Página do título: texto dos episódios", 0 },
-  { SIZE_SIDE_PANELS,     SHOW_SIDE,       0, G_TITLE,   "Sinopse completa e outros painéis", 0 },
+  { SIZE_SIDE_PANELS,     SHOW_SIDE,       0, G_TITLE,   "Sinopse completa", 0 },
   { SIZE_ACTOR,           SHOW_ACTOR,      0, G_ACTOR,   "Página do ator: cartazes", 0 },
   { SIZE_SOURCES,         SHOW_SOURCES,    2, G_SOURCES, "Painel de fontes", 0 },
   { SIZE_POPUPS,          SHOW_MENUS,      0, G_CONTEXT, "Menu de contexto", 0 },
@@ -129,6 +132,9 @@ static const Item ITEMS[] = {
   { SIZE_CLOCK,           SHOW_PILL,       0, G_PILL,    "Pílula do relógio", ajustes_relogio_ligado },
   { SIZE_WINDOW,          SHOW_WINDOW,     0, G_PILL,    "Janelas que abrem da pílula", 0 },
   { SIZE_LIBCLEAN,        SHOW_LIBCLEAN,   0, G_LIBRARY, "Limpar biblioteca: cartazes", 0 },
+  { SIZE_SAVED,           SHOW_SAVED,      0, G_PILL,    "Painel Salvos", 0 },
+  { SIZE_NOTICES,         SHOW_NOTICES,    0, G_PILL,    "Janela de avisos", 0 },
+  { SIZE_PHONE,           SHOW_PHONE,      0, G_PILL,    "Painel de digitação pelo celular", celb_disponivel },
   { SIZE_SETTINGS,        SHOW_SETTINGS,   0, G_SETTINGS,"Ajustes: elementos e texto", 0 },
 };
 #define N (int)(sizeof ITEMS / sizeof *ITEMS)
@@ -252,6 +258,9 @@ static void desmontar(void) {
   if (amostra == SHOW_SIDE) sinopse_fechar();
   if (amostra == SHOW_LIBCLEAN) bibclean_amostra(0);
   if (amostra == SHOW_COLLECTION) vertudo_fechar_seco();
+  if (amostra == SHOW_SAVED) spainel_fechar();
+  if (amostra == SHOW_NOTICES) { SDL_Event e = {0}; e.type = SDL_KEYDOWN; e.key.keysym.sym = SDLK_ESCAPE; avisos_evento(&e); }
+  if (amostra == SHOW_PHONE) celb_fechar();
   cat_amostra_episodios(NULL, 0);
   cat_amostra(NULL, 0, NULL, 0);
   menu_fechar();
@@ -328,6 +337,9 @@ static void montar(int tela) {
   if (tela == SHOW_MENUS && cat_em_amostra())
     ctx_abrir_cartaz(8, (GfxRect){ 560, 240, 260, 390 }, cat_item(8)->poster);
   if (tela == SHOW_SIDE && cat_em_amostra()) sinopse_abrir(cat_item(8)->titulo, cat_item(8)->sinopse);
+  if (tela == SHOW_SAVED) spainel_abrir();
+  if (tela == SHOW_NOTICES) avisos_abrir();
+  if (tela == SHOW_PHONE) celb_abrir(1, "Buscar");
   if (tela == SHOW_SOURCES) { stream_amostra_sem_filtro(1); amostraFontes(); stream_folha_abrir(); }
 }
 
@@ -479,6 +491,9 @@ void sizeguide_update(float dt, Uint32 now) {
   }
   aplicarPeca();
   if (amostra == SHOW_EPISODES) episodios_atualizar(dt);
+  if (amostra == SHOW_SAVED) spainel_atualizar(dt, now);
+  if (amostra == SHOW_NOTICES) avisos_atualizar(dt, now);
+  if (amostra == SHOW_PHONE) celb_atualizar(dt);
   if (amostra == SHOW_SETTINGS) ajustes_atualizar(dt, now);
   if (amostra == SHOW_LIBCLEAN) bibclean_update(dt, now);
   if (amostra == SHOW_COLLECTION && vertudo_aberta()) vertudo_atualizar(dt, now);
@@ -566,6 +581,9 @@ void sizeguide_draw(Uint32 now) {
     if (amostra == SHOW_MENUS) ctx_desenhar(now);
     if (amostra == SHOW_SIDE) sinopse_desenhar();
     if (amostra == SHOW_SOURCES) stream_folha_desenhar(now);
+    if (amostra == SHOW_SAVED) spainel_desenhar(now);
+    if (amostra == SHOW_NOTICES) avisos_desenhar(now);
+    if (amostra == SHOW_PHONE) celb_desenhar();
     if (amostra == SHOW_SOURCES || amostra == SHOW_WINDOW || it->screen == SHOW_PILL) {
       ilha_relogio_visivel(!removeguide_open_now() || ajustes_relogio_ligado());
       ilha_posicionar(1);

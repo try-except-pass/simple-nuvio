@@ -56,7 +56,7 @@ static const LgGrupo LG[] = {
   { LGP_TITLE, LGT_AMOSTRA, "Episódios do título", { P(PIECE_EPCARD_SYNOPSIS), P(PIECE_TITLE_SEASONSUM), P(PIECE_TITLE_CHART), P(PIECE_EP_LABEL), P(PIECE_EP_DURATION), P(PIECE_EP_DATE), P(PIECE_EP_UNAIRED), P(PIECE_EP_WATCHED), P(PIECE_EP_PROGRESS), -1 } },
   { LGP_ACTOR, LGT_AMOSTRA, "O que aparece", { AJ_ATOR_VISTA, P(PIECE_ACTOR_PHOTO), P(PIECE_ACTOR_NAME), P(PIECE_ACTOR_TITLE), -1 } },
   { LGP_SOURCES, LGT_AMOSTRA, "O que aparece", { P(PIECE_SRC_SIZE), P(PIECE_SRC_LANGS), P(PIECE_SRC_TABS), P(PIECE_SRC_CACHE), P(PIECE_SRC_PACK), AJ_FONTES_TRANSP, -1 } },
-  { LGP_CONTEXT, LGT_AMOSTRA, "O que aparece", { AJ_MENU_CARTAZ, P(PIECE_MENU_META), P(PIECE_CTX_GENRE), P(PIECE_CTX_RATING), P(PIECE_CTX_SYNOPSIS), -1 } },
+  { LGP_CONTEXT, LGT_AMOSTRA, "O que aparece", { AJ_BOLHA_TRANSP, -1 } },
   { LGP_PLAYER, LGT_PLAYER_SUB, "Legenda", { AJ_LEG1_TAMANHO, AJ_LEG1_FONTE, AJ_LEG1_COR, AJ_LEG1_OPACIDADE, AJ_LEG1_FUNDO, AJ_LEG1_POSICAO, -1 } },
   { LGP_PLAYER, LGT_PLAYER_SUB, "Borda da legenda", { AJ_LEG1_BORDA, AJ_LEG1_COR_BORDA, AJ_LEG1_NEGRITO, AJ_LEG_CONTORNO_COR, AJ_LEG1_RESTAURAR, -1 } },
   { LGP_PLAYER, LGT_PLAYER, "Player", { AJ_PROPORCAO_PADRAO, AJ_BRILHO_PLAYER, AJ_HDR_UI, AJ_SEEKR_FITA, -1 } },
@@ -114,10 +114,6 @@ static int lgModal(void) { return teclado_aberto() || riscoFolha || hcAberta || 
 // listed, instead of sitting there greyed out; options that are grey for any other reason stay listed.
 // Sections fed only by TMDB: without the key (or with TMDB off) they cannot appear, so their line is grey and says why.
 static int lgSemTmdb(PieceId p) { return (p == PIECE_TITLE_COLLECTION || p == PIECE_TITLE_STUDIOS) && !ajustes_tmdb_ligado(); }
-// The context menu's own pieces only shape the enriched card: with "Menu de contexto enriquecido" off they do nothing.
-static int lgSemMenuRico(PieceId p) {
-  return (p == PIECE_MENU_META || p == PIECE_CTX_GENRE || p == PIECE_CTX_RATING || p == PIECE_CTX_SYNOPSIS) && ajustes_menu_cartaz_simples();
-}
 // The side panel's pieces do nothing while the panel is off.
 static int lgSemPainel(PieceId p) { return p >= PIECE_COL_POSTER && p <= PIECE_COL_CAST && !ajustes_colecao_painel(); }
 static int lgPeca(int op) { return op >= LG_PECA; }
@@ -229,7 +225,6 @@ static int lgTela(void) {
   if (op == AJ_PALCO_FUNDO && !inativa(AJ_PALCO_FUNDO)) return LGT_STAGE;
   if (op == AJ_HERO_ARTE_DIF && !inativa(AJ_HERO_ARTE_DIF)) return ajustes_cw_ligado() ? LGT_ROWS : LGT_POSTERS;   // the landscape cards it changes
   if (op == AJ_VIDRO_CONTORNO) return LGT_POSTERS;   // the outline of rows and cards: a poster row in focus
-  if (op == AJ_MENU_CARTAZ) return LGT_AMOSTRA;      // the context menu it enriches
   return LG[lg.grupo].tela;
 }
 static void lgFechar(void) {
@@ -314,7 +309,7 @@ static void lgMudar(int dir) {
   if (lg.grupo < 0) return;   // the page list has nothing to change
   if (lg.fim || lg.linha >= lgNOps()) return;
   op = lgOpVis(lg.linha);
-  if (lgPeca(op)) { PieceId p = lgPecaId(op, LG[lg.grupo].pagina); if (!lgSemTmdb(p) && !lgSemMenuRico(p) && !lgSemPainel(p)) { piece_set(p, !piece_on(p)); lgRecalc(); } return; }   // either arrow flips it
+  if (lgPeca(op)) { PieceId p = lgPecaId(op, LG[lg.grupo].pagina); if (!lgSemTmdb(p) && !lgSemPainel(p)) { piece_set(p, !piece_on(p)); lgRecalc(); } return; }   // either arrow flips it
   if (lgAcao(op)) { if (dir > 0) lgAbrirAcao(op); return; }
   if (inativa(op)) return;
   if (op == AJ_BRILHO_PLAYER) dir = -dir;   // the list runs 100% down to 50%: right is brighter
@@ -414,7 +409,7 @@ void layoutguide_update(float dt, Uint32 now) {
     // A player panel sized wide ran under this card: its preview alone is kept to its half of the screen.
     { float w; size_get(SIZE_EPISODES, &w, 0, 0); size_previa(SIZE_EPISODES, fminf(1.0f, 860.0f / w)); }
     if (lgPeca(op)) sizeguide_embutir((SizeId)removeguide_piece_look(op - LG_PECA), op - LG_PECA);
-    else if (op == AJ_MENU_CARTAZ) sizeguide_embutir(SIZE_POPUPS, -1);
+    else if (op == AJ_BOLHA_TRANSP) sizeguide_embutir(SIZE_POPUPS, -1);
     else if (op == AJ_FONTES_TRANSP) sizeguide_embutir(SIZE_SOURCES, -1);
     else if (op == AJ_ATOR_VISTA) sizeguide_embutir(SIZE_ACTOR, -1);
     sizeguide_update(dt, now);
@@ -456,7 +451,7 @@ static void lgLinha(int i, const int *l, const char **rotulo, const char **val, 
     if (lgPeca(op)) {
       PieceId p = lgPecaId(op, LG[lg.grupo].pagina);
       *rotulo = piece_name(p); *val = lgSemTmdb(p) ? "Falta a chave do TMDB" : piece_on(p) ? "Mostrando" : "Escondido";
-      if (lgSemTmdb(p) || lgSemMenuRico(p) || lgSemPainel(p)) *cinza = 110;
+      if (lgSemTmdb(p) || lgSemPainel(p)) *cinza = 110;
       return;
     }
     *rotulo = lgSemGaleria(rotuloOpcao(op));
