@@ -860,8 +860,9 @@ static float dinHeroY(void) {
 }
 // How far the hero art grows below its base height so no blank band opens above the row in focus. The row can rest lower than
 // its anchor (few or short rows: the page cannot scroll that far), and the rows above it fade out, so the band would be empty.
-// heroCrescePx chases the target (set in home_atualizar from where the focused row will rest) to follow the scroll smoothly.
-static float heroCrescePx, heroCresceAlvo;
+// heroCrescePx chases the target (set in home_atualizar from where the focused row will rest) on the rows' own spring, so the
+// art and the row coming into view move in step.
+static float heroCrescePx, heroCresceAlvo, velCresce;
 static float heroCresce(void) { return heroLigado() && !homeRetratoTelefone() ? heroCrescePx : 0.0f; }
 static GfxRect padBannerRect(void) {
   float y = ANC(NV_PAD_BANNER_Y), h = ANC(NV_PAD_BANNER_H);
@@ -3969,7 +3970,7 @@ static void home_atualizar_(float dt, Uint32 agora) {
     float repouso = topoFileiras() - alvoY;
     for (int i = 0; i < f; i++) repouso += NV_LEGACY_ROW_HEAD_H + alturaTotalFil(i) + fileiraGap();
     heroCresceAlvo = fmaxf(0.0f, repouso - topoFileiras());
-    heroCrescePx = motionReduzido ? heroCresceAlvo : heroCrescePx + (heroCresceAlvo - heroCrescePx) * (1.0f - expf(-14.0f * dt));
+    heroCrescePx = anim_mola2_reduzida(&velCresce, heroCrescePx, heroCresceAlvo, dt, NV_MOLA2_SCROLL, motionReduzido);
   }
   for (int r = 0; r < nFileiras && r < MAX_FIL; r++)
     (void)anim_borda_passo(&bordaFil[r], dt, motionReduzido);
