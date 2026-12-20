@@ -18,13 +18,13 @@ static const char REPLY[] =
   "uvio.native.legacy_2.1.10_arm.ipk\",\"label\":\"\",\"content_type\":\"application/octet-stream\",\"state\":\"upl"
   "oaded\",\"size\":62934920,\"digest\":\"sha256:e82ddea61fc1cc8af6cc0b4d2a00b55b981e5957ce0e33fe68ae207aea5b"
   "486e\",\"download_count\":5,\"created_at\":\"2026-10-28T21:02:25Z\",\"updated_at\":\"2026-10-28T21:02:52Z\",\"br"
-  "owser_download_url\":\"https://github.com/try-except-pass/nuvio-native-legacy-PT-PT/releases/download/"
+  "owser_download_url\":\"https://github.com/try-except-pass/simple-nuvio/releases/download/"
   "v2.1.10/space.nuvio.native.legacy_2.1.10_arm.ipk\"}]}";
 
 static void the_package_and_its_checksum_come_out_of_a_real_reply(void) {
   char url[512], sha[80];
   CHECK(acharIpk(REPLY, url, sizeof url, sha, sizeof sha, AT_SUFIXO));
-  CHECK(!strcmp(url, "https://github.com/try-except-pass/nuvio-native-legacy-PT-PT/releases/download/v2.1.10/space.nuvio.native.legacy_2.1.10_arm.ipk"));
+  CHECK(!strcmp(url, "https://github.com/try-except-pass/simple-nuvio/releases/download/v2.1.10/space.nuvio.native.legacy_2.1.10_arm.ipk"));
   CHECK(!strcmp(sha, "e82ddea61fc1cc8af6cc0b4d2a00b55b981e5957ce0e33fe68ae207aea5b486e"));
   CHECK(anexoConfiavel(url, sha));
 }

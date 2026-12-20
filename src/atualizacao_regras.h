@@ -5,7 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define AT_REPO   "try-except-pass/nuvio-native-legacy-PT-PT"
+#define AT_REPO   "try-except-pass/simple-nuvio"
 #define AT_PAGINA "https://github.com/" AT_REPO "/releases"
 #define AT_BASE   AT_PAGINA "/download/"
 

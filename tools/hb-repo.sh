@@ -8,7 +8,7 @@
 # SEM SERVIDOR: os dois arquivos vao ANEXADOS a release, e a URL que a pessoa
 # cadastra no canal e a de "ultima release" do GitHub, que redireciona sempre
 # para a mais nova:
-#   https://github.com/try-except-pass/nuvio-native-legacy-PT-PT/releases/latest/download/repo.json
+#   https://github.com/try-except-pass/simple-nuvio/releases/latest/download/repo.json
 #
 # Uso: bash tools/hb-repo.sh <pacote.ipk> <pasta-de-saida>
 # Gera <saida>/webosbrew.manifest.json e <saida>/repo.json. Publica-los e
@@ -18,7 +18,7 @@ cd "$(dirname "$0")/.."
 
 IPK="${1:?uso: hb-repo.sh <pacote.ipk> <saida>}"
 SAIDA="${2:?uso: hb-repo.sh <pacote.ipk> <saida>}"
-REPO="try-except-pass/nuvio-native-legacy-PT-PT"
+REPO="try-except-pass/simple-nuvio"
 mkdir -p "$SAIDA"
 
 "${PYTHON:-python3}" - "$IPK" "$SAIDA" "$REPO" <<'EOF'

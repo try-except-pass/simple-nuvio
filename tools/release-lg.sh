@@ -1,8 +1,8 @@
 #!/bin/bash
 # Publishes a new LG version. The app on the TV sees it and offers "Update now".
 #
-#   bash tools/release-lg.sh 2.2.1                # notes taken from the commit subjects
-#   bash tools/release-lg.sh 2.2.1 notes.md       # notes from a file ("## Title" and "- item" lines)
+#   bash tools/release-lg.sh 1.1.0                # notes taken from the commit subjects
+#   bash tools/release-lg.sh 1.1.0 notes.md       # notes from a file ("## Title" and "- item" lines)
 #
 # Needs Docker running, `gh auth login`, a clean tree and local.properties (or NUVIO_PROPERTIES).
 # It commits the version, pushes this branch and creates the GitHub release with the .ipk and the
@@ -10,7 +10,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-REPO="try-except-pass/nuvio-native-legacy-PT-PT"   # must match AT_REPO in src/atualizacao.c
+REPO="try-except-pass/simple-nuvio"   # must match AT_REPO in src/atualizacao.c
 APPINFO=deploy/app/appinfo.json
 VER="${1:-}"
 NOTES="${2:-}"
@@ -48,7 +48,7 @@ PYTHON="$PY" bash tools/hb-repo.sh "$IPK" build/ipk
 
 git diff --quiet -- "$APPINFO" || git commit -qm "LG release $VER" -- "$APPINFO"
 BRANCH=$(git rev-parse --abbrev-ref HEAD)
-git push origin "$BRANCH"
+git push "https://github.com/$REPO.git" "$BRANCH:main"
 
 if [ -z "$NOTES" ]; then
   NOTES=build/ipk/notes.md
