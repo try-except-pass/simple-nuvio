@@ -27,6 +27,7 @@
 #include "focoprof.h"
 #include "catalogo.h"
 #include "descoberta.h"
+#include "fileiras.h"
 #include "buscasrec.h"
 #include "buscanorm.h"
 #include "botoes.h"
@@ -374,6 +375,12 @@ static void pessoaAcrescentar(long tmdb, const char *nome, const char *foto, int
 // hora), depois o TMDB na ordem de popularidade dele (spotpessoa.h). Sem
 // resposta ainda (debounce, rede) ficam so as do elenco, e a fileira se refaz
 // quando a resposta chega (busca_atualizar vigia spotpessoa_geracao).
+static int alvoMarcado(int alvo) {
+  char chave[192];
+  desc_busca_alvo_chave(alvo, chave, sizeof chave);
+  return fil_lista_tem(FIL_LISTA_BUSCA, chave);
+}
+
 static void montarPessoas(const char *alvo) {
   int n = cat_n(), i, j, deElenco = 0;
   char nome[160];
@@ -520,11 +527,14 @@ static void refiltrar(void) {
     int fil0 = nFil, nNovos = 0, k;
     CatItem *novos = NULL;
     int *idxNovos = NULL;
+    // Picked catalogues (layout guide > Catalogues) replace the default; none picked, or none of them there: the default.
+    int escolheu = 0;
+    for (alvoIdx = 0; alvoIdx < nAlvos; alvoIdx++) escolheu |= alvoMarcado(alvoIdx);
     for (passo = 0; passo < (nuvioDepois ? 2 : 1); passo++)
      for (alvoIdx = 0; alvoIdx < nAlvos && nFil < BU_MAX_FILEIRAS; alvoIdx++) {
       int nRem, i, achou = 0;
       // dono (2026-10-26): so os resultados do PRIMEIRO addon (o do catalogo).
-      if (addons_n() > 0 && strcmp(desc_busca_alvo_addon(alvoIdx), addons_nome(0))) continue;
+      if (escolheu ? !alvoMarcado(alvoIdx) : addons_n() > 0 && strcmp(desc_busca_alvo_addon(alvoIdx), addons_nome(0))) continue;
       nRem = desc_busca_alvo_n(alvoIdx, consulta);
       if (nRem <= 0) continue;
       if (nuvioDepois && (desc_busca_alvo_nuvio(alvoIdx) != 0) != (passo == 1)) continue;
@@ -1260,7 +1270,6 @@ static float buCartazW(void) {
 // PESSOAS: avatar 64 + 14 + nome (18), vao 26 entre pessoas (o .av do mockup).
 #define BU_PESS_AV     (buTecladoNativo() ? 96.0f : 64.0f)
 #define BU_PESS_GAP    26.0f
-#define BU_PESS_NOMEMAX 230.0f
 // x (relativo a coluna) e largura de cada pessoa, preenchidos pelo desenho (a
 // largura do nome vem do texto rasterizado) e lidos pela rolagem.
 static float pessX[BU_MAX_PESS], pessW[BU_MAX_PESS];
@@ -1738,8 +1747,7 @@ static void desenhaResultados(Uint32 agora) {
         int q = fil[r].itens[c];
         float f = animRes[r][c];
         float entra = filEntraEm[r] ? revela_entra(filEntraEm[r], revela_onda_atraso(c, 0), agora) : 1.0f;
-        TxtLinha nm = txt_linha_corta(buTecladoNativo() ? TXT_ILHA_NOME : TXT_ILHA_META,
-                                     pess[q].nome, BU_TX, BU_PESS_NOMEMAX);
+        TxtLinha nm = txt_linha(buTecladoNativo() ? TXT_ILHA_NOME : TXT_ILHA_META, pess[q].nome, BU_TX);   // never cut: the row scrolls
         float w = BU_PESS_AV + 14.0f + (float)nm.w;
         float px = BU_RES_X + x - scrollX[r];
         GfxRect av = { px, cy + (1.0f - entra) * NV_ENTRA_DY, BU_PESS_AV, BU_PESS_AV };

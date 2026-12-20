@@ -189,6 +189,14 @@ void        fil_definir_hero_fonte(const char *chave);
 int         fil_hero_tem(const char *chave);
 void        fil_hero_alternar(const char *chave);
 
+// Two more catalogue picks, stored like the banner's. "" = the default (screensaver: the banner's choice;
+// Search: the first add-on). Screensaver keys are row keys, Search keys are desc_busca_alvo_chave.
+enum { FIL_LISTA_DESCANSO, FIL_LISTA_BUSCA, FIL_LISTAS };
+const char *fil_lista(int qual);
+void        fil_lista_definir(int qual, const char *valor);
+int         fil_lista_tem(int qual, const char *chave);
+void        fil_lista_alternar(int qual, const char *chave);
+
 // --- limite ------------------------------------------------------------------
 int  fil_limite(void);
 // O que esta GRAVADO, sem o teto do perfil seguro. fil_limite() e o que a home

@@ -109,6 +109,13 @@ static const Entry LIST[SIZE_COUNT] = {
   [SIZE_ACTOR_ROWS]     = { "actor_rows",     { 0, 0, 0 }, { 0, 0, 0 }, { 36,  4, 132 }, 36, 0 },
   [SIZE_TEXT_SETTINGS]  = { "settings_text",  { 0, 0, 0 }, { 0, 0, 0 }, { 30, 24, 39 }, 30, 0 },
   [SIZE_SEARCH_KB]      = { "search_keyboard", { 100, 60, 180 }, { 100, 60, 150 }, { 30, 30, 30 }, 30, 0 },
+  [SIZE_MENU_LEFT]      = { "menu_left",      { 0, 0, 0 }, { 0, 0, 0 }, { 96, 48, 288 }, 96, 0 },
+  [SIZE_PREVIEW_LOGO]     = { "preview_logo",     { 0, 0, 0 }, { 0, 0, 0 }, { 30, 16, 60 },  30, 0 },
+  [SIZE_PREVIEW_BUTTONS]  = { "preview_buttons",  { 0, 0, 0 }, { 0, 0, 0 }, { 30, 16, 60 },  30, 0 },
+  [SIZE_PREVIEW_SYNOPSIS] = { "preview_synopsis", { 0, 0, 0 }, { 0, 0, 0 }, { 30, 16, 60 },  30, 0 },
+  [SIZE_PREVIEW_INFO]     = { "preview_info",     { 0, 0, 0 }, { 0, 0, 0 }, { 30, 16, 60 },  30, 0 },
+  [SIZE_PREVIEW_LEFT]     = { "preview_left",     { 0, 0, 0 }, { 0, 0, 0 }, { 96, 48, 400 }, 96, 0 },
+  [SIZE_PREVIEW_CARD]     = { "preview_card",     { 0, 0, 0 }, { 0, 0, 0 }, { 96, 48, 266 }, 96, 0 },
   [SIZE_LIBCLEAN]       = { "libclean",       { 0, 0, 0 }, { 0, 0, 0 }, { 210, 120, 330 }, 210, 0 },   // poster width
 };
 

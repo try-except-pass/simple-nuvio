@@ -758,6 +758,7 @@ typedef enum {
   AJ_LIMPAR_ESCOLHAS,    // action: forgets this profile's saved source, audio and subtitle picks. append-only
   AJ_SALVAR_UI,          // action: keeps the current look, for the guides' "restore this page". append-only
   AJ_ATOR_ANO,           // actor page: the year under each poster. LOCAL, append-only
+  AJ_BUSCA_CATALOGOS, AJ_DESCANSO_CATALOGOS,   // actions: catalogue pickers (layout guide). append-only
   AJ_N
 } OpcaoId;
 
@@ -1903,6 +1904,8 @@ static const Opcao OPCOES[AJ_N] = {
   ACAO("Limpar escolhas salvas"),
   ACAO("Salvar preferências de interface"),
   ESC("Ano abaixo do cartaz", V_LIGA, 2),   // local: atorAnoLocal
+  ACAO("Catálogos da busca"),
+  ACAO("Catálogos da tela de descanso"),
 };
 
 // Nome de cada opcao no arquivo. O formato era POSICIONAL — uma linha por
@@ -2238,6 +2241,7 @@ static const char *CHAVE[] = {
   "-limparEscolhas",
   "-salvarUi",
   "atorAnoLocal",
+  "-catalogosBusca", "-catalogosDescanso",
 };
 // QUATRO VETORES PARALELOS indexados pelo mesmo enum AJ_*: OPCOES, CHAVE,
 // valor e as secoes. OPCOES ja e declarado [AJ_N], e `valor` aceita inicializacao
@@ -2359,8 +2363,8 @@ static int  nValores(int op);
 static int inativa(int op);
 // The layout guide (ajustes_guia_layout.inc, included at the end).
 // The size guide's first pages, in its order (sizeguide.h), then the performance guide.
-enum { LGP_BANNER, LGP_ROWS, LGP_GALLERY, LGP_COLLECTIONS, LGP_SEARCH, LGP_TITLE, LGP_ACTOR, LGP_SOURCES, LGP_CONTEXT,
-       LGP_PLAYER, LGP_MENU, LGP_CLOCK, LGP_LOOK, LGP_LIBRARY, LGP_PERF, LGP_N };
+enum { LGP_BANNER, LGP_ROWS, LGP_GALLERY, LGP_COLLECTIONS, LGP_SEARCH, LGP_TITLE, LGP_PREVIEW, LGP_ACTOR, LGP_SOURCES, LGP_CONTEXT,
+       LGP_PLAYER, LGP_MENU, LGP_CLOCK, LGP_LOOK, LGP_LIBRARY, LGP_CATALOGS, LGP_PERF, LGP_N };
 static int lgMovida(int op);
 static int lgEntradaDe(int op);
 static void lgAbrir(int pagina);
@@ -2817,6 +2821,8 @@ void ajustes_abrir_opcao(int op) {
 // Rotulo da fonte do destaque (fil_hero_fonte). Definida junto da folha de
 // fileiras, mais abaixo.
 static const char *heroFonteRotulo(void);
+static const char *listaRotulo(int qual);
+static void hcAbrirModo(int modo);
 static void heroFonteCiclar(int dir);
 static void hcAbrir(void);
 static void desenhaFolhaHeroCat(void);
@@ -3142,6 +3148,7 @@ static int ajOpcaoDisponivel(int op) {
   if (edPerfil && (ajFalhaBackend(op) || op == AJ_PROVEDORES_ESCOPO || op == AJ_FILTROS_FONTES ||
                    op == AJ_FALHA_PROVEDOR_ORDEM || op == AJ_FALHA_ADDON_ORDEM ||
                    ajLegendaPrincipal(op) || op == AJ_LEG1_RESTAURAR || op == AJ_LIMPAR_ESCOLHAS || op == AJ_SALVAR_UI ||
+                   op == AJ_BUSCA_CATALOGOS || op == AJ_DESCANSO_CATALOGOS ||
                    op == AJ_FONTE_ORDEM || op == AJ_FONTE_ADDONS_PERM ||
                    op == AJ_FONTE_PLUGINS_PERM || op == AJ_FONTE_REGEX_PADRAO ||
                    op == AJ_FONTE_REGEX_MODELO || op == AJ_ENQUETES ||
@@ -3665,13 +3672,18 @@ float ajustes_conteudo_x(void) {
 // borda direita dela — sem sobrepor e sem o vao largo da rail antiga de 144.
 // O menu desenha numa escala FIXA (90 %, menu.c), que nao segue o Tamanho da
 // interface: a borda ja esta em px da tela REAL.
+float ajustes_menu_base(void) {
+  int l = ajustes_home_layout();
+  return l == HOME_LAYOUT_PADRAO ? 0.0f : l == HOME_LAYOUT_DINAMICA ? 38.0f : 48.0f;
+}
+float ajustes_menu_distancia(void) { return fmaxf(0.0f, ajustes_menu_base() + size_margin(SIZE_MENU_LEFT)); }
 float ajustes_rail_largura_fixa(void) {
   float borda;
   // Layout Dinamica: a barra e a pilula da Apple TV (menu.c), sem rail fixa.
   if (ajustes_home_layout() == HOME_LAYOUT_DINAMICA) return 0.0f;
   if (ajustes_rail_recolhida() || ajustes_menu_topo()) return 0.0f;
-  borda = ajustes_home_layout() == HOME_LAYOUT_PADRAO ? NV_MENU_RAIL_BORDA_PADRAO * ajustes_menu_tamanho()
-                                                      : 48.0f + (NV_MENU_RAIL_BORDA_MODERNA - 48.0f) * ajustes_menu_tamanho();   // a margem de 48 nao muda com o tamanho da barra
+  borda = ajustes_menu_distancia() + (ajustes_home_layout() == HOME_LAYOUT_PADRAO ? NV_MENU_RAIL_BORDA_PADRAO
+                                      : NV_MENU_RAIL_BORDA_MODERNA - 48.0f) * ajustes_menu_tamanho();   // the gap to the edge does not grow with the bar
   // The menu grows with the text scale (menuEscala, menu.c): real-space callers
   // (diagnostico, social) get that real width; a layer that already carries
   // the text scale (every layer when it is on) keeps the constants in its own
@@ -6072,6 +6084,7 @@ static const char *textoLeitura(int op) {
     return extras_mdblist_tem_chave() ? i18n("definida") : i18n("ausente");
   }
   if (op == AJ_HERO_CATALOGOS) return heroFonteRotulo();
+  if (op == AJ_BUSCA_CATALOGOS || op == AJ_DESCANSO_CATALOGOS) return listaRotulo(op == AJ_BUSCA_CATALOGOS ? FIL_LISTA_BUSCA : FIL_LISTA_DESCANSO);
   if (op == AJ_LIMPAR_CACHE) {
     static Uint32 measuredAt;
     static uint64_t measuredBytes;
@@ -6569,6 +6582,8 @@ static const char *ajudaOpcaoBase(int op) {
     case AJ_TRANSP_CONTEXTO: case AJ_TRANSP_FAIXAS: case AJ_TRANSP_EPISODIOS: case AJ_TRANSP_ELENCO: case AJ_TRANSP_PROXIMO: case AJ_TRANSP_PILULA: case AJ_TRANSP_AVISOS: case AJ_TRANSP_SALVOS: case AJ_TRANSP_CELULAR: case AJ_TRANSP_SINOPSE: case AJ_TRANSP_MENU:
       return i18n("Transparência deste painel, no lugar da das bolhas do app. 0% é opaco, 100% some.");
     case AJ_ATOR_ANO: return i18n("Na página de uma pessoa: o ano de cada título embaixo do cartaz.");
+    case AJ_BUSCA_CATALOGOS: return i18n("Em quais catálogos a Busca procura. Padrão: os do primeiro add-on.");
+    case AJ_DESCANSO_CATALOGOS: return i18n("De onde a tela de descanso tira os títulos. Padrão: os mesmos catálogos do destaque da Home.");
     case AJ_ATOR_VISTA: return i18n("Na página de uma pessoa: os cartazes em grade ou em uma linha do tempo, por ano.");
     case AJ_SALVAR_UI: return "Guarda a aparência de agora. Com ela guardada, os guias passam a ter \"Restaurar esta página\".";
     case AJ_LIMPAR_ESCOLHAS: return i18n("Esquece as escolhas guardadas neste perfil: fontes, faixas de áudio e legendas, também as que você escolheu à mão.");
@@ -7081,6 +7096,17 @@ static char filLetra(int i) {
 }
 
 // Rotulo da fonte do destaque, para a coluna de valor.
+static const char *listaRotulo(int qual) {   // the value on a catalogue-picker line
+  static char r[64];
+  const char *f = fil_lista(qual), *p;
+  int q = 1;
+  if (!f[0]) return i18n(qual == FIL_LISTA_DESCANSO ? "Igual ao destaque da Home" : "Padrão (primeiro add-on)");
+  if (f[0] == '*' && !f[1]) return i18n("Aleatório do catálogo");
+  for (p = f; *p; p++) q += *p == '\t';
+  snprintf(r, sizeof r, "%d %s", q, i18n(q == 1 ? "catálogo" : "catálogos"));
+  return r;
+}
+
 static const char *heroFonteRotulo(void) {
   const char *f = fil_hero_fonte();
   int i, n;
@@ -7883,6 +7909,7 @@ static void frEvento(SDL_Keycode k) {
 enum { HC_BUSCA, HC_FIXA, HC_CAB, HC_CAT, HC_VAZIO };
 #define HC_LINHAS (FIL_MAX + 64)
 static int hcAberta, hcFoco, hcTeclado, hcN;
+static int hcModo;   // 0 = the banner's catalogues, 1 = the screensaver's, 2 = Search's
 static char hcBusca[48];
 static struct { char tipo; int idx; char txt[96]; } hcL[HC_LINHAS];
 static void hcPor(int tipo, int idx, const char *txt) {
@@ -7892,14 +7919,44 @@ static void hcPor(int tipo, int idx, const char *txt) {
   hcN++;
 }
 static int hcFocavel(int i) { return i >= 0 && i < hcN && hcL[i].tipo != HC_CAB && hcL[i].tipo != HC_VAZIO; }
+static int hcQual(void) { return hcModo == 1 ? FIL_LISTA_DESCANSO : FIL_LISTA_BUSCA; }
+static const char *hcAtual(void) { return hcModo ? fil_lista(hcQual()) : fil_hero_fonte(); }
+static void hcChave(int idx, char *saida, size_t n) {
+  if (hcModo == 2) desc_busca_alvo_chave(idx, saida, n);
+  else snprintf(saida, n, "%s", fil_chave(idx));
+}
+static int hcMarcado(int idx) {
+  char chave[FIL_CHAVE + 16];
+  hcChave(idx, chave, sizeof chave);
+  return hcModo ? fil_lista_tem(hcQual(), chave) : fil_hero_tem(chave);
+}
 static void hcMontar(void) {
   static int el[FIL_MAX], sug[HC_SUG_MAX];
   static const char *ch[FIL_MAX], *ti[FIL_MAX];
   int total = fil_n(), n = 0, i, j, ns;
-  const char *atual = fil_hero_fonte();
+  const char *atual = hcAtual();
   hcN = 0;
   hcPor(HC_BUSCA, -1, "");
-  if (!hcBusca[0]) { hcPor(HC_FIXA, 0, "Automático"); hcPor(HC_FIXA, 1, "Aleatório do catálogo"); }
+  if (hcModo == 2) {   // the catalogues Search can ask, grouped by add-on
+    int na = desc_busca_n_alvos();
+    if (!hcBusca[0]) hcPor(HC_FIXA, 0, "Padrão (primeiro add-on)");
+    for (i = 0; i < na; i++) {
+      const char *ad = desc_busca_alvo_addon(i);
+      int cab = 0;
+      for (j = 0; j < i && strcmp(desc_busca_alvo_addon(j), ad); j++) {}
+      if (j < i) continue;
+      for (j = i; j < na; j++) {
+        if (strcmp(desc_busca_alvo_addon(j), ad) || !hc_filtro(hcBusca, desc_busca_alvo_titulo(j), ad)) continue;
+        if (!cab++) hcPor(HC_CAB, 1, ad);
+        hcPor(HC_CAT, j, ""); n++;
+      }
+    }
+    if (!n) hcPor(HC_VAZIO, 0, "Nenhum catálogo encontrado");
+    if (hcFoco >= hcN) hcFoco = hcN - 1;
+    if (!hcFocavel(hcFoco)) hcFoco = 0;
+    return;
+  }
+  if (!hcBusca[0]) { hcPor(HC_FIXA, 0, hcModo ? "Igual ao destaque da Home" : "Automático"); hcPor(HC_FIXA, 1, "Aleatório do catálogo"); }
   for (i = 0; i < total && n < FIL_MAX; i++) {
     int o = fil_origem_de(fil_chave(i));
     if (o == FIL_ORIGEM_COLECAO) continue;
@@ -7921,12 +7978,13 @@ static void hcMontar(void) {
   if (hcFoco >= hcN) hcFoco = hcN - 1;
   if (!hcFocavel(hcFoco)) hcFoco = 0;
 }
-static void hcAbrir(void) {
+static void hcAbrirModo(int modo) {
   int i;
-  hcAberta = 1; hcBusca[0] = 0; hcFoco = 0; hcMontar();
+  hcModo = modo; hcAberta = 1; hcBusca[0] = 0; hcFoco = 0; hcMontar();
   for (i = 0; i < hcN; i++)
-    if (hcL[i].tipo == HC_CAT && fil_hero_tem(fil_chave(hcL[i].idx))) { hcFoco = i; break; }
+    if (hcL[i].tipo == HC_CAT && hcMarcado(hcL[i].idx)) { hcFoco = i; break; }
 }
+static void hcAbrir(void) { hcAbrirModo(0); }
 static void hcEscolher(int i) {
   if (!hcFocavel(i)) return;
   if (hcL[i].tipo == HC_BUSCA) {
@@ -7935,9 +7993,14 @@ static void hcEscolher(int i) {
                       NULL, hcBusca[0] ? hcBusca : NULL);
     return;
   }
-  if (hcL[i].tipo == HC_FIXA) fil_definir_hero_fonte(hcL[i].idx ? "*" : "");
-  else {   // fileira: marca/desmarca e a folha continua aberta (varias podem alimentar o destaque)
-    fil_hero_alternar(fil_chave(hcL[i].idx));
+  if (hcL[i].tipo == HC_FIXA) {
+    if (hcModo) fil_lista_definir(hcQual(), hcL[i].idx ? "*" : "");
+    else fil_definir_hero_fonte(hcL[i].idx ? "*" : "");
+  } else {   // fileira: marca/desmarca e a folha continua aberta (varias podem alimentar o destaque)
+    char chave[FIL_CHAVE + 16];
+    hcChave(hcL[i].idx, chave, sizeof chave);
+    if (hcModo) fil_lista_alternar(hcQual(), chave);
+    else fil_hero_alternar(chave);
     sync_proteger_ajustes_locais();
     return;
   }

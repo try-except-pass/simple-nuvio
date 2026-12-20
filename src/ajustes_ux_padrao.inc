@@ -411,3 +411,5 @@
   0, /* clear saved picks: action */
   0, /* save UI preferences: action */
   1, /* actor page year under posters: off */
+  0, /* search catalogues: action */
+  0, /* screensaver catalogues: action */

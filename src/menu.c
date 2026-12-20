@@ -87,7 +87,7 @@ static float menuEscala(void) {
 //     na rail um traco de 40 a 10 % com 8 de margem;
 //   - perfil: aberta linha de 72, avatar de 40, nome em --fg cheio e a acao
 //     em cinza a 45 %; na rail so o avatar de 44.
-#define NV_MENU_X           (48.0f / NV_MENU_ESCALA)
+#define NV_MENU_X           (ajustes_menu_distancia() / NV_MENU_ESCALA)
 #define NV_MENU_PAD         MK(14.0f)
 #define NV_MENU_W_RAIL      MK(88.0f)
 #define NV_MENU_W_ABERTO   MK(320.0f)
@@ -240,7 +240,7 @@ static MenuGeo geoEm(float e, float entrada) {
   if (padrao()) {
     // Centrado pela altura ABERTA: as linhas ficam no mesmo y nas duas
     // larguras (so o rodape cresce), entao nada anda na vertical ao abrir.
-    g.x = -(1.0f - entrada) * g.w;
+    g.x = NV_MENU_X - (1.0f - entrada) * (g.w + NV_MENU_X);
     g.y = floorf((NV_TELA_H - alturaEm(1.0f)) * 0.5f);
   } else {
     g.x = NV_MENU_X;
@@ -319,7 +319,7 @@ static void desenhaMaterial(const MenuGeo *g, float a) {
   GfxRect r = { g->x, g->y, g->w, g->h };
   float raio;
   if (a <= 0.01f) return;
-  if (padrao() && !topo()) { r.x -= g->raio; r.w += g->raio; }
+  if (padrao() && !topo() && ajustes_menu_distancia() <= 0.0f) { r.x -= g->raio; r.w += g->raio; }   // flat side only while glued to the edge
   raio = g->raio / r.h;
   // Sem sombra (dono, 2026-10-26): nem a barra lateral, nem a do topo, nem o circulo do perfil.
   {
@@ -829,7 +829,7 @@ static void menu_desenharCorpo_(Uint32 agora) {
 //   pilula BRANCA cheia de 74, um pouco MAIOR (cresce 3 px por lado); item
 //   atual sem foco = pilula clara translucida; "Streaming" 22 cinza medio;
 //   logo da pasta em circulo de 48.
-#define TV_PAINEL_X     38.0f
+#define TV_PAINEL_X     fmaxf(0.0f, 38.0f + size_margin(SIZE_MENU_LEFT) / NV_MENU_ESCALA)
 #define TV_PAINEL_Y     38.0f
 // So icones (Ajustes): o painel encolhe para a coluna dos icones e nenhum texto e desenhado.
 #define TV_PAINEL_W    (ajustes_menu_so_icones() ? 2.0f * (TV_PAD_X + TV_COL_CX) : 355.0f)
@@ -957,7 +957,7 @@ static GfxRect tvPainel(void) {
 }
 
 // Closed pill anchors stay fixed while its label follows text scale (#205).
-#define TV_PIL_X (NV_MENU_PILULA_X / gfx_escala_txt())
+#define TV_PIL_X fmaxf(0.0f, NV_MENU_PILULA_X / gfx_escala_txt() + size_margin(SIZE_MENU_LEFT) / NV_MENU_ESCALA)
 #define TV_PIL_SETA (NV_MENU_PILULA_SETA / gfx_escala_txt())
 // A PILULA FECHADA: "‹" + circulo + rotulo da secao atual.
 static float tvPilulaLargura(void) {

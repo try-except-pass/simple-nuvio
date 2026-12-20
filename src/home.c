@@ -829,13 +829,14 @@ static float topoFileiras(void) {
 // fileiras subirem 96 px por cima da arte; o Padrao corta rente ao banner, para
 // a fileira que sai NAO passar por cima dele; a Dinamica nao corta — a fileira
 // some pelo esvanecer e o destaque ja subiu.
+static float heroCresce(void);
 static float corteFileiras(void) {
   if (homeRetratoTelefone() && !heroLigado()) return 132.0f;
   switch (layoutHome()) {
     case HOME_LAYOUT_PADRAO:
-      return heroLigado() ? ANC(NV_PAD_BANNER_Y + NV_PAD_BANNER_H + 8.0f) : 0.0f;
+      return heroLigado() ? ANC(NV_PAD_BANNER_Y + NV_PAD_BANNER_H + 8.0f) + heroCresce() : 0.0f;   // the grown banner
     case HOME_LAYOUT_DINAMICA: return 0.0f;
-    default:                   return ANC(NV_SHELF_TOP - (heroCompactoTelefone() ? 0.0f : 96.0f));
+    default:                   return ANC(NV_SHELF_TOP - (heroCompactoTelefone() ? 0.0f : 96.0f)) + heroCresce();
   }
 }
 // Quanto as fileiras DESCEM com o foco no destaque (a rolagem vale menos isto).
@@ -1129,7 +1130,8 @@ static int heroCandidatos(const char *fonte, int filtro, int *baralho, int cap) 
 // Devolve 0 quando a fonte e o automatico (quem chama usa o catalogo).
 int home_hero_fonte_itens(int *out, int cap) {
   static int baralho[4096];   // shortcut: mais de 4096 candidatos so usa os 4096 primeiros
-  const char *fonte = fil_hero_fonte();
+  const char *fonte = fil_lista(FIL_LISTA_DESCANSO);
+  if (!fonte[0]) fonte = fil_hero_fonte();   // nothing picked for the screensaver: the banner's catalogues
   int salvaN = heroVistosN, m, i;
   if (!fonte[0]) return 0;
   heroVistosN = 0;   // candidatos sem filtrar pelo que o destaque ja mostrou
@@ -1760,7 +1762,8 @@ static float raioDe(float w, float h) {
 // foco do card (as medidas seguem o card, nao a tela).
 static void desenhaFaixaAberta_(const CatItem *ci, int r, float px, float py,
                                float w, float h, float esc, float abre) {
-  float pad = 34.0f * esc, ch = 34.0f * esc, gap = 10.0f * esc;
+  const float q = 1.0f / homeParteK(SIZE_HOME_CARD_TEXT);   // corner insets do not grow with the text size
+  float pad = 34.0f * esc * q, ch = 34.0f * esc, gap = 10.0f * esc;
   float cx = px + w - pad, cy = py + h - pad - ch;
   float a = abre;
   (void)r;
@@ -3991,10 +3994,8 @@ static void home_atualizar_(float dt, Uint32 agora) {
 // reduzidas. Sem paleta (arte cinza, ou ainda nao decodificada) mantem a cor
 // que estava; sem NENHUMA, o cinza de sempre.
 //
-// A paleta e a do destaque: so a arte pedida no teto do hero e anotada. Com o
-// destaque desligado a fonte e a arte do primeiro cartao da fileira em foco, e
-// ela so tem cor se ja foi vista como destaque (corviva.txt lembra) — nao se
-// decodifica arte grande so para tingir o fundo.
+// With a banner the colour is the banner art's. Without one (the Gallery) it is the
+// focused card's: the texture cache already has that palette, published on demand.
 // Background modes (ajustes_fundo_din, #205). O dono viu o fundo inteiro piscar de cor a
 // cada titulo ("fica feio"), entao o PADRAO e uma cor so:
 //   Cinza    #1C1C1E, o cinza escuro do tvOS (systemGray6 escuro). Liso, nunca muda.
@@ -4036,7 +4037,9 @@ static void dinTinge(const float rgb[3], float l0, float l1, float fator, float 
 }
 static void dinCorDaArte(const char *arte) {
   CorvivaPaleta p;
-  if (!arte || !arte[0] || !corviva_paleta(arte, &p) || !p.ok) return;   // mantem a cor
+  if (!arte || !arte[0]) return;
+  tex_publicar_paleta(arte);   // card art is not noted by itself, only banner art is
+  if (!corviva_paleta(arte, &p) || !p.ok) return;   // mantem a cor
   dinTinge(p.acento, DIN_IMERSIVO_L0, DIN_IMERSIVO_L1, 0.45f, 0.045f, dinAlvo);
 }
 // Um passo do fundo: escolhe o alvo do modo e cruza dinCor ate ele. Devolve dt.
@@ -4070,7 +4073,7 @@ static float dinPasso(Uint32 agora, const char *arte) {
   return dt;
 }
 // A arte de onde a cor sai: a do destaque no ar, ou (sem destaque) a do
-// primeiro cartao da fileira em foco — a mesma escolha de antes, sem textura.
+// cartao em foco.
 static const char *dinArteDaCor(void) {
   const Fileira *f;
   int idx, deitado;
@@ -4079,11 +4082,11 @@ static const char *dinArteDaCor(void) {
   if (foco.fileira < 0 || foco.fileira >= nFileiras) return NULL;
   f = &fileiras[foco.fileira];
   if (f->tipo == FILEIRA_CATALOGOS) return NULL;
-  idx = fileiraItemIndice(f, 0);
+  idx = fileiraItemIndice(f, foco.coluna);
   if (idx < 0) return NULL;
+  if (f->tipo == FILEIRA_CONTINUE || f->tipo == FILEIRA_RETORNO) return arte_por_identidade(idx, 3);
   deitado = editorial(f->tipo) || f->tipo == FILEIRA_LARGA ||
             f->tipo == FILEIRA_HEROI ||
-            f->tipo == FILEIRA_CONTINUE || f->tipo == FILEIRA_RETORNO ||
             (f->tipo != FILEIRA_POSTER && f->tipo != FILEIRA_TOP10_NUM &&
              f->tipo != FILEIRA_TOP10 && ajustes_posteres_deitados());
   return arte_por_identidade(idx, deitado);
@@ -6405,7 +6408,7 @@ static void desenhaPosterGrande_(const CatItem *ci, const char *caminho,
   CorvivaPaleta p;
   CorvivaTokens tk;
   int tem, tr, tg, tb, sr, sg, sb, linhas = fator < 0.9f ? 1 : fator > 1.1f ? 3 : 2;
-  float cr, cg, cb, pad = fator < 0.9f ? 26.0f : 34.0f, veuTopo, veuF, y, logoMaxH, yLogo;
+  float cr, cg, cb, pad = (fator < 0.9f ? 26.0f : 34.0f) / homeParteK(SIZE_HOME_CARD_TEXT), veuTopo, veuF, y, logoMaxH, yLogo;
   // "Mostrar genero no destaque" desligado: so arte e logo, sem sinopse nem
   // linha de genero/classificacao (dono: TV Samsung, interface limpa).
   const int semMeta = !ajustes_hero_genero();
@@ -6687,6 +6690,7 @@ static int forcaRotulo;
 static void desenhaRotuloCard_(const CatItem *cItem, TipoFileira tipo, int deitado,
                               int rotuloFora, float px, float py, float w, float h,
                               float raio) {
+  const float q = 1.0f / homeParteK(SIZE_HOME_CARD_TEXT);   // the text starts at the same spot at every text size
   if (tipo != FILEIRA_CONTINUE && tipo != FILEIRA_RETORNO && !editorial(tipo) &&
       (ajustes_rotulos_poster() || forcaRotulo || tipo == FILEIRA_LARGA || tipo == FILEIRA_HEROI_DIVIDIDO) && cItem) {
     const char *nome = cItem->titulo[0] ? cItem->titulo : NULL;
@@ -6705,8 +6709,8 @@ static void desenhaRotuloCard_(const CatItem *cItem, TipoFileira tipo, int deita
       const float fVeu = larga ? NV_DIN_LARGA_VEU : NV_LAND_VEU;
       gfx_veu_base((GfxRect){ px, py, w, h }, raio, fVeu, NV_ROTULO_VEU_A);
       float maxW = w * NV_LAND_COPY_MAXW;
-      float bx = px + (larga ? NV_DIN_LARGA_PAD : NV_LAND_COPY_PAD);
-      float base = larga ? NV_DIN_LARGA_PAD - 4.0f : NV_LAND_COPY_BASE;
+      float bx = px + (larga ? NV_DIN_LARGA_PAD : NV_LAND_COPY_PAD) * q;
+      float base = (larga ? NV_DIN_LARGA_PAD - 4.0f : NV_LAND_COPY_BASE) * q;
       // A faixa da Dinamica e cartao de LER do sofa: nome no corpo de
       // botao (25) e a linha de baixo em legenda (21), e nao os 22/15
       // do cartaz deitado da Moderna, que vem do web.
@@ -6719,16 +6723,15 @@ static void desenhaRotuloCard_(const CatItem *cItem, TipoFileira tipo, int deita
       size_t n = e ? (size_t)(e - cItem->meta) : strlen(cItem->meta);
       if (n > 12) n = 12;
       snprintf(l, sizeof l, "%.*s%s", (int)n, cItem->meta, n && nota > 0 ? " · " : "");
-      float bw = badge_imdb_largura(nota), by = py + h + 18.0f;
+      float bw = badge_imdb_largura(nota), by = py + h + 18.0f * q;
       TxtLinha year = txt_linha_corta(TXT_CAPTION2, l, 218,222,232,255, fmaxf(0, w - bw - 8));
       float bh = fmaxf(34.0f, year.h);
       if (l[0]) txt_desenhar(year, px, by + (bh - year.h) * 0.5f);
       if (nota > 0 && bw <= w)
         badge_imdb(px + (l[0] ? year.w + 8 : 0), by + (bh - BADGE_H) * 0.5f, nota, 0, 1);
     } else if (rotuloFora && nome) {
-      float bx = px + NV_POSTER_COPY_PADX;
-      float by = py + h + NV_POSTER_COPY_PADT;
-      float maxW = w - NV_POSTER_COPY_PADX * 2.0f;
+      float by = py + h + NV_POSTER_COPY_PADT * q;
+      float maxW = w - NV_POSTER_COPY_PADX * 2.0f * q;
       // 16/500 e 13/400 rgba(255,255,255,.7) — os corpos de
       // .home-poster-title e .home-poster-subtitle.
       txt_bloco_centro(TXT_CAPTION2, nome, 245, 246, 250, px + w * 0.5f, by, maxW, 0.98f, 2);   // wraps to 2 lines, centred under the poster
@@ -6793,8 +6796,8 @@ static void desenhaEditorialCard_(const CatItem *cItem, TipoFileira tipo, float 
               ? txt_linha_corta(TXT_HERO_META, genero, 226, 228, 233, 255, w - 64)
               : (TxtLinha){ 0, 0, 0 };
 
-  float pad = (tipo == FILEIRA_DESTAQUE || tipo == FILEIRA_DESTAQUE_QUADRADO)
-            ? 28.0f : 22.0f;
+  float pad = ((tipo == FILEIRA_DESTAQUE || tipo == FILEIRA_DESTAQUE_QUADRADO)
+            ? 28.0f : 22.0f) / homeParteK(SIZE_HOME_CARD_TEXT);   // corner inset fixed on screen
   float base = py + h - pad;
   float yMeta = base - tg.h;
   float hTit;
@@ -7019,7 +7022,8 @@ static void desenhaHeroiCard_(const CatItem *ci, int completo, const char *texto
                              const char *caminho, GLuint t, float aArte,
                              float px, float py, float w, float h, float raio,
                              float f, float varre) {
-  const float pad = completo ? NV_HEROI_PAD : 32.0f;
+  const float q = 1.0f / homeParteK(SIZE_HOME_CARD_TEXT);   // corner insets do not grow with the text size
+  const float pad = (completo ? NV_HEROI_PAD : 32.0f) * q;
   GfxRect card = { px, py, w, h };
   if (f > 0.01f && ajustes_borda_foco()) {
     float ar, ag, ab; ajustes_acento(&ar, &ag, &ab);
@@ -7052,7 +7056,7 @@ static void desenhaHeroiCard_(const CatItem *ci, int completo, const char *texto
                completo ? NV_HEROI_VEU_A : 0.80f);
   gfx_veu_card_limpar();
   float tw = fminf(760.0f, w - pad * 2.0f);
-  float base = py + h - (completo ? 44.0f : 30.0f);
+  float base = py + h - (completo ? 44.0f : 30.0f) * q;
   if (completo) {
     float bloco = texto && texto[0]
       ? sinopse_bloco_corta(TXT_DET_SIN, texto, 243, 242, 239,
@@ -7435,7 +7439,7 @@ static const char *tfKicker(const Fileira *f) {
 static float desenhaTituloFil(int r, float y, const char *rot, int cr, int cg, int cb,
                               float k, float maxW, int desenhar, TxtLinha *tl) {
   const Fileira *f = &fileiras[r];
-  const float x0 = homeConteudoX();
+  const float x0 = homeConteudoX() / homeParteK(SIZE_HOME_HEADINGS);   // same left edge at every heading size
   const int est = desenhar ? ajustes_titulo_fil() : 0;
   float ar, ag, ab;
   tfAcento(&ar, &ag, &ab);
@@ -7616,7 +7620,8 @@ static void home_desenhar_(Uint32 agora) {
     TipoFileira tipo = fileiras[r].tipo;
     // No retrato a visibilidade acompanha o recorte real, inclusive antes
     // do primeiro gesto; a memoria do foco nao esconde fileiras acessiveis.
-    float fade=alfaFileiraHome(r, y, topoFil, corte);
+    // Rows above the focused one fade from where it really rests, so a stretched hero has nothing over it.
+    float fade=alfaFileiraHome(r, y, !focoHero && r < foco.fileira ? topoFil + heroCresce() : topoFil, corte);
     gfx_opacidade_grupo=fade*fade*(3-2*fade)*(1.0f-cinema);
     const float grupoFil = gfx_opacidade_grupo;
     { int n = fileiras[r].n;

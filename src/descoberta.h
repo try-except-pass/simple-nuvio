@@ -203,6 +203,7 @@ const char *desc_busca_alvo_titulo(int alvo);   // "Filmes", "Séries"
 int desc_busca_alvo_nuvio(int alvo);             // 1 = catalogo do Nuvio (#311)
 int desc_busca_n_fontes(void);                   // fontes distintas consultadas (#311)
 const char *desc_busca_alvo_addon(int alvo);    // "Cinemeta", "Xperience"
+void desc_busca_alvo_chave(int alvo, char *saida, size_t n);   // "addon|type|id", for the catalogue picks
 // O NOME que o manifesto da a um catalogo (base sem /manifest.json, tipo, id);
 // "" enquanto o manifesto nao passou pela descoberta. Para a aba da colecao
 // quando a conta manda a fonte sem titulo (#76).

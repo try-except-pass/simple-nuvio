@@ -2,9 +2,8 @@ static int aj2GrupoDe(int s);   // ajustes_ux_v2.inc: o grupo (coluna da grade) 
 static void guiaIrCapitulo(const char *icone);   // ajustes_ux_guia.inc
 // #339: AJ2_T_LAYOUT e o segmentado "Painel | Lista" no fim da fileira das pilulas.
 enum { AJ2_T_BUSCA = 0, AJ2_T_AV, AJ2_T_PERFIL, AJ2_T_DIF, AJ2_T_LAYOUT, AJ2_T_TOUR, AJ2_T_RESOLVER, AJ2_T_N };
-// DONO, 2026-10-28: do alto da tela de Ajustes ficam so a busca e "Diferentes do padrao". Avancadas (agora ligado de fabrica),
-// Perfil (ha em Conta e sobre), o seletor Painel|Lista e os dois cartoes de descoberta saram da tela.
-static int aj2TopoVisivel(int t) { return t == AJ2_T_BUSCA || t == AJ2_T_DIF; }
+// Owner, 2026-12-19: nothing sits above the categories (search and "Different from default" left the screen too).
+static int aj2TopoVisivel(int t) { (void)t; return 0; }
 static int ajEmLinha(int op);
 static int ajPaleta(int op) { return op == AJ_TEMA || op == AJ_FUNDO_DIN_COR; }
 static int ajReguaMover(int op, int v, int dx, int dy);
@@ -24,7 +23,7 @@ static void uxCancelar(void) {
 }
 static void uxListarDiferencas(void);
 static void uxLayoutDisponibilidade(void) {
-  if (uxTopo >= 0 && !aj2TopoVisivel(uxTopo)) uxTopo = AJ2_T_BUSCA;   // pilula que saiu da tela nunca recebe o foco
+  if (uxTopo >= 0 && !aj2TopoVisivel(uxTopo)) uxTopo = -1;   // pilula que saiu da tela nunca recebe o foco
 }
 static void uxListarDiferencas(void) {
   int i;
@@ -317,7 +316,7 @@ static int uxEvento(SDL_Keycode k) {
       if (ajustes_layout_lista() || ajRetrato()) {
         if (k == SDLK_UP) {
           if (sec > 0) dest = sec - 1;
-          else { uxTopo = AJ2_T_BUSCA; uxVeioBusca = 0; return 1; }
+          else { if (ajustes_menu_topo()) sair = 1; else pediuRelogio = 1; return 1; }
         }
         if (k == SDLK_DOWN && sec + 1 < nSecoes) dest = sec + 1;
         if (k == SDLK_LEFT) { sair = 1; return 1; }
@@ -326,7 +325,7 @@ static int uxEvento(SDL_Keycode k) {
       }
       if (k == SDLK_UP) {
         if (lin > 0) dest = sec - 1;
-        else { uxTopo = g == 0 ? AJ2_T_BUSCA : AJ2_T_DIF; uxVeioBusca = 0; return 1; }
+        else { if (ajustes_menu_topo()) sair = 1; else pediuRelogio = 1; return 1; }
       }
       if (k == SDLK_DOWN && sec + 1 < ini[g + 1]) dest = sec + 1;
       if (k == SDLK_LEFT && g == 0) { sair = 1; return 1; }

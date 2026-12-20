@@ -291,13 +291,18 @@ static float aj2GradeColW(void) { return (aj2GradeR().w - 2 * AJ2_G_PAD - 2 * AJ
 static int aj2GradeLinha(int s) { int k = 0; while (s - k > 0 && aj2Grupo(s - k - 1) == aj2Grupo(s)) k++; return k; }
 static float aj2GradeChipY(void) { return aj2GradeR().y + 45.0f; }
 static float aj2GradeDescY(void) { return aj2GradeChipY() + AJ2_G_CHIP + 32.0f; }
-static float aj2GradeCabY(void) { return aj2GradeDescY(); }   // sem a fileira dos cartoes de descoberta (2026-10-28): as categorias sobem
+static float aj2GradeCabY(void) { return aj2GradeR().y + 37.0f; }   // top of the list layouts: no pill row above
+// The longest of the three columns.
+static int aj2GradeLinhas(void) {
+  int s, max = 1, porGrupo[3] = { 0, 0, 0 }, n = nSecoes > AJ2_NMENU - 2 ? AJ2_NMENU - 2 : nSecoes;
+  for (s = 0; s < n; s++) if (++porGrupo[aj2Grupo(s)] > max) max = porGrupo[aj2Grupo(s)];
+  return max;
+}
 static float aj2GradeCartaoH(void) {
   GfxRect g = aj2GradeR();
-  float util = g.y + g.h - 57.0f - (aj2GradeCabY() + AJ2_G_CAB), h;
+  float util = g.h - 2.0f * 57.0f, h;
   // A coluna mais longa manda (dono, 2026-10-26: a Galeria pos 5 categorias em Telas e a ultima saia do painel).
-  int s, linhas = 4, porGrupo[3] = { 0, 0, 0 }, n = nSecoes > AJ2_NMENU - 2 ? AJ2_NMENU - 2 : nSecoes;
-  for (s = 0; s < n; s++) if (++porGrupo[aj2Grupo(s)] > linhas) linhas = porGrupo[aj2Grupo(s)];
+  int linhas = aj2GradeLinhas() > 4 ? aj2GradeLinhas() : 4;
   h = (util - (float)(linhas - 1) * AJ2_G_VAO_V) / (float)linhas;
   return h > AJ2_G_MAXH ? AJ2_G_MAXH : h;
 }
@@ -305,7 +310,7 @@ static GfxRect aj2GradeCartao(int s) {
   GfxRect g = aj2GradeR();
   if (ajRetrato()) return (GfxRect){g.x + AJ2_G_PAD, aj2LTopo() + aj2LYRel(s, NULL) - aj2LRol, g.w - 2 * AJ2_G_PAD, 180.0f};
   float cw = aj2GradeColW(), ch = aj2GradeCartaoH();
-  float y0 = aj2GradeCabY() + AJ2_G_CAB;
+  float y0 = g.y + (g.h - (float)aj2GradeLinhas() * (ch + AJ2_G_VAO_V) + AJ2_G_VAO_V) * 0.5f;   // centred in the panel
   return (GfxRect){ g.x + AJ2_G_PAD + (float)aj2Grupo(s) * (cw + AJ2_G_VAO), y0 + (float)aj2GradeLinha(s) * (ch + AJ2_G_VAO_V), cw, ch };
 }
 // O texto de cada pilula; a da Avancadas e "Avancadas" + " · Escondidas".
@@ -354,7 +359,6 @@ static GfxRect aj2TopoR(int t) {
 static void aj2GradeAtualizar(float dt) {
   uxLayoutDisponibilidade();
   int j, red = ajustes_animacoes_reduzidas();
-  if (focoIndice) uxListarDiferencas();   // a contagem da pilula; aberta, a lista fica estavel
   for (j = 0; j <= AJ2_NMENU; j++) {
     float alvo = focoIndice && uxTopo < 0 && j == uxIndice ? 1.0f : 0.0f;
     aj2GF[j] = red ? alvo : aj2Rampa(aj2GF[j], alvo, dt, 140.0f);

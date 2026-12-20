@@ -112,11 +112,12 @@ static int   registroSujo;   // ver fil_gravar_registro
 // revisita.
 #define HERO_FONTE_MAX 2048   // varias chaves separadas por tab (multi-selecao)
 static char  heroFonte[HERO_FONTE_MAX];
-// A chave esta entre as escolhidas do destaque? ("" e "*" nunca contam como fileira)
-static int heroTem(const char *chave) {
+static char  listas[FIL_LISTAS][HERO_FONTE_MAX];   // screensaver and Search catalogue picks, same shape
+// Is the key one of the picked ones? ("" and "*" never count as a row)
+static int listaTem(const char *lista, const char *chave) {
   size_t n = strlen(chave);
-  const char *p = heroFonte;
-  if (!n || !heroFonte[0]) return 0;
+  const char *p = lista;
+  if (!n || !lista[0]) return 0;
   while (*p) {
     const char *e = strchr(p, '\t');
     size_t l = e ? (size_t)(e - p) : strlen(p);
@@ -127,9 +128,9 @@ static int heroTem(const char *chave) {
   return 0;
 }
 // Tira `chave` da lista (no-op se ausente).
-static void heroTirar(const char *chave) {
+static void listaTirar(char *lista, const char *chave) {
   char novo[HERO_FONTE_MAX];
-  const char *p = heroFonte;
+  const char *p = lista;
   size_t k = 0;
   novo[0] = 0;
   while (*p) {
@@ -140,8 +141,19 @@ static void heroTirar(const char *chave) {
     if (!e) break;
     p = e + 1;
   }
-  memcpy(heroFonte, novo, strlen(novo) + 1);
+  memcpy(lista, novo, strlen(novo) + 1);
 }
+// Picks or unpicks `chave`; leaving "" or "*" starts the selection afresh.
+static void listaAlternar(char *lista, const char *chave) {
+  if (listaTem(lista, chave)) { listaTirar(lista, chave); return; }
+  size_t k = strlen(lista);
+  if (lista[0] == '*') k = lista[0] = 0;
+  if (k + strlen(chave) + 2 < HERO_FONTE_MAX)   // shortcut: full (~10 long keys) ignores the toggle
+    snprintf(lista + k, HERO_FONTE_MAX - k, "%s%s", k ? "\t" : "", chave);
+}
+// Picked for the banner or the screensaver: the row counts as the person's own choice.
+static int heroTem(const char *chave) { return listaTem(heroFonte, chave) || listaTem(listas[FIL_LISTA_DESCANSO], chave); }
+static void heroTirar(const char *chave) { listaTirar(heroFonte, chave); listaTirar(listas[FIL_LISTA_DESCANSO], chave); }
 static char donoAuto[128];
 static unsigned revisao;
 // Lista COMPLETA e identificada da conta deste perfil. So em memoria: impede
@@ -355,7 +367,7 @@ static void gravar(void) {
   // 64 linhas de ate ~310 bytes (chave 192 + titulo 96 + quatro numeros), mais
   // o cabecalho. Alocado e nao na pilha: sao ~20 KB e esta funcao roda no fio
   // do desenho.
-  size_t cap = 128 + 64 + (size_t)FIL_MAX * (3 * FIL_CHAVE + FIL_TITULO + 72);
+  size_t cap = 128 + 64 + (size_t)(1 + FIL_LISTAS) * (HERO_FONTE_MAX + 16) + (size_t)FIL_MAX * (3 * FIL_CHAVE + FIL_TITULO + 72);
   char *txt = malloc(cap);
   size_t k;
   int i;
@@ -373,6 +385,10 @@ static void gravar(void) {
   // valendo numa anterior (ela so nao ve o destaque) e vice-versa.
   if (heroFonte[0] && k < cap)
     k += (size_t)snprintf(txt + k, cap - k, "hero %s\n", heroFonte);
+  if (listas[FIL_LISTA_DESCANSO][0] && k < cap)
+    k += (size_t)snprintf(txt + k, cap - k, "descanso %s\n", listas[FIL_LISTA_DESCANSO]);
+  if (listas[FIL_LISTA_BUSCA][0] && k < cap)
+    k += (size_t)snprintf(txt + k, cap - k, "busca %s\n", listas[FIL_LISTA_BUSCA]);
   if (donoAuto[0] && k < cap)
     k += (size_t)snprintf(txt + k, cap - k, "conta_auto %s\n", donoAuto);
   for (i = 0; i < nLinhas && k < cap; i++)
@@ -421,6 +437,7 @@ static void carregar(void) {
   // pegou isso usa um arquivo de versao anterior, que e o mesmo caso: linha
   // ausente tem de significar "automatico", nunca "o que estava na memoria".
   heroFonte[0] = 0;
+  memset(listas, 0, sizeof listas);
   if (!dados_caminho(caminho, sizeof caminho, arquivoDoPerfil())) return;
   f = fopen(caminho, "r");
   // Perfil sem arquivo proprio ainda: SO O PERFIL 1 comeca do arquivo antigo
@@ -448,6 +465,10 @@ static void carregar(void) {
       migrado197 = 1;
     } else if (!strncmp(buf, "hero ", 5)) {
       snprintf(heroFonte, sizeof heroFonte, "%s", buf + 5);
+    } else if (!strncmp(buf, "descanso ", 9)) {
+      snprintf(listas[FIL_LISTA_DESCANSO], HERO_FONTE_MAX, "%s", buf + 9);
+    } else if (!strncmp(buf, "busca ", 6)) {
+      snprintf(listas[FIL_LISTA_BUSCA], HERO_FONTE_MAX, "%s", buf + 6);
     } else if (!strncmp(buf, "conta_auto ", 11)) {
       snprintf(donoAuto, sizeof donoAuto, "%s", buf + 11);
     } else if (!strncmp(buf, "nova ", 5)) {
@@ -587,7 +608,7 @@ int fil_hero_tem(const char *chave) {
   int r;
   pthread_mutex_lock(&trava);
   garantir();
-  r = heroTem(chave);
+  r = listaTem(heroFonte, chave);
   pthread_mutex_unlock(&trava);
   return r;
 }
@@ -597,13 +618,7 @@ int fil_hero_tem(const char *chave) {
 void fil_hero_alternar(const char *chave) {
   pthread_mutex_lock(&trava);
   garantir();
-  if (heroTem(chave)) heroTirar(chave);
-  else {
-    size_t k = strlen(heroFonte);
-    if (heroFonte[0] == '*') k = heroFonte[0] = 0;
-    if (k + strlen(chave) + 2 < sizeof heroFonte)   // shortcut: cheio (~10 chaves longas) ignora o toque
-      snprintf(heroFonte + k, sizeof heroFonte - k, "%s%s", k ? "\t" : "", chave);
-  }
+  listaAlternar(heroFonte, chave);
   gravar();
   pthread_mutex_unlock(&trava);
 }
@@ -615,6 +630,36 @@ void fil_definir_hero_fonte(const char *chave) {
     snprintf(heroFonte, sizeof heroFonte, "%s", chave ? chave : "");
     gravar();
   }
+  pthread_mutex_unlock(&trava);
+}
+
+const char *fil_lista(int qual) {
+  static char copia[FIL_LISTAS][HERO_FONTE_MAX];
+  pthread_mutex_lock(&trava);
+  garantir();
+  snprintf(copia[qual], HERO_FONTE_MAX, "%s", listas[qual]);
+  pthread_mutex_unlock(&trava);
+  return copia[qual];
+}
+int fil_lista_tem(int qual, const char *chave) {
+  int r;
+  pthread_mutex_lock(&trava);
+  garantir();
+  r = listaTem(listas[qual], chave);
+  pthread_mutex_unlock(&trava);
+  return r;
+}
+void fil_lista_alternar(int qual, const char *chave) {
+  pthread_mutex_lock(&trava);
+  garantir();
+  listaAlternar(listas[qual], chave);
+  gravar();
+  pthread_mutex_unlock(&trava);
+}
+void fil_lista_definir(int qual, const char *valor) {
+  pthread_mutex_lock(&trava);
+  garantir();
+  if (strcmp(listas[qual], valor)) { snprintf(listas[qual], HERO_FONTE_MAX, "%s", valor); gravar(); }
   pthread_mutex_unlock(&trava);
 }
 
@@ -1073,7 +1118,13 @@ static int podarCatalogos(const char *const *ids, const char *const *bases, int 
     char copia[HERO_FONTE_MAX], *sv, *t;
     memcpy(copia, heroFonte, sizeof copia);
     for (t = strtok_r(copia, "\t", &sv); t; t = strtok_r(NULL, "\t", &sv))
-      if (!catalogoInstalado(t)) { heroTirar(t); limpouHero = 1; }
+      if (!catalogoInstalado(t)) { listaTirar(heroFonte, t); limpouHero = 1; }
+  }
+  if (completa && listas[FIL_LISTA_DESCANSO][0] && strcmp(listas[FIL_LISTA_DESCANSO], "*")) {
+    char copia[HERO_FONTE_MAX], *sv, *t;
+    memcpy(copia, listas[FIL_LISTA_DESCANSO], sizeof copia);
+    for (t = strtok_r(copia, "\t", &sv); t; t = strtok_r(NULL, "\t", &sv))
+      if (!catalogoInstalado(t)) { listaTirar(listas[FIL_LISTA_DESCANSO], t); limpouHero = 1; }
   }
   if (fora || limpouHero) {
     memset(linhas + w, 0, sizeof *linhas * (size_t)(nLinhas - w));

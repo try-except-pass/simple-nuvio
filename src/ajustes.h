@@ -443,6 +443,8 @@ float ajustes_busca_teclado(void);
 float ajustes_busca_cartaz(void);
 int   ajustes_borda_foco_busca(void);   // focus ring on Search results
 float ajustes_menu_tamanho(void);       // sidebar size factor 0.5..2
+float ajustes_menu_base(void);          // px the current layout puts the side menu from the left edge
+float ajustes_menu_distancia(void);     // the same plus the user's choice, never past the edge
 float ajustes_menu_espaco(void);        // sidebar item gap factor 0..4
 int   ajustes_menu_so_icones(void);     // sidebar never expands to labels
 float ajustes_busca_cartaz_gap(void);   // Search tab poster gap factor 0..3

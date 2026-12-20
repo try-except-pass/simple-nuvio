@@ -1165,6 +1165,11 @@ const char *desc_busca_alvo_titulo(int alvo) {
 const char *desc_busca_alvo_addon(int alvo) {
   return (alvo >= 0 && alvo < nAlvos) ? alvos[alvo].addon : "";
 }
+// What a Search catalogue pick is stored as. Never the base URL: it can hold a key.
+void desc_busca_alvo_chave(int alvo, char *saida, size_t n) {
+  if (alvo >= 0 && alvo < nAlvos) snprintf(saida, n, "%s|%s|%s", alvos[alvo].addon, alvos[alvo].tipo, alvos[alvo].id);
+  else if (n) saida[0] = 0;
+}
 
 int desc_busca_alvo_nuvio(int alvo) {
   return (alvo >= 0 && alvo < nAlvos) ? alvos[alvo].nuvio : 0;
@@ -4997,9 +5002,9 @@ static void *montar(void *u) {
         const Decl *dh = NULL;
         int temCat = 0, q, ja = 0;
         for (q = 0; q < nFil; q++) if (fil[q].base[0]) { temCat = 1; break; }
-        if (hf[0] && !(hf[0] == '*' && !hf[1])) {
-          char copia[2048], *sv, *t;
-          snprintf(copia, sizeof copia, "%s", hf);
+        {   // the banner's picks and the screensaver's: one not on a drawn row is fetched for them
+          char copia[4200], *sv, *t;
+          snprintf(copia, sizeof copia, "%s\t%s", hf, fil_lista(FIL_LISTA_DESCANSO));
           for (t = strtok_r(copia, "\t", &sv); t && !dh; t = strtok_r(NULL, "\t", &sv)) {
             char marca[200];
             snprintf(marca, sizeof marca, "\t%s\t", t);
@@ -5009,7 +5014,8 @@ static void *montar(void *u) {
             if (!ja) for (q = 0; q < nDecl; q++)
               if (!strcmp(decls[q].chave, t)) { dh = &decls[q]; break; }
           }
-        } else if (!temCat && !volta) {
+        }
+        if (!dh && (!hf[0] || !strcmp(hf, "*")) && !temCat && !volta) {
           for (q = 0; q < nOrdem && !dh; q++) if (!fil_oculta(decls[ordem[q]].chave)) dh = &decls[ordem[q]];
           for (q = 0; q < nOrdem && !dh; q++) dh = &decls[ordem[q]];
         }

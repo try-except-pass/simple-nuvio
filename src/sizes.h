@@ -39,6 +39,9 @@ typedef enum {
   SIZE_TEXT_ACTOR, SIZE_ACTOR_ROWS,        // the person page's text and the gap between its poster rows
   SIZE_TEXT_SETTINGS,
   SIZE_SEARCH_KB,                          // the search keyboard: width and height, in percent (SIZE_SEARCH_KEYS is the box)
+  SIZE_MENU_LEFT,                          // the side menu's distance from the screen edge (size_margin)
+  // The preview card over a Home row: its own element sizes, text inset and card side margin (size_margin).
+  SIZE_PREVIEW_LOGO, SIZE_PREVIEW_BUTTONS, SIZE_PREVIEW_SYNOPSIS, SIZE_PREVIEW_INFO, SIZE_PREVIEW_LEFT, SIZE_PREVIEW_CARD,
   SIZE_COUNT
 } SizeId;
 

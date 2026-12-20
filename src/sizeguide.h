@@ -7,7 +7,7 @@
 
 void sizeguide_open(void);
 // Pages 1..SIZEGUIDE_PAGES, in list order, are the layout guide's too; this guide may have more after them.
-#define SIZEGUIDE_PAGES 14
+#define SIZEGUIDE_PAGES 16
 const char *sizeguide_page_name(int page);
 void sizeguide_open_group(int page);     // the guide already inside one page (the layout guide's link)
 int  sizeguide_page_has_steps(int page); // 0 = nothing to size there right now

@@ -1265,7 +1265,7 @@ static void ajPontHeroCat(int i, int col) {
 static void desenhaFolhaHeroCat(void) {
   GfxRect m = { 460, 90, 1000, 900 };
   float topo, base, y, alvo, total = 0, yFoco = 0;
-  const char *atual = fil_hero_fonte();
+  const char *atual = hcAtual();
   int i;
   char sub[200];
   hcMontar();
@@ -1273,10 +1273,12 @@ static void desenhaFolhaHeroCat(void) {
   ajVeuModal();
   ajCentraModal(&m);
   ajIlha(m, 36, 1, 1);
-  snprintf(sub, sizeof sub, "%s", i18n("Escolha de onde vêm os títulos do destaque. Busque pelo nome do catálogo ou do addon."));
+  snprintf(sub, sizeof sub, "%s", i18n(hcModo == 2 ? "Escolha os catálogos onde a busca procura. Busque pelo nome do catálogo ou do addon."
+                                        : hcModo ? "Escolha de onde vêm os títulos da tela de descanso. Busque pelo nome do catálogo ou do addon."
+                                        : "Escolha de onde vêm os títulos do destaque. Busque pelo nome do catálogo ou do addon."));
   { char k[160];
-    snprintf(k, sizeof k, "%s · %s", i18n("Ajustes"), i18n("Destaque"));
-    topo = ajCabecalhoFolha(m, k, "Catálogos do destaque", sub, 0, 1); }
+    snprintf(k, sizeof k, "%s · %s", i18n("Ajustes"), i18n(hcModo == 2 ? "Busca" : hcModo ? "Tela de descanso" : "Destaque"));
+    topo = ajCabecalhoFolha(m, k, hcModo == 2 ? "Catálogos da busca" : hcModo ? "Catálogos da tela de descanso" : "Catálogos do destaque", sub, 0, 1); }
   base = m.y + m.h - 96.0f;
   for (i = 0; i < hcN; i++) {
     float h = hcL[i].tipo == HC_CAB ? 48.0f : 84.0f;
@@ -1318,11 +1320,16 @@ static void desenhaFolhaHeroCat(void) {
           ajIcone("aj_film", r.x + 22 + 14, y + 16 + 14, 20, 0.85f);
         } else {
           int ix = hcL[i].idx;
-          nome = fil_titulo(ix);
-          snprintf(ap, sizeof ap, "%s%s%s", fil_linha_addon(ix), fil_linha_addon(ix)[0] && fil_linha_conteudo(ix)[0] ? " · " : "",
-                   fil_linha_conteudo(ix));
-          apoio = ap;
-          marcado = fil_hero_tem(fil_chave(ix));
+          if (hcModo == 2) {
+            nome = desc_busca_alvo_nuvio(ix) ? i18n(desc_busca_alvo_titulo(ix)) : desc_busca_alvo_titulo(ix);
+            apoio = desc_busca_alvo_addon(ix);
+          } else {
+            nome = fil_titulo(ix);
+            snprintf(ap, sizeof ap, "%s%s%s", fil_linha_addon(ix), fil_linha_addon(ix)[0] && fil_linha_conteudo(ix)[0] ? " · " : "",
+                     fil_linha_conteudo(ix));
+            apoio = ap;
+          }
+          marcado = hcMarcado(ix);
           ajRosto(nome, r.x + 22, y + 16, 48, 14, 0.09f, 0.85f, TXT_ILHA_INICIAL);
         }
         { TxtLinha tl = t == HC_CAT ? txt_linha_corta(TXT_AJ_ROTULO, nome, AJ_TX, tw) : ajTxtC(TXT_AJ_ROTULO, nome, tw);

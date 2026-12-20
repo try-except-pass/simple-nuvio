@@ -8,6 +8,7 @@
 #include "gfx.h"
 #include "text.h"
 #include "layout.h"
+#include "detail.h"
 #include "ajustes.h"
 #include "idioma.h"
 #include <stdio.h>
@@ -17,7 +18,7 @@
 // --- MEDIDAS (1920x1080) -----------------------------------------------------
 // Cabecalho no mesmo TXT_HEADLINE dos "Numeros da temporada", e dois cartoes do
 // mesmo material das Notas: o grafico, com a coluna de numeros a esquerda.
-#define TG_CAB       78.0f
+#define TG_CAB       (NV_DETF_CAB_H + NV_DETF_CAB_GAP)   // the same heading room as every other block
 #define TG_CARD_H   300.0f
 #define TG_GAP       24.0f
 #define TG_RAIO      30.0f
