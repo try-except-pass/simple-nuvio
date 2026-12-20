@@ -425,12 +425,11 @@ static float cartao = 1.0f, cartaoVel;  // 1 = cartao, 0 = pagina cheia
 static int   carCheia;
 static float carTxt = 1.0f, carTxtVel;
 static GfxRect carOrigem;           // cartaz da fileira (abrir e fechar)
-// The preview card has its own element sizes and switches; carTxt blends the sizes into the page's as the card expands.
-static float heroFator(SizeId pagina, SizeId previa) {
-  float f = size_factor(pagina);
-  return carro ? f + (size_factor(previa) - f) * carTxt : f;
-}
-static int heroPeca(PieceId pagina, PieceId previa) { return piece_on(carro && carTxt > 0.5f ? previa : pagina); }
+// The preview card has its own element sizes and switches; they become the page's halfway through the card's expand.
+// Not blended: text is cached per exact scale, so a size that moved every frame would be rasterized every frame.
+static int heroDaPrevia(void) { return carro && carTxt > 0.5f; }
+static float heroFator(SizeId pagina, SizeId previa) { return size_factor(heroDaPrevia() ? previa : pagina); }
+static int heroPeca(PieceId pagina, PieceId previa) { return piece_on(heroDaPrevia() ? previa : pagina); }
 static float heroDx;                // deslocamento horizontal do bloco do heroi
 // MODO CINEMA DO TRAILER (dono, 21/09/2026, com a foto do outro app: "quando
 // comecar a tocar o trailer descer a arte do titulo e deixar assim"). Com o
