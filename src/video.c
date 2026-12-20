@@ -1,3 +1,4 @@
+#define _GNU_SOURCE   // strcasestr, used by video_faixas.inc
 #include "app_id.h"
 #include "video.h"
 #include "webosver.h"
@@ -1505,6 +1506,18 @@ int video_luna(const char *uri, const char *carga, void (*cb)(const char *, void
   }
   if (er.e.message && lsErroLiberar) lsErroLiberar(&er);
   return ok;
+}
+
+// Like video_luna, but every reply reaches the callback (a subscription). The updater follows an install with it.
+static int assinaturaResposta(LSHandle *h, LSMessage *m, void *u) {
+  void (*cb)(const char *) = (void (*)(const char *))u;
+  (void)h;
+  cb(lsPayload(m));
+  return 1;
+}
+int video_luna_assinar(const char *uri, const char *carga, void (*cb)(const char *)) {
+  if (!bus) iniciar(1);
+  return lsChamar(uri, carga, assinaturaResposta, (void *)cb, "install");
 }
 
 static void chamar(const char *metodo, const char *carga, Filtro cb) {

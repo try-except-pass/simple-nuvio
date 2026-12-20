@@ -322,7 +322,9 @@ if [ "$1" = "--ipk" ]; then
   # baixada que o app rebaixa sozinho.
   rm -rf "$PALCO/app/art/cache"
   for f in $ARQ_DE_PESSOA $ACERVO_DE_PESSOA; do rm -f "$PALCO/app/art/$f"; done
-  for g in $GLOB_DE_PESSOA; do rm -f "$PALCO"/app/art/$g; done
+  # read -a, not an unquoted expansion: a matching file here must not turn a pattern into a name.
+  read -ra GLOBS <<< "$GLOB_DE_PESSOA"
+  for g in "${GLOBS[@]}"; do rm -f "$PALCO"/app/art/$g; done
   for d in $DIR_DE_PESSOA; do rm -rf "$PALCO/app/art/$d"; done
   # MODO DO BINARIO: o ares-package copia o modo do arquivo, e o `cp` la de cima
   # SOBRESCREVE um deploy/app/nuvio-proto existente mantendo o modo ANTIGO dele.

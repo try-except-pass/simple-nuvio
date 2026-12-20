@@ -8,7 +8,7 @@
 # SEM SERVIDOR: os dois arquivos vao ANEXADOS a release, e a URL que a pessoa
 # cadastra no canal e a de "ultima release" do GitHub, que redireciona sempre
 # para a mais nova:
-#   https://github.com/iqui27/nuvio-native-legacy/releases/latest/download/repo.json
+#   https://github.com/try-except-pass/nuvio-native-legacy-PT-PT/releases/latest/download/repo.json
 #
 # Uso: bash tools/hb-repo.sh <pacote.ipk> <pasta-de-saida>
 # Gera <saida>/webosbrew.manifest.json e <saida>/repo.json. Publica-los e
@@ -18,10 +18,10 @@ cd "$(dirname "$0")/.."
 
 IPK="${1:?uso: hb-repo.sh <pacote.ipk> <saida>}"
 SAIDA="${2:?uso: hb-repo.sh <pacote.ipk> <saida>}"
-REPO="iqui27/nuvio-native-legacy"
+REPO="try-except-pass/nuvio-native-legacy-PT-PT"
 mkdir -p "$SAIDA"
 
-python3 - "$IPK" "$SAIDA" "$REPO" <<'EOF'
+"${PYTHON:-python3}" - "$IPK" "$SAIDA" "$REPO" <<'EOF'
 import hashlib, json, os, sys
 ipk, saida, repo = sys.argv[1], sys.argv[2], sys.argv[3]
 app = json.load(open("deploy/app/appinfo.json"))

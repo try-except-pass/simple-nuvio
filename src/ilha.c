@@ -355,6 +355,14 @@ void ilha_acao(const char *icone, const char *texto, int tipo, const char *poste
   }
 }
 
+// The same activity with an icon and a side progress bar (the updater).
+void ilha_atividade_ex(const char *texto, float progresso, const char *icone) {
+  ilha_atividade(texto, progresso);
+  if (!icone) return;
+  atvV2 = 1;
+  snprintf(atvIcone, sizeof atvIcone, "%s", icone);
+}
+
 void ilha_atividade(const char *texto, float progresso) {
   snprintf(atvTexto, sizeof atvTexto, "%s", texto ? texto : "");
   atvProg = progresso;

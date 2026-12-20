@@ -1,9 +1,14 @@
 #!/bin/bash
 # Builds the LG .ipk in Docker on a PC; the package lands in build/ipk/.
 #   bash tools/docker/lg-build.sh
+#   NUVIO_PROPERTIES=/path/local.properties bash tools/docker/lg-build.sh   # settings file elsewhere
 # First run builds the toolchain image (long: libass and FFmpeg from source).
 set -euo pipefail
 cd "$(dirname "$0")/../.."
+PROPS="${NUVIO_PROPERTIES:-local.properties}"
+# Without it the package builds fine and cannot sign in: stop before that reaches a TV or a release.
+[ -f "$PROPS" ] || { echo "lg-build: settings file not found: $PROPS" >&2; exit 1; }
+if command -v cygpath >/dev/null; then PROPS=$(cygpath -m "$PROPS"); fi   # docker cp gets the path untranslated
 export MSYS_NO_PATHCONV=1
 . tools/ctr.sh
 SDK_URL=https://github.com/openlgtv/buildroot-nc4/releases/download/webos-a38c582/arm-webos-linux-gnueabi_sdk-buildroot-x86_64.tar.gz
@@ -20,7 +25,7 @@ trap 'docker rm -f "$c" >/dev/null' EXIT
 git ls-files -z -co --exclude-standard |
   { while IFS= read -r -d '' f; do [ -e "$f" ] && printf '%s\0' "$f"; done; } |
   tar --null -T - -cf - | docker cp - "$c:/work"
-[ -f local.properties ] && docker cp local.properties "$c:/work/local.properties"
+docker cp "$PROPS" "$c:/work/local.properties"
 docker start -a "$c"
 mkdir -p build/ipk
 docker cp "$c:/work/build/ipk/." build/ipk/

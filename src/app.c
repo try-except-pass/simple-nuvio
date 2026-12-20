@@ -73,6 +73,7 @@
 #include "salvospainel.h"
 #include "dicascontrole.h"
 #include "avisos.h"
+#include "atualizacao.h"
 #include "ilha.h"
 #include "ilhasalvar.h"
 #include "ilhaacao.h"
@@ -1836,6 +1837,7 @@ void app_evento(const SDL_Event *e) {
   // mais importa. Enquanto aberto ele engole todo o teclado, incluindo o KEYUP
   // do toque que o abriu ou fechou (ver a nota da armadilha em registro.c).
   if (registro_evento(e)) return;
+  if (atualizacao_aberta()) { atualizacao_evento(e); return; }
   // The size guide takes every key, so nothing under it acts.
   if (bibclean_open_now()) { bibclean_event(e); return; }
   if (sizeguide_open_now()) { sizeguide_event(e); return; }
@@ -2129,6 +2131,7 @@ static const char *homeTrailerBloqueio(void) {
   if (menu_aberto() || ctx_aberto()) return "menu";
   if (vertudo_aberta()) return "see-all";
   if (avisos_aberto()) return "notices";
+  if (atualizacao_aberta()) return "update-notice";
   if (dicascontrole_ocupado()) return "whats-new";
   if (faixas_aberta() || episodios_aberto() || stream_folha_aberta()) return "sheet";
   if (registro_aberto()) return "log";
@@ -3174,6 +3177,10 @@ void app_atualizar(float dt, Uint32 agora) {
   dicascontrole_home_livre(app_home_recebe_teclas(), dt);
   dicascontrole_atualizar(dt, agora);
   avisos_atualizar(dt, agora);
+  // Update check: only with the Home on screen; the card waits until nothing else holds the remote.
+  if (app_na_home()) atualizacao_verificar();
+  if (app_home_recebe_teclas()) atualizacao_mostrar_se_houver();
+  atualizacao_atualizar(dt, agora);
   if(tela==TELA_ADDONS) addonsui_atualizar(dt, agora);
 }
 
@@ -3368,7 +3375,7 @@ static void desenharTelas(Uint32 agora) {
 // ilha nao passam por aqui — eles aparecem em qualquer tela fora do player.
 static int spotVeuPronto;   // o veu do Spotlight ja esta na copia congelada
 static int relogioCamadaAberta(void) {
-  return diagnostico_intro_aberto();
+  return diagnostico_intro_aberto() || atualizacao_aberta();
 }
 // FPS scenes need the Home to own the D-pad, not merely be underneath a modal.
 int app_home_recebe_teclas(void) {
@@ -3475,6 +3482,8 @@ void app_desenhar(Uint32 agora) {
     } else desenharTelas(agora);
     if (!registro_aberto()) regCongelado = 0;
   }
+  CAMADA_SE(atualizacao_aberta());
+  if (!registro_aberto()) atualizacao_desenhar(agora);
   // A central so aparece com a pessoa DENTRO do app: no login e na escolha de
   // perfil nao ha para quem avisar, e o relogio do toast so comeca a contar
   // no primeiro quadro em que ele pode ser visto (ver avisos.c).
@@ -3535,7 +3544,7 @@ void app_desenhar(Uint32 agora) {
     { float ix = 0, iy = 0, iw = 0, ih = 0;
       int ok = ajustes_relogio_ligado() && ilha_rect(&ix, &iy, &iw, &ih);
       spainel_recolher_para(ok, ix, iy, iw, ih); }
-    ilha_coberta(spainel_da_ilha());
+    ilha_coberta(spainel_da_ilha() || atualizacao_cobre_ilha());
     ilha_desenhar(agora);
   }
   if (!registro_aberto()) {

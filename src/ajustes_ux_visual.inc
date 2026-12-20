@@ -314,6 +314,7 @@ static const char *ajVisualIcone(int op) {
     case AJ_DESCANSO_CATALOGOS: return "aj_image";
     case AJ_DICASCONTROLE: return "aj_circle-dot";
     case AJ_VERSAO_I: return "aj_info";
+    case AJ_ATUALIZAR: return "aj_download";
     case AJ_AVISO_LEGAL: return "aj_file-text";
     case AJ_VER_REGISTRO: return "aj_scroll-text";
     case AJ_ENVIAR_LOG: return "aj_send";
@@ -431,7 +432,7 @@ static const signed char FAMILIA_OP[AJ_N] = {
   [AJ_AMPLIACAO_NITIDEZ] = 11, [AJ_HDR_INTERFACE] = 11, [AJ_QUALIDADE_IMG] = 11, [AJ_NAV_RAPIDA] = 11, [AJ_FPS_UI] = 11,
   [AJ_MEDIDOR] = 11, [AJ_DIAGNOSTICO] = 11, [AJ_VELOCIDADE] = 11, [AJ_ESPACO] = 11, [AJ_TEX_MB] = 11, [AJ_GUIA] = 12,
   [AJ_DICASCONTROLE] = 12, [AJ_WEB_AJUSTES] = 12, [AJ_AVISO_LEGAL] = 12,
-  [AJ_VERSAO_I] = 12, [AJ_VER_REGISTRO] = 12, [AJ_ENVIAR_LOG] = 12, [AJ_ENVIO_AUTO] = 12,
+  [AJ_VERSAO_I] = 12, [AJ_ATUALIZAR] = 12, [AJ_VER_REGISTRO] = 12, [AJ_ENVIAR_LOG] = 12, [AJ_ENVIO_AUTO] = 12,
   [AJ_LOG_REDE] = 12,
 };
 static const signed char ARTE_OP[AJ_N] = {
@@ -525,7 +526,7 @@ static const signed char ARTE_OP[AJ_N] = {
   [AJ_GPU_EFEITOS] = 27, [AJ_AMPLIAR_UI] = 27, [AJ_AMPLIACAO_ALGO] = 27, [AJ_AMPLIACAO_NITIDEZ] = 27,
   [AJ_HDR_INTERFACE] = 27, [AJ_QUALIDADE_IMG] = 27, [AJ_NAV_RAPIDA] = 27, [AJ_FPS_UI] = 27, [AJ_MEDIDOR] = 27, [AJ_DIAGNOSTICO] = 27,
   [AJ_VELOCIDADE] = 27, [AJ_ESPACO] = 27, [AJ_TEX_MB] = 27, [AJ_GUIA] = 31,
-  [AJ_DICASCONTROLE] = 31, [AJ_WEB_AJUSTES] = 31, [AJ_AVISO_LEGAL] = 31, [AJ_VERSAO_I] = 31,
+  [AJ_DICASCONTROLE] = 31, [AJ_WEB_AJUSTES] = 31, [AJ_AVISO_LEGAL] = 31, [AJ_VERSAO_I] = 31, [AJ_ATUALIZAR] = 31,
   [AJ_VER_REGISTRO] = 26, [AJ_ENVIAR_LOG] = 26, [AJ_ENVIO_AUTO] = 26, [AJ_LOG_REDE] = 26,
 };
 static const signed char FAMILIA_SEC[AJN_N] = {

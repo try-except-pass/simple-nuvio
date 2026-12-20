@@ -65,6 +65,7 @@ static float galeriaOu(SizeId home, SizeId galeria);   // Home or Gallery entry
 #include "perfilinfantil.h"
 #include "qr.h"
 #include "avisos.h"
+#include "atualizacao.h"
 #include "uisizing.h"
 #include "registro.h"
 #include "seguro.h"
@@ -2502,7 +2503,7 @@ static const int SO_FORA[] = {
   AJ_EM_ENTRAR, AJ_EM_SAIR, AJ_PX_ENTRAR, AJ_PX_SERVIDOR, AJ_PX_SAIR, AJ_DESCANSO_FONTE, AJ_FONTE_PLUGINS_PERM,
   AJ_FONTE_REGEX_PADRAO, AJ_FONTE_REGEX_MODELO, AJ_FALHA_PROVEDORES, AJ_FALHA_PROVEDOR_ORDEM, AJ_FALHA_ADDONS,
   AJ_FALHA_ADDON_LIMITE, AJ_PROVEDORES_ESCOPO, AJ_LEG2_ATRASO, AJ_LEG2_RESTAURAR, AJ_NT_ORDEM, AJ_HDR_INTERFACE,
-  AJ_LIMPAR_CACHE, AJ_PERFIL_INFANTIL, AJ_NOVIDADES20, AJ_APOIAR, AJ_ATUALIZAR, AJ_DISCORD,
+  AJ_LIMPAR_CACHE, AJ_PERFIL_INFANTIL, AJ_NOVIDADES20, AJ_APOIAR, AJ_DISCORD,
   AJ_PERFIL_EDITAR, AJ_REACAO_CREDITOS, AJ_ENQUETES, AJ_SOCIAL, AJ_AMIGOS_ESTILO, AJ_GAL_AMIGOS_ESTILO,   // social, retired
   AJ_TRAKT, AJ_SIMKL,   // Trakt/Simkl, retired
   // Live TV and TV guide, retired
@@ -5991,6 +5992,7 @@ static const char *rotuloNovo(int op) {
 }
 static const char *rotuloOpcao(int op) {
   if (op == AJ_FALHA_ADDON_LIMITE && faAddonEditar[0]) return faAddonTitulo;
+  if (op == AJ_ATUALIZAR && !atualizacao_nova()[0]) return "Procurar atualização";
   if (rotuloNovo(op)) return rotuloNovo(op);
   return OPCOES[op].rotulo;
 }
@@ -6032,7 +6034,24 @@ static const char *textoLeitura(int op) {
   if (op == AJ_CURADORIA_URL) return curadoria_url()[0] ? curadoria_url() : i18n("Não configurado");
   if (op == AJ_VER_REGISTRO)
     return i18n("ou botão vermelho");
-  if (op == AJ_VERSAO_I) return AJ_VERSAO;
+  if (op == AJ_ATUALIZAR && !atualizacao_nova()[0]) {
+    // Short answer on the row; the full sentence goes in the help (efeitoOpcao).
+    switch (atualizacao_busca()) {
+      case ATUALIZACAO_BUSCA_PROCURANDO: return i18n("Procurando…");
+      case ATUALIZACAO_BUSCA_EM_DIA:
+        snprintf(buf, sizeof buf, i18n("Em dia (%s)"), AJ_VERSAO);
+        return buf;
+      case ATUALIZACAO_BUSCA_ERRO: return i18n("Sem resposta");
+      default: return i18n("OK procura");
+    }
+  }
+  if (op == AJ_VERSAO_I) {
+    if (atualizacao_nova()[0]) {
+      snprintf(buf, sizeof buf, i18n("%s · nova: %s"), AJ_VERSAO, atualizacao_nova());
+      return buf;
+    }
+    return AJ_VERSAO;
+  }
   if (op == AJ_PERFIL_ATIVO) {
     static char bufp[80];
     int i;
@@ -6702,6 +6721,10 @@ static const char *ajudaOpcaoBase(int op) {
     case AJ_ESPACO: return "Uso atual de memória pelo cache de imagens, não espaço ocupado no armazenamento da TV.";
     case AJ_TEX_MB: return "Quanta memória o cache de imagens pode usar. Automático escolhe pela RAM da TV. Um valor acima do que esta TV suporta é reduzido ao máximo dela — o painel ao lado mostra o teto em vigor.";
     case AJ_VERSAO_I: return "Versão do aplicativo. Esta informação não pode ser alterada.";
+    case AJ_ATUALIZAR:
+      return atualizacao_nova()[0]
+        ? "Abre o cartão da versão nova, com o que mudou e o botão de instalar."
+        : "Procura agora uma versão nova do Nuvio. Se houver, abre o cartão com o que mudou e o botão de instalar. O app também confere sozinho a cada 6 horas.";
     case AJ_VER_REGISTRO: return "Abre o registro do app por cima desta tela, ao vivo: o mesmo painel do botão vermelho do controle, para quem não tem esse botão.";
     case AJ_AVISO_LEGAL: return "Aviso legal";
     case AJ_GUIA: return "O que o Nuvio faz, em 12 capítulos. Cada recurso diz onde fica e tem um atalho para ele.";
@@ -6800,6 +6823,17 @@ static const char *ajudaOpcao(int op) {
 // de rede, escopo (esta TV x a conta), e dependencia entre opcoes.
 static const char *efeitoOpcao(int op) {
   if (inativa(op)) return NULL;
+  if (op == AJ_ATUALIZAR && !atualizacao_nova()[0]) {
+    static char bufAt[192];
+    switch (atualizacao_busca()) {
+      case ATUALIZACAO_BUSCA_PROCURANDO: return i18n("Procurando…");
+      case ATUALIZACAO_BUSCA_EM_DIA:
+        snprintf(bufAt, sizeof bufAt, i18n("Você está na versão mais recente (%s)"), AJ_VERSAO);
+        return bufAt;
+      case ATUALIZACAO_BUSCA_ERRO: return i18n("Não deu para consultar agora");
+      default: return NULL;
+    }
+  }
   switch (op) {
     case AJ_FIL_LIMITE:
       return "Vale só nesta TV. Cada fileira a mais é um pedido a mais pela rede quando a Home monta.";
@@ -8329,6 +8363,11 @@ static void eventoTela(const SDL_Event *e) {
     }
     if (focoOp == AJ_AVISO_LEGAL) { registro_legal_abrir(); return; }
     if (focoOp == AJ_VER_REGISTRO) { registro_abrir(); return; }
+    if (focoOp == AJ_ATUALIZAR) {
+      if (atualizacao_nova()[0]) atualizacao_abrir();
+      else if (atualizacao_busca() != ATUALIZACAO_BUSCA_PROCURANDO) atualizacao_procurar_agora();
+      return;
+    }
     if (focoOp == AJ_GUIA) { guiaAbrir(); return; }
     if (ajAbrirGuia(focoOp)) return;
     if (focoOp == AJ_DICASCONTROLE) { pediuDicasControle = 1; return; }
@@ -8452,6 +8491,8 @@ void ajustes_atualizar(float dt, Uint32 agora) {
   pfVigiar();
   skTesteRecolher();
   spRecolher();
+  // A manual check that found a release opens the card over Settings.
+  if (atualizacao_busca_achou() && !atualizacao_aberta()) atualizacao_abrir();
   if (teclado_aberto()) teclado_atualizar(dt, agora);
   // O resultado e CONSUMIDO NA LEITURA (ver teclado.h): ler duas vezes daria
   // TECLADO_NADA na segunda, e por isso a gravacao acontece aqui, uma vez.
@@ -8886,7 +8927,7 @@ static AjPreview familiaPreviaOpcao(int op) {
       return AJPV_CONTA;
     case AJ_SALVOS_DEST: case AJ_TRAKT: case AJ_SIMKL: case AJ_HIST_CONTA: case AJ_SOCIAL:
       return AJPV_RASTREIO;
-    case AJ_VERSAO_I: case AJ_ENVIAR_LOG: case AJ_GUIA: case AJ_DICASCONTROLE: case AJ_TAMANHOS: case AJ_ELEMENTOS:
+    case AJ_VERSAO_I: case AJ_ATUALIZAR: case AJ_ENVIAR_LOG: case AJ_GUIA: case AJ_DICASCONTROLE: case AJ_TAMANHOS: case AJ_ELEMENTOS:
     case AJ_LG_TUDO: case AJ_LG_DESTAQUE: case AJ_LG_FILEIRAS: case AJ_LG_GALERIA: case AJ_LG_MENU: case AJ_DESEMPENHO_GUIA: case AJ_LIMPAR_BIB: case AJ_SALVAR_UI:
     case AJ_ENVIO_AUTO: case AJ_VER_REGISTRO: case AJ_LOG_REDE: case AJ_WEB_AJUSTES:
       return AJPV_ABOUT;

@@ -170,6 +170,7 @@ void ilha_acao(const char *icone, const char *texto, int tipo, const char *poste
 // ATIVIDADE em andamento: chame A CADA QUADRO enquanto durar; sem renovacao
 // por ~0,4 s ela sai sozinha. `progresso` de 0 a 1, ou < 0 quando nao ha numero.
 void ilha_atividade(const char *texto, float progresso);
+void ilha_atividade_ex(const char *texto, float progresso, const char *icone);
 // A MESMA ATIVIDADE NO DESENHO v2 (mockup ajustes-v2, 03/10: "Procurando
 // atualização…", "Baixando a atualização..."): pilula de 72. `icone` "" = o
 // ponto que respira e o texto em 26/600; com nome de icone, o icone no acento,
