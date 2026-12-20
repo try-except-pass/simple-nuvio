@@ -9,7 +9,7 @@
 // anda com a TV dormindo). Chamar a cada quadro com a home de pe e sem player;
 // fora da hora nao custa nada.
 void atualizacao_verificar(void);
-// A regra da agenda, pura (tests/atualizacao_agenda.c). rel/relUlt: time() de
+// A regra da agenda, pura. rel/relUlt: time() de
 // agora e do inicio da ultima consulta; tk/tkUlt: SDL_GetTicks idem;
 // tkNaoAntes: nada antes disto (logo depois de voltar do segundo plano).
 int  atualizacao_agenda_vence(long rel, long relUlt, Uint32 tk, Uint32 tkUlt,

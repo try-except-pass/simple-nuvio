@@ -112,8 +112,7 @@ static int pronto, aberto;
 // totalmente"). Antes a consulta era UMA por processo (`disparado`), e webOS,
 // Tizen e Android guardam o app suspenso por dias: a release saia e a TV nunca
 // perguntava de novo. Agora atualizacao_verificar() e chamada a cada quadro da
-// home e quem decide se ja e hora e atualizacao_agenda_vence() (pura, testada
-// em tests/atualizacao_agenda.c).
+// home e quem decide se ja e hora e atualizacao_agenda_vence() (pura).
 //
 // emCurso: um fio de consulta vivo (nunca dois). consultas: quantas terminaram.
 // ultRel/ultTk: relogio de parede (time) e SDL_GetTicks do INICIO da ultima.
