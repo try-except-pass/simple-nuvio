@@ -1,27 +1,11 @@
-// CENTRAL DE AVISOS — o unico lugar onde o app "chama" a pessoa.
-//
-// Nem webOS nem Tizen entregam notificacao a um app fechado, e este app nao
-// tem servico de fundo. O que da para fazer e avisar com o
-// app ABERTO.
-// Pedido do dono (19/09/2026): um toast quando chega algo, AZUL/CH+ abre, e
-// uma lista com tudo — mais um canal para ELE avisar de defeito conhecido
-// enquanto nao esta consertado.
-//
-// ORIGEM:
-//   canal    aviso do dono, de avisos.json no proprio    -> so le
-//            repositorio (raw.githubusercontent.com)
+// CENTRAL DE AVISOS — o unico lugar onde o app "chama" a pessoa: um toast
+// quando chega algo (idioma escolhido sozinho, modo seguro), S/PageUp abre, e
+// uma lista com tudo. Nada vem de fora do aparelho.
 //
 // A CRASH is detected by a mark: sessao-viva.txt is written at startup and
 // removed on a clean exit. It only feeds safe mode (seguro.h).
 //
-// O CANAL DO DONO e um arquivo JSON no repositorio, lido a cada 30 min:
-//   [{"id":"2026-09-19-guia","desde":"2026-09-19","ate":"2026-10-01",
-//     "plataforma":"todas|lg|tizen","ate_versao":"1.3.1",
-//     "titulo":"...","titulo_en":"...","texto":"...","texto_en":"..."}]
-// `ate_versao` deixa avisar so quem ainda esta numa versao com o defeito.
-//
-// DISCIPLINA: rede em fio proprio, estado atras de mutex, o laco de desenho so
-// le. Chaves de tela em idioma_tab.h.
+// Estado atras de mutex; o laco de desenho so le. Chaves de tela em idioma_tab.h.
 #ifndef NV_AVISOS_H
 #define NV_AVISOS_H
 #include <SDL2/SDL.h>

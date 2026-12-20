@@ -42,21 +42,6 @@
 #define NV_REC_URL ""
 #endif
 
-// O canal do dono: um arquivo no proprio repositorio. Sem servidor novo e sem
-// segredo: qualquer um pode ler, e e essa a intencao de um aviso.
-// -DAV_CANAL_HOST=192.168.1.181:8793 na compilacao aponta para outro canal
-// (http://<host>/avisos.json): e como se olha um aviso antes de publica-lo para
-// todo mundo — previa no Mac ou na TV do dono. Host e nao URL porque a URL
-// inteira nao atravessa o docker do tools/arm.sh (as aspas nao chegam) e um
-// "//" num -D vira comentario para o pre-processador.
-#define NV_STR2(x) #x
-#define NV_STR(x) NV_STR2(x)
-#ifdef AV_CANAL_HOST
-#define AV_CANAL_URL "http://" NV_STR(AV_CANAL_HOST) "/avisos.json"
-#else
-#define AV_CANAL_URL "https://raw.githubusercontent.com/iqui27/nuvio-native-legacy/master/avisos.json"
-#endif
-#define AV_CANAL_INTERVALO_MS (30u * 60u * 1000u)
 #define AV_MAX        40
 #define AV_VISTOS_ARQ "avisos-vistos.txt"
 #define AV_MARCA_ARQ  "sessao-viva.txt"
@@ -64,13 +49,10 @@
 // olhando um card do outro lado da tela leva um tempo para notar o canto.
 #define AV_TOAST_MS   20000.0f
 
-enum { AV_CANAL };
 typedef struct {
   char id[72];
-  int  tipo;
   char titulo[160];
   char texto[420];
-  char alvo[24];        // versao (update)
   int  visto;
   int  anunciar;        // novo: a ilha ainda nao disse o assunto (anunciarNaIlha)
 } Aviso;
@@ -80,8 +62,7 @@ static int   n;
 static pthread_mutex_t trava = PTHREAD_MUTEX_INITIALIZER;
 
 // Ids ja vistos, um por linha em avisos-vistos.txt. Um id que ja foi visto nao
-// dispara toast de novo — e o que impede o aviso do dono de aparecer a cada
-// arranque durante as duas semanas em que ele esta no ar.
+// dispara toast de novo — e o que impede o mesmo aviso de voltar a cada arranque.
 static char vistos[120][72];
 static int  nVistos, vistosLidos;
 
@@ -96,12 +77,6 @@ static int   vistosSujos;
 // Previous session died (safe mode reads it).
 static int   crashDetectado;
 static char  crashQuando[40];
-
-// Canal do dono.
-static pthread_t fioCanal;
-static int   canalVivo;
-static Uint32 canalProximo;
-static char  canalEtag[80];
 
 // --- vistos ---------------------------------------------------------------------
 static void vistosLer(void) {
@@ -121,24 +96,14 @@ static void vistosLer(void) {
   free(t);
 }
 static int foiVisto(const char *id) {
-  char chave[72];
   int i;
-  int privado = !strcmp(id, "rec") || !strncmp(id, "pedidos:", 8);
-  if (privado) {
-    snprintf(chave, sizeof chave, "p%d:%s", perfis_ativo(), id);
-    for (i = 0; i < nVistos; i++) if (!strcmp(vistos[i], chave)) return 1;
-    // As marcas antigas pertenciam ao perfil principal.
-    if (perfis_ativo() != 1) return 0;
-  }
   for (i = 0; i < nVistos; i++) if (!strcmp(vistos[i], id)) return 1;
   return 0;
 }
 static void marcarVisto(const char *id) {
   if (foiVisto(id)) return;
   if (nVistos >= 120) { memmove(vistos[0], vistos[1], sizeof vistos[0] * 119); nVistos = 119; }
-  if (!strcmp(id, "rec") || !strncmp(id, "pedidos:", 8))
-    snprintf(vistos[nVistos++], sizeof vistos[0], "p%d:%s", perfis_ativo(), id);
-  else snprintf(vistos[nVistos++], sizeof vistos[0], "%s", id);
+  snprintf(vistos[nVistos++], sizeof vistos[0], "%s", id);
   vistosSujos = 1;
 }
 static void vistosGravar(void) {
@@ -156,7 +121,7 @@ static void vistosGravar(void) {
 // --- itens ------------------------------------------------------------------------
 // Mantem um item por id, atualizando titulo/texto quando ja existe. Devolve 1
 // se e NOVO (para o toast).
-static int por(const char *id, int tipo, const char *titulo, const char *texto, const char *alvo) {
+static int por(const char *id, const char *titulo, const char *texto) {
   int i;
   // DISPENSADO NAO VOLTA (avisodisp.h): nem na lista, nem na ilha, nem depois
   // de reiniciar. A chave e o evento; um evento novo tem outra chave.
@@ -169,10 +134,8 @@ static int por(const char *id, int tipo, const char *titulo, const char *texto, 
   if (n >= AV_MAX) { memmove(&itens[0], &itens[1], sizeof itens[0] * (AV_MAX - 1)); n = AV_MAX - 1; }
   memset(&itens[n], 0, sizeof itens[n]);
   snprintf(itens[n].id, sizeof itens[n].id, "%s", id);
-  itens[n].tipo = tipo;
   snprintf(itens[n].titulo, sizeof itens[n].titulo, "%s", titulo);
   snprintf(itens[n].texto, sizeof itens[n].texto, "%s", texto);
-  if (alvo) snprintf(itens[n].alvo, sizeof itens[n].alvo, "%s", alvo);
   itens[n].visto = foiVisto(id);
   itens[n].anunciar = !itens[n].visto;
   n++;
@@ -190,7 +153,6 @@ static void tirar(const char *id) {
 // na frente, e com o relogio correndo dali ele ja tinha expirado quando a home
 // aparecia (medido na previa do Mac: 32 s de arranque, toast de 6 s).
 static int toastPendente;
-static int demoAviso(const char *id, int tipo, const char *t, const char *x, const char *alvo) { return por(id, tipo, t, x, alvo); }
 static void toast(int novos) {
   if (novos <= 0) return;
   toastN += novos;
@@ -202,7 +164,7 @@ void avisos_idioma_definido(const char *codigo, const char *texto) {
   int novo;
   snprintf(id, sizeof id, "idioma:%s", codigo ? codigo : "");
   pthread_mutex_lock(&trava);
-  novo = por(id, AV_CANAL, i18n("Idioma"), texto ? texto : "", NULL);
+  novo = por(id, i18n("Idioma"), texto ? texto : "");
   pthread_mutex_unlock(&trava);
   toast(novo);
 }
@@ -212,7 +174,7 @@ int avisos_sessao_anterior_caiu(void) { return crashDetectado; }
 void avisos_modo_seguro(const char *id, const char *titulo, const char *texto) {
   int novo;
   pthread_mutex_lock(&trava);
-  novo = por(id, AV_CANAL, titulo ? titulo : "", texto ? texto : "", NULL);
+  novo = por(id, titulo ? titulo : "", texto ? texto : "");
   pthread_mutex_unlock(&trava);
   toast(novo);
 }
@@ -264,74 +226,6 @@ void avisos_sinal(const char *evento, float rssMb) {
   snprintf(marcaSinal, sizeof marcaSinal, "ultimo=%s t=%us rss=%.0fMB",
            evento ? evento : "vivo", (unsigned)(agora / 1000), rssMb);
   marcaEscrever(evento == NULL);
-}
-
-// --- canal do dono ------------------------------------------------------------
-static int versaoMaior(const char *a, const char *b) {   // a > b ?
-  int ma = 0, na = 0, pa = 0, mb = 0, nb = 0, pb = 0;
-  sscanf(a, "%d.%d.%d", &ma, &na, &pa);
-  sscanf(b, "%d.%d.%d", &mb, &nb, &pb);
-  if (ma != mb) return ma > mb;
-  if (na != nb) return na > nb;
-  return pa > pb;
-}
-static void hojeIso(char *dst, size_t tam) {
-  time_t t = time(NULL);
-  struct tm tmv;
-  localtime_r(&t, &tmv);
-  snprintf(dst, tam, "%04d-%02d-%02d", tmv.tm_year + 1900, tmv.tm_mon + 1, tmv.tm_mday);
-}
-static void *fioCanalFn(void *u) {
-  const char *cab[3];
-  char cabEtag[100];
-  char *corpo;
-  (void)u;
-  cab[0] = NULL;
-  if (canalEtag[0]) { snprintf(cabEtag, sizeof cabEtag, "If-None-Match: %s", canalEtag); cab[0] = cabEtag; cab[1] = NULL; }
-  corpo = rede_baixar_com(AV_CANAL_URL, 15, cab);
-  if (corpo && strchr(corpo, '[')) {
-    const char *p = js_raiz_array(corpo);
-    char hoje[12];
-    int novos = 0;
-    hojeIso(hoje, sizeof hoje);
-    pthread_mutex_lock(&trava);
-    while (p) {
-      const char *f = js_fim(p);
-      char id[72] = "", desde[12] = "", ate[12] = "", plat[12] = "", ateV[16] = "";
-      char tit[160] = "", titEn[160] = "", txt[420] = "", txtEn[420] = "";
-      // Todo idioma que nao o portugues le o texto em ingles: o canal so tem pt e en, e
-      // o ingles e o que mais gente entende. So o portugues (o do Brasil e o de
-      // Portugal) le o portugues.
-      int ingles = ajustes_idioma() != IDIOMA_PT && ajustes_idioma() != IDIOMA_PTPT, ok = 1;
-      js_texto(p, f, "id", id, sizeof id);
-      js_texto(p, f, "desde", desde, sizeof desde);
-      js_texto(p, f, "ate", ate, sizeof ate);
-      js_texto(p, f, "plataforma", plat, sizeof plat);
-      js_texto(p, f, "ate_versao", ateV, sizeof ateV);
-      js_texto(p, f, "titulo", tit, sizeof tit);
-      js_texto(p, f, "titulo_en", titEn, sizeof titEn);
-      js_texto(p, f, "texto", txt, sizeof txt);
-      js_texto(p, f, "texto_en", txtEn, sizeof txtEn);
-      if (!id[0] || !tit[0]) ok = 0;
-      if (desde[0] && strcmp(hoje, desde) < 0) ok = 0;
-      if (ate[0] && strcmp(hoje, ate) > 0) ok = 0;
-      if (ateV[0] && versaoMaior(NV_VERSAO, ateV)) ok = 0;
-      if (plat[0] && strcmp(plat, "todas") && strcmp(plat, "lg")) ok = 0;
-      { char cid[72];
-        snprintf(cid, sizeof cid, "canal:%s", id);
-        if (ok) novos += por(cid, AV_CANAL, ingles && titEn[0] ? titEn : tit,
-                             ingles && txtEn[0] ? txtEn : txt, NULL);
-        else tirar(cid); }
-      p = js_prox(f);
-    }
-    pthread_mutex_unlock(&trava);
-    toast(novos);
-    printf("[avisos] canal lido: %d aviso(s) novo(s)\n", novos);
-    fflush(stdout);
-  }
-  free(corpo);
-  canalVivo = 0;
-  return NULL;
 }
 
 // --- ciclo ---------------------------------------------------------------------------
@@ -423,22 +317,6 @@ void avisos_iniciar(void) {
     fflush(stdout);
   }
   marcaGravar();
-  canalProximo = SDL_GetTicks() + 8000;   // depois da home, nao junto com ela
-  // DEMONSTRACAO: NUVIO_AVISOS_DEMO=1 poe um item de cada tipo na lista, para
-  // olhar o painel sem esperar amigo, estreia, versao nova ou crash de verdade.
-  // So na previa; a TV nao tem ambiente.
-  { const char *demo = getenv("NUVIO_AVISOS_DEMO");
-    if (demo && demo[0] == '1') {
-      int novos = 0;
-      pthread_mutex_lock(&trava);
-      // DADO DE MENTIRA, nao rotulo: os textos abaixo imitam o que a rede
-      // traria (nome de amigo, titulo, aviso do dono), por isso passam por
-      // demoAviso e nao por i18n — a varredura de i18n sabe disso.
-      novos += demoAviso("demo:canal", AV_CANAL, "Aviso do dono",
-                   "Texto de exemplo do canal de avisos.", NULL);
-      pthread_mutex_unlock(&trava);
-      toast(novos);
-    } }
 }
 
 void avisos_encerrar(void) {
@@ -450,16 +328,6 @@ void avisos_encerrar(void) {
 
 void avisos_atualizar(float dt, Uint32 agora) {
   entrada = anim_mola(entrada, aberto ? 1.0f : 0.0f, dt, NV_MOLA_TELA);
-#ifdef NV_LEVE
-  canalProximo = agora + AV_CANAL_INTERVALO_MS;   // build de diagnostico: sem canal
-#endif
-  if (agora >= canalProximo && !canalVivo) {
-    canalVivo = 1;
-    canalProximo = agora + AV_CANAL_INTERVALO_MS;
-    if (pthread_create(&fioCanal, NULL, fioCanalFn, NULL) == 0) pthread_detach(fioCanal);
-    else canalVivo = 0;
-  }
-
   // O limiar do OK longo na central, com o dedo ainda no botao.
   if (aberto && segurar_venceu(SDL_GetTicks(), okDesde, "avisos")) soltarOk(1);
   if (!aberto) okDesde = 0;
@@ -523,10 +391,8 @@ int avisos_evento(const SDL_Event *e) {
   if (e->type != SDL_KEYDOWN) return aberto;
   k = e->key.keysym.sym; sc = e->key.keysym.scancode;
   if (!aberto) {
-    // O AVISO DA CENTRAL NA ILHA e a unica hora em que AZUL/CH+ vem para ca:
-    // fora dela as duas teclas continuam sendo o que sempre foram (Salvos,
-    // secao do guia). Aviso com modal proprio (recomendacao, versao nova) ja
-    // foi atendido antes, em ilha_evento: a pilula cresce para ele.
+    // O AVISO DA CENTRAL NA ILHA e a unica hora em que S/PageUp vem para ca:
+    // fora dela as teclas continuam abrindo Salvos.
     if (ilha_tecla_central() && !e->key.repeat &&
         (k == SDLK_s || sc == NV_SCANCODE_BLUE || sc == NV_SCANCODE_CH_UP || k == SDLK_PAGEUP)) {
       avisos_abrir();
@@ -557,11 +423,6 @@ int avisos_evento(const SDL_Event *e) {
 #define AVP_MARG  48.0f
 #define AVP_TOPO 176.0f
 
-static const char *icone(int tipo) {
-  switch (tipo) {
-    default:        return "menu_settings";
-  }
-}
 
 // O TOAST MORA NA ILHA (01/10/2026, pedido do dono), e desde 02/10 ele DIZ O
 // ASSUNTO (mockup aprovado): em vez de "1 aviso novo", "Ana recomendou
@@ -585,25 +446,20 @@ static void anunciarItem(const Aviso *it) {
   memset(&m, 0, sizeof m);
   snprintf(chave, sizeof chave, "av:%s", it->id);
   e.chave = chave; e.grupo = 1; e.texto = txt;
-  switch (it->tipo) {
-    default:
-      // AV_CANAL: o aviso do dono (e os de idioma e modo seguro, que usam o
-      // mesmo tipo). A pilula diz o titulo; o texto inteiro fica no modal.
-      snprintf(txt, sizeof txt, "%s", it->titulo);
-      e.tipo = ILHA_INFO; e.icone = "aj_megaphone"; e.ms = 10000u;
-      if (it->texto[0]) {
-        snprintf(m.kicker, sizeof m.kicker, "%s", i18n("Aviso"));
-        snprintf(m.titulo, sizeof m.titulo, "%s", it->titulo);
-        snprintf(m.texto, sizeof m.texto, "%s", it->texto);
-        snprintf(m.icone, sizeof m.icone, "aj_megaphone");
-        // Fechar = lido (a linha fica); Dispensar = some e nao volta (avisodisp.h).
-        m.nBotoes = 2;
-        snprintf(m.botao[0], sizeof m.botao[0], "%s", i18n("Fechar"));
-        snprintf(m.botao[1], sizeof m.botao[1], "%s", i18n("Dispensar"));
-        snprintf(m.botaoIcone[1], sizeof m.botaoIcone[1], "aj_x");
-        e.modal = &m;
-      }
-      break;
+  // A pilula diz o titulo; o texto inteiro fica no modal.
+  snprintf(txt, sizeof txt, "%s", it->titulo);
+  e.tipo = ILHA_INFO; e.icone = "aj_megaphone"; e.ms = 10000u;
+  if (it->texto[0]) {
+    snprintf(m.kicker, sizeof m.kicker, "%s", i18n("Aviso"));
+    snprintf(m.titulo, sizeof m.titulo, "%s", it->titulo);
+    snprintf(m.texto, sizeof m.texto, "%s", it->texto);
+    snprintf(m.icone, sizeof m.icone, "aj_megaphone");
+    // Fechar = lido (a linha fica); Dispensar = some e nao volta (avisodisp.h).
+    m.nBotoes = 2;
+    snprintf(m.botao[0], sizeof m.botao[0], "%s", i18n("Fechar"));
+    snprintf(m.botao[1], sizeof m.botao[1], "%s", i18n("Dispensar"));
+    snprintf(m.botaoIcone[1], sizeof m.botaoIcone[1], "aj_x");
+    e.modal = &m;
   }
   ilha_avisar_ex(&e);
 }
@@ -647,7 +503,7 @@ void avisos_ilha_acao(const char *chave, int botao) {
   if (!chave || strncmp(chave, "av:", 3)) return;
   id = chave + 3;
   if (botao == 2) {
-    // O aviso do dono (e idioma, modo seguro): Fechar | Dispensar.
+    // Fechar | Dispensar.
     avisos_dispensar(id);
     return;
   }
@@ -673,7 +529,7 @@ void avisos_ilha_acao(const char *chave, int botao) {
 // a mola do hospedeiro engole o quadro de diferenca.
 #define AVL_LINHAS_CANAL 8
 static float alturaCanalFoco = AVL_ROW + 4.0f * 27.0f;
-static int ehCanalExpansivel(int i) { return i >= 0 && i < n && itens[i].tipo == AV_CANAL; }
+static int ehCanalExpansivel(int i) { return i >= 0 && i < n; }
 // A ALTURA DE CADA LINHA SAI DO QUE ELA TEM: texto de uma ou de duas linhas,
 // e a linha da acao so quando o aviso tem acao. Com AVL_ROW fixo, um aviso de
 // "modo seguro" (uma frase, sem acao) ganhava 40 px de superficie vazia
@@ -730,13 +586,12 @@ void avisos_lista_desenhar_ptr(float x, float y0, float w, float a, int focoLinh
   for (i = 0; i < n; i++) {
     const Aviso *av = &itens[i];
     int f = (i == focoLinha);
-    int expande = f && av->tipo == AV_CANAL;
+    int expande = f;
     float tx = x + AVL_PADX + 52.0f + 18.0f, tw = w - (tx - x) - AVL_PADX;
     float rowH;
     larguraTextoAviso = tw;
     rowH = expande ? alturaCanalFoco : alturaAvisoF(i, f);
     GfxRect row = { x, y, w, rowH };
-    const char *acao = NULL;
     if (focar) ponteiro_alvo_faixa(x, y, w, rowH, clipY0, clipY1, focar, NULL, i, 0);
     if (f) {
       if (ajustes_vidro()) { if (!gfx_foco_placa(row, 22.0f / row.h, 1.0f, a)) gfx_cor(row, 22.0f / row.h, 1, 1, 1, .12f * a); }
@@ -749,7 +604,7 @@ void avisos_lista_desenhar_ptr(float x, float y0, float w, float a, int focoLinh
     // O disco do icone: branco a 8 % (o ".dsc" do mockup), o icone a 85 %.
     if (ajustes_vidro()) gfx_cor((GfxRect){ x + AVL_PADX, y + 18.0f, 52.0f, 52.0f }, 0.5f, 1, 1, 1, .08f * a);
     else gfx_cor((GfxRect){ x + AVL_PADX, y + 18.0f, 52.0f, 52.0f }, 0.5f, .141f, .149f, .173f, a);
-    gfx_icone((GfxRect){ x + AVL_PADX + 13.0f, y + 31.0f, 26.0f, 26.0f }, icone(av->tipo),
+    gfx_icone((GfxRect){ x + AVL_PADX + 13.0f, y + 31.0f, 26.0f, 26.0f }, "menu_settings",
               fr * .85f, fg * .85f, fb * .85f, a);
     // NOVO = um ponto na cor de acento colado ao icone, e nao uma pilula com
     // palavra: a palavra competia com o titulo e o ponto e o vocabulario que
@@ -767,16 +622,12 @@ void avisos_lista_desenhar_ptr(float x, float y0, float w, float a, int focoLinh
       alturaCanalFoco = nova;
     }
     else txt_bloco(TXT_ILHA_SUB, av->texto, 243, 242, 239, tx, y + 51.0f, tw, 25.0f, a * 0.62f, 2);
-    // Em foco, a acao ganha o segundo gesto: segurar OK dispensa (o menu na
-    // aba Avisos de Salvos, direto no painel proprio da central).
-    { char linhaAcao[200];
-      if (f) snprintf(linhaAcao, sizeof linhaAcao, acao ? "%s  ·  %s" : "%s%s",
-                      acao ? acao : "", i18n("Segure OK para dispensar"));
-      else snprintf(linhaAcao, sizeof linhaAcao, "%s", acao ? acao : "");
-      if (linhaAcao[0]) {
-        TxtLinha t = txt_linha_corta(TXT_ILHA_HORA, linhaAcao, 243, 242, 239, 255, tw);
-        txt_desenhar_alpha(t, tx, y + rowH - 18.0f - 18.0f, a * (f ? 0.62f : 0.38f));
-      } }
+    // Em foco, a dica do segundo gesto: segurar OK dispensa (o menu na aba
+    // Avisos de Salvos, direto no painel proprio da central).
+    if (f) {
+      TxtLinha t = txt_linha_corta(TXT_ILHA_HORA, i18n("Segure OK para dispensar"), 243, 242, 239, 255, tw);
+      txt_desenhar_alpha(t, tx, y + rowH - 18.0f - 18.0f, a * 0.62f);
+    }
     y += rowH;
   }
   // DISPENSAR TODOS: a mesma linha da ilha, mais baixa, com o X no disco.
