@@ -38,6 +38,11 @@ int dados_gravar(const char *nome, const char *conteudo);
 // 15 s em vez do de 700 ms. So para conteudo RE-OBTIVEL — posicao de cursor,
 // cache de imagem. Dado do usuario continua em dados_gravar.
 int dados_gravar_leve(const char *nome, const char *conteudo);
+// A mesma gravacao leve, num fio proprio: volta na hora e copia o texto. Para o
+// que o fio de desenho grava de tempos em tempos. Se outro texto do mesmo nome
+// ainda espera, so o novo vai. dados_gravar, dados_ler e dados_apagar do mesmo
+// nome continuam na ordem certa.
+void dados_gravar_depois(const char *nome, const char *conteudo);
 
 // Le `nome` inteiro para um buffer novo terminado em NUL (free pelo chamador).
 char *dados_ler(const char *nome);

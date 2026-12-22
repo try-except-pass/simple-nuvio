@@ -37,7 +37,7 @@ static void salvar(int leve) {
     u += (size_t)snprintf(buf + u, sizeof buf - u, "m %d %ld %d %d %d %u %s\n",
                           mud[i].sessao, mud[i].quando, mud[i].estado,
                           mud[i].ant, mud[i].novo, mud[i].desde, mud[i].chave);
-  if (leve) dados_gravar_leve(SEG_ARQ, buf);
+  if (leve) dados_gravar_depois(SEG_ARQ, buf);
   else      dados_gravar(SEG_ARQ, buf);
 }
 

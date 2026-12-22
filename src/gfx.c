@@ -179,6 +179,26 @@ void gfx_elemento_sair(GfxElemento ant) {
   escAtiva = ant.ativa; escElem = ant.elem;
   if (ant.tr) { gfxTr.ox = ant.ox; gfxTr.oy = ant.oy; gfxTr.dx = ant.dx; gfxTr.dy = ant.dy; }
 }
+// LAYER LAYOUT -> SCREEN, WITH THE SCREEN'S EDGES KEPT. A layer lays out at
+// 1920/s x 1080/s and is multiplied back by s here, and in float the product is
+// not always 1920: at 120 %, the default text size, it is 1919.99988. The
+// full-screen shortcuts below (a solid layer as a glClear, the veil painted in
+// the same pass as the background, no background under an opaque picture)
+// compare with the exact edge, so at that size none of them ran: a scrolled
+// title page painted 2.8 screens a frame instead of 1.8. An edge within 1/64 px
+// of the screen's edge IS the screen's edge.
+static void escAplicar(GfxRect *r) {
+  const float F = 1.0f / 64.0f;
+  float d;
+  if (escAtiva == 1.0f) return;
+  r->x *= escAtiva; r->y *= escAtiva; r->w *= escAtiva; r->h *= escAtiva;
+  if (r->x > 0.0f && r->x < F) { r->w += r->x; r->x = 0.0f; }
+  if (r->y > 0.0f && r->y < F) { r->h += r->y; r->y = 0.0f; }
+  d = NV_TELA_BASE_W - (r->x + r->w);
+  if (d > 0.0f && d < F) { r->w = NV_TELA_BASE_W - r->x; if (r->x + r->w < NV_TELA_BASE_W) r->w += F; }
+  d = NV_TELA_BASE_H - (r->y + r->h);
+  if (d > 0.0f && d < F) { r->h = NV_TELA_BASE_H - r->y; if (r->y + r->h < NV_TELA_BASE_H) r->h += F; }
+}
 float gfx_escala(void) { return escAtiva; }
 float gfx_escala_entrar(void) { float a = escAtiva; escAtiva = escUi * escTxt; return a; }
 float gfx_escala_tela_txt(void) { float t = gfx_escala_txt(); return (t != 1.0f && escAtiva == t) ? t : 1.0f; }
@@ -698,9 +718,9 @@ static const char *FS_CORPO[GFX_NMODOS] = {
   "      float a = h.a * uCor.a * step(0.0, p.x) * step(p.x, 1.0);\n"
   "      rgb = h.rgb * a + rgb * (1.0-a); g.a = a + g.a * (1.0-a);\n"
   "    }\n"
-  "    gl_FragColor = vec4(rgb / max(g.a, 0.00001) * (1.0-uFoco), g.a); return;\n"
+  "    gl_FragColor = vec4(rgb / max(g.a, 0.00001) * uCor.rgb * (1.0-uFoco), g.a); return;\n"
   "  }\n"
-  // uPar.x liga o tint RGB do texto em cache; logos mantem a cor original.
+  // uPar.x liga a cor do texto, cuja textura e branca; logos mantem a cor original.
   "  vec3 tint = uPar.x > 0.5 ? uCor.rgb : vec3(1.0);\n"
   "  gl_FragColor = vec4(g.rgb * tint * (1.0 - uFoco), g.a * uCor.a);\n"
   "}\n",
@@ -2380,7 +2400,7 @@ void gfx_ambiente_descarregar_fora(const GfxRect *furos, int n) {
   for (i = 0; i < n; i++) {   // em fracao da tela, como o uSub
     GfxRect f = furos[i];
     GFX_TR_RECT(f.x, f.y, f.w, f.h);
-    if (escAtiva != 1.0f) { f.x *= escAtiva; f.y *= escAtiva; f.w *= escAtiva; f.h *= escAtiva; }
+    escAplicar(&f);
     fx[i][0] = fmaxf(f.x / NV_TELA_W, 0.0f); fx[i][2] = fminf((f.x + f.w) / NV_TELA_W, 1.0f);
     fx[i][1] = fmaxf(f.y / NV_TELA_H, 0.0f); fx[i][3] = fminf((f.y + f.h) / NV_TELA_H, 1.0f);
     if (fx[i][2] <= fx[i][0] || fx[i][3] <= fx[i][1]) fx[i][0] = fx[i][2] = fx[i][1] = fx[i][3] = 0.0f;
@@ -2430,7 +2450,7 @@ void gfx_rect_furos(GfxRect r, GLuint tex, GfxModo modo, float foco,
   float saved[4], y = r.y;
   GfxRect t = r;   // as gfx_rect will draw it: group transform, then text scale
   GFX_TR_RECT(t.x, t.y, t.w, t.h);
-  if (escAtiva != 1.0f) { t.x *= escAtiva; t.y *= escAtiva; t.w *= escAtiva; t.h *= escAtiva; }
+  escAplicar(&t);
   memcpy(saved, subAtual, sizeof saved);
   while (y < r.y + r.h) {
     float end = r.y + r.h, x = r.x;
@@ -2476,7 +2496,7 @@ void gfx_rect(GfxRect r, GLuint tex, GfxModo modo, float foco,
   if (gfx_opacidade_grupo <= 0.0f) return;
   // BRILHO DA INTERFACE DO PLAYER: multiplica a cor, nao o alfa (esmaecer.h).
   if (gfx_osd_mult < 0.999f &&
-      (modo == GFX_COR || modo == GFX_TEXTO || modo == GFX_ANEL || modo == GFX_MARCA)) {
+      (modo == GFX_COR || (modo == GFX_TEXTO && parx == GFX_TINTA_PEDIDA) || modo == GFX_ANEL || modo == GFX_MARCA)) {
     cr *= gfx_osd_mult; cg *= gfx_osd_mult; cb *= gfx_osd_mult;
   }
   // UI EM HDR (esmaecer.h): o texto pelo uFoco do proprio shader (o RGB dele
@@ -2488,7 +2508,7 @@ void gfx_rect(GfxRect r, GLuint tex, GfxModo modo, float foco,
   // smaller or larger (gfx_transformar) must not shrink it.
   if (tex || r.x > 0.0f || r.y > 0.0f || (r.x + r.w) * escAtiva < NV_TELA_BASE_W - 0.5f ||
       (r.y + r.h) * escAtiva < NV_TELA_BASE_H - 0.5f) GFX_TR_RECT(r.x, r.y, r.w, r.h);
-  if (escAtiva != 1.0f) { r.x *= escAtiva; r.y *= escAtiva; r.w *= escAtiva; r.h *= escAtiva; }
+  escAplicar(&r);
   if (gfx_cortar_invisiveis && !giroOn && !miniAtiva && fillGpuArea(r, subAtual) == 0.0) return;
   // A COR DO DESTAQUE E A ASSINATURA. Com o degrade ligado, todo retangulo ou
   // anel pintado EXATAMENTE com o destaque vivo (os tres floats que
@@ -3366,7 +3386,7 @@ void gfx_cor_painel(GfxRect r, float raio, float cr, float cg, float cb, float c
   int sx0, sy0, sx1, sy1;
   if (r.w <= 0.0f || r.h <= 0.0f) return;
   GFX_TR_RECT(r.x, r.y, r.w, r.h);
-  if (escAtiva != 1.0f) { r.x *= escAtiva; r.y *= escAtiva; r.w *= escAtiva; r.h *= escAtiva; }
+  escAplicar(&r);
   m = raio * r.h + 2.0f;
   if (raio <= 0.0f || ca * gfx_opacidade_grupo != 1.0f || snapAtivo || miniAtiva || giroOn ||
       gfxTr.on || recorteAtivo || progs[GFX_COR].sub < 0 ||
@@ -3973,7 +3993,7 @@ void gfx_vidro(GfxRect r, float raio, int tipo, float cinza, float dens, float a
     return;
   }
   GFX_TR_RECT(t.x, t.y, t.w, t.h);
-  if (escAtiva != 1.0f) { t.x *= escAtiva; t.y *= escAtiva; t.w *= escAtiva; t.h *= escAtiva; }
+  escAplicar(&t);
   tela[0] = t.x; tela[1] = t.y; tela[2] = t.x + t.w; tela[3] = t.y + t.h;
   // Wholly off the screen (detail hero buttons scrolled away) paints nothing:
   // no capture for it.
@@ -4227,7 +4247,7 @@ void gfx_vidro_chip(GfxRect r, float raio, float fundo, float a) {
   GfxRect t = r;
   if (r.w <= 0.0f || r.h <= 0.0f || a <= 0.001f) return;
   GFX_TR_RECT(t.x, t.y, t.w, t.h);
-  if (escAtiva != 1.0f) { t.x *= escAtiva; t.y *= escAtiva; t.w *= escAtiva; t.h *= escAtiva; }
+  escAplicar(&t);
   tela[0] = t.x; tela[1] = t.y; tela[2] = t.x + t.w; tela[3] = t.y + t.h;
   if (vidroSobreVideo(tela)) d = vidroVideoAlfa();   // over video: light tint
   gfx_cor(r, raio, c, c, c, (d > 1.0f ? 1.0f : d) * a);
@@ -4478,7 +4498,7 @@ void gfx_furo(GfxRect r) {
   float ex = (float)telaW / NV_TELA_W, ey = (float)telaH / NV_TELA_H;
   int x0, x1, y0, y1, cheia;
   GFX_TR_RECT(r.x, r.y, r.w, r.h);
-  if (escAtiva != 1.0f) { r.x *= escAtiva; r.y *= escAtiva; r.w *= escAtiva; r.h *= escAtiva; }
+  escAplicar(&r);
   if (r.w <= 0.0f || r.h <= 0.0f) return;
   if (gfx_modos_desligados && ((gfx_modos_desligados >> (unsigned)GFX_COR) & 1ull)) return;
   cheia = r.x <= 0.0f && r.y <= 0.0f && r.x + r.w >= NV_TELA_W && r.y + r.h >= NV_TELA_H;
@@ -4515,7 +4535,7 @@ void gfx_furo_raio(GfxRect r, float raio) {
   GfxRect t = r;
   dinDescarregar();
   GFX_TR_RECT(t.x, t.y, t.w, t.h);
-  if (escAtiva != 1.0f) { t.x *= escAtiva; t.y *= escAtiva; t.w *= escAtiva; t.h *= escAtiva; }
+  escAplicar(&t);
   vidroFuro(t);
   gfxBlend(0);
   gfx_rect(r, 0, GFX_COR, 0, 0, 0, raio, 0, 0, 0, 0);
@@ -4532,7 +4552,7 @@ void gfx_furo_raio_veu(GfxRect r, float raio, float veu, float rolada, float exp
   GfxRect t = r;
   dinDescarregar();
   GFX_TR_RECT(t.x, t.y, t.w, t.h);
-  if (escAtiva != 1.0f) { t.x *= escAtiva; t.y *= escAtiva; t.w *= escAtiva; t.h *= escAtiva; }
+  escAplicar(&t);
   vidroFuro(t);
   glBlendFuncSeparate(GL_SRC_ALPHA, GL_ZERO, GL_ONE, GL_ZERO);
   gfx_rect(r, 0, GFX_JANELA, veu, rolada, exp, raio, 0, 0, 0, ca);
@@ -4552,7 +4572,7 @@ void gfx_furo_alfa(GfxRect r, float a) {
   if (ambPendente) gfx_ambiente_descarregar();
   ambIntacta = 0;
   GFX_TR_RECT(t.x, t.y, t.w, t.h);
-  if (escAtiva != 1.0f) { t.x *= escAtiva; t.y *= escAtiva; t.w *= escAtiva; t.h *= escAtiva; }
+  escAplicar(&t);
   vidroFuro(t);
   glBlendFuncSeparate(GL_ZERO, GL_SRC_ALPHA, GL_ZERO, GL_SRC_ALPHA);
   gfx_rect(r, 0, GFX_COR, 0, 0, 0, 0.0f, 0, 0, 0, 1.0f - a);
@@ -4766,7 +4786,7 @@ void gfx_recorte(float x, float y, float w, float h) {
   //    primeiros itens e os rotulos saiam cortados no meio da palavra.
   float ex = (float)telaW / NV_TELA_W, ey = (float)telaH / NV_TELA_H;
   GFX_TR_RECT(x, y, w, h);
-  if (escAtiva != 1.0f) { x *= escAtiva; y *= escAtiva; w *= escAtiva; h *= escAtiva; }
+  { GfxRect e = { x, y, w, h }; escAplicar(&e); x = e.x; y = e.y; w = e.w; h = e.h; }
   int yy = (int)((NV_TELA_H - (y + h)) * ey);
   if (miniAtiva) {   // layout -> pixel do alvo da miniatura
     ex = ey = miniEsc;

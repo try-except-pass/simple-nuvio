@@ -175,7 +175,7 @@ char *dados_caminho(char *dst, unsigned tam, const char *nome) {
 // pelo caminho de 700 ms. Andar pela home virava uma descarga a cada movimento.
 // Posicao de cursor e re-obtivel — perde-la ao fechar o app custa uma rolagem,
 // contra 30-52 ms de quadro travado a cada passo.
-static int gravarInterno(const char *nome, const char *conteudo, int leve) {
+static int gravarArquivo(const char *nome, const char *conteudo) {
   char caminho[600], tmp[600];
   FILE *f;
   size_t n;
@@ -200,18 +200,98 @@ static int gravarInterno(const char *nome, const char *conteudo, int leve) {
     if (!ok) { NV_FS_LIBERAR(); return 0; }
   }
   NV_FS_LIBERAR();
-  (void)leve;
   return 1;
 }
 
+// A WRITE THE DRAWING THREAD DOES NOT WAIT FOR (dados_gravar_depois). The
+// periodic ones (sign of life, settings diary, colour table) are three small
+// files, but creating and renaming a file waits for the flash whenever a burst
+// of pictures is being saved, and that wait was a dropped frame. A thread of its
+// own writes them, newest text only.
+//
+// THE ORDER PER FILE IS KEPT: a normal save or a delete of the same name drops
+// the waiting text and waits for a write already running, and a read returns
+// the waiting text. Without the thread (it could not be created) or with the
+// table full, the write happens here and now, as before.
+#define DEPOIS_MAX  8
+#define DEPOIS_NOME 64
+static struct { char nome[DEPOIS_NOME]; char *texto; } depois[DEPOIS_MAX];
+static int depoisN, depoisFio;   // depoisFio: 0 ainda nao criado, 1 vivo, -1 nao deu
+static char depoisAtual[DEPOIS_NOME];   // o que esta sendo escrito agora
+static pthread_mutex_t depoisTrava = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t depoisTem = PTHREAD_COND_INITIALIZER, depoisFeito = PTHREAD_COND_INITIALIZER;
+
+static void *fioDepois(void *arg) {
+  (void)arg;
+  pthread_mutex_lock(&depoisTrava);
+  for (;;) {
+    char *texto;
+    while (!depoisN) pthread_cond_wait(&depoisTem, &depoisTrava);
+    memcpy(depoisAtual, depois[0].nome, sizeof depoisAtual);
+    texto = depois[0].texto;
+    memmove(depois, depois + 1, (size_t)--depoisN * sizeof depois[0]);
+    pthread_mutex_unlock(&depoisTrava);
+    if (gravarArquivo(depoisAtual, texto)) espacoGravado(depoisAtual);
+    free(texto);
+    pthread_mutex_lock(&depoisTrava);
+    depoisAtual[0] = 0;
+    pthread_cond_broadcast(&depoisFeito);
+  }
+  return NULL;
+}
+// Chamador segura depoisTrava. Indice do texto em espera para `nome`, ou -1.
+static int depoisAchar(const char *nome) {
+  int i;
+  for (i = 0; i < depoisN; i++) if (!strcmp(depois[i].nome, nome)) return i;
+  return -1;
+}
+// Antes de mexer no arquivo `nome` por outro caminho: tira da espera o texto
+// dele (devolve-o em `texto`, ou o solta) e espera uma escrita em curso.
+static void depoisTirar(const char *nome, char **texto) {
+  int i;
+  pthread_mutex_lock(&depoisTrava);
+  if ((i = depoisAchar(nome)) >= 0) {
+    if (texto) *texto = depois[i].texto; else free(depois[i].texto);
+    memmove(depois + i, depois + i + 1, (size_t)(--depoisN - i) * sizeof depois[0]);
+  }
+  while (depoisAtual[0] && !strcmp(depoisAtual, nome)) pthread_cond_wait(&depoisFeito, &depoisTrava);
+  pthread_mutex_unlock(&depoisTrava);
+}
+
 int dados_gravar(const char *nome, const char *conteudo) {
-  return gravarInterno(nome, conteudo, 0);
+  if (nome) depoisTirar(nome, NULL);
+  return gravarArquivo(nome, conteudo);
 }
 
 int dados_gravar_leve(const char *nome, const char *conteudo) {
-  int ok = gravarInterno(nome, conteudo, 1);
+  int ok = dados_gravar(nome, conteudo);
   if (ok) espacoGravado(nome);
   return ok;
+}
+
+void dados_gravar_depois(const char *nome, const char *conteudo) {
+  char *copia;
+  int i, foi = 0;
+  if (!dir[0] || !nome || !*nome) return;
+  copia = strlen(nome) < DEPOIS_NOME ? strdup(conteudo ? conteudo : "") : NULL;
+  if (copia) {
+    pthread_mutex_lock(&depoisTrava);
+    if (!depoisFio) {
+      pthread_t t;
+      depoisFio = pthread_create(&t, NULL, fioDepois, NULL) == 0 ? 1 : -1;
+      if (depoisFio > 0) pthread_detach(t);
+    }
+    if (depoisFio > 0) {
+      if ((i = depoisAchar(nome)) >= 0) { free(depois[i].texto); depois[i].texto = copia; foi = 1; }
+      else if (depoisN < DEPOIS_MAX) {
+        snprintf(depois[depoisN].nome, sizeof depois[0].nome, "%s", nome);
+        depois[depoisN++].texto = copia; foi = 1;
+      }
+      if (foi) pthread_cond_signal(&depoisTem);
+    }
+    pthread_mutex_unlock(&depoisTrava);
+  }
+  if (!foi) { free(copia); dados_gravar_leve(nome, conteudo); }
 }
 
 char *dados_ler(const char *nome) {
@@ -219,6 +299,13 @@ char *dados_ler(const char *nome) {
   FILE *f;
   long n;
   char *buf;
+  // O texto que ainda espera o fio de gravacao e o mais novo: vai para o disco
+  // agora e a leitura segue igual.
+  if (nome) {
+    char *espera = NULL;
+    depoisTirar(nome, &espera);
+    if (espera) { gravarArquivo(nome, espera); free(espera); }
+  }
   if (!dados_caminho(caminho, sizeof caminho, nome)) return NULL;
   NV_FS_TRAVAR();
   f = fopen(caminho, "rb");
@@ -239,6 +326,7 @@ char *dados_ler(const char *nome) {
 int dados_apagar(const char *nome) {
   char caminho[600];
   if (!dados_caminho(caminho, sizeof caminho, nome)) return 0;
+  depoisTirar(nome, NULL);
   NV_FS_TRAVAR();
   if (remove(caminho) != 0) { NV_FS_LIBERAR(); return 0; }
   NV_FS_LIBERAR();

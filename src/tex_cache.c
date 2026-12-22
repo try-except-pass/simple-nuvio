@@ -235,12 +235,14 @@ static SDL_Thread *thrsRede[NV_TEX_FIOS_REDE];
 static int fiosRedeAtivos = NV_TEX_FIOS_REDE;
 static int fiosRedeCriados = 0;
 static SDL_cond *cond;
-// Com fios parados na condicao, um Signal pode acordar justamente um deles, que
-// volta a dormir e o pedido fica na fila sem ninguem. Broadcast so nesse caso.
-static void acordarRede(void) {
-  if (fiosRedeAtivos < fiosRedeCriados) SDL_CondBroadcast(cond);
-  else SDL_CondSignal(cond);
-}
+// Os fios ACIMA dos ativos esperam na condicao DELES, e nao na da fila: assim um
+// Signal na fila nunca acorda um parado (que voltaria a dormir e deixaria o
+// pedido sem ninguem), e nao e preciso um Broadcast por pedido. Com 2 de 4
+// ativos (a TV de 1 GB) o Broadcast acordava os quatro para CADA cartaz pedido,
+// e os quatro disputavam `mtx` com o fio de desenho: 14 a 21 % dos quadros
+// pesados de uma troca de fileira.
+static SDL_cond *condParado;
+static void acordarRede(void) { SDL_CondSignal(cond); }
 static Item itens[MAX_ITENS_ABS];
 // Envio em faixas em curso (ver tex_bombear): o slot, a textura reservada, a
 // superficie (que continua em itens[uplIdx].sup) e a proxima linha.
@@ -252,6 +254,7 @@ static int uplY;
 static int uplNiveis;
 // Libera a superficie de um item com os niveis da piramide da CPU (abaixo).
 static void liberarSup(SDL_Surface *s);
+static void liberarSupFora(SDL_Surface *s);
 // Bytes baixados que ainda nao foram consumidos pelo decode (LG e Tizen).
 static void soltarBruto(Item *it) {
   free(it->bruto); it->bruto = NULL; it->nBruto = 0; it->urlCache[0] = 0;
@@ -1912,7 +1915,8 @@ static int threadRede(void *arg) {
     Uint32 filaEm = 0, filaWait = 0;
     int urgente = 0;
     SDL_LockMutex(mtx);
-    while (rodando && (filaIni == filaFim || meu >= fiosRedeAtivos)) SDL_CondWait(cond, mtx);
+    while (rodando && (filaIni == filaFim || meu >= fiosRedeAtivos))
+      SDL_CondWait(meu >= fiosRedeAtivos ? condParado : cond, mtx);
     if (!rodando) { SDL_UnlockMutex(mtx); return 0; }
     idx = tirarFila(fila, &filaIni, filaFim);
     if (itens[idx].naFilaDec || itens[idx].estado != PENDENTE || pedidoObsoleto(&itens[idx])) {
@@ -2232,6 +2236,52 @@ static void liberarSup(SDL_Surface *s) {
     SDL_FreeSurface(s);
     s = prox;
   }
+}
+
+// FREEING A BIG PICTURE IS WORK. Giving a 1280x720 one back to the system is a
+// munmap of 900 pages, and it ran on the drawing thread in the very frame that
+// put the picture on screen: the longest single step of a featured-picture
+// change. A thread of its own does it. The list is short on purpose: it empties
+// in well under a frame, and when it is full, or the thread cannot be created,
+// the picture is freed on the spot as before, so nothing can pile up. Any thread
+// may free a surface here: see nv_blindar_formatos (sdlcompat.h).
+#define NV_SOLTA_MAX   8
+#define NV_SOLTA_BYTES (256L * 1024L)
+static pthread_mutex_t soltaMtx = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t soltaCond = PTHREAD_COND_INITIALIZER;
+static SDL_Surface *soltaFila[NV_SOLTA_MAX];
+static int soltaN, soltaFio;   // soltaFio: 0 ainda nao criado, 1 vivo, -1 nao deu
+
+static void *fioSolta(void *arg) {
+  (void)arg;
+  for (;;) {
+    SDL_Surface *s;
+    pthread_mutex_lock(&soltaMtx);
+    while (!soltaN) pthread_cond_wait(&soltaCond, &soltaMtx);
+    s = soltaFila[--soltaN];
+    pthread_mutex_unlock(&soltaMtx);
+    liberarSup(s);
+  }
+  return NULL;
+}
+
+static void liberarSupFora(SDL_Surface *s) {
+  int foi = 0;
+  if (!s) return;
+  if ((long)s->pitch * s->h >= NV_SOLTA_BYTES) {
+    pthread_mutex_lock(&soltaMtx);
+    if (!soltaFio) {
+      pthread_t t;
+      soltaFio = pthread_create(&t, NULL, fioSolta, NULL) == 0 ? 1 : -1;
+      if (soltaFio > 0) pthread_detach(t);
+    }
+    if (soltaFio > 0 && soltaN < NV_SOLTA_MAX) {
+      soltaFila[soltaN++] = s; foi = 1;
+      pthread_cond_signal(&soltaCond);
+    }
+    pthread_mutex_unlock(&soltaMtx);
+  }
+  if (!foi) liberarSup(s);
 }
 
 // Monta os niveis 1..n sob `base` (ABGR8888). Devolve quantos niveis criou; 0
@@ -2645,6 +2695,22 @@ static int threadDecode(void *arg) {
     if (conv && mipCpuAtivo() && temPiramide(conv->w, conv->h, card))
       tex_piramide_cpu(conv);
 
+    // AS AMOSTRAS DE COR (Item.cores) ANTES DA TRAVA: sao 4096 leituras
+    // espalhadas por uma imagem inteira, quase todas fora do cache da CPU, e o
+    // fio de desenho espera esta trava a cada arte que consulta.
+    unsigned char cores[sizeof itens[0].cores];
+    int temCores = conv && conv->format->BytesPerPixel == 4;
+    if (temCores)
+      for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) {
+        unsigned sum[4] = {0};
+        for (int dy = 0; dy < 4; dy++) for (int dx = 0; dx < 4; dx++) {
+          int sx = (x * 4 + dx) * conv->w / 64, sy = (y * 4 + dy) * conv->h / 64;
+          const unsigned char *q = (unsigned char *)conv->pixels + sy * conv->pitch + sx * 4;
+          for (int c = 0; c < 4; c++) sum[c] += q[c];
+        }
+        for (int c = 0; c < 4; c++) cores[(y*16+x)*4+c] = sum[c] / 16;
+      }
+
     int falhou = 0;
     SDL_LockMutex(mtx);
     decodeReservado -= reserva;
@@ -2656,7 +2722,7 @@ static int threadDecode(void *arg) {
     // textura ficava no cache com o nome errado. Mesma guarda do download
     // (mesmoPedido): nao sendo o mesmo caminho, a superficie vai para o lixo.
     if (strcmp(itens[idx].caminho, urlOrig)) {
-      if (conv) liberarSup(conv);
+      liberarSupFora(conv);
       { char lb[160]; printf("[tex] decode descartado: o slot virou outro pedido (%s)\n", urlLog(urlOrig, lb, sizeof lb)); }
       fflush(stdout);
       SDL_UnlockMutex(mtx);
@@ -2685,16 +2751,7 @@ static int threadDecode(void *arg) {
       itens[idx].lum = lumMedia;
       itens[idx].opaca = opaca;
       itens[idx].paleta = pal;
-      if (conv && conv->format->BytesPerPixel == 4)
-        for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) {
-          unsigned sum[4] = {0};
-          for (int dy = 0; dy < 4; dy++) for (int dx = 0; dx < 4; dx++) {
-            int sx = (x * 4 + dx) * conv->w / 64, sy = (y * 4 + dy) * conv->h / 64;
-            const unsigned char *q = (unsigned char *)conv->pixels + sy * conv->pitch + sx * 4;
-            for (int c = 0; c < 4; c++) sum[c] += q[c];
-          }
-          for (int c = 0; c < 4; c++) itens[idx].cores[(y*16+x)*4+c] = sum[c] / 16;
-        }
+      if (temCores) memcpy(itens[idx].cores, cores, sizeof cores);
       itens[idx].croma = cromaMedia;
       itens[idx].desvio1 = desvio1;
       itens[idx].corR = corR; itens[idx].corG = corG; itens[idx].corB = corB;
@@ -2726,7 +2783,7 @@ static int threadDecode(void *arg) {
         falhou = 1;
       }
     } else if (conv) {
-      liberarSup(conv);  // slot foi reaproveitado no meio do caminho
+      liberarSupFora(conv);  // slot foi reaproveitado no meio do caminho
     }
     // So agora o item pode ser reenfileirado por um pedido de quadro seguinte.
     itens[idx].naFilaDec = 0;
@@ -2954,8 +3011,9 @@ void tex_definir_fios_rede(int n) {
   if (n < 1) n = 1;
   if (n > NV_TEX_FIOS_REDE) n = NV_TEX_FIOS_REDE;
   fiosRedeAtivos = n;
-  // Quem estava parado e agora vale acorda e pega a fila que esperava.
-  SDL_CondBroadcast(cond);
+  // Quem estava parado e agora vale acorda e pega a fila que esperava; quem
+  // deixou de valer sai da condicao da fila e vai para a dos parados.
+  SDL_CondBroadcast(cond); SDL_CondBroadcast(condParado);
   SDL_UnlockMutex(mtx);
   printf("[tex] fios de rede ativos: %d de %d\n", n, fiosRedeCriados);
   fflush(stdout);
@@ -3087,7 +3145,7 @@ int tex_iniciar(int max_itens) {
   pthread_mutex_lock(&vidaMtx);
   bytesUsados = 0;
   memset(itens, 0, sizeof itens);
-  mtx = SDL_CreateMutex(); cond = SDL_CreateCond();
+  mtx = SDL_CreateMutex(); cond = SDL_CreateCond(); condParado = SDL_CreateCond();
   condDec = SDL_CreateCond(); condLivre = SDL_CreateCond();
   rodando = 1;
   pthread_mutex_unlock(&vidaMtx);
@@ -3121,7 +3179,7 @@ void tex_encerrar(void) {
   if (!mtx) return;
   SDL_LockMutex(mtx); rodando = 0;
   SDL_CondBroadcast(cond); SDL_CondBroadcast(condDec);
-  SDL_CondBroadcast(condLivre);
+  SDL_CondBroadcast(condLivre); SDL_CondBroadcast(condParado);
   SDL_UnlockMutex(mtx);
   // Espera os DOIS fios. Esperar so o primeiro deixava o outro decodificando
   // para dentro de itens[] enquanto o laco abaixo ja liberava as superficies.
@@ -3145,8 +3203,8 @@ void tex_encerrar(void) {
   filaIni = filaFim = decIni = decFim = 0;
   bytesUsados = 0; fiosRedeCriados = 0;
   SDL_DestroyCond(condLivre); SDL_DestroyCond(condDec);
-  SDL_DestroyCond(cond); SDL_DestroyMutex(mtx);
-  condLivre = condDec = cond = NULL; mtx = NULL;
+  SDL_DestroyCond(cond); SDL_DestroyCond(condParado); SDL_DestroyMutex(mtx);
+  condLivre = condDec = cond = condParado = NULL; mtx = NULL;
   pthread_mutex_unlock(&vidaMtx);
 }
 
@@ -3915,7 +3973,7 @@ static int publicarEnvio(int alvo, GLuint t, SDL_Surface *sup, Uint32 uploadEm,
   SDL_UnlockMutex(mtx);
   { long uploadBytes = (long)sup->w * sup->h * 4;
     Uint32 uploadMs = SDL_GetTicks() - uploadEm;
-    liberarSup(sup);
+    liberarSupFora(sup);
     if (logoPedido || uploadMs >= NV_TEX_TRACE_UPLOAD_MS || glMs >= NV_TEX_TRACE_UPLOAD_MS)
       printf("[tex-trace] upload-total hash=%08lx total_ms=%u gl_ms=%u bytes=%ld mip=%d queue=%u\n",
              hashCaminho(uploadPath), (unsigned)uploadMs, (unsigned)glMs,

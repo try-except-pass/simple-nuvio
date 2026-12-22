@@ -698,6 +698,65 @@ static void qjRelatar(void) {
   qjN = 0; qjLatN = 0; qjLatSoma = qjLatMax = 0.0;
 }
 
+// A AMOSTRA DO RELATORIO DE 3 s, FORA DO FIO DE DESENHO. Ler /proc (memoria,
+// fios) e contar o cache de arte custava um quadro a cada 3 s, sempre, inclusive
+// no meio de uma rolagem. Um fio proprio junta os numeros pouco antes de o
+// relatorio sair; o fio de desenho so os usa. Sem o fio (nao pode ser criado, ou
+// nao respondeu em um segundo) a leitura e feita no lugar, como era.
+typedef struct {
+  MemlogLeitura mem;
+  int threads;
+  NvCacheArteStats arte;
+} RelAmostra;
+static pthread_mutex_t relTrava = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t relTem = PTHREAD_COND_INITIALIZER;
+static RelAmostra relPronta;
+static int relFioVivo, relPedida, relTemPronta;   // relFioVivo: 0 ainda nao criado, 1 vivo, -1 nao deu
+static void relLer(RelAmostra *a) {
+  DIR *d = opendir("/proc/self/task");
+  struct dirent *de;
+  memlog_ler(&a->mem);
+  a->threads = 0;
+  if (d) { while ((de = readdir(d)) != NULL) if (de->d_name[0] != '.') a->threads++; closedir(d); }
+  memset(&a->arte, 0, sizeof a->arte);
+  cachearte_estatisticas_pedir();
+  cachearte_estatisticas(&a->arte);
+}
+static void *relFio(void *arg) {
+  (void)arg;
+  for (;;) {
+    RelAmostra a;
+    pthread_mutex_lock(&relTrava);
+    while (!relPedida) pthread_cond_wait(&relTem, &relTrava);
+    relPedida = 0;
+    pthread_mutex_unlock(&relTrava);
+    relLer(&a);
+    pthread_mutex_lock(&relTrava);
+    relPronta = a; relTemPronta = 1;
+    pthread_mutex_unlock(&relTrava);
+  }
+  return NULL;
+}
+static void relPedir(void) {
+  pthread_mutex_lock(&relTrava);
+  if (!relFioVivo) {
+    pthread_t t;
+    relFioVivo = pthread_create(&t, NULL, relFio, NULL) == 0 ? 1 : -1;
+    if (relFioVivo > 0) pthread_detach(t);
+  }
+  if (relFioVivo > 0) { relPedida = 1; relTemPronta = 0; pthread_cond_signal(&relTem); }
+  pthread_mutex_unlock(&relTrava);
+}
+// 1 = ha uma amostra nova em `a`. `jaChega`: nao espera mais o fio.
+static int relColher(RelAmostra *a, int jaChega) {
+  int tem;
+  pthread_mutex_lock(&relTrava);
+  if ((tem = relTemPronta) != 0) { *a = relPronta; relTemPronta = 0; }
+  pthread_mutex_unlock(&relTrava);
+  if (!tem && jaChega) { relLer(a); tem = 1; }
+  return tem;
+}
+
 int main(int argc, char **argv) {
   // NUMERO COM PONTO, SEMPRE. O host .NET do .tpk poe o processo no locale do
   // idioma da TV, e em alemao/portugues/russo o printf("%.2f") sai "0,50" e o
@@ -1824,18 +1883,20 @@ int main(int argc, char **argv) {
       } }
     quadros++;
 
-    if (agora - ultRelato >= 3000) {
+    RelAmostra amostra;
+    static int amostraPedida;
+    if (!amostraPedida && agora - ultRelato >= 2800) { amostraPedida = 1; relPedir(); }
+    if (agora - ultRelato >= 3000 && relColher(&amostra, agora - ultRelato >= 4000)) {
       int itens, pend, quentes; long bytes, bytesQ;
       char memoria[96];
-      memlog_amostra(memoria, sizeof memoria);
+      double rss = amostra.mem.rssKb > 0 ? amostra.mem.rssKb / 1024.0 : 0.0;
+      amostraPedida = 0;
+      memlog_usar(&amostra.mem, memoria, sizeof memoria);
       // webOS has no Android trim callback: use the existing /proc threshold.
-      if (player_retido() && memlog_pouca_memoria()) player_ciclo_evento(SDL_APP_LOWMEMORY);
-      tex_memoria_livre(memlog_livre_mb());   // #415; Android usa o trim
-      NvCacheArteStats cacheArteStats;
+      if (player_retido() && memlog_leitura_pouca(&amostra.mem)) player_ciclo_evento(SDL_APP_LOWMEMORY);
+      tex_memoria_livre(amostra.mem.livreKb >= 0 ? amostra.mem.livreKb / 1024 : -1);   // #415; Android usa o trim
+      NvCacheArteStats cacheArteStats = amostra.arte;
       tex_estatisticas(&itens, &pend, &bytes, &quentes, &bytesQ);
-      memset(&cacheArteStats, 0, sizeof cacheArteStats);
-      cachearte_estatisticas_pedir();
-      cachearte_estatisticas(&cacheArteStats);
       // `idbfs=N/X.Xms` e a descarga para o IndexedDB: quantas e o custo SINCRONO
       // da pior. Sem estes dois numeros nao ha como distinguir "o pico sumiu" de
       // "o pico mudou de fase" — foi essa descarga que produziu os 100 ms.
@@ -1876,7 +1937,7 @@ int main(int argc, char **argv) {
              dados_sync_sucessos, dados_sync_falhas, dados_sync_pendente(),
              dados_desc_n, dados_desc_ms, dados_modo_recuperacao(),
              tex_cache_disco_bytes() / 1048576.0,
-             rssMB(),
+             rss,
              memoria,
              dados_persistente() ? "" : "  <<< SEM PERSISTENCIA");
       // [perf] (dono, 2026-10-26: "lento em todo lugar"): o que o FPS acima nao mostra — CPU do processo na
@@ -1884,17 +1945,13 @@ int main(int argc, char **argv) {
       { static double cpuAnt;
         struct rusage ru;
         double cpu, pct = 0.0;
-        int threads = 0;
         getrusage(RUSAGE_SELF, &ru);
         cpu = ru.ru_utime.tv_sec + ru.ru_utime.tv_usec / 1e6 + ru.ru_stime.tv_sec + ru.ru_stime.tv_usec / 1e6;
         if (cpuAnt > 0.0) pct = (cpu - cpuAnt) * 100000.0 / (double)(agora - ultRelato);
         cpuAnt = cpu;
-        { DIR *d = opendir("/proc/self/task");
-          struct dirent *de;
-          if (d) { while ((de = readdir(d)) != NULL) if (de->d_name[0] != '.') threads++; closedir(d); } }
         printf("[perf] tela=%s cpu=%.0f%% threads=%d catalogo=%d fileiras=%d destaque=%d\n",
-               app_tela_nome(), pct, threads, cat_n(), cat_n_fileiras(), home_hero_total()); }
-      avisos_sinal(NULL, (float)rssMB());   // batida: no maximo 1 a cada 60 s
+               app_tela_nome(), pct, amostra.threads, cat_n(), cat_n_fileiras(), home_hero_total()); }
+      avisos_sinal(NULL, (float)rss);   // batida: no maximo 1 a cada 60 s
       seguro_batida(SDL_GetTicks() / 1000); // confirma mudancas arriscadas depois de 3 min
       corviva_gravar_se_preciso(0);          // corviva.txt: no maximo 1 a cada 20 s
       dados_sync_sucessos = 0;

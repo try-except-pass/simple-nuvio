@@ -10,43 +10,71 @@ static void (*avisoCb)(void);   // memlog_quando_aviso (fio principal)
 #if defined(__linux__)
 static int abaixo; // Compartilhado por FPS e player, ambos no fio principal.
 
-static long lerKB(const char *path, const char *campo) {
+// Ate dois campos numa leitura so; kb[i] = -1 quando o campo nao veio.
+static void lerCampos(const char *path, const char *const *campos, long *kb, int n) {
   FILE *f = fopen(path, "r");
   char linha[256], chave[64], unidade[8], sobra;
-  long kb = -1, valor;
-  if (!f) return -1;
-  while (fgets(linha, sizeof linha, f)) {
-    if (sscanf(linha, "%63s %ld %7s %c", chave, &valor, unidade, &sobra) == 3 &&
-        !strcmp(chave, campo) && !strcmp(unidade, "kB") && valor >= 0) {
-      kb = valor;
-      break;
-    }
+  long valor;
+  int i, faltam = n;
+  for (i = 0; i < n; i++) kb[i] = -1;
+  if (!f) return;
+  while (faltam > 0 && fgets(linha, sizeof linha, f)) {
+    for (i = 0; i < n; i++)
+      if (kb[i] < 0 && !strncmp(linha, campos[i], strlen(campos[i])) &&
+          sscanf(linha, "%63s %ld %7s %c", chave, &valor, unidade, &sobra) == 3 &&
+          !strcmp(chave, campos[i]) && !strcmp(unidade, "kB") && valor >= 0) {
+        kb[i] = valor; faltam--;
+      }
   }
   fclose(f);
+}
+static long lerKB(const char *path, const char *campo) {
+  long kb;
+  lerCampos(path, &campo, &kb, 1);
   return kb;
 }
 // O piso ESCALA com a RAM, como tex_memoria_livre (150 MB e o da TV de 1965 MB). Numa de 1 GB, 150 MB livres e o repouso
 // normal da home (150-180 MB); com o piso fixo o aviso disparava a cada volta do player e o corte de 30 s das texturas
 // deixava o hero em branco (log da 2.0.23, 2026-10-27). Sem MemTotal legivel, vale o fixo.
-static long pisoMb(void) {
-  long kb = lerKB("/proc/meminfo", "MemTotal:");
-  long ram = kb > 0 ? kb / 1024 : 0;
+static long pisoDe(long totalKb) {
+  long ram = totalKb > 0 ? totalKb / 1024 : 0;
   return ram > 0 && ram < 1965 ? MEMLOG_PISO_MB * ram / 1965 : MEMLOG_PISO_MB;
 }
+static long pisoMb(void) { return pisoDe(lerKB("/proc/meminfo", "MemTotal:")); }
 #else
+static long pisoDe(long totalKb) { (void)totalKb; return MEMLOG_PISO_MB; }
 static long pisoMb(void) { return MEMLOG_PISO_MB; }
 #endif
 
+void memlog_ler(MemlogLeitura *m) {
+  m->rssKb = m->livreKb = m->totalKb = -1;
+#if defined(__linux__)
+  static const char *const CAMPOS[2] = { "MemTotal:", "MemAvailable:" };
+  long kb[2];
+  m->rssKb = lerKB("/proc/self/status", "VmRSS:");
+  lerCampos("/proc/meminfo", CAMPOS, kb, 2);
+  m->totalKb = kb[0]; m->livreKb = kb[1];
+#endif
+}
+
+int memlog_leitura_pouca(const MemlogLeitura *m) {
+  return m->livreKb >= 0 && m->livreKb < pisoDe(m->totalKb) * 1024;
+}
+
 void memlog_amostra(char *sufixo, size_t tamanho) {
+  MemlogLeitura m;
+  memlog_ler(&m);
+  memlog_usar(&m, sufixo, tamanho);
+}
+
+void memlog_usar(const MemlogLeitura *m, char *sufixo, size_t tamanho) {
   if (!tamanho) return;
   sufixo[0] = 0;
 #if defined(__linux__)
-  long rss = lerKB("/proc/self/status", "VmRSS:");
-  long disponivel = lerKB("/proc/meminfo", "MemAvailable:");
+  long rss = m->rssKb, disponivel = m->livreKb;
   if (rss < 0 || disponivel < 0) return;
   snprintf(sufixo, tamanho, " | mem=%.1f/%.1fMB", rss / 1024.0, disponivel / 1024.0);
-  // o piso escalado nunca passa do fixo: so le o MemTotal quando ja esta abaixo do fixo (nada a mais por amostra)
-  long piso = disponivel < MEMLOG_PISO_MB * 1024 ? pisoMb() : MEMLOG_PISO_MB;
+  long piso = pisoDe(m->totalKb);
   if (disponivel < piso * 1024 && !abaixo) {
     printf("[mem] aviso MemAvailable<%ldMB mem=%.1f/%.1fMB\n", piso, rss / 1024.0, disponivel / 1024.0);
     fflush(stdout);
@@ -54,15 +82,6 @@ void memlog_amostra(char *sufixo, size_t tamanho) {
     else memlog_devolver();
   }
   abaixo = disponivel < piso * 1024;
-#endif
-}
-
-int memlog_pouca_memoria(void) {
-#if defined(__linux__)
-  long kb = lerKB("/proc/meminfo", "MemAvailable:");
-  return kb >= 0 && kb < pisoMb() * 1024;
-#else
-  return 0;
 #endif
 }
 

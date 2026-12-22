@@ -199,7 +199,7 @@ static char marcaSinal[96];
 static void marcaEscrever(int leve) {
   char buf[180];
   snprintf(buf, sizeof buf, "%s\n%s\n", marcaCab, marcaSinal);
-  if (leve) dados_gravar_leve(AV_MARCA_ARQ, buf);
+  if (leve) dados_gravar_depois(AV_MARCA_ARQ, buf);
   else      dados_gravar(AV_MARCA_ARQ, buf);
 }
 static void marcaGravar(void) {

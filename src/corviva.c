@@ -885,7 +885,8 @@ void corviva_gravar_se_preciso(int forcar) {
   }
   sujo = 0;
   soltar();
-  dados_gravar_leve("corviva.txt", buf);
+  if (forcar) dados_gravar_leve("corviva.txt", buf);   // a saida do app: nao ha fio depois dela
+  else dados_gravar_depois("corviva.txt", buf);
 }
 
 void corviva_zerar(void) {

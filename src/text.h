@@ -5,6 +5,7 @@
 #define NV_TEXT_H
 #include <stddef.h>
 #include "gl_compat.h"
+#include "gfx.h"   // GfxRect
 
 // Escala do tvOS. Cada estilo carrega tamanho E peso: no aparelho a diferenca
 // entre um titulo e um subtitulo vem tanto do peso quanto do corpo, e usar um
@@ -214,7 +215,11 @@ typedef enum {
 
 // w/h em unidades de layout. pw/ph = tamanho da textura em pixels, preenchido
 // so para linhas da camada ampliada (gfx_escala); 0 no caminho normal.
-typedef struct { GLuint tex; int w, h; int pw, ph; } TxtLinha;
+// cr/cg/cb = a COR pedida. A textura e BRANCA e serve a todas as cores: quem
+// desenha pinta com a cor da linha (txt_desenhar*). Nao use `tex` direto num
+// gfx_rect sem passar a cor; para esticar a linha num retangulo ha
+// txt_desenhar_rect.
+typedef struct { GLuint tex; int w, h; int pw, ph; unsigned char cr, cg, cb; } TxtLinha;
 
 // A selecao de interface e legenda usa IDs compartilhados, mas preferencias
 // independentes. Preserve os IDs legados: ficam gravados em dados existentes.
@@ -321,10 +326,12 @@ TxtLinha txt_linha_corta_enfase(TxtEstilo estilo, const char *s, int r, int g,
 void txt_desenhar(TxtLinha l, float x, float y);
 void txt_desenhar_alpha(TxtLinha l, float x, float y, float alpha);
 void txt_desenhar_peso(TxtLinha l, float x, float y, float alpha, float peso);
-// Borda da legenda (b = textura na cor da borda): 1 = contorno opaco nas 8
+// Borda da legenda (b = linha na cor da borda): 1 = contorno opaco nas 8
 // direcoes, 2 = sombra deslocada. Desenhar ANTES do texto.
 void txt_desenhar_borda(TxtLinha b, float x, float y, int borda, float alpha);
-// Multiplica so o RGB da textura (0..1); preserva o alpha e o encaixe no pixel.
+// A linha esticada em `r`, sem encaixe no pixel (o numeral do Top 10).
+void txt_desenhar_rect(TxtLinha l, GfxRect r, float alpha);
+// Multiplica so o RGB da linha (0..1); preserva o alpha e o encaixe no pixel.
 void txt_desenhar_tom(TxtLinha l, float x, float y, float cr, float cg, float cb, float alpha);
 
 // Desenha com ESPACAMENTO entre letras (tracking) e devolve a largura total.
@@ -381,5 +388,14 @@ float txt_bloco_dir(TxtEstilo estilo, const char *s, int r, int g, int b,
 // reticencias. Devolve a altura usada. Quebra so em espacos.
 float txt_bloco_centro(TxtEstilo estilo, const char *s, int r, int g, int b,
                        float xc, float y, float larg, float alpha, int maxLinhas);
+
+// LETRAS ADIANTADAS. Carregar uma letra nova numa fonte e caro (o FreeType
+// desenha o glifo), e a pagina do titulo abria pagando dezenas delas num quadro
+// so. Quem chama, num quadro em que nada se mexe, passa os estilos de uma tela
+// que ainda vai abrir: as letras comuns (ou `letras`) de cada um sao carregadas
+// na fonte da interface e na escala ATUAL, ate `ms` por chamada. Devolve 1
+// quando tudo ja esta carregado. So o fio de desenho chama.
+typedef struct { TxtEstilo estilo; const char *letras; } TxtAquecer;   // letras NULL = as comuns
+int txt_aquecer(const TxtAquecer *lista, int n, double ms);
 
 #endif

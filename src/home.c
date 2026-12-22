@@ -6151,8 +6151,7 @@ static void desenhaNumeral(int pos, float px, float py, float h, float vao, floa
     { float nw = (float)nu.w * e, nh = (float)nu.h * e;
       float nx = px + nw * NV_TOP10_NUM_SOB - nw;
       float ny = py + h - nh * NV_TOP10_NUM_BASE;
-      gfx_rect((GfxRect){ nx, ny, nw, nh }, nu.tex, GFX_TEXTO, 0, 0, 0, 0.0f,
-               1, 1, 1, alfa * NUM_ALFA); }
+      txt_desenhar_rect(nu, (GfxRect){ nx, ny, nw, nh }, alfa * NUM_ALFA); }
   }
 }
 
@@ -8129,9 +8128,12 @@ static void home_desenhar_(Uint32 agora) {
   gfx_sem_recorte();
 
   static TexLookahead adiante;
+  static int quietos;   // quadros seguidos com a home parada
   int parado = tex_lookahead_parado(&adiante, scrollY);
   for (int r = 0; r < nFileiras; r++)
     if (fabsf(velX[r]) > 0.25f) parado = 0;
+  if (!(parado && pd <= 0.001f && cinema <= 0.001f)) quietos = 0;
+  else if (quietos < 1000) quietos++;
   if (parado && pd <= 0.001f && cinema <= 0.001f) {
     int primeira = -1, ultima = -1;
     float fy = topoFil - scrollY + bordaPag.x;
@@ -8163,6 +8165,20 @@ static void home_desenhar_(Uint32 agora) {
         pediu = tex_lookahead_pedir(cam, lw);
       }
     }
+    // AS LETRAS DA PAGINA DO TITULO, com a home parada (txt_aquecer). Os estilos
+    // sao os que a pagina usou no arnes (20/12) com os ajustes de fabrica, na ordem
+    // em que ela os pede ao abrir; um elemento com tamanho proprio fica de fora.
+    // So depois de meio segundo parada: as pausas curtas entre uma tecla e outra,
+    // navegando, ficam sem esse custo (ate ~3 ms por quadro na TV).
+    if (quietos >= 30) { const TxtAquecer letras[] = {
+        { TXT_V2_NUM150, "0123456789" }, { TXT_DET_META2, NULL }, { TXT_DET_BOTAO, NULL },
+        { sinopse_estilo(TXT_DET_SIN), NULL }, { TXT_DET_META_FORTE, NULL },
+        { TXT_DET_META_GEN, NULL }, { TXT_HEADLINE, NULL }, { TXT_CALLOUT, NULL },
+        { sinopse_estilo(TXT_CAPTION), NULL }, { TXT_CAPTION2, NULL }, { TXT_CAPTION, NULL },
+        { TXT_G18M, NULL }, { TXT_TITULO3, NULL }, { TXT_HERO_META, NULL },
+        { TXT_ROW_TITULO, NULL }, { TXT_ILHA_TITULO, NULL }, { TXT_MINI, NULL },
+        { TXT_TITULO2, NULL }, { TXT_TITULO1, NULL } };
+      txt_aquecer(letras, (int)(sizeof letras / sizeof letras[0]), 3.0); }
   }
 }
 

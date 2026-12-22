@@ -20,6 +20,17 @@
 // quebra sai a unica dependencia de SDL deste modulo.
 static unsigned long long t0;
 static pthread_mutex_t trava = PTHREAD_MUTEX_INITIALIZER;
+// ABERTO UMA VEZ, e nao a cada marco: abrir um titulo carimba uma duzia deles no
+// fio de desenho, e cada um abria e fechava o arquivo com a trava na mao.
+static FILE *arq;
+
+// Chamador segura a trava.
+static void escrever(const char *modo, unsigned long long ms, const char *nome) {
+  if (!arq && (arq = fopen("/tmp/nuvio-marcos.txt", modo)) != NULL) setvbuf(arq, NULL, _IOLBF, 0);
+  if (!arq) return;
+  if (nome) fprintf(arq, "%llu\t%s\n", ms, nome);
+  else fprintf(arq, "ms\tevento\n");
+}
 
 static unsigned long long agoraMs(void) {
   struct timespec ts;
@@ -29,22 +40,21 @@ static unsigned long long agoraMs(void) {
 }
 
 void marco_iniciar(void) {
-  FILE *f;
+  pthread_mutex_lock(&trava);
   t0 = agoraMs();
-  f = fopen("/tmp/nuvio-marcos.txt", "w");
-  if (f) { fprintf(f, "ms\tevento\n"); fclose(f); }
+  if (arq) { fclose(arq); arq = NULL; }
+  escrever("w", 0, NULL);
+  pthread_mutex_unlock(&trava);
 }
 
 void marco(const char *nome) {
-  FILE *f;
   unsigned long long ms;
   if (!nome) return;
   // O relogio e seguro entre fios; o que precisa de trava e o arquivo, para
   // dois fios nao intercalarem meia linha cada.
   ms = agoraMs() - t0;
   pthread_mutex_lock(&trava);
-  f = fopen("/tmp/nuvio-marcos.txt", "a");
-  if (f) { fprintf(f, "%llu\t%s\n", ms, nome); fclose(f); }
+  escrever("a", ms, nome);
   pthread_mutex_unlock(&trava);
   printf("[t] %llu %s\n", ms, nome);
   fflush(stdout);

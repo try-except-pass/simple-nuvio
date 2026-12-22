@@ -4,8 +4,14 @@
 
 // So nos pontos de log, nunca por quadro. Sem /proc valido, sufixo vazio.
 void memlog_amostra(char *sufixo, size_t tamanho);
+// memlog_amostra em duas metades. LER o /proc pode ser em qualquer fio (o
+// relatorio de 3 s le fora do fio de desenho); USAR e do fio principal, porque
+// roda o aviso de pouca memoria. Em kB; -1 = desconhecido.
+typedef struct { long rssKb, livreKb, totalKb; } MemlogLeitura;
+void memlog_ler(MemlogLeitura *m);
+void memlog_usar(const MemlogLeitura *m, char *sufixo, size_t tamanho);
+int memlog_leitura_pouca(const MemlogLeitura *m);   // abaixo do piso do aviso
 void memlog_evento(const char *evento);
-int memlog_pouca_memoria(void);
 int memlog_android_fraco(void);   // Android com RAM total <= 3 GiB (box Onn); 0 fora
 long memlog_livre_mb(void);   // MemAvailable em MiB; -1 = desconhecido
 // Abaixo disto o webOS fecha o app ("liberar memoria"); e o limiar do aviso.

@@ -613,6 +613,12 @@ int  gfx_efeitos_minimos(void);
 void gfx_rect(GfxRect r, GLuint tex, GfxModo modo, float foco,
               float parx, float pary, float raio,
               float cr, float cg, float cb, float ca);
+// `parx` de um GFX_TEXTO que leva cor (0 = a cor da propria textura, como os
+// logos). PEDIDA: tom dado por quem chama, que o brilho do player escurece
+// (gfx_osd_mult). LINHA: a cor com que a linha foi pedida; o brilho do player
+// nunca a tocou (ela morava na textura) e continua sem tocar.
+#define GFX_TINTA_PEDIDA 1.0f
+#define GFX_TINTA_LINHA  2.0f
 
 // Atalhos legiveis para os casos comuns.
 void gfx_cor(GfxRect r, float raio, float cr, float cg, float cb, float ca);

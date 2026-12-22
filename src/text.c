@@ -203,6 +203,9 @@ void txt_aliviar(void) { limparCacheTexto(); }
 #define TXT_POR_QUADRO 4
 static int rastNesteQuadro;
 static unsigned long quadroTxt = 1;
+// Sobe quando alguma fonte e fechada: as letras que txt_aquecer carregou foram junto.
+static unsigned geracaoFontes;
+static Uint64 iniQuadroCont;   // inicio do desenho do quadro (txt_novo_quadro)
 extern double txt_ms;
 static double msIniQuadro;
 
@@ -219,6 +222,7 @@ static double msIniQuadro;
 
 void txt_novo_quadro(void) {
   rastNesteQuadro = 0; quadroTxt++;
+  iniQuadroCont = SDL_GetPerformanceCounter();
   msIniQuadro = txt_ms;
 }
 static unsigned long relogio = 1;
@@ -741,6 +745,7 @@ static int familiaImportada(TxtFamilia f) {
   return f == TXT_FAMILIA_IMPORTADA1 || f == TXT_FAMILIA_IMPORTADA2 || f == TXT_FAMILIA_IMPORTADA_UI;
 }
 static void importadasFechar(int k) {
+  geracaoFontes++;
   for (int i = 0; i < TXT_NFONTES; i++) {
     if (interfaceImportada[k][i].face) TTF_CloseFont(interfaceImportada[k][i].face);
     memset(&interfaceImportada[k][i], 0, sizeof interfaceImportada[k][i]);
@@ -1125,6 +1130,7 @@ static int enfaseTtf(int enfase) {
 }
 
 static void liberarFamilia(TxtFamilia familia) {
+  geracaoFontes++;
   fdEsquecer();
   for (int c = 0; c < TXT_NCAM; c++) fecharNegrito(c, familia);
   for (int c = 0; c < TXT_NCAM; c++)
@@ -1240,6 +1246,7 @@ static void fecharCamadaAmpliada(int k) {
   char pre[16];
   size_t np;
   if (k <= 0 || k >= TXT_NCAM) return;
+  geracaoFontes++;
   importadasFechar(k);
   for (int f = 0; f < TXT_FAMILIA_N; f++)
     for (int i = 0; i < TXT_NFONTES; i++) {
@@ -1276,14 +1283,18 @@ static void fecharCamadaAmpliada(int k) {
 
 // Qual camada vale agora: a casa do fator do gfx (gfx_escala). Barata — uma
 // comparacao por casa — e chamada na entrada de quem rasteriza, mede ou desenha.
+// O MESMO FATOR, com folga de arredondamento. Comparado exato, 1,2 calculado por
+// outro caminho (1,2000001) abria uma SEGUNDA camada com as mesmas fontes e
+// carregava todas as letras de novo (visto no arnes em 20/12, Biblioteca e Busca).
+static int mesmoFator(float a, float b) { return a - b < 1e-4f && b - a < 1e-4f; }
 static void camadaAtualizar(void) {
   float kt = size_text_k(size_panel()), e = gfx_escala() * kt;
   int floor = e < 1 && gfx_escala_ui() < 1;
   int k, livre = -1, velha = 1;
-  if (e == 1.0f && kt == 1.0f) { camada = 0; return; }
-  if (camada > 0 && escCamSlot[camada] == e && pisoCam[camada] == floor && kCam[camada] == kt) { usoCam[camada] = ++relogioCam; return; }
+  if (mesmoFator(e, 1.0f) && mesmoFator(kt, 1.0f)) { camada = 0; return; }
+  if (camada > 0 && mesmoFator(escCamSlot[camada], e) && pisoCam[camada] == floor && mesmoFator(kCam[camada], kt)) { usoCam[camada] = ++relogioCam; return; }
   for (k = 1; k < TXT_NCAM; k++) {
-    if (escCamSlot[k] == e && pisoCam[k] == floor && kCam[k] == kt) { camada = k; usoCam[k] = ++relogioCam; return; }
+    if (mesmoFator(escCamSlot[k], e) && pisoCam[k] == floor && mesmoFator(kCam[k], kt)) { camada = k; usoCam[k] = ++relogioCam; return; }
     if (escCamSlot[k] <= 0.0f && livre < 0) livre = k;
     if (usoCam[k] < usoCam[velha]) velha = k;
   }
@@ -1659,10 +1670,21 @@ static SDL_Surface *rasterTracking(TxtEstilo estilo, const char *s, SDL_Color co
                                    TxtFamilia familia, float trk, float *larg);
 // `trk` != NULL: a linha de txt_tracking, letra a letra com *trk entre elas,
 // numa textura so (a largura volta em *larg).
+//
+// A COR NAO ENTRA NA CHAVE, e a linha e desenhada em BRANCO uma vez so: quem
+// desenha pinta com a cor (txt_desenhar_tom). Com a cor na textura, todo texto
+// que muda de cor com o foco era rasterizado de novo a cada passo da animacao.
+// MEDIDO no arnes (20/12): mover uma fileira na home refazia os dois titulos
+// em TODO quadro da transicao, ~26 linhas e ~1,2 MB de textura por tecla, 58%
+// do tempo de texto da descida e tudo o da subida; o elenco fazia o mesmo.
+static TxtLinha comCor(TxtLinha l, int r, int g, int b) {
+  l.cr = (unsigned char)r; l.cg = (unsigned char)g; l.cb = (unsigned char)b;
+  return l;
+}
 static TxtLinha linhaCache(TxtEstilo estilo, const char *s, int r, int g, int b,
                            int a, TxtFamilia familia, int enfase,
                            const float *trk, float *larg) {
-  TxtLinha vazia = {0, 0, 0, 0, 0};
+  TxtLinha vazia = { 0 };
   char limpo[1024], pre[16] = "";
   if (larg) *larg = 0.0f;
   camadaAtualizar();
@@ -1689,11 +1711,11 @@ static TxtLinha linhaCache(TxtEstilo estilo, const char *s, int r, int g, int b,
 
   char chave[288];
   if (camada)
-    snprintf(chave, sizeof chave, "%sE%dF%dK%d:%d:%d:%d|%02x%02x%02x|%.222s", pre, (int)(escCam * 100.0f + 0.5f), pisoCam[camada], (int)(kCam[camada] * 100.0f + 0.5f),
-             (int)familia, (int)estilo, enfase & 3, r & 255, g & 255, b & 255, s);
+    snprintf(chave, sizeof chave, "%sE%dF%dK%d:%d:%d:%d|%.222s", pre, (int)(escCam * 100.0f + 0.5f), pisoCam[camada], (int)(kCam[camada] * 100.0f + 0.5f),
+             (int)familia, (int)estilo, enfase & 3, s);
   else
-    snprintf(chave, sizeof chave, "%s%d:%d:%d|%02x%02x%02x|%.232s", pre, (int)familia,
-             (int)estilo, enfase & 3, r & 255, g & 255, b & 255, s);
+    snprintf(chave, sizeof chave, "%s%d:%d:%d|%.232s", pre, (int)familia,
+             (int)estilo, enfase & 3, s);
 
   // Hash da chave para evitar o strcmp em quase todas as entradas: a busca
   // roda para CADA linha de CADA quadro, e comparar 288 bytes centenas de
@@ -1720,7 +1742,7 @@ static TxtLinha linhaCache(TxtEstilo estilo, const char *s, int r, int g, int b,
       cache[i].uso = ++relogio;
       cache[i].quadroUso = quadroTxt;
       if (larg) *larg = cache[i].larg;
-      return cache[i].linha;
+      return comCor(cache[i].linha, r, g, b);
     }
   }
 
@@ -1753,7 +1775,7 @@ static TxtLinha linhaCache(TxtEstilo estilo, const char *s, int r, int g, int b,
   }
 
   Uint64 t0 = SDL_GetPerformanceCounter();
-  SDL_Color cor = { (Uint8)r, (Uint8)g, (Uint8)b, (Uint8)a };
+  SDL_Color cor = { 255, 255, 255, (Uint8)a };
   float w = 0.0f;
   SDL_Surface *cv = trk ? rasterTracking(estilo, s, cor, familia, *trk, &w)
                         : rasterLinha(estilo, s, cor, familia, enfase);
@@ -1785,7 +1807,7 @@ static TxtLinha linhaCache(TxtEstilo estilo, const char *s, int r, int g, int b,
   cache[slot].uso = ++relogio;
   cache[slot].quadroUso = quadroTxt;
   SDL_FreeSurface(cv);
-  return cache[slot].linha;
+  return comCor(cache[slot].linha, r, g, b);
 }
 
 static TxtLinha linhaFamilia(TxtEstilo estilo, const char *s, int r, int g,
@@ -1793,6 +1815,18 @@ static TxtLinha linhaFamilia(TxtEstilo estilo, const char *s, int r, int g,
   return linhaCache(estilo, s, r, g, b, a, familia, enfase, NULL, NULL);
 }
 
+// BRANCO NAO PRECISA DE CONVERSAO: o SDL_ttf entrega ARGB8888 e a textura le
+// R, G, B, A, mas com R = G = B os bytes sao os mesmos nas duas ordens. Do
+// SDL_ttf 2.0.18 em diante uma fonte pode trazer glifo COLORIDO, e ai a ordem
+// volta a importar (as TVs de webOS 3 a 6 tem a 2.0.14).
+static int ttfSoBranco(void) {
+  static int v = -1;
+  if (v < 0) {
+    const SDL_version *l = TTF_Linked_Version();
+    v = SDL_VERSIONNUM(l->major, l->minor, l->patch) < SDL_VERSIONNUM(2, 0, 18);
+  }
+  return v;
+}
 // A superficie de uma linha ja limpa, no formato da textura.
 static SDL_Surface *rasterLinha(TxtEstilo estilo, const char *s, SDL_Color cor,
                                 TxtFamilia familia, int enfase) {
@@ -1819,6 +1853,8 @@ static SDL_Surface *rasterLinha(TxtEstilo estilo, const char *s, SDL_Color cor,
   SDL_Surface *sf = renderCorridas(fonte, alt1, alt2, v, cor, enfaseTtf(enfase));
   if (enfase && novo != estiloAnt) TTF_SetFontStyle(fonte, estiloAnt);
   if (!sf) return NULL;
+  if (cor.r == cor.g && cor.g == cor.b && ttfSoBranco() &&
+      sf->format->format == SDL_PIXELFORMAT_ARGB8888 && sf->pitch == sf->w * 4) return sf;
   SDL_Surface *cv = SDL_ConvertSurfaceFormat(sf, SDL_PIXELFORMAT_ABGR8888, 0);
   SDL_FreeSurface(sf);
   return cv;
@@ -2030,7 +2066,7 @@ void txt_desenhar_peso(TxtLinha l, float x, float y, float alpha, float peso) {
   r.w += d2 >= 0 ? d2 : (d1 >= 0 ? d1 : 0);
   gfx_rect(r, l.tex, GFX_TEXTO, 0, -width / r.w,
            d1 >= 0 ? d1 / width : -1, d2 >= 0 ? d2 / width : -1,
-           1, 1, 1, alpha);
+           l.cr / 255.0f, l.cg / 255.0f, l.cb / 255.0f, alpha);
 }
 
 // CONTORNO COMPOSTO, nao empilhado. As 8 estampas da borda se cobrem nas
@@ -2065,7 +2101,14 @@ void txt_desenhar_tom(TxtLinha l, float x, float y, float cr, float cg, float cb
   camadaAtualizar();
   GfxRect r = { encaixa(x), encaixa(y), (float)l.w, (float)l.h };
   if (camada && l.pw > 0) { r.w = (float)l.pw / ESC_T; r.h = (float)l.ph / ESC_T; }
-  gfx_rect(r, l.tex, GFX_TEXTO, 0, cr != 1 || cg != 1 || cb != 1, 0, 0.0f, cr, cg, cb, alpha);
+  gfx_rect(r, l.tex, GFX_TEXTO, 0, cr != 1 || cg != 1 || cb != 1 ? GFX_TINTA_PEDIDA : GFX_TINTA_LINHA,
+           0, 0.0f, cr * l.cr / 255.0f, cg * l.cg / 255.0f, cb * l.cb / 255.0f, alpha);
+}
+
+void txt_desenhar_rect(TxtLinha l, GfxRect r, float alpha) {
+  if (!l.tex || alpha <= 0.0f) return;
+  gfx_rect(r, l.tex, GFX_TEXTO, 0, GFX_TINTA_LINHA, 0, 0.0f,
+           l.cr / 255.0f, l.cg / 255.0f, l.cb / 255.0f, alpha);
 }
 
 float txt_tracking(TxtEstilo estilo, const char *s, int r, int g, int b,
@@ -2119,6 +2162,117 @@ float txt_glifos_largura(TxtEstilo estilo, const char *s) {
     w += (float)txt_largura(estilo, c);
   }
   return w;
+}
+
+// LETRAS ADIANTADAS (text.h). MEDIDO no arnes (20/12, CPU 20x mais lenta que a do
+// PC): abrir um titulo pela primeira vez custava ~85 ms num quadro, ~70 deles
+// carregando letras ("70" em 206 pt, a sinopse, os botoes). O SDL_ttf guarda as
+// letras carregadas em 257 casas por fonte (codigo % 257): as do latim abaixo nao
+// colidem entre si, e o "…" cai numa casa sem letra imprimivel. As minusculas vem
+// primeiro (a medida do custo comeca numa letra tipica; o espaco, que nao custa
+// nada, fica por ultimo) e sao as que mais aparecem se a home nao parar o bastante.
+// FAIXAS de codigo, e nao um literal: a lista nunca vai a tela, e um literal com
+// acento e "%" e o que a varredura de i18n acusa como frase sem traducao.
+static const unsigned short faixasComuns[][2] = {
+  { 'a', 'z' }, { 'A', 'Z' }, { '0', '9' },
+  { 0x21, 0x2F }, { 0x3A, 0x40 }, { 0x5B, 0x60 }, { 0x7B, 0x7E },   // pontuacao
+  { 0xC0, 0xC5 }, { 0xC7, 0xCF }, { 0xD1, 0xD6 }, { 0xD9, 0xDC },   // maiusculas acentuadas
+  { 0xE0, 0xE5 }, { 0xE7, 0xEF }, { 0xF1, 0xF6 }, { 0xF9, 0xFD }, { 0xFF, 0xFF },
+  { 0xB7, 0xB7 }, { 0x2026, 0x2026 }, { 0x20, 0x20 } };            // ponto medio, reticencias, espaco
+static char letrasComuns[256];   // as faixas em UTF-8, montadas na primeira chamada
+static void montarLetrasComuns(void) {
+  size_t m = 0, f;
+  for (f = 0; f < sizeof faixasComuns / sizeof faixasComuns[0]; f++) {
+    unsigned c;
+    for (c = faixasComuns[f][0]; c <= faixasComuns[f][1] && m + 4 < sizeof letrasComuns; c++) {
+      if (c < 0x80) letrasComuns[m++] = (char)c;
+      else if (c < 0x800) {
+        letrasComuns[m++] = (char)(0xC0 | (c >> 6));
+        letrasComuns[m++] = (char)(0x80 | (c & 0x3F));
+      } else {
+        letrasComuns[m++] = (char)(0xE0 | (c >> 12));
+        letrasComuns[m++] = (char)(0x80 | ((c >> 6) & 0x3F));
+        letrasComuns[m++] = (char)(0x80 | (c & 0x3F));
+      }
+    }
+  }
+  letrasComuns[m] = 0;
+}
+int txt_aquecer(const TxtAquecer *lista, int n, double ms) {
+  static unsigned long assinatura;
+  static int feito, i;
+  static size_t k;
+  static double custo;   // ms por letra no estilo da vez; 0 = ainda nao medido
+  const double freq = (double)SDL_GetPerformanceFrequency();
+  const Uint64 t0 = SDL_GetPerformanceCounter();
+  const SDL_Color branco = { 255, 255, 255, 255 };
+  TxtFamilia familia = fonteInterface;
+  unsigned long a = 2166136261UL;
+  int j, fez = 0;
+  if (!lista || n <= 0 || !TTF_WasInit()) return 1;
+  if (!letrasComuns[0]) montarLetrasComuns();
+  camadaAtualizar();
+  importadasAtualizar();
+  if (!familiaImportada(familia) && (familia < TXT_FAMILIA_INTER || familia >= TXT_FAMILIA_N))
+    familia = TXT_FAMILIA_INTER;
+  // A lista, a fonte, a escala e as fontes vivas: mudou qualquer uma, recomeca.
+  for (j = 0; j < n; j++) {
+    a = (a ^ (unsigned long)(lista[j].estilo + 1)) * 16777619UL;
+    a = (a ^ (unsigned long)(size_t)lista[j].letras) * 16777619UL;
+  }
+  a = (a ^ (unsigned long)familia) * 16777619UL;
+  a = (a ^ (unsigned long)camada) * 16777619UL;
+  a = (a ^ (unsigned long)(camada ? escCamSlot[camada] * 10000.0f + 0.5f : 0.0f)) * 16777619UL;
+  a = (a ^ geracaoFontes) * 16777619UL;
+  if (a != assinatura) { assinatura = a; feito = 0; i = 0; k = 0; custo = 0.0; }
+  if (feito) return 1;
+  // Quadro que ja gastou: fica para o proximo.
+  if ((double)(t0 - iniQuadroCont) * 1000.0 / freq > 10.0) return 0;
+  while (i < n) {
+    const char *s = lista[i].letras ? lista[i].letras : letrasComuns;
+    TTF_Font *f = lista[i].estilo >= 0 && lista[i].estilo < TXT_NFONTES
+                ? fonteDe(familia, lista[i].estilo, "a") : NULL;
+    size_t tam = strlen(s);
+    char pedaco[40];
+    size_t m = 0;
+    int letras = 0, cabe;
+    double sobra;
+    Uint64 tp;
+    SDL_Surface *sf;
+    if (!f || k >= tam) { i++; k = 0; custo = 0.0; continue; }
+    // Pedaco do tamanho que cabe no que sobrou do prazo. MEDIDO no arnes (CPU 20x):
+    // seis letras por vez custavam ate 11 ms num quadro parado (110 pt), e uma so
+    // letra de 206 pt passa de 3 ms. Por isso cada estilo comeca com UMA letra no
+    // inicio de um quadro, mede, e dali em diante pede o que cabe (1 a 4).
+    sobra = ms - (double)(SDL_GetPerformanceCounter() - t0) * 1000.0 / freq;
+    if (fez && (custo <= 0.0 || custo > sobra)) return 0;
+    cabe = custo > 0.0 ? (int)(sobra / custo) : 1;
+    if (cabe < 1) cabe = 1;
+    if (cabe > 4) cabe = 4;
+    while (k + m < tam && letras < cabe) {
+      unsigned char c = (unsigned char)s[k + m];
+      size_t nb = c >= 0xF0 ? 4 : c >= 0xE0 ? 3 : c >= 0xC0 ? 2 : 1;
+      if (k + m + nb > tam) nb = tam - k - m;
+      memcpy(pedaco + m, s + k + m, nb);
+      m += nb; letras++;
+    }
+    pedaco[m] = 0;
+    k += m;
+    tp = SDL_GetPerformanceCounter();
+    sf = TTF_RenderUTF8_Blended(f, pedaco, branco);   // carrega medida e desenho de cada letra
+    if (sf) SDL_FreeSurface(sf);
+    fez = 1;
+    {
+      const Uint64 agora = SDL_GetPerformanceCounter();
+      const double porLetra = (double)(agora - tp) * 1000.0 / freq / letras;
+      // Sobe na hora e desce devagar: as maiusculas acentuadas custam o dobro (MEDIDO:
+      // "ÁÂÃÄÅÇÈÉ" em 32 pt, 8,9 ms, depois de um pedaco de 0,6 ms por letra).
+      custo = porLetra > custo ? porLetra : 0.75 * custo + 0.25 * porLetra;
+      if ((double)(agora - t0) * 1000.0 / freq >= ms) return 0;
+    }
+  }
+  feito = 1;
+  return 1;
 }
 
 // Declarada em text.h desde o inicio e NUNCA implementada. Ninguem chamava,

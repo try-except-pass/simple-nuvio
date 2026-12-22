@@ -112,22 +112,27 @@ static int pontoDeLuz(const float *ac, float *u, float *v, int ref[3], int base[
   }
   return melhor;
 }
-// DESPEJO DE UMA VEZ (dono, 05/10/2026: ver na TV o que foi mesmo desenhado).
-// Na PRIMEIRA vez por execucao que cada fundo de tela cheia sai opaco, grava
-// /tmp/nuvio-fundo-<frost|borrada>.bmp (a tela logo depois do fundo, em meia
-// resolucao) e /tmp/nuvio-fundo-<...>-assado.bmp (o quadro pequeno de 320x180,
-// quando ha um), e loga o pixel conferido. Sem arquivo de pedido: um pedido que
-// o app nao conseguia apagar derrubou a C9 para 9 fps. A marca e posta ANTES de
-// gravar, entao uma gravacao que falha tambem nao repete; sem /tmp gravavel
-// (Android) nada e lido. NUVIO_DUMP_FUNDO_DIR troca o /tmp (testes no Mac).
+// DESPEJO DE UMA VEZ (dono, 05/10/2026: ver na TV o que foi mesmo desenhado),
+// SO COM NUVIO_DUMP_FUNDO_DIR. Na PRIMEIRA vez por execucao que cada fundo de
+// tela cheia sai opaco, grava na pasta nuvio-fundo-<frost|borrada>.bmp (a tela
+// logo depois do fundo, em meia resolucao) e nuvio-fundo-<...>-assado.bmp (o
+// quadro pequeno de 320x180, quando ha um), e loga o pixel conferido. Sem
+// arquivo de pedido: um pedido que o app nao conseguia apagar derrubou a C9 para
+// 9 fps. A marca e posta ANTES de gravar, entao uma gravacao que falha tambem
+// nao repete; sem pasta gravavel nada e lido.
+//
+// It used to run on every launch, into /tmp: the first scroll of a title page
+// read the whole screen back and wrote two pictures on the drawing thread, the
+// longest freeze of a session. The one-pixel check (podeConferir) still runs on
+// every launch.
 static const char *dumpDir(void) {
   const char *d = getenv("NUVIO_DUMP_FUNDO_DIR");
-  return d && d[0] ? d : "/tmp";
+  return d && d[0] ? d : NULL;
 }
 static int despejado[2];
 static int despejoDevido(int k, float a) {
   if (despejado[k] || a * gfx_opacidade_grupo < 0.999f) return 0;
-  if (access(dumpDir(), W_OK) != 0) { despejado[k] = 1; return 0; }
+  if (!dumpDir() || access(dumpDir(), W_OK) != 0) { despejado[k] = 1; return 0; }
   return 1;
 }
 static void despejar(int k, GLuint t) {
