@@ -802,6 +802,15 @@ static int consultarTmdb(ArfPedido *p, int alt, char *valor, size_t n) {
   if (alt == 2) {
     int ok = af_tmdb_logo(resp, base, valor, n, NULL, 0);
     free(resp);
+    // Nenhum no idioma, em ingles ou sem idioma: mais UM pedido, sem filtro,
+    // e vale o mais votado de qualquer lingua (af_tmdb_logo_qualquer). So
+    // aqui, na reserva: e ela que decide entre logo e nome escrito.
+    if (!ok && id > 0) {
+      snprintf(api, sizeof api, "https://api.themoviedb.org/3/%s/%ld/images?api_key=%s",
+               tipo == 't' ? "tv" : "movie", id, chave);
+      resp = rede_baixar(api, 8);
+      if (resp) { ok = af_tmdb_logo_qualquer(resp, base, valor, n); free(resp); }
+    }
     return ok ? 1 : -1;
   }
   // O outro exclui o padrao que o /find deu, mesmo quando so veio o /images

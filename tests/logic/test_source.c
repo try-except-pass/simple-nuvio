@@ -375,7 +375,34 @@ static void R5_hand_pick_of_a_hidden_stream_is_not_stopped(void) {
   CHECK(out.action != SEL_NO_ORIGINAL);
 }
 
+// A hand-picked stream that works is never switched, even for a synced
+// subtitle elsewhere; only it is checked, so its own subtitles are searched.
+static void R5_hand_pick_is_kept_while_it_works(void) {
+  setup(4);
+  in.picked = 1; in.current = 1;
+  checkedSub(&w, 1, "fr", SEL_SUB_UNTESTED);
+  checkedSub(&w, 2, "pt-PT", SEL_SUB_SYNCED);
+  in.elapsedMs = 200000;
+  go();
+  CHECK_EQ(out.action, SEL_KEEP);
+  CHECK(!checks(2) && !checks(3));
+}
+
+// A hand-picked subtitle keeps whatever stream plays, and nothing else is checked.
+static void R5_hand_picked_subtitle_keeps_the_stream(void) {
+  setup(4);
+  in.current = 0; in.subPicked = 1;
+  checkedSub(&w, 0, "fr", SEL_SUB_UNTESTED);
+  checkedSub(&w, 1, "pt-PT", SEL_SUB_SYNCED);
+  in.elapsedMs = 200000;
+  go();
+  CHECK_EQ(out.action, SEL_KEEP);
+  CHECK_EQ(out.nCheck, 0);
+}
+
 int main(void) {
+  RUN(R5_hand_pick_is_kept_while_it_works);
+  RUN(R5_hand_picked_subtitle_keeps_the_stream);
   RUN(R5_hand_pick_of_a_hidden_stream_is_not_stopped);
   RUN(R1_app_stream_flags_reach_the_selector);
   RUN(R1_skips_notices_uncached_torrent_and_filtered);

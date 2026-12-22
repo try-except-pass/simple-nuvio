@@ -15,6 +15,7 @@ void sourcepick_map(const Stream *s, SelStream *out);
 // stream of the title (R23) and the next-episode one (R24), -1 = none.
 void sourcepick_begin(int remembered, int preferred);
 void sourcepick_manual(int i);            // picked by hand (R5)
+void sourcepick_sub_manual(void);         // a subtitle picked by hand: keep the stream (R5)
 void sourcepick_failed(int i);            // dead link or provider failure (R3)
 void sourcepick_playing(int i);           // it played
 void sourcepick_duration(int i, long ms); // length of the video that opened

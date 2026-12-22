@@ -167,6 +167,17 @@ void sel_source(const SelSourceIn *in, SelSourceOut *out) {
     return;
   }
 
+  // R5: a stream picked by hand is never switched away from while it plays; a
+  // subtitle picked by hand freezes the stream the same way. Only the playing
+  // stream is still checked (its subtitles are searched); a broken link still
+  // moves down the list above.
+  if ((in->picked >= 0 && current == in->picked) || in->subPicked) {
+    out->level = sel_stream_level(&in->c, current, NULL);
+    if (!in->subPicked && !in->c.streams[current].checked) out->check[out->nCheck++] = current;
+    out->searching = out->nCheck > 0;
+    return;
+  }
+
   // the playing one may be unlisted (picked by hand): it is judged on its own audio
   if (!anyOriginal && sel_stream_audio(&in->c, current) == 0) { out->action = SEL_NO_ORIGINAL; return; }
   curAudio = sel_stream_audio(&in->c, current);

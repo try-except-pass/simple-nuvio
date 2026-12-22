@@ -1933,6 +1933,23 @@ static void ilha_desenharCorpo_(Uint32 agora) {
   // POSICAO, num ponto so (ilha_ancorar ou o padrao, que e a direita).
   if (ancDef) { x = ancX; y = ancY; dir = ancDir; }
   else { x = NV_TELA_W - NV_ILHA_MARGEM_D / gfx_escala_txt(); y = NV_ILHA_Y / gfx_escala_txt(); dir = 1; }
+  // BARRA LATERAL NO TOPO: a pilula crescida (o "Agora no perfil X", um aviso)
+  // ia ate em baixo da barra centralizada (dono, 22/12). Se a largura que ela
+  // vai ter cruza a barra, ela desce para logo abaixo dela; a mola leva e traz.
+  { static float ySuave = -1.0f;
+    float yAlvo = y, b = menu_topo_baixo();
+    if (b > 0.0f) {
+      MenuTopoGeo g;
+      const float k = NV_TELA_W / NV_TELA_BASE_W, folga = 16.0f;
+      float pw = alvoW > W ? alvoW : W;
+      float p0 = dir ? x - pw : x, p1 = dir ? x : x + pw, b0, b1;
+      menu_topo_geo(&g);
+      b0 = g.trilha[0] * k; b1 = (g.trilha[0] + g.trilha[2]) * k;
+      if (p0 < b1 + folga && p1 > b0 - folga && b * k + 12.0f > yAlvo) yAlvo = b * k + 12.0f;
+    }
+    if (ySuave < 0.0f || A < 0.01f || fabsf(ySuave - yAlvo) < 0.5f) ySuave = yAlvo;
+    else ySuave = anim_mola(ySuave, yAlvo, dt, NV_MOLA_TELA);
+    y = ySuave; }
   // Quem ancora em outro x (testes) desliza em vez de saltar; troca de lado ou
   // ilha apagada assenta seco.
   { static float xSuave; static int xDir = -1;

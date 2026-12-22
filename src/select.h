@@ -67,7 +67,8 @@ int sel_forced_only(const SelContext *c);
 typedef struct {
   SelContext c;
   int current;        // playing stream, -1 = nothing yet
-  int picked;         // stream picked by hand, -1 = none (R5)
+  int picked;         // stream picked by hand, -1 = none (R5): never switched away from while it works
+  int subPicked;      // a subtitle was picked by hand: the playing stream is kept, nothing is checked (R5)
   int preferred;      // next episode: same add-on and release group, -1 (R24)
   int remembered;     // last stream used for this title, -1 (R23)
   int runtimeSec;     // 0 unknown

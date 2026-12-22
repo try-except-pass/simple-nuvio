@@ -266,14 +266,11 @@ static void desenharVitrine(unsigned agora, float a) {
     gfx_rect(r, texArte, GFX_CARD, 0, 0, 0, 0.0f, 1, 1, 1, vis);
     gfx_card_forcar_cover_atual = 0.0f;
     gfx_tex_aspect_atual = 0.0f; }
-  // Veus: base forte (texto), topo leve (hora), e a sombra no canto do texto.
-  // Cena clara nao pode apagar o titulo.
+  // So a sombra no canto do texto: cena clara nao pode apagar o titulo.
+  // Sem os veus de base e de topo (dono, 22/12): eram faixas escuras de lado
+  // a lado em cima e embaixo, e a hora que o do topo protegia ja nao existe.
   gfx_rect((GfxRect){ -700.0f, 260.0f, 2300.0f, 1500.0f }, 0, GFX_SOMBRA, 1.0f, 0, 0, 0.5f,
            0, 0, 0, 0.80f * vis);
-  gfx_rect((GfxRect){ 0, NV_TELA_H - 640.0f, NV_TELA_W, 640.0f }, 0, GFX_VEU_BAIXO,
-           0, 0, 0, 0, 0, 0, 0, 0.94f * vis);
-  gfx_rect((GfxRect){ 0, 0, NV_TELA_W, 240.0f }, 0, GFX_VEU_TOPO,
-           0, 0, 0, 0, 0, 0, 0, 0.55f * vis);
 
   // dono (2026-10-26): so o titulo, no canto inferior esquerdo; nada de origem,
   // meta, sinopse nem dica de OK.

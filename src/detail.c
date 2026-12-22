@@ -1984,8 +1984,7 @@ static int montarDetalhes(LinhaDet *o, int max) {
   // A direcao ja esta no hero ("Direção David Frankel"), como no mockup.
   // Os campos do Wikidata (orcamento, bilheteria...) entram na ficha quando a
   // consulta das frases ja voltou: no mockup e a mesma tabela.
-  { int i, nf = seriefrases_n_fatos();
-    for (i = 0; i < nf; i++) DET_POE(seriefrases_fato_rotulo(i), seriefrases_fato_valor(i)); }
+  // Os campos do Wikidata (ficha de producao) sairam da tabela (dono, 22/12).
 
   #undef DET_POE
   return n;
@@ -4391,6 +4390,8 @@ static void heroWeb(float a, float desloc) {
   // linha — ver desenhaPonto.
   const float aHero = a;
   const float mx = NV_DETW2_X / kInfo, mw = larguraTextoHero() / kInfo;
+  // Right screen margin (same as the left one), measured before the kInfo scope like mw.
+  const float rightEdge = (NV_TELA_W - NV_DETW2_X) / kInfo;
   GfxElemento antInfo = gfx_elemento_entrar(gfx_escala() * kInfo);
   yMeta1 /= kInfo;
   if (detalheRetrato()) gfx_recorte(96, 0, larguraTextoHero(), NV_TELA_H);
@@ -4469,10 +4470,18 @@ static void heroWeb(float a, float desloc) {
     // Rotten Tomatoes 87%; Metacritic num quadrado colorido). De fabrica sao as
     // mesmas de sempre: IMDb, Rotten Tomatoes, Trakt. Quando a linha nao cabe
     // saem primeiro as menos importantes (notasfontes.c) — nunca estoura.
+    // A linha pode passar da largura da sinopse (dono, 22/12): com muitos
+    // generos as notas sumiam porque so ganhavam o que sobrava dentro dela.
+    // Agora vale ate a margem direita da tela (a mesma da esquerda). No
+    // retrato o recorte e a coluna de texto, e la fica o limite antigo.
     { NotasPlano plano;
       float pontoW = NV_DETW2_SEP * 2 + NV_DETW2_PONTO_D;
-      notasui_planejar(&plano, notasDados()->cru,
-                       mx + mw - x - 205,
+      float cabe = mx + mw - x - 205;
+      if (!detalheRetrato()) {
+        float ateBorda = rightEdge - x;
+        if (ateBorda > cabe) cabe = ateBorda;
+      }
+      notasui_planejar(&plano, notasDados()->cru, cabe,
                        algo ? pontoW : 0.0f, NULL);
       if (plano.n > 0 && heroPeca(PIECE_TITLE_RATINGS, PIECE_PREVIEW_RATINGS)) {
         if (algo) { desenhaPonto(x + NV_DETW2_SEP, yc, 0.502f, a);
@@ -6041,7 +6050,7 @@ static float desenhaFrases(float x, float y, float a) {
   GfxRect q = frasesColuna(x, y, 0, 0), f;
   float hq, hf;
   if (!frasesAberta)
-    return desenhaChamada(x, y, "Frases e ficha de produção",
+    return desenhaChamada(x, y, "Frases",
                           "Citações do Wikiquote e dados do Wikidata — não escritos por nós",
                           "Duas consultas: carrega quando você desce até aqui",
                           a);

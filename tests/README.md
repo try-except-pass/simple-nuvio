@@ -18,7 +18,7 @@ decide, so these tests give them a made-up list of streams and check the answer.
 | R2 | Play the first stream at once, check while it plays | source: `R2_plays_first_...` (2) |
 | R3 | Broken or partial link: next at once; one that had played is retried once | source: `R3_...` (5) |
 | R4 | Give up after 6 broken links | source: `R4_gives_up_...` |
-| R5 | A hand-picked stream follows all rules, from its place downwards | source: `R5_hand_pick_...` |
+| R5 | A hand-picked stream is kept while it works (only its subtitles are searched); a hand-picked subtitle keeps the stream too. A broken pick moves on from its place downwards | source: `R5_hand_pick_...`, `R5_hand_picked_subtitle_...` |
 | R6 | Audio is the original language; the add-on's word beats the file's tracks | audio: `R6_...` (2); source: `R6_addon_audio_...`; language: `R6_same_spoken_language_...` |
 | R7 | Best original track the device can play, never commentary, Dolby Vision before TrueHD | audio: `R7_...` (3) |
 | R8 | Original language unknown: default audio and say so; subtitles still ranked | source: `R8_...`; audio: `R8_...`; language: `R8_tags_...`; audio: `R8_placeholder_original_...` |

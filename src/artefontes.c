@@ -169,6 +169,27 @@ int af_tmdb_logo(const char *corpo, const char *base, char *fp, size_t n,
   return 0;
 }
 
+// ULTIMO RECURSO, para uma resposta SEM filtro de idioma (artefontes.h): a
+// ordem de sempre e, na falta, o mais votado de qualquer lingua — em geral o
+// do idioma original. Titulo so com logo em portugues ou japones aparecia so
+// com o nome escrito (dono, 22/12).
+int af_tmdb_logo_qualquer(const char *corpo, const char *base, char *fp, size_t n) {
+  const char *el;
+  if (af_tmdb_logo(corpo, base, fp, n, NULL, 0)) return 1;
+  if (!corpo || !fp || !n) return 0;
+  for (el = js_array(corpo, NULL, "logos"); el; el = js_prox(js_fim(el))) {
+    const char *fim = js_fim(el);
+    char caminho[160];
+    size_t L;
+    if (!js_texto(el, fim, "file_path", caminho, sizeof caminho) || caminho[0] != '/') continue;
+    L = strlen(caminho);
+    if (L > 4 && !strcmp(caminho + L - 4, ".svg")) continue;
+    snprintf(fp, n, "%s", caminho);
+    return 1;
+  }
+  return 0;
+}
+
 // ---------------------------------------------------------------- fanart.tv
 int af_fanart_fundo(const char *corpo, int serie, char *url, size_t n) {
   const char *el;

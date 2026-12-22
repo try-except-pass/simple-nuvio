@@ -116,7 +116,10 @@ static int legOverlayEsperando = -1;
 // decisao (ligou, nao havia o que ligar, ou a pessoa escolheu na folha).
 // `legAutoDesde` e o instante em que o video ficou pronto, base dos prazos.
 static int legAuto;
-static int legTentativas;      // novas buscas da legenda automatica (dono, 2026-10-26)
+// A subtitle picked by hand this playback: no more automatic lookups or
+// changes (R17 re-arm, AutoSync swaps) until the next title or source.
+static int subByHand;
+static int legTentativas;     // novas buscas da legenda automatica (dono, 2026-10-26)
 static Uint32 legRetentaEm;
 static Uint32 legAutoDesde;
 
@@ -406,6 +409,7 @@ static int autoTroca(const char *idioma, const uint64_t *tent, int n, int voltar
   Legenda *v = malloc(sizeof *v * LEG_MAX);
   int nv, j = -1;
   SelSubOut sel = { 0 };
+  if (subByHand) { free(v); return 0; }   // a hand-picked subtitle is never swapped
   if (!v) return 0;
   nv = addons_legendas_copiar(v, LEG_MAX, NULL, NULL);
   if (voltar) {   // AutoSync going back to the one it started from
@@ -454,6 +458,7 @@ static void reiniciarFaixas(int preservarPrebusca) {
   if (!preservarPrebusca) mkvass_parar();
   legenda_desligar(); legenda_pre_reiniciar();
   legAuto = 1; legAutoDesde = 0; legTentativas = 0; legRetentaEm = 0; nLegFalhas = 0; legQuebrada = 0; legsync_aceitar_quebrada(0); pilZerar(); pil.espera = 0;
+  subByHand = 0;
   memAtraso = player_leg_estilo()->atrasoMs;
   legNivelApp = legMelhorQue = legDeNovo = 0;
   legendasui_reiniciar();   // F04: the second subtitle belongs to the session too
@@ -467,6 +472,7 @@ void faixas_reiniciar(void) { reiniciarFaixas(0); }
 // pick comes back through the title memory; speed and second subtitle stay.
 void faixas_fonte_trocada(void) {
   legAutoDesde = 0; legTentativas = 0; legRetentaEm = 0;
+  subByHand = 0;   // the hand pick belonged to the old source; it comes back through the title memory
   if (legAuto) return;   // still choosing (or just opened)
   legExterna = -1; legExternaId[0] = 0; legOverlay = legOverlayNoGo = legOverlayEsperando = -1;
   legOverlayFalhas = legOverlayRecusas = legOverlayNoGoEstado = 0; legOverlayRetomar = 0;
@@ -1318,7 +1324,7 @@ void faixas_atualizar(float dt, Uint32 agora) {
   // piscaria no caminho de volta.
   if (aberta || anim < .01f) animTopo = anim_mola(animTopo, faixas_estilo_topo() ? 1.0f : 0.0f, dt, NV_MOLA_TELA);
   // A subtitle confirmed in sync after the pick can beat it (R17).
-  if (!legAuto && legNivelApp > SEL_L_MAIN_SYNCED && player_aberto()) {
+  if (!legAuto && !subByHand && legNivelApp > SEL_L_MAIN_SYNCED && player_aberto()) {
     uint64_t h[LEG_SINC_MAX];
     if (sourcepick_synced_subs(stream_atual(), h, LEG_SINC_MAX) > legSincVistas) {
       legMelhorQue = legNivelApp; legDeNovo = 1; legAuto = 1; legAutoDesde = 0;
@@ -2089,6 +2095,7 @@ int faixas_legenda_ativa(void) { return legendaAtiva(); }
 const char *faixas_legenda_externa_id(void) { return legExternaId; }
 void faixas_escolher_embutida(int i) {
   legAuto = 0;
+  subByHand = 1; sourcepick_sub_manual();   // only the selector calls this: always by hand
   i = i < 0 ? -1 : i < video_n_legenda() ? i : -1;
   escolherLegenda(i);
   lembrarManual(i);   // so o seletor chama isto: e sempre a mao
@@ -2107,7 +2114,7 @@ void faixas_escolher_externa(const Legenda *l) {
   video_escolher_legenda(-1);
   legsync_primaria_externa(l->url, l->idioma, l->provedor);   // F05: carrega e vira documento do AutoSync
   // emTroca = o AutoSync trocando sozinho: nao e escolha da pessoa.
-  if (!emTroca) { pilExterna(l); lembrarAddon(l); }
+  if (!emTroca) { pilExterna(l); lembrarAddon(l); subByHand = 1; sourcepick_sub_manual(); }
   legendasui_id_addon(l, id);
   legExterna = -1;
   v = malloc(sizeof *v * LEG_MAX);

@@ -230,7 +230,7 @@ static void pausao_desenharCorpo_(Uint32 agora, const PausaoCena *cena) {
     lw = 420.0f; lh = ar > 0.0f ? lw / ar : 120.0f;
     if (lh > 120.0f) { lh = 120.0f; lw = lh * ar; }
   } else lh = (float)txt_linha_corta(TXT_TITULO2, c->titulo, 255, 255, 255, 255, PAUSAO_LARG).h;
-  alt = 18.0f + 18.0f + lh;                         // kicker + vao + logo
+  alt = lh;   // logo only: the "You're watching" kicker was removed (owner, 2026-12-22)
   if (epLinha[0] && piece_on(PIECE_PAUSE_EPISODE)) {
     lEp = txt_linha_corta(TXT_G30B, epLinha, 243, 242, 239, 255, PAUSAO_LARG);
     temEp = 1;
@@ -250,8 +250,6 @@ static void pausao_desenharCorpo_(Uint32 agora, const PausaoCena *cena) {
   sobe = (1.0f - a) * 24.0f;
   y = NV_TELA_H - PAUSAO_BASE - alt + sobe;
 
-  if (piece_on(PIECE_PAUSE_KICKER)) plrui_kicker("Você está assistindo", PAUSAO_X, y, 243, 242, 239, a * 0.62f);
-  y += 18.0f + 18.0f;
   if (logo) {
     gfx_rect((GfxRect){ PAUSAO_X, y, lw, lh }, logo,
              tex_marca_escura(marca) ? GFX_MARCA : GFX_TEXTO, 0, 0, 0, 0, .95f, .95f, .97f, a);

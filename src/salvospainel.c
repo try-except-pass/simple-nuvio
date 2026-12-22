@@ -462,7 +462,15 @@ static void reconstruir(void) {
   // A ORDEM DE SEMPRE era: a uniao na ordem acima e, por cima, quem tem
   // progresso subindo para "Continuar". Agora a ordem e o agrupamento sao da
   // pessoa (salvosorg.h) — e o padrao dos dois reproduz exatamente aquilo.
-  for (i = 0; i < nLinhas; i++) if (linhas[i].progresso > 0) escrita++;
+  // Continue-watching only (owner, 2026-12-22): rows without progress (the
+  // "not started" section) are dropped, so the panel holds resumable titles.
+  for (i = 0; i < nLinhas; i++)
+    if (linhas[i].progresso > 0) {
+      if (escrita != i) linhas[escrita] = linhas[i];
+      linhas[escrita].orig = escrita;
+      escrita++;
+    }
+  nLinhas = escrita;
   nCont = escrita;
   organizar();
   marcaRevOrg = sorg_revisao();
@@ -2612,12 +2620,8 @@ static void desenharPainel(Uint32 agora) {
     if (nv > 0) snprintf(buf, sizeof buf, i18n("%d avisos · %d novos"), n, nv);
     else snprintf(buf, sizeof buf, "%d %s", n, i18n(n == 1 ? "aviso" : "avisos"));
   }
-  else if (nCont > 0) {
-    snprintf(buf, sizeof buf, "%d %s \xc2\xb7 %d %s", nLinhas,
-             i18n(nLinhas == 1 ? "título" : "títulos"),
-             nCont, i18n("para retomar"));
-  }
-  else snprintf(buf, sizeof buf, "%d %s", nLinhas, i18n(nLinhas == 1 ? "título" : "títulos"));
+  // No "N titles · N to resume" summary on the Continue tab (owner, 2026-12-22).
+  else buf[0] = 0;
   if (editando) snprintf(buf, sizeof buf, "%s", i18n("Ligue ou desligue as abas e mude a ordem."));
   xp = x;
   // A TROCA DE ABA (e de/para a folha Editar). `tt` e a mola do corpo, `ft` o

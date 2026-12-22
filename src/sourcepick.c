@@ -42,6 +42,7 @@ static struct {
   uint32_t start;
   long deadline;
   int switched, picked, chosen;
+  int subPicked;            // a subtitle was picked by hand this playback (R5)
   uint64_t remembered, preferred;   // by identity: the list may be replaced
   unsigned seen;
   long fired;               // deadline already reported
@@ -113,6 +114,7 @@ void sourcepick_begin(int remembered, int preferred) {
 }
 
 void sourcepick_manual(int i) { play.picked = i; }
+void sourcepick_sub_manual(void) { play.subPicked = 1; }
 
 static void note(int i, int link, int played, long durationMs) {
   uint64_t key = keyAt(i);
@@ -215,6 +217,7 @@ void sourcepick_decide(int current, int runtimeSec, SelSourceOut *out) {
   in.deadlineMs = play.deadline;
   in.switched = play.switched;
   in.chosenLevel = play.chosen;
+  in.subPicked = play.subPicked;
   sel_source(&in, out);
   play.deadline = out->deadlineMs;
   if (out->index >= 0) out->index = at[out->index];

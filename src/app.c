@@ -3389,6 +3389,10 @@ int app_home_recebe_teclas(void) {
 
 static int relogioCabe(void) {
   if (trailerEscondeBarras()) return 0;
+  // Trailer tocando em QUALQUER tela (pagina do titulo inclusive): sem
+  // relogio por cima do video (dono, 22/12). Com o menu aberto ele volta,
+  // como na home.
+  if (trailer_tocando() && !menu_aberto()) return 0;
   // AJUSTES NO GLASS UI (mockup de 03/10): o relogio fica no canto, em cima da
   // ilha de categorias — a tela nao tem mais titulo ali. Com folha, vinculo ou
   // teclado por cima ele some, como na home com um cartao na frente.

@@ -166,6 +166,8 @@ const char *piece_key(PieceId id) { return LIST[id].key; }
 
 int piece_on(PieceId id) {
   const Piece *p = &LIST[id];
+  // Ficha de producao (Wikidata) removida (dono, 22/12): sempre desligada.
+  if (id == PIECE_TITLE_FACTS) return 0;
   if (!p->setting) return !hidden[id];
   return ajustes_piece_value(p->key) != p->off;
 }

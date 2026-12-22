@@ -3816,7 +3816,10 @@ static void home_atualizar_(float dt, Uint32 agora) {
       int pronto = expDesde && (agora - expDesde) >= (Uint32)(atraso * 1000.0f);
       // Fileira DEITADA (e a de continuar assistindo) ja mostra a arte larga:
       // nao ha para o que expandir.
-      if (pronto && podeExpandir(foco.fileira))
+      // O cartao "Ver tudo" nao e cartaz: nao expande (dono, 22/12).
+      int noVerTudo = podeExpandir(foco.fileira) && vtOn(&fileiras[foco.fileira]) &&
+                      foco.coluna == fileiras[foco.fileira].n;
+      if (pronto && podeExpandir(foco.fileira) && !noVerTudo)
         expAbre = motionReduzido ? 1.0f
                    : anim_mola(expAbre, 1.0f, dt, NV_MOLA_TELA); }
   } else {
@@ -5389,6 +5392,11 @@ static void desenhaHero(Uint32 agora, float saida) {
   float empurra = scrollY < 0.0f ? -scrollY : 0.0f;
   float empurraMax = lay == HOME_LAYOUT_MODERNA ? empurraHero() : ANC(NV_HOME_HERO_EMPURRA);
   float aBotao = anim_clamp(1.0f - heroCantoK, 0.0f, 1.0f);   // Moderna: only while the hero has focus
+  // O espaco do botao segue a mola da pagina (o logo desce junto, sem salto);
+  // a OPACIDADE some no primeiro terco dela. Seguindo a mola inteira o "Ver
+  // titulo" ficava meio aceso por quase todo o movimento (dono, 22/12).
+  float slotModerna = aBotao;
+  if (lay == HOME_LAYOUT_MODERNA) aBotao = anim_clamp(1.0f - heroCantoK * 3.0f, 0.0f, 1.0f);
   (void)empurraMax;
   // The text rides with the hero's own state, not the rows' scroll: rows can rest anywhere when there are few of them.
   float empurraTxt = lay == HOME_LAYOUT_PADRAO ? empurraHero() * (1.0f - padK)
@@ -5405,7 +5413,7 @@ static void desenhaHero(Uint32 agora, float saida) {
   }
   base += bordaPag.x;   // retorno de borda do Cima no destaque
   // Moderna: without the button the logo hugs the text (owner 03/10).
-  float slotBtn = (lay == HOME_LAYOUT_MODERNA) ? aBotao : 1.0f;
+  float slotBtn = (lay == HOME_LAYOUT_MODERNA) ? slotModerna : 1.0f;
   float x = homeConteudoX();
   float xAnterior = x + dAnt * r.w;
   float xAtual = x + dAtu * r.w;

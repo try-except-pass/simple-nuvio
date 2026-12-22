@@ -47,6 +47,9 @@ int af_tmdb_fundo_padrao(const char *corpo, const char *base, const char *raiz,
 // (SVG fora). `iso` recebe base/"en"/"und". 1 se achou.
 int af_tmdb_logo(const char *corpo, const char *base, char *fp, size_t n,
                  char *iso, size_t ni);
+// Para /images SEM include_image_language: a ordem acima e, se nada, o
+// primeiro (mais votado) de qualquer lingua, SVG fora. 1 se achou.
+int af_tmdb_logo_qualquer(const char *corpo, const char *base, char *fp, size_t n);
 
 // fanart.tv v3 (/movies/{id} ou /tv/{tvdb}). Fundo sem idioma ("" ou "00")
 // antes do com idioma; entre iguais, mais likes. 1 se achou.

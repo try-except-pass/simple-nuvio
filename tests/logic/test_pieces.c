@@ -53,11 +53,13 @@ static void a_piece_with_a_setting_flips_that_setting(void) {
 }
 
 // PIECE_TITLE_NOTES: dead, the Notes section left the title page on 2026-10-26 (detail.c secaoN).
+// PIECE_TITLE_FACTS: dead, the Wikidata production facts were removed on 2026-12-22 (pieces.c piece_on).
+// PIECE_PAUSE_KICKER: dead, "You're watching" left the pause screen on 2026-12-22 (pausao.c).
 // Every piece is offered by a step of the removal guide, except these: their screens
 // cannot be put in the size guide's sample (they need a live stream, live data or a
 // moment of the player), so a switch there could not be seen working.
 static const int NOT_OFFERED[] = {
-  PIECE_TITLE_NOTES, PIECE_HOME_CUTNOTE, PIECE_MENU_META, PIECE_CTX_GENRE, PIECE_CTX_RATING, PIECE_CTX_SYNOPSIS,   // the context menu is options only
+  PIECE_TITLE_NOTES, PIECE_TITLE_FACTS, PIECE_PAUSE_KICKER, PIECE_HOME_CUTNOTE, PIECE_MENU_META, PIECE_CTX_GENRE, PIECE_CTX_RATING, PIECE_CTX_SYNOPSIS,   // the context menu is options only
   PIECE_TITLE_AUDIENCE, PIECE_TITLE_COMMENTS, PIECE_EP_REMAINING,
   PIECE_SRC_SEEDS, PIECE_TRK_HINTS, PIECE_PLR_SEEKR, PIECE_OPEN_EPISODE, PIECE_OPEN_ADDON, PIECE_OPEN_WAIT, PIECE_SIDE_HEADER, PIECE_NESTE_ROLE,
 };
