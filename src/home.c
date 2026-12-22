@@ -8059,32 +8059,7 @@ static void home_desenhar_(Uint32 agora) {
     y += NV_LEGACY_ROW_HEAD_H + alturaTotalFil(r) + fileiraGap();
   }
 
-  // DEPOIS DA ULTIMA FILEIRA: o aviso de que ha mais catalogo do que caberia.
-  //
-  // O limite de fileiras corta o que e PEDIDO pela rede, e isso e deliberado
-  // (sete fileiras tem de custar sete GET). O que NAO pode acontecer e a pessoa
-  // perder uma fileira que ela tinha e nao ter como saber por que — foi o relato
-  // do issue #11: "recommended no longer showing up like before".
-  //
-  // AQUI e nao no topo: e onde quem procura a fileira que faltou vai parar. A
-  // rolagem e mirada na fileira em foco, entao esta linha aparece justamente
-  // quando o foco chega na ultima, com ~160 px de sobra abaixo dela.
-  //
-  // O texto diz O CAMINHO e nao so o fato. "Ha mais catalogos" sem dizer onde
-  // mudar seria informar e nao resolver.
-  { int fora = desc_catalogos_fora() + cortadasPeloLimite;
-    if (fora > 0 && nFileiras > 0 && !fileirasOcultas && !vazioQr && piece_on(PIECE_HOME_CUTNOTE)) {
-      char aviso[160];
-      snprintf(aviso, sizeof aviso,
-               fora == 1 ? i18n("Cabe %d fileira a mais aqui")
-                         : i18n("Cabem %d fileiras a mais aqui"), fora);
-      TxtLinha l = txt_linha(TXT_CAPTION, aviso, 196, 199, 208, 255);
-      txt_desenhar_alpha(l, homeConteudoX(), y, 0.92f * (1.0f - cinema));
-      { TxtLinha c = txt_linha(TXT_CAPTION2,
-                               "Ajustes  ·  Fileiras da Home  ·  Limite de fileiras",
-                               150, 152, 160, 255);
-        txt_desenhar_alpha(c, homeConteudoX(), y + l.h + 6.0f, 0.92f * (1.0f - cinema)); }
-    } }
+  // The "room for more rows here" note under the last row was removed (owner, 2026-12-22).
 
   // PERGUNTA DE SAIDA. Fica por cima de tudo e some sozinha em 3 s; o segundo
   // Voltar dentro da janela e que fecha (ver home_evento).
