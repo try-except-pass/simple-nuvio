@@ -237,11 +237,9 @@ static int anoDeEpoca(double ms) {
   return tmv.tm_year + 1900;
 }
 
-// A CHAVE NO NIVEL DE CIMA do objeto, e nao a primeira ocorrencia: um item da
-// busca traz genres[0].type="Genre" e genres[0].id ANTES do type/id dele
-// proprio, e js_texto (que acha a primeira) devolvia o genero. Anda pelo
-// objeto pulando cada valor aninhado inteiro. Devolve o ponteiro para a chave
-// (para js_texto/js_num lerem dali) ou NULL.
+// THE KEY AT THE TOP LEVEL of the object, not the first occurrence: a search item carries genres[0].type="Genre" and
+// genres[0].id BEFORE its own type/id, and js_texto (which finds the first) returned the genre. Walks the object
+// skipping each nested value whole. Returns the pointer to the key (for js_texto/js_num to read from) or NULL.
 static const char *chaveTopo(const char *obj, const char *fim, const char *chave) {
   const char *p = obj;
   size_t n = strlen(chave);
@@ -266,13 +264,11 @@ static const char *chaveTopo(const char *obj, const char *fim, const char *chave
   return NULL;
 }
 
-// A ARTE QUE A MESMA BUSCA JA TRAZ (23/09/2026). Cada item da busca vem com
-// images.shelfImageBackground: a arte-chave do titulo, 3840x2160, SEM o nome
-// escrito (conferido em Dune: Part Two — duas figuras contra o por do sol,
-// nada de letreiro), servida pelo mzstatic em qualquer tamanho pelo modelo
-// "{w}x{h}.{f}". MEDIDO na C9: 1920x1080.jpg = 300 KB em 0,25-0,29 s com
-// conexao nova (o mzstatic esta a 30 ms; o TMDB a 150). E a fonte "Apple TV"
-// do destaque: nenhum pedido a mais quando o trailer ja buscou o titulo.
+// THE ART THE SAME SEARCH ALREADY BRINGS (2026-09-23). Each search item comes with images.shelfImageBackground: the
+// title's key art, 3840x2160, WITHOUT the name written on it (checked on Dune: Part Two: two figures against the
+// sunset, no lettering), served by mzstatic at any size through the "{w}x{h}.{f}" template. MEASURED on the C9:
+// 1920x1080.jpg = 300 KB in 0.25-0.29 s on a new connection (mzstatic is 30 ms away; TMDB 150). It is the hero's
+// "Apple TV" source: no extra request when the trailer already searched for the title.
 static void arteDoItem(const char *it, const char *ie, char *arte, unsigned tam) {
   const char *b = strstr(it, "\"shelfImageBackground\"");
   if (!arte || !tam) return;
@@ -282,9 +278,8 @@ static void arteDoItem(const char *it, const char *ie, char *arte, unsigned tam)
       strncmp(arte, "https://", 8)) arte[0] = 0;
 }
 
-// Busca: um unico id com tipo certo, titulo normalizado igual e ano +-1.
-// Dois candidatos distintos = nenhum (remake do mesmo ano e o caso em que
-// adivinhar erra). Sem rede: `corpo` e a resposta de /search.
+// Search: a single id with the right type, the same normalized title and year +-1. Two distinct candidates = none (a
+// remake in the same year is the case where guessing goes wrong). No network: `corpo` is the /search answer.
 static int escolherNaBusca(const char *corpo, const char *titulo, int ano, int serie,
                            char *id, unsigned tam, char *arte, unsigned tamArte) {
   char norm[256], achado[80] = "", arteAchada[600] = "";
@@ -333,16 +328,34 @@ static int escolherNaBusca(const char *corpo, const char *titulo, int ano, int s
 // where Brazil has "Esqueceram de Mim" (checked 2026-12-23). Search there by the Portuguese title (then the original
 // one), the same match as the trailer (exact normalized title, year +-1, one candidate), and take the title page's
 // contentLogo: a transparent PNG served from mzstatic at any size by its "{w}x{h}.{f}" template.
-static int logoDoDetalhe(const char *corpo, char *url, size_t n) {
-  const char *b = corpo ? strstr(corpo, "\"contentLogo\"") : NULL, *fim, *o;
-  char modelo[600], w[16];
+// The object value of the top-level key `chave` of `obj`, or NULL (`*fim` = its end).
+static const char *objetoTopo(const char *obj, const char *chave, const char **fim) {
+  const char *f = obj && *obj == '{' ? js_fim(obj) : NULL, *k = f ? chaveTopo(obj, f, chave) : NULL;
+  if (!k) return NULL;
+  k = strchr(k + strlen(chave) + 2, ':');
+  if (!k) return NULL;
+  k++;
+  while (*k == ' ' || *k == '\n' || *k == '\r' || *k == '\t') k++;
+  if (*k != '{' || !(*fim = js_fim(k))) return NULL;
+  return k;
+}
+// ONLY data.content.images.contentLogo: the same answer has shelves of related titles, each with its own
+// contentLogo, and the first one in the text is one of theirs (Severance, checked 2026-12-23). The content's id
+// must be the one asked for.
+static int logoDoDetalhe(const char *corpo, const char *id, char *url, size_t n) {
+  const char *raiz = corpo ? strchr(corpo, '{') : NULL, *fim, *o;
+  char modelo[600], w[16], cid[80] = "";
   double lw, lh;
   char *p;
-  if (!b) return 0;
-  o = strchr(b, '{');
+  o = objetoTopo(raiz, "data", &fim);
+  o = objetoTopo(o, "content", &fim);
   if (!o) return 0;
-  fim = js_fim(o);
-  if (!fim || !js_texto(o, fim, "url", modelo, sizeof modelo) || strncmp(modelo, "https://", 8) ||
+  { const char *k = chaveTopo(o, fim, "id");
+    if (!k || !js_texto(k, fim, "id", cid, sizeof cid) || strcmp(cid, id)) return 0; }
+  o = objetoTopo(o, "images", &fim);
+  o = objetoTopo(o, "contentLogo", &fim);
+  if (!o) return 0;
+  if ( !js_texto(o, fim, "url", modelo, sizeof modelo) || strncmp(modelo, "https://", 8) ||
       !(p = strstr(modelo, "{w}x{h}.{f}")))
     return 0;
   lw = js_num(o, fim, "width", 0.0);
@@ -359,7 +372,8 @@ static int buscarIdEm(const char *query, const char *titulo, int ano, int serie,
   int r;
   urlEncode(titulo, enc, sizeof enc);
   snprintf(url, sizeof url, UTS_HOST "/search?%s&searchTerm=%s", query, enc);
-  corpo = rede_baixar_com(url, 12, CABS);
+  // 5 s, not the trailer's 12: this runs before the translated text is saved and while the title page loads.
+  corpo = rede_baixar_com(url, 5, CABS);
   if (!corpo) return -1;
   r = escolherNaBusca(corpo, titulo, ano, serie, id, tam, NULL, 0);
   free(corpo);
@@ -412,15 +426,16 @@ static int logoPtBuscar(const char *titulo, const char *original, int ano, int s
   char *corpo;
   int r = 0, i;
   const char *nomes[2] = { titulo, original };
-  for (i = 0; i < 2 && r <= 0; i++) {
+  for (i = 0; i < 2 && r == 0; i++) {
     if (!nomes[i] || !nomes[i][0] || (i == 1 && titulo && !strcmp(titulo, original))) continue;
     r = buscarIdEm(UTS_QUERY_PT, nomes[i], ano, serie, id, sizeof id);
   }
+  // A failed search is not "no logo": it is not remembered, and the next pass asks again.
   if (r <= 0) return r;
   snprintf(u, sizeof u, UTS_HOST "/%s/%s?" UTS_QUERY_PT, serie ? "shows" : "movies", id);
-  corpo = rede_baixar_com(u, 12, CABS);
+  corpo = rede_baixar_com(u, 5, CABS);
   if (!corpo) return -1;
-  r = logoDoDetalhe(corpo, url, n);
+  r = logoDoDetalhe(corpo, id, url, n);
   free(corpo);
   printf("[logo-apple-pt] %.120s (%d): %s\n", titulo && titulo[0] ? titulo : original, ano, r ? "PT store logo" : "no logo");
   fflush(stdout);
