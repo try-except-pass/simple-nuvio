@@ -41,39 +41,34 @@ typedef struct {
   int ocupado;
 } Entrada;
 
-// Fator entre o pixel do BUFFER e o pixel de layout. As fontes sao abertas em
-// `corpo * escala` e a linha cacheada guarda a medida DIVIDIDA por ele, entao
-// todo o resto do app continua medindo em 1920x1080 enquanto o glifo tem a
-// resolucao real da tela.
+// Factor between a BUFFER pixel and a layout pixel. Fonts open at `size * scale` and a cached line keeps its
+// measure DIVIDED by it, so the rest of the app keeps measuring in 1920x1080 while the glyph has the screen's
+// real resolution.
 //
-// Sem isto o texto era rasterizado a 1080p e ampliado ao dobro na TV 4K — que
-// e exatamente o borrao que o dono viu comparando com o app web, onde o
-// navegador rasteriza no devicePixelRatio.
+// Without this the text was rasterized at 1080p and doubled on a 4K TV: exactly the blur the owner saw next to
+// the web app, where the browser rasterizes at devicePixelRatio.
 static float escalaTxt = 1.0f;
-// CAMADA AMPLIADA (gfx.h, "Tamanho da interface"). Dentro de uma camada com
-// gfx_escala() != 1 o texto e rasterizado em `corpo * escalaTxt * s` e a
-// linha guarda a medida dividida por esse fator: o layout da camada mede em
-// unidades virtuais e o glifo sai com a resolucao do tamanho final, nunca uma
-// textura de 1x esticada. A camada 0 e o caminho de sempre, intocado; a 1 tem
-// as proprias fontes, abertas sob demanda sobre os mesmos bytes, e as proprias
-// linhas no cache (a chave leva o fator).
+// SCALED LAYER (gfx.h, "Interface size"). Inside a layer with gfx_escala() != 1 text is rasterized at
+// `size * escalaTxt * s` and the line keeps its measure divided by that factor: the layer lays out in virtual
+// units and the glyph comes out at the final size's resolution, never a stretched 1x texture. Layer 0 is the
+// usual path, untouched; the others have their own fonts, opened on demand over the same bytes, and their own
+// lines in the cache (the key carries the factor).
 //
-// VARIAS CAMADAS AO MESMO TEMPO (04/10). Eram duas (1x e "a ampliada"), e a
-// ampliada fechava tudo quando o fator mudava. Mas um mesmo quadro pode
-// desenhar em DOIS fatores diferentes de 1: Ajustes a 80% e, por cima, a
-// pilula do menu no fator fixo dele (0,9, layout Dinamica). Cada quadro
-// trocava 0,8 -> 0,9 -> 0,8, fechava as fontes e despejava as linhas da
-// outra: 62 linhas rasterizadas de novo POR QUADRO (tests/ajustes_shot.c,
-// NUVIO_SHOT_TXT). No Mac cabe no orcamento; na TV o orcamento por quadro
-// (TXT_MS_QUADRO) acaba antes, e o que vem depois na ordem do desenho (os
-// chips do resumo, as dicas, o rotulo da pilula) ficava sem texto para
-// sempre. Agora cada fator tem a sua casa (TXT_NCAM - 1 fatores vivos); a
-// casa menos usada so e reaproveitada quando aparece um fator novo.
-// 18/10: quatro fatores vivos num quadro so da Biblioteca com a interface em 85%
-// (topo 1,02, grade 0,85, menu 0,78, camadas ESCALA_INI 0,723): com tres casas
-// elas se despejavam a cada quadro e o texto do selo "Assistido" sumia/piscava
-// na C9. Cinco fatores vivos.
-#define TXT_NCAM 6
+// SEVERAL LAYERS AT ONCE (04/10). There were two (1x and "the scaled one"), and the scaled one closed everything
+// when the factor changed. But one frame can draw at TWO factors other than 1: Settings at 80% and, on top, the
+// menu pill at its fixed factor (0.9, Dynamic layout). Each frame went 0.8 -> 0.9 -> 0.8, closed the fonts and
+// evicted the other layer's lines: 62 lines rasterized again PER FRAME (tests/ajustes_shot.c, NUVIO_SHOT_TXT). On
+// a Mac that fits the budget; on the TV the per-frame budget (TXT_MS_QUADRO) ran out first, and whatever came
+// later in draw order (summary chips, hints, the pill label) stayed without text for good. Now each factor has
+// its own slot (TXT_NCAM - 1 live factors); the least used slot is only reused when a new factor appears.
+// 18/10: four live factors in one Library frame with the interface at 85% (top 1.02, grid 0.85, menu 0.78,
+// ESCALA_INI layers 0.723): with three slots they evicted each other every frame and the "Watched" badge text
+// vanished/flashed on the C9. Five live factors.
+// 23/12: the title page, the actor page and the episode list draw in more than five factors on the owner's TV (per
+// element sizes on top of the text size): the layers evicted each other every frame, the budget went on the same
+// 10 lines again and again, and names, episode titles and the actor page captions stayed blank or flashed. Fifteen
+// live factors, and a layer drawn in this frame or the last one is never the one closed (camadaAtualizar).
+#define TXT_NCAM 16
 static int camada;
 static char arabeBoldCaminho[600];   // Real Sans Arabic Bold (#335), set by txt_iniciar
 static char naskhBoldCaminho[600];   // Matching Bold for the Naskh fallback
@@ -82,6 +77,8 @@ static void arabeBoldFechar(void);
 static int pisoCam[TXT_NCAM];
 static float escCamSlot[TXT_NCAM];   // o fator de cada casa (0 = livre; a 0 e sempre 1x)
 static unsigned long usoCam[TXT_NCAM];
+static unsigned long quadroCam[TXT_NCAM];   // last text frame (quadroTxt) that used the layer
+int txt_camadas_fechadas;   // layers closed to make room since the last report (main.c logs it)
 static unsigned long relogioCam;
 #define escCam (escCamSlot[camada])
 // A panel's own text size (sizes.h size_text_k): the glyphs are rasterized at the layer's factor times it (ESC_R),
@@ -178,45 +175,37 @@ TxtFamilia txt_fonte_interface(void) { return fonteInterface; }
 // texto depois do susto, nunca tela cinza.
 void txt_aliviar(void) { limparCacheTexto(); }
 
-// Quantas linhas NOVAS podem ser rasterizadas por quadro.
+// How many NEW lines may be rasterized per frame.
 //
-// Medido no aparelho: entrar na pagina de detalhe rasteriza 12 linhas de uma
-// vez e custa 12 ms — um quadro inteiro, e o tranco aparece exatamente na
-// transicao que se quer suave. Rasterizar em conta-gotas faz o texto assentar
-// um ou dois quadros depois, o que ninguem ve; o tranco, todo mundo ve.
-// 2 e nao 4: com 4 o pior quadro media 6 ms so de texto, e o objetivo aqui e
-// que NENHUMA parte sozinha coma mais que um terco do quadro.
-// QUATRO, e o numero e MEDIDO e nao escolhido.
+// Measured on a device: opening the detail page rasterizes 12 lines at once and costs 12 ms, a whole frame, and
+// the hitch lands exactly on the transition that should be smooth. Rasterizing drop by drop makes the text settle
+// a frame or two later, which nobody sees; everybody sees the hitch.
+// FOUR, and the number is MEASURED, not chosen.
 //
-// Eram dois, e o teto existe por um motivo real: rasterizar custa, e uma tela
-// nova pede dezenas de linhas ineditas de uma vez. Mas com dois, ABRIR UM MODAL
-// deixava a maior parte do texto em branco por varios quadros — as linhas vao
-// entrando de duas em duas e, num aparelho mais lento, isso se le como "o texto
-// some". Foi o relato do dono no Tizen, e a mesma coisa que a foto do modal de
-// opcoes mostrou com uma linha vazia.
+// It was two, and the cap exists for a real reason: rasterizing costs, and a new screen asks for dozens of new
+// lines at once. But with two, OPENING A MODAL left most of its text blank for several frames: lines arrive two
+// by two and, on a slower device, that reads as "the text disappears". That was the owner's report on Tizen, and
+// the options modal photo showed the same thing with an empty line.
 //
-// MEDIDO na LG OLED65C9 antes de mexer: "texto 2.5ms em 2 linhas", pior quadro
-// 23,6 ms, 0 janks. Quatro linhas custam ~5 ms no quadro em que a tela abre, e
-// SO nesse — em regime a telemetria diz "texto 0.0ms em 0 linhas". O contador
-// de janks e quem decide se este numero pode subir mais; se ele sair de zero
-// abrindo tela, o certo e voltar a tres, nao ignorar.
+// MEASURED on the LG OLED65C9 before the change: "texto 2.5ms em 2 linhas", worst frame 23.6 ms, 0 janks. Four
+// lines cost ~5 ms in the frame the screen opens, and ONLY there: in steady state the telemetry says
+// "texto 0.0ms em 0 linhas". The jank counter decides whether this number may go up; if it leaves zero when a
+// screen opens, go back to three rather than ignore it.
 #define TXT_POR_QUADRO 4
 static int rastNesteQuadro;
 static unsigned long quadroTxt = 1;
-// Sobe quando alguma fonte e fechada: as letras que txt_aquecer carregou foram junto.
+// Goes up when a font is closed: the letters txt_aquecer loaded went with it.
 static unsigned geracaoFontes;
-static Uint64 iniQuadroCont;   // inicio do desenho do quadro (txt_novo_quadro)
+static Uint64 iniQuadroCont;   // start of the frame's drawing (txt_novo_quadro)
 extern double txt_ms;
 static double msIniQuadro;
 
-// TEXTO DE UMA VEZ (#172: "o texto aparece aos poucos, nao e fluido"; dono,
-// 29/09/2026: "tem como carregar de uma vez?"). Com um teto fixo de 4 linhas por
-// quadro, uma tela nova mostrava o texto entrando em degraus por varios quadros.
-// Agora o teto de 4 e o PISO: depois dele o rasterizador continua enquanto o
-// quadro tiver gasto menos de TXT_MS_QUADRO em texto (e ate TXT_MAX_QUADRO
-// linhas). O preco e UM quadro mais longo no instante em que a tela abre —
-// coberto pela propria animacao de entrada — em troca de o texto inteiro
-// aparecer junto. Em regime nada muda: sem linha nova, nada e rasterizado.
+// TEXT ALL AT ONCE (#172: "text appears bit by bit, it is not smooth"; owner, 2026-09-29: "can it load at once?").
+// With a fixed cap of 4 lines per frame, a new screen showed its text arriving in steps over several frames. Now
+// 4 is the FLOOR: past it the rasterizer goes on while the frame has spent less than TXT_MS_QUADRO on text (and up
+// to TXT_MAX_QUADRO lines). The price is ONE longer frame when the screen opens, covered by its entry animation,
+// in exchange for the whole text appearing together. In steady state nothing changes: no new line, nothing
+// rasterized.
 #define TXT_MS_QUADRO  24.0
 #define TXT_MAX_QUADRO 64
 
@@ -1281,30 +1270,37 @@ static void fecharCamadaAmpliada(int k) {
   fdEsquecer();
 }
 
-// Qual camada vale agora: a casa do fator do gfx (gfx_escala). Barata — uma
-// comparacao por casa — e chamada na entrada de quem rasteriza, mede ou desenha.
-// O MESMO FATOR, com folga de arredondamento. Comparado exato, 1,2 calculado por
-// outro caminho (1,2000001) abria uma SEGUNDA camada com as mesmas fontes e
-// carregava todas as letras de novo (visto no arnes em 20/12, Biblioteca e Busca).
+// Which layer applies now: the slot of gfx's factor (gfx_escala). Cheap (one comparison per slot), called on
+// entry by whoever rasterizes, measures or draws.
+// THE SAME FACTOR, with rounding slack. Compared exactly, 1.2 computed another way (1.2000001) opened a SECOND
+// layer with the same fonts and loaded every letter again (seen in the harness on 20/12, Library and Search).
 static int mesmoFator(float a, float b) { return a - b < 1e-4f && b - a < 1e-4f; }
 static void camadaAtualizar(void) {
   float kt = size_text_k(size_panel()), e = gfx_escala() * kt;
   int floor = e < 1 && gfx_escala_ui() < 1;
-  int k, livre = -1, velha = 1;
+  int k, livre = -1, velha = -1, qualquer = 1;
   if (mesmoFator(e, 1.0f) && mesmoFator(kt, 1.0f)) { camada = 0; return; }
-  if (camada > 0 && mesmoFator(escCamSlot[camada], e) && pisoCam[camada] == floor && mesmoFator(kCam[camada], kt)) { usoCam[camada] = ++relogioCam; return; }
-  for (k = 1; k < TXT_NCAM; k++) {
-    if (mesmoFator(escCamSlot[k], e) && pisoCam[k] == floor && mesmoFator(kCam[k], kt)) { camada = k; usoCam[k] = ++relogioCam; return; }
-    if (escCamSlot[k] <= 0.0f && livre < 0) livre = k;
-    if (usoCam[k] < usoCam[velha]) velha = k;
+  if (camada > 0 && mesmoFator(escCamSlot[camada], e) && pisoCam[camada] == floor && mesmoFator(kCam[camada], kt)) {
+    usoCam[camada] = ++relogioCam; quadroCam[camada] = quadroTxt; return;
   }
-  // Fator novo: uma casa livre, ou a menos usada (fechada antes de reusar).
-  k = livre > 0 ? livre : velha;
-  if (livre < 0) fecharCamadaAmpliada(k);
+  for (k = 1; k < TXT_NCAM; k++) {
+    if (mesmoFator(escCamSlot[k], e) && pisoCam[k] == floor && mesmoFator(kCam[k], kt)) {
+      camada = k; usoCam[k] = ++relogioCam; quadroCam[k] = quadroTxt; return;
+    }
+    if (escCamSlot[k] <= 0.0f && livre < 0) livre = k;
+    if (usoCam[k] < usoCam[qualquer]) qualquer = k;
+    // Only a layer idle for two frames may be closed: closing one the screen is drawing evicts its lines, and they
+    // come back next frame to close another (the blank text of 23/12).
+    if (quadroCam[k] + 1 < quadroTxt && (velha < 0 || usoCam[k] < usoCam[velha])) velha = k;
+  }
+  // New factor: a free slot, or the least used idle one (closed before reuse); all busy, the least used.
+  k = livre > 0 ? livre : velha > 0 ? velha : qualquer;
+  if (livre < 0) { fecharCamadaAmpliada(k); txt_camadas_fechadas++; }
   escCamSlot[k] = e;
   pisoCam[k] = floor;
   kCam[k] = kt;
   usoCam[k] = ++relogioCam;
+  quadroCam[k] = quadroTxt;
   camada = k;
 }
 
@@ -1694,14 +1690,12 @@ static TxtLinha linhaCache(TxtEstilo estilo, const char *s, int r, int g, int b,
   if (!s || !*s || estilo < 0 || estilo >= TXT_NFONTES ||
       !fonteDe(familia, estilo, s)) return vazia;
 
-  // ANTES DA CHAVE do cache, para que a linha limpa seja a linha guardada: duas
-  // entradas que diferem so por um emoji que ninguem desenha passam a ser a
-  // mesma, o que tambem alivia a tabela na tela de fontes.
-  // Vale para TODA familia da interface (#186): a limpeza decide por glifo, entao
-  // o simbolo que a face sabe desenhar fica; so o que viraria quadrado sai. Ela
-  // era so da Inter, e com "LG Display" ou "Droid Sans" o ⚡ dos nomes de fonte
-  // de addon aparecia como caixa.
-  // Por letra, cada letra e limpa com a fonte dela (rasterTracking).
+  // BEFORE the cache KEY, so the cleaned line is the stored one: two entries that differ only by an emoji nobody
+  // draws become the same, which also relieves the table on the sources screen.
+  // Applies to EVERY interface family (#186): the cleanup decides per glyph, so a symbol the face can draw stays;
+  // only what would become a box goes. It was Inter only, and with "LG Display" or "Droid Sans" the ⚡ in add-on
+  // source names showed as a box.
+  // Per letter, each letter is cleaned with its own font (rasterTracking).
   if (!trk) {
     TTF_Font *fl = fonteDe(familia, estilo, s), *a1, *a2;
     altDe(familia, estilo, fl, &a1, &a2);
@@ -1717,23 +1711,18 @@ static TxtLinha linhaCache(TxtEstilo estilo, const char *s, int r, int g, int b,
     snprintf(chave, sizeof chave, "%s%d:%d:%d|%.232s", pre, (int)familia,
              (int)estilo, enfase & 3, s);
 
-  // Hash da chave para evitar o strcmp em quase todas as entradas: a busca
-  // roda para CADA linha de CADA quadro, e comparar 288 bytes centenas de
-  // vezes por quadro custa mais que o desenho.
+  // Hash of the key to skip the strcmp on almost every entry: the lookup runs for EVERY line of EVERY frame, and
+  // comparing 288 bytes hundreds of times per frame costs more than the drawing.
   unsigned long h = 2166136261UL;
   { const char *p = chave;
     for (; *p; p++) { h ^= (unsigned char)*p; h *= 16777619UL; } }
 
-  // Sondagem a partir de h % MAX_LINHAS, e nao varredura das 256 entradas.
-  // Esta busca roda para CADA linha de CADA quadro; a varredura completa
-  // custava em media 128 comparacoes por acerto. Sondando do ponto do hash o
-  // acerto sai nas primeiras casas, e a busca PARA no primeiro slot vazio:
-  // quem foi inserido por esta mesma regra nunca esta depois de um buraco.
+  // Probing from h % MAX_LINHAS, not a scan of all 256 entries. This lookup runs for EVERY line of EVERY frame;
+  // the full scan cost 128 comparisons per hit on average. Probing from the hash finds the hit in the first slots,
+  // and the search STOPS at the first empty slot: an entry inserted by this same rule is never past a hole.
   //
-  // O despejo LRU pode abrir um buraco no meio de uma corrente antiga; o
-  // efeito e no maximo uma rerasterizacao daquela linha (que entra de novo
-  // mais perto do hash), nunca resultado errado — a chave e conferida por
-  // strcmp de qualquer forma.
+  // LRU eviction can open a hole in the middle of an old chain; the effect is at most one re-rasterization of that
+  // line (which comes back closer to its hash), never a wrong result: the key is checked with strcmp anyway.
   int livre = -1;
   for (int k = 0; k < MAX_LINHAS; k++) {
     int i = (int)((h + (unsigned long)k) % MAX_LINHAS);
@@ -1746,8 +1735,8 @@ static TxtLinha linhaCache(TxtEstilo estilo, const char *s, int r, int g, int b,
     }
   }
 
-  // Orcamento estourado: devolve vazio e tenta de novo no proximo quadro. A
-  // linha aparece com um quadro de atraso em vez de travar o atual.
+  // Budget spent: return empty and try again next frame. The line appears one frame late instead of stalling this
+  // one.
   if (rastNesteQuadro >= TXT_POR_QUADRO &&
       (rastNesteQuadro >= TXT_MAX_QUADRO || txt_ms - msIniQuadro >= TXT_MS_QUADRO)) {
     txt_pendentes++;
@@ -1756,8 +1745,8 @@ static TxtLinha linhaCache(TxtEstilo estilo, const char *s, int r, int g, int b,
   rastNesteQuadro++;
   int slot = livre;
   if (slot < 0) {
-    // Tabela cheia: so agora vale a varredura completa atras do LRU. Isso
-    // acontece no maximo TXT_POR_QUADRO vezes por quadro, nao por linha.
+    // Table full: only now is the full scan for the LRU worth it. It happens at most TXT_POR_QUADRO times per
+    // frame, not per line.
     unsigned long menor = ~0UL;
     for (int i = 0; i < MAX_LINHAS; i++)
       if (cache[i].ocupado && cache[i].quadroUso != quadroTxt &&
@@ -1769,7 +1758,7 @@ static TxtLinha linhaCache(TxtEstilo estilo, const char *s, int r, int g, int b,
   if (slot < 0) { txt_pendentes++; return vazia; }
   if (cache[slot].ocupado) txt_despejos++;
   if (cache[slot].ocupado && cache[slot].linha.tex) {
-    // avisa o gfx: o nome pode ser reutilizado pelo glGenTextures logo abaixo
+    // tell gfx: the name may be reused by the glGenTextures just below
     gfx_tex_esquecer(cache[slot].linha.tex);
     glDeleteTextures(1, &cache[slot].linha.tex);
   }
@@ -1779,7 +1768,7 @@ static TxtLinha linhaCache(TxtEstilo estilo, const char *s, int r, int g, int b,
   float w = 0.0f;
   SDL_Surface *cv = trk ? rasterTracking(estilo, s, cor, familia, *trk, &w)
                         : rasterLinha(estilo, s, cor, familia, enfase);
-  // O slot ja perdeu a textura: sem linha nova ele sai da tabela.
+  // The slot already lost its texture: without a new line it leaves the table.
   if (!cv) { cache[slot].ocupado = 0; return vazia; }
 
   GLuint t; glGenTextures(1, &t); glBindTexture(GL_TEXTURE_2D, t);
@@ -1788,17 +1777,17 @@ static TxtLinha linhaCache(TxtEstilo estilo, const char *s, int r, int g, int b,
   glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
   glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
   glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-  gfx_tex_esquecer(0);  // o bind do upload passou por fora do gfx_rect
+  gfx_tex_esquecer(0);  // the upload's bind went around gfx_rect
 
   cache[slot].ocupado = 1;
   cache[slot].hash = h;
   strncpy(cache[slot].chave, chave, sizeof cache[slot].chave - 1);
-  // Medida em unidades de LAYOUT, nao em pixeis do buffer.
+  // Measure in LAYOUT units, not buffer pixels.
   cache[slot].linha.tex = t;
   cache[slot].linha.w = (int)(cv->w / ESC_T + 0.5f);
   cache[slot].linha.h = (int)(cv->h / ESC_T + 0.5f);
-  // Tamanho da textura, so na camada ampliada: la o quad e desenhado no pixel
-  // exato do glifo (txt_desenhar_alpha), e nao em w*s arredondado.
+  // Texture size, scaled layer only: there the quad is drawn at the glyph's exact pixel (txt_desenhar_alpha), not at
+  // a rounded w*s.
   cache[slot].linha.pw = camada ? cv->w : 0;
   cache[slot].linha.ph = camada ? cv->h : 0;
   cache[slot].larg = w;
@@ -1815,10 +1804,9 @@ static TxtLinha linhaFamilia(TxtEstilo estilo, const char *s, int r, int g,
   return linhaCache(estilo, s, r, g, b, a, familia, enfase, NULL, NULL);
 }
 
-// BRANCO NAO PRECISA DE CONVERSAO: o SDL_ttf entrega ARGB8888 e a textura le
-// R, G, B, A, mas com R = G = B os bytes sao os mesmos nas duas ordens. Do
-// SDL_ttf 2.0.18 em diante uma fonte pode trazer glifo COLORIDO, e ai a ordem
-// volta a importar (as TVs de webOS 3 a 6 tem a 2.0.14).
+// WHITE NEEDS NO CONVERSION: SDL_ttf hands out ARGB8888 and the texture reads R, G, B, A, but with R = G = B the
+// bytes are the same in both orders. From SDL_ttf 2.0.18 on a font may carry COLOUR glyphs, and then the order
+// matters again (webOS 3 to 6 TVs have 2.0.14).
 static int ttfSoBranco(void) {
   static int v = -1;
   if (v < 0) {
@@ -1827,7 +1815,7 @@ static int ttfSoBranco(void) {
   }
   return v;
 }
-// A superficie de uma linha ja limpa, no formato da textura.
+// The surface of an already cleaned line, in the texture's format.
 static SDL_Surface *rasterLinha(TxtEstilo estilo, const char *s, SDL_Color cor,
                                 TxtFamilia familia, int enfase) {
   char limpo[1600];
@@ -1837,12 +1825,11 @@ static SDL_Surface *rasterLinha(TxtEstilo estilo, const char *s, SDL_Color cor,
   altDe(familia, estilo, fonte, &alt1, &alt2);
   char vis[1600];
   const char *v = visualDe(fonte, s, vis, sizeof vis);
-  // SOMA ao estilo que a fonte ja tem, e RESTAURA depois. As familias de
-  // reserva nascem com TTF_STYLE_BOLD ligado (ver txt_iniciar); zerar aqui
-  // tiraria delas o peso que o app inteiro conta com.
+  // ADDS to the style the font already has, and RESTORES it afterwards. The fallback families start with
+  // TTF_STYLE_BOLD on (see txt_iniciar); clearing it here would take away the weight the whole app relies on.
   int estiloAnt, novo = 0;
   arabeCorpo = (int)(corpoAtual(estilo) * ESC_R + 0.5f);
-  if (bidi_tem_arabe(v) && !txtTemLatim(v)) {   // #335, #205: Naskh Bold em todo peso
+  if (bidi_tem_arabe(v) && !txtTemLatim(v)) {   // #335, #205: Naskh Bold at every weight
     TTF_Font *bf = arabeBoldFace(fonte);
     if (bf) { fonte = bf; enfase &= ~TXT_ENF_NEGRITO; }
     // Keep synthetic bold when the bundled Bold face is unavailable.
@@ -1861,12 +1848,10 @@ static SDL_Surface *rasterLinha(TxtEstilo estilo, const char *s, SDL_Color cor,
 }
 
 
-// TRACKING NUMA TEXTURA SO. txt_tracking desenhava uma linha por LETRA: um
-// kicker de 12 letras eram 12 buscas no cache e 12 desenhos, todo quadro. Nos
-// Ajustes isso era 45% dos desenhos (tests/ajustes_perf.sh). Aqui as letras
-// sao rasterizadas como antes, uma a uma e limpas pela fonte de cada uma, e
-// coladas no lugar em que eram desenhadas: x da letra = soma das larguras de
-// layout + trk. A largura devolvida e a mesma conta de antes.
+// TRACKING IN ONE TEXTURE. txt_tracking drew one line per LETTER: a 12-letter kicker was 12 cache lookups and 12
+// draws, every frame. In Settings that was 45% of the draws (tests/ajustes_perf.sh). Here the letters are
+// rasterized as before, one by one and cleaned with each one's font, and pasted where they used to be drawn:
+// letter x = sum of the layout widths + trk. The returned width is the same sum as before.
 static SDL_Surface *rasterTracking(TxtEstilo estilo, const char *s, SDL_Color cor,
                                    TxtFamilia familia, float trk, float *larg) {
   SDL_Surface *sf[128], *out;
@@ -1988,7 +1973,7 @@ static int larguraLinhaMedir(TxtEstilo estilo, const char *s, TxtFamilia familia
   const char *v = visualDe(fonte, s, vis, sizeof vis);
   int estiloAnt, novo = 0;
   arabeCorpo = (int)(corpoAtual(estilo) * ESC_R + 0.5f);
-  if (bidi_tem_arabe(v) && !txtTemLatim(v)) {   // #335, #205: Naskh Bold em todo peso
+  if (bidi_tem_arabe(v) && !txtTemLatim(v)) {   // #335, #205: Naskh Bold at every weight
     TTF_Font *bf = arabeBoldFace(fonte);
     if (bf) { fonte = bf; enfase &= ~TXT_ENF_NEGRITO; }
     // Keep synthetic bold when the bundled Bold face is unavailable.

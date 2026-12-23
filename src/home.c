@@ -537,12 +537,13 @@ static Uint32 heroTrocaEm = 0;
 //             quadro em que a textura fica pronta E o esvanecimento acabou.
 static float heroSai   = 0.0f;
 static float heroEntra = 1.0f;
-// O CANTO (dono, 2026-10-28): 0 = a arte do destaque em tela cheia, 1 = recuada para a faixa do canto superior direito (a
-// Moderna, com o foco nas fileiras). Uma mola leva de um a outro: a arte encolhe e anda, em vez de aparecer e sumir.
+// THE CORNER (owner, 2026-10-28): 0 = the banner art full screen, 1 = pulled back to the top right strip (Modern,
+// focus on the rows). A spring goes from one to the other: the art shrinks and moves instead of appearing/vanishing.
 static float heroCantoK = 0.0f;
 static float padK = 0.0f;   // Default layout, full-page banner: 0 full page (hero focus) .. 1 banner (rows focus)
 static float heroVolta = 1.0f;   // 0..1: back on the banner the full-page art fades in instead of growing back
-static int heroNoCanto(void);   // o alvo da mola, mais abaixo
+static float heroTxtVoltaMs = 1e9f;   // ms since focus came back to the banner (Moderna): the details wait, then fade in
+static int heroNoCanto(void);   // the spring's target, further down
 static GfxRect heroArtworkRect(int lay, int cheio);
 static int heroPadCheio(void);   // Standard layout with the full-page banner
 // Stage switches fade through the base background, never stack fullscreen passes.
@@ -1694,11 +1695,11 @@ static int cwPoster(int r) {
   return r >= 0 && r < MAX_FIL && fileiras[r].tipo == FILEIRA_POSTER && !strcmp(fileiras[r].chave, "continue_watching");
 }
 static int temRotulo(TipoFileira t) {
-  // O rotulo abaixo do poster so existe no poster EM PE. No card deitado o web
-  // poe a legenda DENTRO da moldura (.home-poster-landscape-copy) e esconde o
-  // bloco de fora (.home-poster-card.is-landscape .home-poster-copy{display:none}).
-  if (t == FILEIRA_HEROI_DIVIDIDO) return 1;   // ano e nota embaixo do poster
-  if (t == FILEIRA_REDONDA) return 1;   // pessoa sem nome embaixo nao se reconhece
+  // The label below the poster only exists on the PORTRAIT poster. On the landscape card the web puts the caption
+  // INSIDE the frame (.home-poster-landscape-copy) and hides the outer block
+  // (.home-poster-card.is-landscape .home-poster-copy{display:none}).
+  if (t == FILEIRA_HEROI_DIVIDIDO) return 1;   // year and rating under the poster
+  if (t == FILEIRA_REDONDA) return 1;   // a person without a name underneath is not recognisable
   return ajustes_rotulos_poster() && (t == FILEIRA_POSTER ||
          (t == FILEIRA_NORMAL && !ajustes_posteres_deitados()));
 }
@@ -1983,9 +1984,38 @@ static float extraTipo(TipoFileira t) {
   return t == FILEIRA_LINHA_TEMPO ? NV_TEMPO_FAIXA_H : t == FILEIRA_PALCO ? 70.0f
        : t == FILEIRA_HEROI_DIVIDIDO ? NV_DIV_META_H : 0.0f;
 }
+// THE LABEL BLOCK UNDER THE CARDS, AS DRAWN. It was a flat NV_POSTER_COPY_H (74) for every row with labels, while
+// a row of one-line titles draws much less: the gap to the next row then depended on the card style and the
+// titles (owner, 2026-12-23: "the spacing between rows is not consistent"). Each row keeps the tallest label it
+// has drawn (desenhaRotuloCard_ reports it while rotuloFil names the row); the flat height is the guess until the
+// row has been drawn once, and a rebuilt row (other catalog, size or style) measures again.
+static float rotuloMedido[MAX_FIL];
+static unsigned rotuloDono[MAX_FIL];
+static int rotuloFil = -1;
+static float rotuloKp = 1.0f;
+static unsigned rotuloAssinatura(int r) {
+  unsigned h = 2166136261u;
+  const char *p;
+  for (p = fileiras[r].chave; *p; p++) { h ^= (unsigned char)*p; h *= 16777619u; }
+  h ^= (unsigned)fileiras[r].tipo * 2654435761u;
+  h ^= (unsigned)(homeParteK(SIZE_HOME_CARD_TEXT) * 1000.0f + 0.5f) * 40503u;
+  return h ? h : 1u;
+}
+static void rotuloMedir(float alturaRotulo) {
+  int r = rotuloFil;
+  unsigned a;
+  if (r < 0 || r >= MAX_FIL || r >= nFileiras || alturaRotulo <= 0.0f) return;
+  a = rotuloAssinatura(r);
+  if (rotuloDono[r] != a) { rotuloDono[r] = a; rotuloMedido[r] = 0.0f; }
+  if (alturaRotulo > rotuloMedido[r]) rotuloMedido[r] = alturaRotulo;
+}
 static float alturaTotalFil(int r) {
-  return alturaFil(r) + ((temRotulo(fileiras[r].tipo) || cwPoster(r)) && fileiras[r].tipo != FILEIRA_HEROI_DIVIDIDO
-                         ? NV_POSTER_COPY_H * homeParteK(SIZE_HOME_CARD_TEXT) : 0.0f) + extraTipo(fileiras[r].tipo);
+  float rot = 0.0f;
+  if ((temRotulo(fileiras[r].tipo) || cwPoster(r)) && fileiras[r].tipo != FILEIRA_HEROI_DIVIDIDO) {
+    rot = NV_POSTER_COPY_H * homeParteK(SIZE_HOME_CARD_TEXT);
+    if (r < MAX_FIL && rotuloMedido[r] > 0.0f && rotuloDono[r] == rotuloAssinatura(r)) rot = rotuloMedido[r];
+  }
+  return alturaFil(r) + rot + extraTipo(fileiras[r].tipo);
 }
 static float alfaFileiraHome(int r, float y, float topo, float corte) {
   float fade = anim_clamp((y - (topo - 80.0f)) / 80.0f, 0.0f, 1.0f);
@@ -3850,7 +3880,8 @@ static void home_atualizar_(float dt, Uint32 agora) {
     if (fabsf(padK - alvoPad) < 0.002f) padK = alvoPad; }
   { float alvoCanto = heroNoCanto() ? 1.0f : 0.0f;
     // Down to the rows the art shrinks; back up it does not grow again, it fades in at full size.
-    if (alvoCanto == 0.0f && heroCantoK > 0.001f && focoHero && !motionReduzido) { heroCantoK = 0.0f; heroVolta = 0.0f; }
+    if (alvoCanto == 0.0f && heroCantoK > 0.001f && focoHero && !motionReduzido) { heroCantoK = 0.0f; heroVolta = 0.0f; heroTxtVoltaMs = 0.0f; }
+    if (heroTxtVoltaMs < 1e8f) heroTxtVoltaMs += dt * 1000.0f;
     heroVolta = motionReduzido ? 1.0f : fminf(1.0f, heroVolta + dt * 1000.0f / 450.0f);
     heroCantoK = motionReduzido ? alvoCanto : anim_mola(heroCantoK, alvoCanto, dt, NV_MOLA_PAGINA);
     if (fabsf(heroCantoK - alvoCanto) < 0.002f) heroCantoK = alvoCanto;
@@ -5376,12 +5407,16 @@ static void desenhaHero(Uint32 agora, float saida) {
   heroArteRect = r;
 
   float aTexto = (1.0f - saida) * aVis * heroVisivelToque();
-  // Herói dividido em foco: o painel da fileira já mostra logo/meta/sinopse;
-  // fica só o fundo, para a ficha aparecer uma vez.
+  // Back from the rows (Moderna): the rows are still sliding down where the details sit, so they wait
+  // 220 ms and then fade in over 600 ms instead of appearing on top of them (owner, 2026-12-23).
+  if (lay == HOME_LAYOUT_MODERNA && heroTxtVoltaMs < 820.0f)
+    aTexto *= anim_suave(anim_clamp((heroTxtVoltaMs - 220.0f) / 600.0f, 0.0f, 1.0f));
+  // Split hero focused: the row's panel already shows logo/meta/synopsis; only the background stays, so the details
+  // appear once.
   if (!focoHero && foco.fileira >= 0 && foco.fileira < nFileiras &&
       fileiras[foco.fileira].tipo == FILEIRA_HEROI_DIVIDIDO) aTexto = 0.0f;
-  // MODO CINEMA: o bloco desce NV_CINEMA_DESCE enquanto apaga (o do detalhe) e
-  // so o logo fica. `aCopy` e a opacidade do que SOME; o logo segue `aTexto`.
+  // CINEMA MODE: the block moves down NV_CINEMA_DESCE while it fades (as on the detail page) and only the logo
+  // stays. `aCopy` is the opacity of what GOES; the logo follows `aTexto`.
   float cin = trailercinema_t(&heroCinema);
   float aCopy = aTexto * (1.0f - cin);
   float descidaCopy = saida * NV_TELA_H * 0.06f + cin * NV_CINEMA_DESCE;
@@ -5392,9 +5427,9 @@ static void desenhaHero(Uint32 agora, float saida) {
   float empurra = scrollY < 0.0f ? -scrollY : 0.0f;
   float empurraMax = lay == HOME_LAYOUT_MODERNA ? empurraHero() : ANC(NV_HOME_HERO_EMPURRA);
   float aBotao = anim_clamp(1.0f - heroCantoK, 0.0f, 1.0f);   // Moderna: only while the hero has focus
-  // O espaco do botao segue a mola da pagina (o logo desce junto, sem salto);
-  // a OPACIDADE some no primeiro terco dela. Seguindo a mola inteira o "Ver
-  // titulo" ficava meio aceso por quase todo o movimento (dono, 22/12).
+  // The button's space follows the page spring (the logo moves down with it, no jump); its OPACITY goes in the
+  // first third of it. Following the whole spring, "View title" stayed half lit for almost the whole move (owner,
+  // 2026-12-22).
   float slotModerna = aBotao;
   if (lay == HOME_LAYOUT_MODERNA) aBotao = anim_clamp(1.0f - heroCantoK * 3.0f, 0.0f, 1.0f);
   (void)empurraMax;
@@ -6693,7 +6728,7 @@ static void veusDoCard(const CatItem *cItem, TipoFileira tipo, int deitado, floa
   if (editorial(tipo)) gfx_veu_card_por(NV_EDITORIAL_VEU_F, NV_EDITORIAL_VEU_A);
 }
 
-// A legenda do cartaz (dentro do deitado, abaixo do cartaz em pe).
+// The card's caption (inside a landscape card, below a portrait poster).
 static int forcaRotulo;
 static void desenhaRotuloCard_(const CatItem *cItem, TipoFileira tipo, int deitado,
                               int rotuloFora, float px, float py, float w, float h,
@@ -6703,25 +6738,21 @@ static void desenhaRotuloCard_(const CatItem *cItem, TipoFileira tipo, int deita
       (ajustes_rotulos_poster() || forcaRotulo || tipo == FILEIRA_LARGA || tipo == FILEIRA_HEROI_DIVIDIDO) && cItem) {
     const char *nome = cItem->titulo[0] ? cItem->titulo : NULL;
     if (deitado && nome) {
-      // VEU SO VERTICAL, que chega a ZERO no topo do retangulo. Era o
-      // GFX_VEU (base + ESQUERDA): a rampa da esquerda ja vale 0,78 no
-      // alto do retangulo, e o que se via era uma placa escura de canto
-      // arredondado no meio da arte — degrau duro, com canto. O raio vai
-      // convertido para a altura DESTE retangulo (o shader mede o raio
-      // pela altura), senao o canto de baixo do veu fica mais fechado
-      // que o do cartaz e o escuro vaza pela curva. Mesmo retangulo,
-      // mesmo fill de antes.
-      // gfx_veu_base e o mesmo retangulo, o mesmo raio e o mesmo fill; com a
-      // arte na tela ele ja saiu dentro dela (veusDoCard) e aqui nao repete.
+      // VERTICAL-ONLY VEIL, reaching ZERO at the top of the rectangle. It was GFX_VEU (bottom + LEFT): the left ramp
+      // is already 0.78 at the top of the rectangle, and what showed was a dark rounded plate in the middle of the
+      // art, a hard step with a corner. The radius is converted to THIS rectangle's height (the shader measures the
+      // radius by height), or the veil's bottom corner would be tighter than the poster's and the dark would leak
+      // through the curve. Same rectangle, same fill as before.
+      // gfx_veu_base is the same rectangle, radius and fill; with the art on screen it already went out inside it
+      // (veusDoCard) and is not repeated here.
       const int larga = tipo == FILEIRA_LARGA;
       const float fVeu = larga ? NV_DIN_LARGA_VEU : NV_LAND_VEU;
       gfx_veu_base((GfxRect){ px, py, w, h }, raio, fVeu, NV_ROTULO_VEU_A);
       float maxW = w * NV_LAND_COPY_MAXW;
       float bx = px + (larga ? NV_DIN_LARGA_PAD : NV_LAND_COPY_PAD) * q;
       float base = (larga ? NV_DIN_LARGA_PAD - 4.0f : NV_LAND_COPY_BASE) * q;
-      // A faixa da Dinamica e cartao de LER do sofa: nome no corpo de
-      // botao (25) e a linha de baixo em legenda (21), e nao os 22/15
-      // do cartaz deitado da Moderna, que vem do web.
+      // The Dynamic layout's wide card is read from the couch: the name at button size (25) and the line below at
+      // caption size (21), not the 22/15 of Modern's landscape card, which comes from the web.
       TxtLinha tn = txt_linha_corta(larga ? TXT_BODY : TXT_CAPTION, nome,
                                     245, 246, 250, 255, maxW);
       txt_desenhar_alpha(tn, bx, py + h - base - tn.h, 0.98f);   // the title only: no genre or type line
@@ -6740,9 +6771,10 @@ static void desenhaRotuloCard_(const CatItem *cItem, TipoFileira tipo, int deita
     } else if (rotuloFora && nome) {
       float by = py + h + NV_POSTER_COPY_PADT * q;
       float maxW = w - NV_POSTER_COPY_PADX * 2.0f * q;
-      // 16/500 e 13/400 rgba(255,255,255,.7) — os corpos de
-      // .home-poster-title e .home-poster-subtitle.
-      txt_bloco_centro(TXT_CAPTION2, nome, 245, 246, 250, px + w * 0.5f, by, maxW, 0.98f, 2);   // wraps to 2 lines, centred under the poster
+      // 16/500 and 13/400 rgba(255,255,255,.7): the sizes of .home-poster-title and .home-poster-subtitle.
+      float bh = txt_bloco_centro(TXT_CAPTION2, nome, 245, 246, 250, px + w * 0.5f, by, maxW, 0.98f, 2);   // wraps to 2 lines, centred under the poster
+      // A line the text budget skipped this frame measures 0 and is not reported (rotuloMedir ignores 0).
+      if (bh > 0.0f) rotuloMedir((NV_POSTER_COPY_PADT * q + bh) * rotuloKp);
     }
   }
 }
@@ -6751,6 +6783,7 @@ static void desenhaRotuloCard(const CatItem *cItem, TipoFileira tipo, int deitad
                               float raio) {
   float kp;
   GfxElemento ant = homeParte(SIZE_HOME_CARD_TEXT, &kp);
+  rotuloKp = kp;   // the label lays out in the card text's units: its measured height goes back to row units
   desenhaRotuloCard_(cItem, tipo, deitado, rotuloFora, px / kp, py / kp, w / kp, h / kp, raio);
   gfx_elemento_sair(ant);
 }
@@ -7301,7 +7334,9 @@ static void pintarCartao(const CartaoFoco *k, float raio) {
           // A faixa deitada da Dinamica SEMPRE leva o titulo dentro do cartao (a
           // Apple TV nao deixa cartao sem nome), com o rotulo ligado ou nao.
           forcaRotulo = cwPoster(r);   // the poster of Continue watching always carries its name
+          rotuloFil = r;   // only the rows' own labels size the rows (not the focus preview's)
           desenhaRotuloCard(cItem, tipo, deitado, rotuloFora, px, py, w, h, raio);
+          rotuloFil = -1;
           forcaRotulo = 0;
 
           // PÔSTER GRANDE: a ficha na base, sobre o veu da cor predominante.

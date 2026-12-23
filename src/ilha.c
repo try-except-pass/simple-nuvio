@@ -1930,28 +1930,22 @@ static void ilha_desenharCorpo_(Uint32 agora) {
   if (!modalAberto && modalT < 0.01f) { modalT = 0.0f; modalV = 0.0f; }
   for (int i = 0; i < ILHA_MODAL_BOTOES; i++)
     modalFocoA[i] = anim_mola(modalFocoA[i], modalAberto && i == modalFoco ? 1.0f : 0.0f, dt, NV_MOLA_FOCO);
-  // POSICAO, num ponto so (ilha_ancorar ou o padrao, que e a direita).
+  // POSITION, in one place (ilha_ancorar or the default, which is the right).
   if (ancDef) { x = ancX; y = ancY; dir = ancDir; }
   else { x = NV_TELA_W - NV_ILHA_MARGEM_D / gfx_escala_txt(); y = NV_ILHA_Y / gfx_escala_txt(); dir = 1; }
-  // BARRA LATERAL NO TOPO: a pilula crescida (o "Agora no perfil X", um aviso)
-  // ia ate em baixo da barra centralizada (dono, 22/12). Se a largura que ela
-  // vai ter cruza a barra, ela desce para logo abaixo dela; a mola leva e traz.
-  { static float ySuave = -1.0f;
-    float yAlvo = y, b = menu_topo_baixo();
-    if (b > 0.0f) {
-      MenuTopoGeo g;
-      const float k = NV_TELA_W / NV_TELA_BASE_W, folga = 16.0f;
+  // SIDE BAR AT THE TOP: the grown pill ("Now on profile X", a notice) reached under the centred bar (owner,
+  // 2026-12-22). The pill stays where it is and tells the bar where its left edge will be; the bar slides left to
+  // clear it (menu_topo_evitar, owner 2026-12-23). The wider of the current and target width, so the bar moves
+  // as the pill starts growing and only comes back once it has shrunk.
+  { float b = menu_topo_baixo(), xGeo = 0.0f;
+    if (b > 0.0f && dir && A > 0.01f) {
+      const float k = NV_TELA_W / NV_TELA_BASE_W;
       float pw = alvoW > W ? alvoW : W;
-      float p0 = dir ? x - pw : x, p1 = dir ? x : x + pw, b0, b1;
-      menu_topo_geo(&g);
-      b0 = g.trilha[0] * k; b1 = (g.trilha[0] + g.trilha[2]) * k;
-      if (p0 < b1 + folga && p1 > b0 - folga && b * k + 12.0f > yAlvo) yAlvo = b * k + 12.0f;
+      if (y < b * k) xGeo = (x - pw) / k;
     }
-    if (ySuave < 0.0f || A < 0.01f || fabsf(ySuave - yAlvo) < 0.5f) ySuave = yAlvo;
-    else ySuave = anim_mola(ySuave, yAlvo, dt, NV_MOLA_TELA);
-    y = ySuave; }
-  // Quem ancora em outro x (testes) desliza em vez de saltar; troca de lado ou
-  // ilha apagada assenta seco.
+    menu_topo_evitar(xGeo); }
+  // Whoever anchors at another x (tests) slides instead of jumping; a side change or a hidden pill settles at
+  // once.
   { static float xSuave; static int xDir = -1;
     if (dir != xDir || A < 0.01f || fabsf(xSuave - x) < 0.5f) { xSuave = x; xDir = dir; }
     else { xSuave = anim_mola(xSuave, x, dt, NV_MOLA_TELA); x = xSuave; } }

@@ -5990,12 +5990,10 @@ static int textoDoTmdb(const char *tipo, const char *id, char *tit, size_t nt,
   return tit[0] || sin[0] || (logo && nl && logo[0]);
 }
 
-// Logo e fundo da RAIZ do meta do primeiro addon de metadados que conhece `id`
-// (#213). E o addon que a pessoa escolheu com idioma (AIOMetadata com ru, por
-// exemplo): o logo dele vem no idioma dela. O Continuar assistindo nasce do
-// Trakt com arte do metahub/Cinemeta — o logo em ingles do destaque no
-// arranque. Raiz e nao primeira chave: o _providerArt do AIOMetadata vem antes
-// (#200). SVG nao decodifica e fica fora.
+// Logo and background from the ROOT of the meta of the first metadata add-on that knows `id` (#213). It is the
+// add-on the person set up with a language (AIOMetadata with ru, for example): its logo comes in their language.
+// Continue watching is born from Trakt with metahub/Cinemeta art: the English hero logo at launch. Root and not
+// the first key: AIOMetadata's _providerArt comes before it (#200). SVG does not decode and is left out.
 static int arteDoAddon(const char *tipo, const char *id, char *logo, size_t nl,
                        char *fundo, size_t nf) {
   int i, n = addons_n();
@@ -6038,11 +6036,12 @@ static int locProx;
 static pthread_mutex_t locTrava = PTHREAD_MUTEX_INITIALIZER;
 
 static void locChave(char *dst, size_t n, const char *tipo, const char *id) {
-  snprintf(dst, n, "%s/%s/%s/%d", tipo, id, desc_tmdb_idioma(), ajustes_meta_externo());
+  // "L2": entries saved before the language logo won over the add-on's English one are not reused.
+  snprintf(dst, n, "%s/%s/%s/%d/L2", tipo, id, desc_tmdb_idioma(), ajustes_meta_externo());
 }
 
-// 1 = achou entrada valida; *ok diz se ha texto. Entrada negativa vencida = 0.
-// `disco` 0 recusa a entrada que so veio do arquivo (quem pergunta e a rede).
+// 1 = found a valid entry; *ok says whether it has text. An expired negative entry = 0.
+// `disco` 0 refuses an entry that only came from the file (the caller is the network path).
 static int locLerEx(const char *chave, char *tit, size_t nt, char *sin, size_t ns,
                     char *logo, size_t nl, char *fundo, size_t nf, int *ok, int disco) {
   int i, achou = 0;
@@ -6227,18 +6226,15 @@ static int locChaveDoItem(const CatItem *c, char *id, size_t nid, const char **t
   return 1;
 }
 
-// Resolve (com rede) titulo e sinopse localizados. Num idioma que nao e o
-// ingles, o TMDB primeiro e o addon quando ele nao tem (#209). Em ingles, a
-// ordem e a da preferencia:
-// com "Prefere a ficha do addon de metadados" o addon vem primeiro; sem ele, o
-// TMDB no idioma configurado, e o addon so quando o TMDB nao tem (ou esta
-// desligado). Em ingles e sem a preferencia nao ha nada a localizar.
+// Resolves (with network) the localized title and synopsis. In a language other than English, TMDB first and the
+// add-on when TMDB has nothing (#209). In English the order follows the preference: with "Prefer the metadata
+// add-on's details" the add-on comes first; without it, TMDB in the configured language, and the add-on only when
+// TMDB has nothing (or is off). In English without the preference there is nothing to localize.
 //
-// A ARTE (#213) e outra regra: o addon de metadados PRIMEIRO (logo e fundo da
-// raiz do meta dele), o logo do TMDB no idioma so na falta. O texto fica com a
-// ordem do #209 porque ali o addon em ingles (Ultra MAX, Bingecat) e medido;
-// um logo do addon em ingles nao piora nada — o do Continuar ja e o ingles do
-// metahub.
+// THE ART (#213) has its own rule: the metadata add-on FIRST (logo and background from the root of its meta),
+// except that outside English a TMDB logo in the configured language wins over the add-on's (2026-12-23: most
+// add-ons serve the English logo). The text keeps #209's order because there the English add-on (Ultra MAX,
+// Bingecat) was measured.
 static int localizarTexto(const char *tipo, const char *id, char *tit, size_t nt,
                           char *sin, size_t ns, char *logo, size_t nl,
                           char *fundo, size_t nf) {
@@ -6250,8 +6246,8 @@ static int localizarTexto(const char *tipo, const char *id, char *tit, size_t nt
   locChave(chave, sizeof chave, tipo, id);
   if (locLerEx(chave, tit, nt, sin, ns, logo, nl, fundo, nf, &lido, 0)) return lido;
   tit[0] = sin[0] = 0;
-  // Com a preferencia o addon vem primeiro SO em ingles (#209): num idioma
-  // que nao e o ingles o TMDB traduz antes, como na ficha do titulo.
+  // With the preference the add-on comes first ONLY in English (#209): in another language TMDB translates first, as
+  // on the title page.
   if (externo && !naoIng) {
     ok = textoDoAddon(tipo, id, tit, nt, sin, ns, NULL);
   } else {
@@ -6260,7 +6256,10 @@ static int localizarTexto(const char *tipo, const char *id, char *tit, size_t nt
     if (!tit[0] && !sin[0]) ok = textoDoAddon(tipo, id, tit, nt, sin, ns, NULL);
   }
   if (arteDoAddon(tipo, id, logo, nl, fundo, nf)) ok = 1;
-  if (!logo[0] && logoTmdb[0]) { snprintf(logo, nl, "%s", logoTmdb); ok = 1; }
+  // logoTmdb is only filled with a logo in the configured language (textoDoTmdb), so outside English it beats the
+  // add-on's: most add-ons (AIOStreams, Cinemeta, metahub) serve the English logo, and the text was already
+  // translated (owner, 2026-12-23: "the logos are never changing, still in default english").
+  if (logoTmdb[0] && (naoIng || !logo[0])) { snprintf(logo, nl, "%s", logoTmdb); ok = 1; }
   DESC_PUBLICAR(locGuardar(chave, tit, sin, logo, fundo, ok));
   if (!ok) {
     printf("[meta-falta] localizar %s/%s (%s): sem texto nem arte; nova tentativa em 90 s\n",

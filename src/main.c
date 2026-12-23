@@ -42,6 +42,7 @@
 #include "fundo.h"
 #include "gpunivel.h"
 #include "fpscena.h"
+#include "bench.h"
 #include "player_pacing.h"
 #include "fpslimit.h"
 #include "perftv.h"
@@ -1632,6 +1633,16 @@ int main(int argc, char **argv) {
       }
       if (fpsIni && !fpscena_ativo() && fpsBase) { free(fpsBase); fpsBase = NULL; }
     }
+    // SMOOTHNESS TEST (bench.h), started from Settings: the same injected keys, with the previous frame's split.
+    { int bk = bench_frame(dtms, fDes, fSwap, fFill, tex_upl_n, txtNQuadro);
+      if (bk) {
+        SDL_Event ke;
+        memset(&ke, 0, sizeof ke);
+        ke.key.keysym.sym = (SDL_Keycode)bk;
+        ke.key.keysym.scancode = SDL_GetScancodeFromKey((SDL_Keycode)bk);
+        ke.type = SDL_KEYDOWN; SDL_PushEvent(&ke);
+        ke.type = SDL_KEYUP;   SDL_PushEvent(&ke);
+      } }
     // O TETO E DA ANIMACAO, NAO DA MEDICAO, e confundir os dois cegou o
     // diagnostico do issue #33. `dtms` era grampeado em 100 ms ANTES de virar
     // `pior`, entao todo quadro de 100 ms para cima virava exatamente
@@ -2129,6 +2140,11 @@ int main(int argc, char **argv) {
         } }
 #endif
       qjRelatar();
+      // Text layers closed to make room (text.c camadaAtualizar): above zero on a still screen, its text is blank.
+      if (txt_camadas_fechadas > 0) {
+        printf("[txt] camadas fechadas=%d pendentes=%d tela=%s\n", txt_camadas_fechadas, txt_pendentes, app_tela_nome());
+        txt_camadas_fechadas = 0;
+      }
       quadros = 0; ultRelato = agora; pior = 0; janks = 0; piorTxtMs = 0; piorTxtN = 0;
       txt_despejos = 0;
       tex_despejos = 0; tex_despejos_quentes = 0;

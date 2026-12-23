@@ -113,6 +113,7 @@ typedef struct {
 } MenuTopoGeo;
 void menu_topo_geo(MenuTopoGeo *g);
 float menu_topo_baixo(void);   // base da barra do topo em px reais, 0 se ela nao esta na tela
+void menu_topo_evitar(float xGeo);   // clock pill's left edge (menu_topo_geo units), 0 = none: the bar slides left to clear it
 
 // --- PILULA DO LAYOUT DINAMICA (barra estilo Apple TV) ----------------------
 // No layout Dinamica da home nao ha rail: fechada, a barra e uma pilula

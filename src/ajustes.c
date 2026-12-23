@@ -3,6 +3,7 @@
 // cancela. A lista mostra valor e chevron, a ficha explica alcance e padrao.
 // IDs, chaves persistidas e indices de valores continuam os legados.
 #include "ajustes.h"
+#include "bench.h"
 #include "sizes.h"
 #include "pieces.h"
 #include "seriefrases.h"
@@ -247,10 +248,8 @@ typedef enum {
   // Integracoes — fanart.tv (fonte do destaque, so com chave pessoal)
   AJ_FANART_CHAVE,
   AJ_DIAGNOSTICO,
-  // ATALHO DO TESTE DE VELOCIDADE, logo abaixo do diagnostico (dono,
-  // 25/09/2026): a mesma tela de diagnostico, aberta ja no teste — o botao
-  // "Teste de velocidade" de dentro dela exigia passar pela escolha do
-  // objetivo so para chegar la.
+  // Was the network speed test shortcut (retired). Since 2026-12-23 the slot is the smoothness test (bench.h):
+  // the position is kept because ajustes.txt is positional.
   AJ_VELOCIDADE,
   // ITENS DA BARRA LATERAL QUE SE ESCONDEM (#162: "nao uso Trakt nem TV ao
   // vivo, nao quero Perfil e Stats nem o Guia"). NO FIM do enum de proposito:
@@ -1526,7 +1525,7 @@ static const Opcao OPCOES[AJ_N] = {
   // publicada; a pessoal cada um tira em fanart.tv/get-an-api-key.
   ACAO("Chave do fanart.tv"),
   ACAO("Diagnóstico e otimização"),
-  ACAO("Teste de velocidade"),
+  ACAO("Teste de fluidez"),
   ESC("Explorar na barra lateral",       V_LIGA, 2),   // local: menuExplorarLocal
   ESC("Guia TV na barra lateral",        V_LIGA, 2),   // local: menuGuiaLocal
   ESC("Agenda na barra lateral",         V_LIGA, 2),   // local: menuAgendaLocal
@@ -2519,7 +2518,7 @@ static const int SO_FORA[] = {
   AJ_PLUGINS,   // JavaScript plugins, retired
   AJ_PLR_CLASSIF,   // parental guide, retired
   // speed test, performance meter, live stats and log upload, retired
-  AJ_VELOCIDADE, AJ_MEDIDOR, AJ_ESTAT_TAMANHO, AJ_ESTAT_LADO, AJ_ENVIAR_LOG, AJ_ENVIO_AUTO,
+  AJ_MEDIDOR, AJ_ESTAT_TAMANHO, AJ_ESTAT_LADO, AJ_ENVIAR_LOG, AJ_ENVIO_AUTO,
   // custom poster providers, retired
   AJ_POSTER_PROV, AJ_POSTER_INST, AJ_POSTER_TOKEN, AJ_POSTER_EXTRA, AJ_POSTER_CHAVE, AJ_POSTER_MODELO,
   AJ_POSTER_TESTAR, AJ_ADDON_POSTER,
@@ -6735,6 +6734,7 @@ static const char *ajudaOpcaoBase(int op) {
     case AJ_ELEMENTOS: return "Passa por cada detalhe das telas para mostrar ou esconder, vendo o resultado.";
     case AJ_DICASCONTROLE: return "Dicas do controle";
     case AJ_WEB_AJUSTES: return "Abre uma página na rede de casa para mudar estes ajustes pelo navegador do computador ou do celular, com o efeito vendo-se na TV. As mudanças vão só para o perfil em uso. Ligue, abra o endereço abaixo na mesma rede e desligue quando terminar.";
+    case AJ_VELOCIDADE: return "Volta para o início e percorre sozinho as animações (destaque, fileiras, menu, galeria, página do título) com os efeitos completos, leves e mínimos, gravando no registro quanto cada quadro levou. Leva uns seis minutos; não mexa no controle. No fim os seus ajustes voltam como estavam.";
     case AJ_LOG_REDE: return "Mostra o registro desta TV numa página da sua rede: abra o endereço abaixo no celular ou no computador, na mesma rede. Sem senhas nem chaves; endereços vão cortados no host. Desligue quando terminar.";
     case AJ_DIAGNOSTICO: return "Testa manifestos, fontes e artes dos addons, mede os tempos e aplica um perfil seguro de Qualidade ou Desempenho. O teste não marca títulos como assistidos.";
     case AJ_MENU_EXPLORAR: case AJ_MENU_GUIA: case AJ_MENU_PERFIL: case AJ_MENU_GALERIA:
@@ -8363,6 +8363,8 @@ static void eventoTela(const SDL_Event *e) {
     }
     if (focoOp == AJ_AVISO_LEGAL) { registro_legal_abrir(); return; }
     if (focoOp == AJ_VER_REGISTRO) { registro_abrir(); return; }
+    // Smoothness test: back to the Home, where the run starts by itself (bench.h).
+    if (focoOp == AJ_VELOCIDADE) { bench_request(); sair = 1; return; }
     if (focoOp == AJ_ATUALIZAR) {
       if (atualizacao_nova()[0]) atualizacao_abrir();
       else if (atualizacao_busca() != ATUALIZACAO_BUSCA_PROCURANDO) atualizacao_procurar_agora();

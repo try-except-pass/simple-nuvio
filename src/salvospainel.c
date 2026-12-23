@@ -36,8 +36,15 @@
 #include "rolagemtoque.h"
 #include "idioma.h"
 #include "botoes.h"
-#define NV_ESCALA_TELA   // o arquivo inteiro mede pela tela virtual (escala.h)
+#define NV_ESCALA_TELA   // the whole file measures on the virtual screen (escala.h)
 #include "escala.h"
+// The panel is drawn at its own size entry (ELEM_INI(SIZE_SAVED)), not at the interface size: measured by the
+// interface size, a "Saved" size above it pushed the bottom of the panel, and the last title, below the screen
+// (owner, 2026-12-23). The virtual screen here is the real one in the panel's own units, in draw and in update.
+#undef NV_TELA_W
+#undef NV_TELA_H
+#define NV_TELA_W (NV_LAYOUT_REAL_W / size_factor(SIZE_SAVED))
+#define NV_TELA_H (NV_LAYOUT_REAL_H / size_factor(SIZE_SAVED))
 #include "extras.h"
 #include "perfis.h"
 #include "dados.h"
@@ -92,14 +99,12 @@
 #define SP_ABAS_Y      (SP_Y + 60.0f)
 #define SP_ABAS_H        52.0f
 #define SP_ABAS_X       42.0f
-// AR DO FOCO entre o recorte da lista e a primeira linha. A superficie da linha
-// focada comeca no `y` da linha, e a lista comecava exatamente no topo do
-// recorte: a primeira linha em foco — e qualquer linha que a rolagem alinhava
-// ao topo — saia com a borda de cima reta, sem os cantos (foto do dono, 01/10,
-// aba Social com vidro; medido no tests/spainel_foco_shot). O conteudo comeca
-// SP_FOCO_AR abaixo do recorte e a rolagem guarda o mesmo ar em cima e embaixo
-// da linha focada. O recorte fica 12 px abaixo das abas, e o conteudo nasce
-// em 217 do topo do painel, onde o mockup poe a lista.
+// FOCUS AIR between the list clip and the first row. The focused row's surface starts at the row's `y`, and the
+// list started exactly at the clip's top: the first focused row (and any row the scroll aligned to the top) came
+// out with a straight top edge, no corners (owner's photo, 01/10, Social tab with glass; measured in
+// tests/spainel_foco_shot). The content starts SP_FOCO_AR below the clip and the scroll keeps the same air above
+// and below the focused row. The clip sits 12 px below the tabs, and the content starts 217 from the panel top,
+// where the mockup puts the list.
 #define SP_FOCO_AR      14.0f
 #define SP_LISTA_Y     (SP_Y + 140.0f - SP_FOCO_AR)
 #define SP_LISTA_BASE  (SP_Y + SP_H - 24.0f)
@@ -1554,9 +1559,8 @@ void spainel_atualizar(float dt, Uint32 agora) {
     if (topoR < alvoR) alvoR = topoR;
     popRol = ajustes_animacoes_reduzidas() ? alvoR : anim_mola(popRol, alvoR, dt, NV_MOLA_FOCO);
   }
-  // Rola o MINIMO para a linha focada caber inteira, como a grade da
-  // Biblioteca. Alinhar a focada ao topo joga o cabecalho para fora na primeira
-  // descida e a pessoa perde de vista em que painel esta.
+  // Scroll the MINIMUM for the focused row to fit whole, like the Library grid. Aligning the focused row to the top
+  // pushes the header out on the first move down and the person loses sight of which panel they are in.
   alvo = scrollY;
   if (foco == SP_FOCO_ABAS || foco == SP_FOCO_BARRA) alvo = 0.0f;
   else if (nVisiveis() > 0 && foco >= 0 && foco < nVisiveis()) {
@@ -1564,13 +1568,13 @@ void spainel_atualizar(float dt, Uint32 agora) {
     topo = topoDe(foco);
     base = topo + (aba == SP_ABA_AVISOS ? avisos_lista_altura_linha(foco, foco)
                  : linhas[foco].lh);
-    // A linha aberta (acordeao) cresce para baixo: ela inteira tem de caber.
+    // The open row (accordion) grows downwards: all of it has to fit.
     if (aba == SP_ABA_SALVOS && expIdx() == foco) {
       if (sorg_estilo() == SORG_ESTILO_LISTA) base += expExtra();
       else base = topo + (sorg_estilo() == SORG_ESTILO_GRADE ? SPG_PASSO : SPP_PASSO) - 12.0f + expExtraBloco();
     }
-    // O ar do foco nas duas pontas: o conteudo ja nasce SP_FOCO_AR abaixo do
-    // recorte (ver SP_FOCO_AR), entao em cima basta `topo` e embaixo sao dois.
+    // The focus air at both ends: the content already starts SP_FOCO_AR below the clip (see SP_FOCO_AR), so at the
+    // top `topo` is enough and at the bottom it takes two.
     if (base + 2.0f * SP_FOCO_AR - alvo > janela) alvo = base + 2.0f * SP_FOCO_AR - janela;
     if (topo - alvo < 0.0f) alvo = topo;
   }
@@ -2525,7 +2529,7 @@ static void spRecorte(float x, float y, float w, float h) {
 
 static void desenharPainel(Uint32 agora);
 static void spainel_desenharCorpo_(Uint32 agora);
-// Camada ampliada (escala.h): o corpo desenha na tela virtual.
+// Scaled layer (escala.h): the body draws on the virtual screen.
 void spainel_desenhar(Uint32 agora) {
   { ELEM_INI(SIZE_SAVED);
     spainel_desenharCorpo_(agora);

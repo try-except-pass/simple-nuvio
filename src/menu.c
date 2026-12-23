@@ -1489,7 +1489,7 @@ static void topoMedir(TopoTira *t) {
   }
 }
 
-// x da pilula k na tira (0 = inicio dela): tab_pill_x deles.
+// x of pill k on the strip (0 = its start): their tab_pill_x.
 static float topoPilulaX(const TopoTira *t, int k) {
   float x = 0.0f;
   int i;
@@ -1506,16 +1506,15 @@ static void topoCapsulaPasso(TopoCapsula *c, const TopoTira *t, int k, int pousa
     c->w = anim_mola2(&c->vw, c->w, w, dt, TOPO_K_CAP);
     c->a = anim_mola2(&c->va, c->a, 1.0f, dt, TOPO_K_CAP_A);
   } else {
-    // Nada a marcar: SEGURA a posicao e apaga, para sair e voltar a mesma
-    // pilula ser um esmaecer e nao uma ida e volta.
+    // Nothing to mark: HOLD the position and fade, so leaving and coming back to the same pill is a fade and not a
+    // round trip.
     c->em = -1;
     c->a = anim_mola2(&c->va, c->a, 0.0f, dt, TOPO_K_CAP_A);
   }
 }
 
-// Quanto da pilula (x, w) a capsula cobre, 0..1 (cap_cover deles): a UNICA
-// regra de onde sai a tinta do rotulo, entao ela nunca discorda do fundo que
-// desliza por baixo.
+// How much of the pill (x, w) the capsule covers, 0..1 (their cap_cover): the ONLY rule for the label's ink, so it
+// never disagrees with the background sliding underneath.
 static float topoCobre(float px, float pw, const TopoCapsula *c) {
   float lo, hi;
   if (pw <= 0.0f) return 0.0f;
@@ -1524,11 +1523,35 @@ static float topoCobre(float px, float pw, const TopoCapsula *c) {
   return limita01((hi - lo) / pw);
 }
 
+// MAKING ROOM FOR THE CLOCK PILL (owner, 2026-12-23): when the pill grows (a notice, "Now on profile X") over the
+// centred bar, the bar slides left just enough to clear it, and comes back when the pill shrinks. The pill reports
+// its left edge each frame in menu_topo_geo units (0 = nothing to avoid); the shift is in bar units, on a spring.
+static float topoEvitarX, topoDx, topoDxV;
+static Uint32 topoEvitarEm;   // a report older than 120 ms is ignored: the pill is not drawn on every screen
+void menu_topo_evitar(float xGeo) { topoEvitarX = xGeo > 0.0f ? xGeo : 0.0f; topoEvitarEm = SDL_GetTicks(); }
+static float topoDeslocamentoAlvo(const TopoTira *t) {
+  const float e = NV_MENU_ESCALA, K = TOPO_K, cx = NV_TELA_W * 0.5f, folga = 16.0f;
+  float x0 = floorf((NV_TELA_W - t->larg) * 0.5f), dir, esq, avatarDir, sobra, alvo;
+  if (topoEvitarX <= 0.0f || K <= 0.0f || SDL_GetTicks() - topoEvitarEm > 120u) return 0.0f;
+  dir = (cx + (x0 + t->larg + TOPO_TRILHA - cx) * K) * e;     // right edge of the track, geo px
+  esq = (cx + (x0 - TOPO_TRILHA - cx) * K) * e;               // left edge of the track, geo px
+  avatarDir = (TOPO_X + TOPO_H * K) * e;
+  sobra = dir - (topoEvitarX - folga);
+  if (sobra <= 0.0f) return 0.0f;
+  // Never under the avatar chip: past that the bar stops and the pill overlaps what is left.
+  if (sobra > esq - avatarDir - folga) sobra = fmaxf(0.0f, esq - avatarDir - folga);
+  alvo = -sobra / (K * e);
+  return alvo;
+}
+
 static void topoAtualizar(float dt) {
   TopoTira t;
   int pousa = anim_politica_reduzida || ajustes_animacoes_reduzidas();
   tvPilAlfa = anim_mola(tvPilAlfa, tvPilAlvo, dt, TV_MOLA_PILULA);
   topoMedir(&t);
+  { float alvo = topoDeslocamentoAlvo(&t);
+    if (pousa || fabsf(topoDx - alvo) < 0.25f) { topoDx = alvo; topoDxV = 0.0f; }
+    else topoDx = anim_mola2(&topoDxV, topoDx, alvo, dt, TOPO_K_CAP); }
   topoCapsulaPasso(&topoSel, &t, topoIndice(t.ordem, t.n, destino), pousa, dt);
   topoCapsulaPasso(&topoFoc, &t, aberto ? topoIndice(t.ordem, t.n, linha) : -1, pousa, dt);
 }
@@ -1542,7 +1565,7 @@ void menu_topo_geo(MenuTopoGeo *o) {
   float K = TOPO_K, cx = NV_TELA_W * 0.5f;
 #define TFX(v) (cx + ((v) - cx) * K)
 #define TFY(v) (TOPO_CY + ((v) - TOPO_CY) * K)
-  x0 = floorf((NV_TELA_W - t.larg) * 0.5f);
+  x0 = floorf((NV_TELA_W - t.larg) * 0.5f) + topoDx;
   o->n = t.n; o->cortado = t.cortado;
   o->y = TFY(TOPO_CY - TOPO_PILULA_H * 0.5f) * e; o->h = TOPO_PILULA_H * K * e;
   for (k = 0; k < t.n && k < MENU_TOPO_MAX; k++) {
@@ -1559,8 +1582,8 @@ void menu_topo_geo(MenuTopoGeo *o) {
 #undef TFY
 }
 
-// Uma capsula (A27): a de selecao e so um preenchimento #F3F2EF a 18 %, sem
-// aro, blur nem sombra; a de foco, #F3F2EF opaco, a excecao ao material.
+// One capsule (A27): the selection one is just a #F3F2EF fill at 18 %, no rim, blur or shadow; the focus one is
+// opaque #F3F2EF, the exception to the material.
 static void topoCapsula(const TopoCapsula *c, float x0, float y, int foco, float a) {
   GfxRect r = { x0 + c->x, y, c->w, TOPO_PILULA_H };
   float ca = limita01(c->a) * a;
@@ -1576,18 +1599,18 @@ static void topoDesenhar(void) {
   float K = TOPO_K;
   MenuGeo g = { 0 };
   topoMedir(&t);
-  x0 = floorf((NV_TELA_W - t.larg) * 0.5f);   // compacta e centrada na tela
+  x0 = floorf((NV_TELA_W - t.larg) * 0.5f) + topoDx;   // centred; slides left for a grown clock pill
   y = TOPO_CY - TOPO_PILULA_H * 0.5f;
   g.x = x0 - TOPO_TRILHA; g.y = TOPO_Y; g.w = t.larg + 2.0f * TOPO_TRILHA; g.h = TOPO_H; g.raio = TOPO_H * 0.5f;
-  // Fechada vale a opacidade que a tela pediu (0 fora da home); abrindo ela
-  // nasce pela rampa do veu, e fechando volta para la.
+  // Closed, it takes the opacity the screen asked for (0 outside Home); opening, it comes in with the veil's ramp,
+  // and closing goes back to it.
   a = fmaxf(tvPilAlfa, anim_suave(desliza));
   if (a <= 0.01f) {
-    // Escondida: uma faixa na borda de cima abre ao passar, como a rail recolhida.
+    // Hidden: a strip on the top edge opens it on hover, like the collapsed rail.
     if (ponteiro_ativo()) ponteiro_alvo(0, 0, NV_TELA_W, MK(20.0f), ponteiroLinha, NULL, destino, 0);
     return;
   }
-  // O veu desce do alto: luz ESCURA centrada acima da barra, morrendo no meio da tela.
+  // The veil comes down from the top: DARK light centred above the bar, dying out mid-screen.
   if (desliza > 0.002f)
     gfx_luz_canto((GfxRect){ 0, 0, NV_TELA_W, 760.0f }, 0.0f, g.x + g.w * 0.5f, -700.0f, 1400.0f,
                   0, 0, 0, NV_MENU_VEU * desliza);
@@ -1595,7 +1618,7 @@ static void topoDesenhar(void) {
     ponteiro_alvo(0, 0, NV_TELA_W, NV_TELA_H, NULL, ponteiroFora, 0, 0);
     ponteiro_alvo(g.x, g.y, g.w, g.h, NULL, NULL, 0, 0);
   }
-  // Tamanho da barra: o avatar cresce a partir da borda esquerda, a trilha a partir do centro.
+  // Bar size: the avatar grows from the left edge, the track from the centre.
   if (K != 1.0f) gfx_transformar(NV_TELA_W * 0.5f, TOPO_CY, K, 0.0f, 0.0f);
   desenhaMaterial(&g, a);
   gfx_recorte(g.x, g.y, g.w, g.h);
