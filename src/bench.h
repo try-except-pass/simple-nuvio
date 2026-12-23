@@ -4,14 +4,13 @@
 // folder, because the run spans two launches.
 //
 // Route: the Home still, hero slides, down and up the rows, along a row, along a new row to its end (the posters
-// that were never loaded), See all, the side menu, the Continue card of the clock pill (grown and shrunk), the Saved
-// panel, the Gallery, a title page (its preview titles, its scroll, an actor page) and back. Passes: the person's
-// own settings through the whole route, then a shorter route with the glass off, clear and frosted, and with
-// minimal effects. Rows: one fixed row and title for every pass, plus a new row each pass for row-to-end. Then the
-// app saves the other
-// resolution (720p <-> 1080p) and closes; opening it again runs the same passes there, puts the person's resolution
-// back and closes once more. Nothing in the route starts a video: OK is only sent on cards that open a title page
-// or See all, and the run stops if a video opens anyway.
+// that were never loaded), See all, the side menu, the clock pill's bubble by the CH+ route (the card's modal or the
+// Saved panel), the Gallery, a title page (its preview titles, its scroll, an actor page) and back. Passes: the
+// person's own settings through the whole route, then a shorter route with the glass off, clear and frosted, and
+// with minimal effects. Rows: one fixed row and title for every pass, plus a new row each pass for row-to-end. Then
+// the app saves the other resolution (720p <-> 1080p) and closes; opening it again runs the same passes there, puts
+// the person's resolution back and closes once more. Nothing in the route starts a video: OK is only sent on cards
+// that open a title page or See all, and the run stops if a video opens anyway.
 //
 // Log lines:
 //   [bench] start ...                     phase, app version, drawable size, layout, saved choices, resolution

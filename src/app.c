@@ -1616,6 +1616,9 @@ static void alternarSalvos(int comModal) {
   else if (ajustes_relogio_ligado() && ilha_rect(&ix, &iy, &iw, &ih)) spainel_abrir_de(ix, iy, iw, ih);
   else spainel_abrir();
 }
+// SMOOTHNESS TEST (bench.c): what CH+ does on the Home: the pill's card grows into its modal, or the Saved panel
+// grows from the pill; a second call closes the panel.
+void app_bench_ch_mais(void) { alternarSalvos(1); }
 
 // O circular "Explorar" da pagina do titulo: a pagina fecha e a toca do coelho
 // comeca nele. Voltar no primeiro degrau da toca pede a pagina de volta

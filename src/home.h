@@ -71,6 +71,7 @@ void home_ir_topo(void);
 int  home_vista(void);                  // 0 Home, 1 segunda aba (Galeria)
 int  home_foco_no_topo(void);           // focus on the spotlight, or on the first row when there is none
 int  home_bench_fileiras(void);   // smoothness test: how many rows open a title page
+void home_bench_fileiras_texto(char *buf, size_t cap);   // smoothness test: the rows, for its log
 int  home_bench_fileira(int k);         // smoothness test: focus the k-th row whose cards open a title page
 void home_bench_foco(int *fileira, int *coluna, int *n, int *verTudo, int *abreTitulo);
 void home_bench_sair(void);

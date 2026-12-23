@@ -35,4 +35,9 @@ int         trailerapple_respondeu(const char *imdb);
 int trailerapple_arte(const char *imdb, const char *titulo, int ano, int serie,
                       char *modelo, size_t n);
 
+// The title logo of the Apple TV store for PORTUGAL, for the pt-PT interface (TMDB and fanart.tv cannot tell a
+// European Portuguese logo from a Brazilian one). Searched by `titulo` (the Portuguese one) and then `original`, with
+// the year. SYNCHRONOUS, network thread only. 1 = `url` has a PNG logo, 0 = none, -1 = no answer.
+int trailerapple_logo_pt(const char *titulo, const char *original, int ano, int serie, char *url, size_t n);
+
 #endif

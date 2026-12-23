@@ -1571,14 +1571,22 @@ static void pessoaBuscar(const CatItem *ci, int coluna);
 // looked up as OK on the cast does (once per opened title); the page opens when the lookup answers. Returns 1 when
 // the page was opened here.
 int detail_bench_ator(void) {
-  static unsigned tried;
+  static unsigned gen;
+  static int next;
   const CatItem *c = aberto ? cat_item(idx) : NULL;
+  int i, n;
   if (!c || pessoaAberta || c->nElenco < 1) return 0;
-  if (c->elenco[0].tmdb > 0) {
-    detail_mostrar_pessoa(c->elenco[0].tmdb, c->elenco[0].nome, c->elenco[0].foto);
-    return 1;
-  }
-  if (c->elenco[0].nome[0] && tried != pessoaGeracao + 1) { tried = pessoaGeracao + 1; pessoaBuscar(c, 0); }
+  n = c->nElenco < CAT_ELENCO_MAX ? c->nElenco : CAT_ELENCO_MAX;
+  // The first member that already has an id (the cast matched with TMDB).
+  for (i = 0; i < n; i++)
+    if (c->elenco[i].tmdb > 0) {
+      detail_mostrar_pessoa(c->elenco[i].tmdb, c->elenco[i].nome, c->elenco[i].foto);
+      return 1;
+    }
+  // None: look them up one at a time, as OK on the cast does, the next member when a lookup found no page (owner,
+  // 2026-12-23: "the actor page should be retried if there's no results"). At most the first four.
+  if (gen != pessoaGeracao + 1) { gen = pessoaGeracao + 1; next = 0; }
+  if (!pessoaBusca && next < n && next < 4 && c->elenco[next].nome[0]) pessoaBuscar(c, next++);
   return 0;
 }
 int detail_pessoa_aberta(void) { return aberto && pessoaAberta; }
@@ -3952,21 +3960,15 @@ static void esqueletoSinopse(float x, float y, float a) {
 #pragma push_macro("NV_DETW2_X")
 #undef NV_DETW2_X
 #define NV_DETW2_X (ANC(96.0f + size_margin(SIZE_TITLE_LEFT)) + heroDx)
-// Unknown language is not evidence of a mismatch. Keep a loaded logo clean;
-// only a confirmed foreign image needs a caption. Missing images keep text.
+// The name is written only without a logo. A logo in another language no longer gets the localized name as a
+// caption under the buttons (owner, 2026-12-23: "the title repeated in the interface language underneath the play
+// button... the logo should be in the interface language, not a duplicate title"): the logo in the interface language
+// is already preferred when TMDB has one (af_tmdb_logo), and otherwise the logo shows alone.
 static int mostrarNomeLogo(const CatItem *ci, const char *url, int loaded,
                            const char *language) {
+  (void)ci; (void)language;
   if (!url || !url[0]) return !loaded;
-  if (!ci || !url || !language || !ci->logoIdiomaUrl[0] ||
-      !ci->logoIdioma[0] || !strcmp(ci->logoIdioma, "und")) return 0;
-  const char *actual = strrchr(url, '/');
-  const char *known = strrchr(ci->logoIdiomaUrl, '/');
-  // TMDB size variants share the same image path; other hosts do not.
-  int same = !strcmp(url, ci->logoIdiomaUrl) ||
-    (!strncmp(url, "https://image.tmdb.org/t/p/", 27) &&
-     !strncmp(ci->logoIdiomaUrl, "https://image.tmdb.org/t/p/", 27) &&
-     actual && known && !strcmp(actual, known));
-  return same && strncmp(ci->logoIdioma, language, 2) != 0;
+  return 0;
 }
 // The synopsis at its own size; returns its height in layer px.
 static float detSinopse(const char *s, float x, float y, float a) {
@@ -4083,8 +4085,7 @@ static void heroWeb(float a, float desloc) {
   const char *nome = mostrarNomeLogo(ci, arqLogo && !tex_falhou(arqLogo) ? arqLogo : NULL,
                                     texLogo != 0, desc_tmdb_idioma()) ? tituloDe(idx) : NULL;
   if (!heroPeca(PIECE_TITLE_LOGO, PIECE_PREVIEW_LOGO)) { texLogo = 0; nome = NULL; }
-  // A logo in another language gets the name as a caption under it; while that logo decodes the caption would be
-  // drawn big in its place and then jump below it. Nothing until the logo is in.
+  // While a logo decodes, nothing in its place (the name would show and then be replaced).
   if (nome && !texLogo && arqLogo && !tex_falhou(arqLogo)) nome = NULL;
   int nomeAbaixo = nome && texLogo;
   float hNome = nome ? txt_bloco(TXT_DET_META2, nome, 255, 255, 255,
@@ -4372,9 +4373,7 @@ static void heroWeb(float a, float desloc) {
     gfx_elemento_sair(antBot);
   }
 
-  // A confirmed foreign image keeps its localized caption after actions.
-  // Reserve it even before decode; missing artwork uses the complete name
-  // in the artwork slot, without truncating it.
+  // (No longer set: see mostrarNomeLogo.)
   if (nomeAbaixo)
     txt_bloco(TXT_DET_META2, nome, 255, 255, 255, NV_DETW2_X,
                yAcoes + hBotoes + hAcoesExtra + 16.0f, larguraLogoHero(), 34, a, 0);

@@ -34,6 +34,7 @@
 #include "cwfrente.h"
 #include "descdebounce.h"
 #include "nlanc.h"
+#include "trailerapple.h"
 #include <stdint.h>   /* uintptr_t: a geracao viaja no argumento do fio */
 #include <stdio.h>
 #include <string.h>
@@ -497,6 +498,30 @@ static int tituloSemTraducao(const char *json, int serie, const char *t) {
   return tmdb_titulo_sem_traducao(t, orig, ling, desc_tmdb_idioma());
 }
 
+// LOGOS IN EUROPEAN PORTUGUESE (owner, 2026-12-23). TMDB and fanart.tv tag logos "pt" with no country, so a Brazilian
+// logo cannot be told from a Portuguese one and pt-PT used the English logo (desc_tmdb_arte_idioma). The Apple TV store
+// for Portugal has its own logos (trailerapple_logo_pt); in pt-PT it is asked first.
+static int idiomaPtPt(void) {
+  const char *l = desc_tmdb_idioma();
+  return l && !strncmp(l, "pt-PT", 5);
+}
+// A logo that came from the Apple store (a PNG from mzstatic; Apple's backgrounds are JPEG).
+static int ehLogoApple(const char *u) {
+  size_t n = u ? strlen(u) : 0;
+  return n > 4 && strstr(u, "mzstatic.com/") && !strcmp(u + n - 4, ".png");
+}
+// The Portuguese store's logo for a TMDB title answer (`json` from /movie|tv/<id> in pt-PT): searched by the
+// Portuguese title when TMDB has one, then by the original, with the release year. 1 = `url` filled.
+static int logoPtDoTmdb(const char *json, int serie, char *url, size_t n) {
+  char tit[160] = "", orig[160] = "", data[16] = "";
+  url[0] = 0;
+  js_texto_raiz(json, serie ? "name" : "title", tit, sizeof tit);
+  if (tit[0] && tituloSemTraducao(json, serie, tit)) tit[0] = 0;
+  js_texto_raiz(json, serie ? "original_name" : "original_title", orig, sizeof orig);
+  js_texto_raiz(json, serie ? "first_air_date" : "release_date", data, sizeof data);
+  return trailerapple_logo_pt(tit[0] ? tit : orig, orig, atoi(data), serie, url, n) > 0;
+}
+
 #define DESC_MANTER_TITULO  1
 #define DESC_MANTER_SINOPSE 2
 #define DESC_MANTER_ELENCO 4
@@ -639,6 +664,19 @@ static void fotosDoElenco(CatItem *d, const char *imdbSerie, int serie, int mant
         // mandou no catalogo fica; o do TMDB so entra em quem nao tinha.
         int manterAddon = ajustes_logo_addon() && d->origem[0] && logoAntes[0] &&
                           !ehSvg(logoAntes) && strcmp(logoAntes, d->poster);
+        // pt-PT: the Portuguese store's logo instead of TMDB's (see idiomaPtPt). One the item already has (from the
+        // translation step) is kept without asking again.
+        if (!manterAddon && idiomaPtPt()) {
+          char la[512] = "";
+          if (ehLogoApple(logoAntes)) snprintf(la, sizeof la, "%s", logoAntes);
+          else logoPtDoTmdb(corpo, serie, la, sizeof la);
+          if (la[0]) {
+            snprintf(d->logo, sizeof d->logo, "%s", la);
+            snprintf(d->logoIdioma, sizeof d->logoIdioma, "pt");
+            snprintf(d->logoIdiomaUrl, sizeof d->logoIdiomaUrl, "%s", la);
+            esc[0] = 0;
+          }
+        }
         { if (esc[0] && !manterAddon) {
             snprintf(d->logo, sizeof d->logo,
                      "https://image.tmdb.org/t/p/w500%s", esc);
@@ -1289,6 +1327,11 @@ static int catalogosFora;
 static int catalogosNaoPedidos;
 static pthread_t fioEp;
 static int epItem = -1, epTemp, fioEpVivo;
+// Episode threads still in their tail (cast photos, TMDB scores per season) after letting go of fioEpVivo. Under
+// epPedidoTrava. The carousel's neighbour prefetch waits for it: a prefetch bumps epGeracao, and the tail of the
+// title on screen then threw away its episode scores (owner, 2026-12-23: "the episodes are missing the ratings";
+// The OA, opened from the preview card, lost them to the Maniac prefetch).
+static int epCaudas;
 
 int desc_buscando(void) {
   int v;
@@ -5937,8 +5980,9 @@ static int textoDoAddon(const char *tipo, const char *id, char *tit, size_t nt,
 // `logo` (pode ser NULL): com "Arte localizada" ligada, o logo do TMDB NO
 // IDIOMA dos metadados, no mesmo pedido (append_to_response=images). So o do
 // idioma: o sem idioma e o ingles sao o que o Continuar ja tem (metahub).
+// `logoPtSabido`: in pt-PT, the store logo the disk entry already had (not asked again); NULL or "" = ask.
 static int textoDoTmdb(const char *tipo, const char *id, char *tit, size_t nt,
-                       char *sin, size_t ns, char *logo, size_t nl) {
+                       char *sin, size_t ns, char *logo, size_t nl, const char *logoPtSabido) {
   const char *chave = desc_chave_tmdb();
   int serie = !strcmp(tipo, "series");
   int querLogo = logo && nl && ajustes_tmdb_arte();
@@ -5984,6 +6028,12 @@ static int textoDoTmdb(const char *tipo, const char *id, char *tit, size_t nt,
       if (fp[0] == '/' && !ehSvg(fp) && (!strcmp(iso, base) || (!base[0] && !strcmp(iso, "en"))))
         snprintf(logo, nl, "https://image.tmdb.org/t/p/w500%s", fp);
       p = js_prox(f);
+    }
+    // pt-PT: the Portuguese store's logo wins over the English one just found (see idiomaPtPt).
+    if (idiomaPtPt()) {
+      char la[512];
+      if (logoPtSabido && logoPtSabido[0]) snprintf(logo, nl, "%s", logoPtSabido);
+      else if (logoPtDoTmdb(c, serie, la, sizeof la)) snprintf(logo, nl, "%s", la);
     }
   }
   free(c);
@@ -6036,8 +6086,9 @@ static int locProx;
 static pthread_mutex_t locTrava = PTHREAD_MUTEX_INITIALIZER;
 
 static void locChave(char *dst, size_t n, const char *tipo, const char *id) {
-  // "L2": entries saved before the language logo won over the add-on's English one are not reused.
-  snprintf(dst, n, "%s/%s/%s/%d/L2", tipo, id, desc_tmdb_idioma(), ajustes_meta_externo());
+  // "L3": entries saved before the language logo won over the add-on's English one (L2), and before pt-PT asked the
+  // Portuguese store for its logo (L3), are not reused.
+  snprintf(dst, n, "%s/%s/%s/%d/L3", tipo, id, desc_tmdb_idioma(), ajustes_meta_externo());
 }
 
 // 1 = found a valid entry; *ok says whether it has text. An expired negative entry = 0.
@@ -6238,13 +6289,22 @@ static int locChaveDoItem(const CatItem *c, char *id, size_t nid, const char **t
 static int localizarTexto(const char *tipo, const char *id, char *tit, size_t nt,
                           char *sin, size_t ns, char *logo, size_t nl,
                           char *fundo, size_t nf) {
-  char chave[64], logoTmdb[512] = "";
+  char chave[64], logoTmdb[512] = "", logoPtSabido[512] = "";
   int ok = 0, externo = ajustes_meta_externo(), naoIng = idiomaNaoIngles(), lido;
   logo[0] = fundo[0] = 0;
   if (!externo && !naoIng) return 0;
   locLerDisco();
   locChave(chave, sizeof chave, tipo, id);
   if (locLerEx(chave, tit, nt, sin, ns, logo, nl, fundo, nf, &lido, 0)) return lido;
+  // The network pass runs once per session even for titles saved on disk: a store logo found in an earlier session
+  // is reused instead of asking the store again for every title on the Home.
+  if (idiomaPtPt()) {
+    char t[4], s[4], f[4];
+    int o = 0;
+    if (!locLerEx(chave, t, sizeof t, s, sizeof s, logoPtSabido, sizeof logoPtSabido, f, sizeof f, &o, 1) || !o ||
+        !ehLogoApple(logoPtSabido))
+      logoPtSabido[0] = 0;
+  }
   tit[0] = sin[0] = 0;
   // With the preference the add-on comes first ONLY in English (#209): in another language TMDB translates first, as
   // on the title page.
@@ -6252,7 +6312,7 @@ static int localizarTexto(const char *tipo, const char *id, char *tit, size_t nt
     ok = textoDoAddon(tipo, id, tit, nt, sin, ns, NULL);
   } else {
     ok = textoDoTmdb(tipo, id, tit, nt, sin, ns,
-                     naoIng ? logoTmdb : NULL, sizeof logoTmdb);
+                     naoIng ? logoTmdb : NULL, sizeof logoTmdb, logoPtSabido);
     if (!tit[0] && !sin[0]) ok = textoDoAddon(tipo, id, tit, nt, sin, ns, NULL);
   }
   if (arteDoAddon(tipo, id, logo, nl, fundo, nf)) ok = 1;
@@ -8412,6 +8472,7 @@ static void *buscarEps(void *u) {
     // escreve pelo id guardado em meuId (epAlvoDe), nao pelo global.
     solto = 1;
     epConcluir();
+    pthread_mutex_lock(&epPedidoTrava); epCaudas++; pthread_mutex_unlock(&epPedidoTrava);
     { char idBase[24];
       const char *dp;
       snprintf(idBase, sizeof idBase, "%s", it->imdb);
@@ -8534,7 +8595,8 @@ static void *buscarEps(void *u) {
 
   free(corpo);
   metaFontesLiberar(&mf);
-  if (!solto) epConcluir();   // solto antes: um fio mais novo pode estar vivo
+  if (!solto) epConcluir();   // released earlier: a newer thread may be alive
+  else { pthread_mutex_lock(&epPedidoTrava); epCaudas--; pthread_mutex_unlock(&epPedidoTrava); }
   return NULL;
 }
 
@@ -9296,6 +9358,8 @@ int desc_episodios_precarregar(int indiceItem) {
         ci->nElenco == 0 || descElencoPrecisaPessoas(ci))) return 0;
   if (cat_n_episodios(indiceItem) > 0 && !ci->epsParciais) return 0;
   if (fioEpVivo || pendItem >= 0) return -1;
+  { int caudas; pthread_mutex_lock(&epPedidoTrava); caudas = epCaudas; pthread_mutex_unlock(&epPedidoTrava);
+    if (caudas > 0) return -1; }   // the title on screen is still getting its scores
   desc_episodios(indiceItem, 0);
   return fioEpVivo ? 1 : 0;
 }

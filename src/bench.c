@@ -33,12 +33,12 @@
 // ROW_FIXED: the same row in every pass and both resolutions, so the passes compare the same cards. ROW_NEW: a row
 // this run has not walked yet (row-to-end: the posters that were never loaded).
 enum { ACT_NONE, ACT_TOP, ACT_HOME_VIEW, ACT_GALLERY_ON, ACT_GALLERY_OFF, ACT_MENU_TOGGLE, ACT_MENU_CLOSE,
-       ACT_BACK_HOME, ACT_ROW_FIXED, ACT_ROW_NEW, ACT_OPEN_TITLE, ACT_SEE_ALL, ACT_ACTOR, ACT_SAVED, ACT_BUBBLE,
-       ACT_BUBBLE_CLOSE, ACT_BACK };
-// SWING: 3 one way, 3 back. DOWN_UP: 5 down, 5 up. LONG: 12 down, 12 up (the Continue panel to its bottom).
+       ACT_BACK_HOME, ACT_ROW_FIXED, ACT_ROW_NEW, ACT_OPEN_TITLE, ACT_SEE_ALL, ACT_ACTOR, ACT_CHPLUS,
+       ACT_CHPLUS_CLOSE, ACT_BACK };
+// SWING: 3 one way, 3 back. SWING5: 5 and 5. DOWN_UP: 5 down, 5 up. LONG: 12 down, 12 up (a panel to its bottom).
 // TO_END: right until the focus stops moving (the end of the row: posters that were never loaded).
-enum { PAT_SAME, PAT_SWING, PAT_DOWN_UP, PAT_LONG, PAT_TO_END };
-enum { NEED_ANY, NEED_HOME, NEED_TITLE, NEED_SEEALL, NEED_ACTOR, NEED_SAVED };
+enum { PAT_SAME, PAT_SWING, PAT_SWING5, PAT_DOWN_UP, PAT_LONG, PAT_TO_END };
+enum { NEED_ANY, NEED_HOME, NEED_TITLE, NEED_SEEALL, NEED_ACTOR, NEED_BUBBLE };
 typedef struct { int ms, key, every, pattern, measure, action; } Step;
 typedef struct { const char *name; int need; const Step *steps; int n; int core; } Scene;
 
@@ -67,24 +67,21 @@ static const Step SEEALL_OPEN[] = {
   { 1, 0, 0, 0, 0, ACT_SEE_ALL }, { 2500, 0, 0, 0, 1, 0 },
 };
 static const Step SEEALL_SCROLL[] = {
-  { 5000, SDLK_DOWN, 400, PAT_DOWN_UP, 1, 0 }, { 1, 0, 0, 0, 0, ACT_BACK }, { 1500, 0, 0, 0, 0, ACT_BACK_HOME },
+  { 7500, SDLK_DOWN, 300, PAT_LONG, 1, 0 }, { 1, 0, 0, 0, 0, ACT_BACK }, { 1500, 0, 0, 0, 0, ACT_BACK_HOME },
 };
 static const Step MENU[] = {
   { 1, 0, 0, 0, 0, ACT_TOP }, { 1000, 0, 0, 0, 0, 0 }, { 5000, 0, 660, PAT_SAME, 1, ACT_MENU_TOGGLE },
   { 1, 0, 0, 0, 0, ACT_MENU_CLOSE }, { 1000, 0, 0, 0, 0, 0 },
 };
-// The Continue card in the clock pill: Blue grows it into the big card, Back shrinks it again. Never OK there: OK
-// plays.
-static const Step BUBBLE[] = {
-  { 1, 0, 0, 0, 0, ACT_TOP }, { 1500, 0, 0, 0, 0, 0 }, { 1, 0, 0, 0, 1, ACT_BUBBLE }, { 3000, 0, 0, 0, 1, 0 },
-  { 1, 0, 0, 0, 1, ACT_BUBBLE_CLOSE }, { 1500, 0, 0, 0, 1, 0 },
+// The bubble of the clock pill, by the same route as CH+ (owner, 2026-12-23: "i use the channel + button"): with a
+// card in the pill it grows into the card's modal, otherwise the Saved panel grows from the pill. Scrolled, then
+// closed. Never OK there: OK plays.
+static const Step BUBBLE_OPEN[] = {
+  { 1, 0, 0, 0, 0, ACT_TOP }, { 1500, 0, 0, 0, 0, 0 }, { 1, 0, 0, 0, 1, ACT_CHPLUS }, { 2500, 0, 0, 0, 1, 0 },
 };
-// The Saved panel (Blue without a Continue card).
-static const Step SAVED_OPEN[] = {
-  { 1, 0, 0, 0, 0, ACT_TOP }, { 1000, 0, 0, 0, 0, 0 }, { 1, 0, 0, 0, 0, ACT_SAVED }, { 2000, 0, 0, 0, 1, 0 },
-};
-static const Step SAVED_SCROLL[] = {
-  { 6500, SDLK_DOWN, 250, PAT_LONG, 1, 0 }, { 1, 0, 0, 0, 0, ACT_BACK }, { 1500, 0, 0, 0, 0, ACT_BACK_HOME },
+static const Step BUBBLE_SCROLL[] = {
+  { 6500, SDLK_DOWN, 250, PAT_LONG, 1, 0 }, { 1, 0, 0, 0, 1, ACT_CHPLUS_CLOSE }, { 1500, 0, 0, 0, 1, 0 },
+  { 1000, 0, 0, 0, 0, ACT_BACK_HOME },
 };
 static const Step GALLERY_ROW[] = {
   { 1, 0, 0, 0, 0, ACT_GALLERY_ON }, { 2000, 0, 0, 0, 0, 0 }, { 1, SDLK_DOWN, 1, PAT_SAME, 0, 0 },
@@ -101,14 +98,14 @@ static const Step TITLE_OPEN[] = {
 };
 // The preview card: left and right move to the neighbouring titles of the row.
 static const Step PREVIEW[] = {
-  { 4500, SDLK_RIGHT, 600, PAT_SWING, 1, 0 }, { 1000, 0, 0, 0, 0, 0 },
+  { 6500, SDLK_RIGHT, 600, PAT_SWING5, 1, 0 }, { 1000, 0, 0, 0, 0, 0 },
 };
 static const Step TITLE_SCROLL[] = {
   { 1000, 0, 0, 0, 0, 0 }, { 5000, SDLK_DOWN, 330, PAT_DOWN_UP, 1, 0 },
 };
-// The cast needs the title's details: up to 8 s for its first member to have an id.
+// The cast needs the title's details: up to 12 s for a member with an id, or a lookup that finds one.
 static const Step ACTOR_OPEN[] = {
-  { 8000, 0, 0, 0, 0, ACT_ACTOR }, { 2500, 0, 0, 0, 1, 0 },
+  { 12000, 0, 0, 0, 0, ACT_ACTOR }, { 2500, 0, 0, 0, 1, 0 },
 };
 static const Step ACTOR_SCROLL[] = {
   { 5000, SDLK_RIGHT, 250, PAT_SWING, 1, 0 }, { 1, 0, 0, 0, 0, ACT_BACK }, { 1000, 0, 0, 0, 0, 0 },
@@ -124,16 +121,15 @@ static const Scene SCENES[] = {
   { "rows-down-up", NEED_HOME, ROWS, N(ROWS), 1 },
   { "row-left-right", NEED_HOME, ROW, N(ROW), 1 },
   { "row-to-end", NEED_HOME, TO_END, N(TO_END), 1 },
-  { "see-all-open", NEED_HOME, SEEALL_OPEN, N(SEEALL_OPEN), 0 },
-  { "see-all-scroll", NEED_SEEALL, SEEALL_SCROLL, N(SEEALL_SCROLL), 0 },
+  { "see-all-open", NEED_HOME, SEEALL_OPEN, N(SEEALL_OPEN), 1 },
+  { "see-all-scroll", NEED_SEEALL, SEEALL_SCROLL, N(SEEALL_SCROLL), 1 },
   { "menu-open-close", NEED_HOME, MENU, N(MENU), 0 },
-  { "continue-bubble", NEED_HOME, BUBBLE, N(BUBBLE), 0 },
-  { "saved-open", NEED_HOME, SAVED_OPEN, N(SAVED_OPEN), 0 },
-  { "saved-scroll", NEED_SAVED, SAVED_SCROLL, N(SAVED_SCROLL), 0 },
+  { "bubble-open", NEED_HOME, BUBBLE_OPEN, N(BUBBLE_OPEN), 1 },
+  { "bubble-scroll", NEED_BUBBLE, BUBBLE_SCROLL, N(BUBBLE_SCROLL), 1 },
   { "gallery-row", NEED_HOME, GALLERY_ROW, N(GALLERY_ROW), 0 },
   { "gallery-rows", NEED_HOME, GALLERY_ROWS, N(GALLERY_ROWS), 0 },
   { "title-open", NEED_HOME, TITLE_OPEN, N(TITLE_OPEN), 1 },
-  { "preview-titles", NEED_TITLE, PREVIEW, N(PREVIEW), 0 },
+  { "preview-titles", NEED_TITLE, PREVIEW, N(PREVIEW), 1 },
   { "title-scroll", NEED_TITLE, TITLE_SCROLL, N(TITLE_SCROLL), 1 },
   { "actor-open", NEED_TITLE, ACTOR_OPEN, N(ACTOR_OPEN), 0 },
   { "actor-scroll", NEED_ACTOR, ACTOR_SCROLL, N(ACTOR_SCROLL), 0 },
@@ -170,6 +166,7 @@ static struct {
   Uint32 stepAt, nextKeyAt, waitAt, exitAt;
   int lastCol, stuck, backTries, actionDone;
   Uint32 lastRightAt;
+  int rowsLogged;
   int savedPref, savedView, origRes, otherRes;
   Sample s;
 } B;
@@ -240,7 +237,7 @@ static int onScreen(int need) {
     case NEED_TITLE: return detail_aberto() && !detail_pessoa_aberta();
     case NEED_SEEALL: return vertudo_aberta();
     case NEED_ACTOR: return detail_pessoa_aberta();
-    case NEED_SAVED: return spainel_aberto();
+    case NEED_BUBBLE: return spainel_aberto() || ilha_modal_aberto();
     default: return 1;
   }
 }
@@ -344,7 +341,7 @@ static void start(Uint32 now) {
   SDL_Window *win = SDL_GL_GetCurrentWindow();
   if (win) SDL_GL_GetDrawableSize(win, &w, &h);
   B.active = 1; B.requested = 0;
-  B.pass = 0; B.scene = 0; B.step = 0; B.skipScene = 0; B.waitAt = 0; B.exitAt = 0;
+  B.pass = 0; B.scene = 0; B.step = 0; B.skipScene = 0; B.waitAt = 0; B.exitAt = 0; B.rowsLogged = 0;
   memset(&B.s, 0, sizeof B.s);
   resetStep(now);
   if (B.phase == 1) {
@@ -385,6 +382,7 @@ static int keyFor(const Step *p, Uint32 now) {
   if (B.nextKeyAt < now) B.nextKeyAt = now + (Uint32)p->every;   // a long frame must not fire a burst
   switch (p->pattern) {
     case PAT_SWING: k = (B.pat / 3) % 2 ? (k == SDLK_RIGHT ? SDLK_LEFT : SDLK_UP) : k; break;
+    case PAT_SWING5: k = (B.pat / 5) % 2 ? (k == SDLK_RIGHT ? SDLK_LEFT : SDLK_UP) : k; break;
     case PAT_DOWN_UP: k = (B.pat / 5) % 2 ? SDLK_UP : SDLK_DOWN; break;
     case PAT_LONG: k = (B.pat / 12) % 2 ? SDLK_UP : SDLK_DOWN; break;
     default: break;
@@ -409,6 +407,12 @@ static int runAction(const Step *p) {
     case ACT_ROW_NEW: {
       // Never the fixed row (its posters are cached) while there is another one.
       int t = home_bench_fileiras(), row;
+      if (!B.rowsLogged) {
+        static char rows[1200];
+        B.rowsLogged = 1;
+        home_bench_fileiras_texto(rows, sizeof rows);
+        out("[bench] rows (index:type:cards, * = usable, %d usable): %s", t, rows);
+      }
       row = home_bench_fileira(t > 1 ? 1 + B.rowK++ % (t - 1) : 0);
       if (row < 0) return 0;
       home_bench_foco(&r, &c, &n, &vt, &abre);
@@ -416,15 +420,17 @@ static int runAction(const Step *p) {
           vt ? " and See all" : "");
       break;
     }
-    case ACT_BUBBLE: if (!ilha_cartao_na_tela() || !ilha_modal_abrir()) return 0; break;
-    case ACT_BUBBLE_CLOSE: if (ilha_modal_aberto()) ilha_modal_fechar(0); break;
     case ACT_OPEN_TITLE:
       home_bench_foco(&r, &c, &n, &vt, &abre);
       return abre ? 2 : 0;   // 2 = send OK now
     case ACT_SEE_ALL:
       home_bench_foco(&r, &c, &n, &vt, &abre);
       return (r >= 0 && vt && c == n) ? 2 : 0;
-    case ACT_SAVED: spainel_abrir(); break;
+    case ACT_CHPLUS: app_bench_ch_mais(); if (!spainel_aberto() && !ilha_modal_aberto()) return 0; break;
+    case ACT_CHPLUS_CLOSE:
+      if (ilha_modal_aberto()) ilha_modal_fechar(0);
+      else if (spainel_aberto()) app_bench_ch_mais();
+      break;
     default: break;
   }
   return 1;
@@ -485,7 +491,7 @@ int bench_frame(double frameMs, double drawMs, double drawCpuMs, double swapMs, 
       out("[bench] %s %s SKIP: %s", PASSES[B.pass].name, sc->name,
           p->action == ACT_SEE_ALL ? "no See all card at the end of this row" :
           p->action == ACT_OPEN_TITLE ? "no card that opens a title page" :
-          p->action == ACT_BUBBLE ? "no Continue card in the clock pill" : "no row to use");
+          p->action == ACT_CHPLUS ? "CH+ opened nothing" : "no row to use");
       // The scenes that need what this one opens skip on their own (their screen never comes).
       nextScene(now);
       return 0;
@@ -552,11 +558,12 @@ int bench_frame(double frameMs, double drawMs, double drawCpuMs, double swapMs, 
     int last = B.step + 1 >= sc->n;
     if (p->measure && (last || !sc->steps[B.step + 1].measure)) {
       // A measured window that ended off its screen measured something else. The opening scenes end on what
-      // they opened.
-      int valido = sc->need == NEED_ANY || onScreen(sc->need) ||
-                   (sc->steps == TITLE_OPEN && detail_aberto()) || (sc->steps == SEEALL_OPEN && vertudo_aberta()) ||
-                   (sc->steps == SAVED_OPEN && spainel_aberto()) || (sc->steps == ACTOR_OPEN && detail_pessoa_aberta());
-      if (!valido)
+      // they opened; bubble-scroll ends with the bubble closing.
+      int valid = sc->need == NEED_ANY || onScreen(sc->need) || sc->steps == BUBBLE_SCROLL ||
+                  (sc->steps == TITLE_OPEN && detail_aberto()) || (sc->steps == SEEALL_OPEN && vertudo_aberta()) ||
+                  (sc->steps == BUBBLE_OPEN && (spainel_aberto() || ilha_modal_aberto())) ||
+                  (sc->steps == ACTOR_OPEN && detail_pessoa_aberta());
+      if (!valid)
         out("[bench] %s %s SKIP: left the expected screen (%s)", PASSES[B.pass].name, sc->name, app_tela_nome());
       else report(B.step > 0 && sc->steps[B.step - 1].pattern == PAT_TO_END ? "-settle" : "");
       memset(&B.s, 0, sizeof B.s);

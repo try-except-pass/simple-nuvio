@@ -37,6 +37,8 @@ static SDL_mutex *mtx;
 
 #define UTS_HOST "https://tv.apple.com/api/uts/v3"
 #define UTS_QUERY "caller=web&sf=143441&v=76&pfm=appletv&locale=en-US&l=en&utsk=6e3013c6d6fae3c2::::::235656c069bb0efb"
+// The Portuguese (Portugal) storefront: its titles and logos are the ones sold in Portugal (trailerapple_logo_pt).
+#define UTS_QUERY_PT "caller=web&sf=143453&v=76&pfm=appletv&locale=pt-PT&l=pt-PT&utsk=6e3013c6d6fae3c2::::::235656c069bb0efb"
 static const char *const CABS[] = { "Accept: application/json", "Origin: https://tv.apple.com", NULL };
 
 static void trancar(void)   { if (!mtx) mtx = SDL_CreateMutex(); SDL_LockMutex(mtx); }
@@ -323,6 +325,106 @@ static int escolherNaBusca(const char *corpo, const char *titulo, int ano, int s
   snprintf(id, tam, "%s", achado);
   if (arte && tamArte) snprintf(arte, tamArte, "%s", arteAchada);
   return 1;
+}
+
+// THE TITLE LOGO OF THE PORTUGUESE STORE (owner, 2026-12-23: logos in pt-PT). TMDB and fanart.tv tag logos with the
+// language only ("pt"), so a European Portuguese logo cannot be told from a Brazilian one, and the app used none
+// (desc_tmdb_arte_idioma). The Apple TV store for Portugal (sf=143453) has its own titles and logos: "Sozinho em Casa"
+// where Brazil has "Esqueceram de Mim" (checked 2026-12-23). Search there by the Portuguese title (then the original
+// one), the same match as the trailer (exact normalized title, year +-1, one candidate), and take the title page's
+// contentLogo: a transparent PNG served from mzstatic at any size by its "{w}x{h}.{f}" template.
+static int logoDoDetalhe(const char *corpo, char *url, size_t n) {
+  const char *b = corpo ? strstr(corpo, "\"contentLogo\"") : NULL, *fim, *o;
+  char modelo[600], w[16];
+  double lw, lh;
+  char *p;
+  if (!b) return 0;
+  o = strchr(b, '{');
+  if (!o) return 0;
+  fim = js_fim(o);
+  if (!fim || !js_texto(o, fim, "url", modelo, sizeof modelo) || strncmp(modelo, "https://", 8) ||
+      !(p = strstr(modelo, "{w}x{h}.{f}")))
+    return 0;
+  lw = js_num(o, fim, "width", 0.0);
+  lh = js_num(o, fim, "height", 0.0);
+  // 1000 px wide (the hero logo is at most ~860), the height from the logo's own aspect.
+  snprintf(w, sizeof w, "%d", lw > 0.0 && lh > 0.0 ? (int)(1000.0 * lh / lw + 0.5) : 400);
+  *p = 0;
+  snprintf(url, n, "%s1000x%s.png", modelo, w);
+  return 1;
+}
+static int buscarIdEm(const char *query, const char *titulo, int ano, int serie, char *id, unsigned tam) {
+  char enc[768], url[1100];
+  char *corpo;
+  int r;
+  urlEncode(titulo, enc, sizeof enc);
+  snprintf(url, sizeof url, UTS_HOST "/search?%s&searchTerm=%s", query, enc);
+  corpo = rede_baixar_com(url, 12, CABS);
+  if (!corpo) return -1;
+  r = escolherNaBusca(corpo, titulo, ano, serie, id, tam, NULL, 0);
+  free(corpo);
+  return r;
+}
+// Answers remembered for the session (the title page and the Home both ask), and a pause after failures: the
+// translation thread asks title after title, and a store that does not answer would cost 12 s each.
+#define LOGO_PT_N 96
+static struct { char chave[200]; char url[400]; int r; } logoPt[LOGO_PT_N];
+static int logoPtProx, logoPtFalhas;
+static long logoPtPausaAte;
+static pthread_mutex_t logoPtTrava = PTHREAD_MUTEX_INITIALIZER;
+
+static int logoPtBuscar(const char *titulo, const char *original, int ano, int serie, char *url, size_t n);
+
+int trailerapple_logo_pt(const char *titulo, const char *original, int ano, int serie, char *url, size_t n) {
+  char chave[200];
+  int i, r;
+  if (url && n) url[0] = 0;
+  if (!url || !n || ano <= 0) return 0;
+  snprintf(chave, sizeof chave, "%d|%d|%.90s|%.90s", serie, ano, titulo ? titulo : "", original ? original : "");
+  pthread_mutex_lock(&logoPtTrava);
+  for (i = 0; i < LOGO_PT_N; i++)
+    if (logoPt[i].chave[0] && !strcmp(logoPt[i].chave, chave)) {
+      r = logoPt[i].r;
+      snprintf(url, n, "%s", logoPt[i].url);
+      pthread_mutex_unlock(&logoPtTrava);
+      return r;
+    }
+  r = time(NULL) < logoPtPausaAte;
+  pthread_mutex_unlock(&logoPtTrava);
+  if (r) return -1;
+  r = logoPtBuscar(titulo, original, ano, serie, url, n);
+  pthread_mutex_lock(&logoPtTrava);
+  if (r < 0) {
+    if (++logoPtFalhas >= 3) { logoPtPausaAte = (long)time(NULL) + 600; logoPtFalhas = 0; }
+  } else {
+    logoPtFalhas = 0;
+    snprintf(logoPt[logoPtProx].chave, sizeof logoPt[logoPtProx].chave, "%s", chave);
+    snprintf(logoPt[logoPtProx].url, sizeof logoPt[logoPtProx].url, "%s", r > 0 ? url : "");
+    logoPt[logoPtProx].r = r;
+    logoPtProx = (logoPtProx + 1) % LOGO_PT_N;
+  }
+  pthread_mutex_unlock(&logoPtTrava);
+  return r;
+}
+
+static int logoPtBuscar(const char *titulo, const char *original, int ano, int serie, char *url, size_t n) {
+  char id[80], u[400];
+  char *corpo;
+  int r = 0, i;
+  const char *nomes[2] = { titulo, original };
+  for (i = 0; i < 2 && r <= 0; i++) {
+    if (!nomes[i] || !nomes[i][0] || (i == 1 && titulo && !strcmp(titulo, original))) continue;
+    r = buscarIdEm(UTS_QUERY_PT, nomes[i], ano, serie, id, sizeof id);
+  }
+  if (r <= 0) return r;
+  snprintf(u, sizeof u, UTS_HOST "/%s/%s?" UTS_QUERY_PT, serie ? "shows" : "movies", id);
+  corpo = rede_baixar_com(u, 12, CABS);
+  if (!corpo) return -1;
+  r = logoDoDetalhe(corpo, url, n);
+  free(corpo);
+  printf("[logo-apple-pt] %.120s (%d): %s\n", titulo && titulo[0] ? titulo : original, ano, r ? "PT store logo" : "no logo");
+  fflush(stdout);
+  return r;
 }
 
 static int buscarId(const char *titulo, int ano, int serie, char *id, unsigned tam,

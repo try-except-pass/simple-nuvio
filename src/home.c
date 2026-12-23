@@ -3520,6 +3520,16 @@ int home_bench_fileiras(void) {
   for (r = 0; r < nFileiras; r++) total += benchFileiraAbreTitulo(&fileiras[r]);
   return total;
 }
+// The Home's rows for the test's log: "index:type:cards", a * on those it can use.
+void home_bench_fileiras_texto(char *buf, size_t cap) {
+  size_t o = 0;
+  int r;
+  if (!buf || !cap) return;
+  buf[0] = 0;
+  for (r = 0; r < nFileiras && o + 24 < cap; r++)
+    o += (size_t)snprintf(buf + o, cap - o, "%s%d:%d:%d%s", r ? " " : "", r, (int)fileiras[r].tipo, fileiras[r].n,
+                          benchFileiraAbreTitulo(&fileiras[r]) ? "*" : "");
+}
 // Focuses the k-th such row (wrapping), on its first card. Returns the row index, or -1 when there is none.
 int home_bench_fileira(int k) {
   int r, m = 0, total = 0;
@@ -4295,12 +4305,14 @@ void home_hero_rect(float *x, float *y, float *w, float *h) {
 }
 
 // Only a language attached to this exact image confirms a foreign logo.
-// An unknown language or a pending decode keeps the artwork slot stable.
-// THE NAME/LOGO WAITS FOR THE INTERFACE LANGUAGE (owner, 2026-12-23: "the names of the titles still flash just
-// before the logos replace it"). A title not yet localized showed its English name (or the add-on's English logo)
-// and swapped it a moment later. For the spotlight title the name and logo now wait until the localized answer is
-// in (desc_loc_conhecido), 1.5 s at most, then fade in over 300 ms; a title already known shows at once.
-static float heroLocPorta(const CatItem *ci) {
+// THE SPOTLIGHT BLOCK WAITS AND APPEARS AS ONE (owner, 2026-12-23: "the names of the titles still flash just before
+// the logos replace it"; "the View title button is appearing before the other elements like the logo"). A title not
+// yet localized showed its English name (or the add-on's English logo) and swapped it a moment later, and while the
+// logo decoded the button, the meta line and the synopsis were already there. Now the whole block of the spotlight
+// title, and its button, wait until the localized answer is in (desc_loc_conhecido) and the logo is decoded (or
+// failed), 1.5 s at most, then fade in together over 300 ms. A title already known with its logo shows at once.
+static float heroPortaA = 1.0f;   // the last value for the spotlight title: the button (drawn after the block) uses it
+static float heroPorta(const CatItem *ci, int logoPendente) {
   static char id[sizeof ci->imdb];
   static Uint32 desde, visEm;
   static int vis;
@@ -4308,24 +4320,21 @@ static float heroLocPorta(const CatItem *ci) {
   if (!ci || !ci->imdb[0]) return 1.0f;
   if (strcmp(id, ci->imdb)) { snprintf(id, sizeof id, "%s", ci->imdb); desde = t; vis = 0; }
   if (!vis) {
-    if (!desc_loc_conhecido(ci) && t - desde < 1500u) return 0.0f;
+    if ((!desc_loc_conhecido(ci) || logoPendente) && t - desde < 1500u) return 0.0f;
     vis = 1; visEm = t;
   }
   if (visEm - desde < 50u) return 1.0f;
   return anim_suave(anim_clamp((float)(t - visEm) / 300.0f, 0.0f, 1.0f));
 }
+// The name is written only without a logo. A logo in another language no longer gets the localized name as a
+// caption under it (owner, 2026-12-23: "the title repeated in the interface language underneath... the logo should be
+// in the interface language, not a duplicate title"): the logo in the interface language is already preferred when
+// TMDB has one (af_tmdb_logo), and otherwise the logo shows alone.
 static int heroNomeLogo(const CatItem *ci, const char *url, int loaded,
                         const char *language) {
+  (void)ci; (void)language;
   if (!url || !url[0]) return !loaded;
-  if (!ci || !language || !ci->logoIdiomaUrl[0] || !ci->logoIdioma[0] ||
-      !strcmp(ci->logoIdioma, "und")) return 0;
-  const char *actual = strrchr(url, '/');
-  const char *known = strrchr(ci->logoIdiomaUrl, '/');
-  int same = !strcmp(url, ci->logoIdiomaUrl) ||
-    (!strncmp(url, "https://image.tmdb.org/t/p/", 27) &&
-     !strncmp(ci->logoIdiomaUrl, "https://image.tmdb.org/t/p/", 27) &&
-     actual && known && !strcmp(actual, known));
-  return same && strncmp(ci->logoIdioma, language, 2) != 0;
+  return 0;
 }
 
 // Hero size (Settings): 0 Normal, 1 Grande, 2 Muito grande. The logo and the
@@ -4657,6 +4666,11 @@ static float desenhaCopiaHero(const CatItem *ci, int principal, float x,
   // Durante a promoção para o hero, entregar a textura menor já pronta evita
   // um quadro vazio; o cache continua reprocessando para o teto final.
   GLuint tlogo = urlLogo ? tex_obter_logo_larg_qualquer(urlLogo, maxWLogo) : 0;
+  if (principal) {
+    heroPortaA = heroPorta(ci, urlLogo && !tlogo && !tex_falhou(urlLogo) && piece_on(PIECE_HERO_LOGO));
+    aTexto *= heroPortaA;
+    aCopy *= heroPortaA;
+  }
   if (principal && ci) {
     if (!heroTempo.id[0]) heroTempoInicio(heroAtual);
     if (!strcmp(heroTempo.id, ci->imdb)) {
@@ -4672,7 +4686,6 @@ static float desenhaCopiaHero(const CatItem *ci, int principal, float x,
   int mostraNomeLogo = heroNomeLogo(ci, urlLogo && tex_falhou(urlLogo) ? NULL : urlLogo,
                                     tlogo != 0, desc_tmdb_idioma());
   if (!piece_on(PIECE_HERO_LOGO)) { tlogo = 0; mostraNomeLogo = 0; logoH = 0; }
-  const float aNome = principal ? heroLocPorta(ci) : 1.0f;   // name and logo wait for the interface language
   int caption = mostraNomeLogo && urlLogo && !tex_falhou(urlLogo) && ci && ci->titulo[0];
   float captionH = caption ? txt_bloco_corta(heroMetaEstilo(), ci->titulo, 255, 255, 255,
                                             -1, 0, sinW, heroMetaLinha(), 0, 1) : 0;
@@ -4786,7 +4799,7 @@ static float desenhaCopiaHero(const CatItem *ci, int principal, float x,
       // OLED: com a opcao ligada o logo some enquanto o trailer toca (cin = 1) em vez
       // de ficar parado no canto; volta quando o trailer para.
       gfx_rect(rl, tlogo, m, 0, 0, 0, 0.0f, 1, 1, 1,
-               aNome * aTexto * heroEntra * (ajustes_esconder_logo_trailer() ? 1.0f - cin : 1.0f)); }
+               aTexto * heroEntra * (ajustes_esconder_logo_trailer() ? 1.0f - cin : 1.0f)); }
   } else if (mostraNomeLogo && !caption) {
     // .legacy-webos .home-hero-title-text: 76px (components.css:19164), nao os
     // 56 do tema padrao.
@@ -4797,22 +4810,35 @@ static float desenhaCopiaHero(const CatItem *ci, int principal, float x,
     // que ja sairam do detalhe. Sem nome, o hero fica so com a arte, que ja
     // basta, e o texto aparece quando o dado chegar.
     if (ci && ci->titulo[0]) {
-      TxtLinha tit = heroCompactoTelefone() ? tituloTelefone
-                   : txt_linha_corta(TXT_TITULO1, ci->titulo, 255, 255, 255, 255, maxWNome);
-      txt_desenhar_alpha(tit, x, logoY + logoH - (float)tit.h,
-                         aNome * aTexto * (1.0f - cin));
+      if (heroCompactoTelefone()) {
+        txt_desenhar_alpha(tituloTelefone, x, logoY + logoH - (float)tituloTelefone.h, aTexto * (1.0f - cin));
+      } else {
+        // THE WHOLE NAME, NOT "Tarzan..." (owner, 2026-12-23): a title with no logo wraps, bottom-aligned in the
+        // logo's place: two lines at the title size, or three at the smaller one when two do not hold it.
+        TxtEstilo est = TXT_TITULO1;
+        float lh = (float)txt_linha(est, "Ag", 255, 255, 255, 255).h * 0.92f;
+        float h = txt_bloco(est, ci->titulo, 255, 255, 255, x, 0, maxWNome, lh, 0.0f, 0);
+        int linhas = 2;
+        if (h > lh * 2.5f) {
+          est = TXT_TITULO2; linhas = 3;
+          lh = (float)txt_linha(est, "Ag", 255, 255, 255, 255).h * 0.92f;
+        }
+        h = txt_bloco_corta(est, ci->titulo, 255, 255, 255, x, 0, maxWNome, lh, 0.0f, linhas);
+        txt_bloco_corta(est, ci->titulo, 255, 255, 255, x, logoY + logoH - h, maxWNome, lh,
+                        aTexto * (1.0f - cin), linhas);
+      }
       // Sem logo, o nome pequeno entra embaixo (o mesmo do detalhe).
       if (cin > 0.005f) {
         TxtLinha t2 = txt_linha_corta(TXT_TITULO2, ci->titulo, 255, 255, 255, 255,
                                       NV_DETW_LOGO_MAXW * 0.5f);
-        txt_desenhar_alpha(t2, x, trailercinema_base() - t2.h, ajustes_esconder_logo_trailer() ? 0.0f : aNome * aTexto * cin);
+        txt_desenhar_alpha(t2, x, trailercinema_base() - t2.h, ajustes_esconder_logo_trailer() ? 0.0f : aTexto * cin);
       }
     }
   }
 
-  if (caption && aCopy * aNome > 0.004f)
+  if (caption && aCopy > 0.004f)
     txt_bloco_corta(heroMetaEstilo(), ci->titulo, 255, 255, 255, x, copy.caption,
-                    sinW, heroMetaLinha(), aCopy * aNome, 1);
+                    sinW, heroMetaLinha(), aCopy, 1);
 
   if (metaLinha[0] && aCopy > 0.004f) {
     // UMA LINHA: texto da meta (tipo, generos, ano, duracao) [classificacao] [IMDb].
@@ -5506,10 +5532,14 @@ static void desenhaHero(Uint32 agora, float saida) {
   float aTexto = (1.0f - saida) * aVis * heroVisivelToque();
   // Back from the rows (Moderna): the rows are still sliding down where the details sit, so they wait
   // and then fade in slowly instead of appearing on top of them (owner, 2026-12-23: 220 + 600 ms was
-  // too quick; longer wait, slower fade).
-  { const float WAIT_MS = 550.0f, FADE_MS = 1300.0f;
+  // too quick; longer wait, slower fade; then the fade 30% slower again).
+  // The same ramp lights the View title button and the page dots, so the whole block appears as one ("the view
+  // title button is appearing first than the other elements").
+  float aVolta = 1.0f;
+  { const float WAIT_MS = 550.0f, FADE_MS = 1690.0f;
     if (lay == HOME_LAYOUT_MODERNA && heroTxtVoltaMs < WAIT_MS + FADE_MS)
-      aTexto *= anim_suave(anim_clamp((heroTxtVoltaMs - WAIT_MS) / FADE_MS, 0.0f, 1.0f)); }
+      aVolta = anim_suave(anim_clamp((heroTxtVoltaMs - WAIT_MS) / FADE_MS, 0.0f, 1.0f)); }
+  aTexto *= aVolta;
   // Split hero focused: the row's panel already shows logo/meta/synopsis; only the background stays, so the details
   // appear once.
   if (!focoHero && foco.fileira >= 0 && foco.fileira < nFileiras &&
@@ -5577,7 +5607,7 @@ static void desenhaHero(Uint32 agora, float saida) {
       const char *rot = i18n("Ver título");
       // Em cinema o botao e o contador nao se desenham (o itemFoco la embaixo
       // segue valendo: a tecla que devolve a UI nao pode abrir o titulo errado).
-      float aBtn = aBotao * (1.0f - cin) * heroVisivelToque();
+      float aBtn = aBotao * (1.0f - cin) * heroVisivelToque() * heroPortaA * aVolta;   // with the block, never before it
       if (aBtn > 0.004f) {
         // Nos layouts novos o botao existe SEMPRE; so aceso (na cor de realce)
         // com o foco no destaque. Na Moderna ele so aparece com o foco la.

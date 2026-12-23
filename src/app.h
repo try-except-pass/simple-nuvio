@@ -41,6 +41,7 @@ void app_encerrar(void);
 int  app_na_home(void);
 // Home owns the D-pad without keyboard-capturing layers (FPS scene guard).
 int  app_home_recebe_teclas(void);
+void app_bench_ch_mais(void);   // smoothness test: CH+ on the Home (the pill's bubble)
 // A tela atual e o login (a abertura dissolve o logo sobre o fundo dele).
 int  app_no_login(void);
 
