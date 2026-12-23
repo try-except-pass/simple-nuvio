@@ -1400,7 +1400,7 @@ int main(int argc, char **argv) {
   // devia — um quadro pesado de GPU aparece como swap grande, um quadro pesado
   // de CPU aparece na fase que o causou.
   double perFreq = (double)SDL_GetPerformanceFrequency();
-  double fEv=0, fBomb=0, fUpd=0, fDes=0, fSwap=0, fAux=0, fClr=0;
+  double fEv=0, fBomb=0, fUpd=0, fDes=0, fSwap=0, fAux=0, fClr=0, fDesCpu=0;
   int fUplN=0, pUplN=0; long fUplB=0, pUplB=0;
   double pEv=0, pBomb=0, pUpd=0, pDes=0, pSwap=0, pAux=0, pClr=0;
   double pPrep=0, pGlClr=0;
@@ -1411,6 +1411,13 @@ int main(int argc, char **argv) {
   double pGfxMs=0, pTexMs=0, pOutMs=0; int pNRect=0, pNProg=0, pNBind=0, pNBusca=0, pNOut=0;
 #define NV_T0() (SDL_GetPerformanceCounter())
 #define NV_DT(a) ((SDL_GetPerformanceCounter() - (a)) * 1000.0 / perFreq)
+  // CPU time of this thread, ms. Next to a wall-clock span it says whether the span was work
+  // (CPU close to wall) or waiting inside the GL driver for the GPU (CPU well under wall).
+#ifdef CLOCK_THREAD_CPUTIME_ID
+#define NV_CPU_MS() ({ struct timespec ts_; clock_gettime(CLOCK_THREAD_CPUTIME_ID, &ts_); ts_.tv_sec * 1000.0 + ts_.tv_nsec / 1e6; })
+#else
+#define NV_CPU_MS() 0.0
+#endif
 
   while (!app_quer_sair()
 #ifdef NV_SINAL_TERMINAR
@@ -1634,7 +1641,7 @@ int main(int argc, char **argv) {
       if (fpsIni && !fpscena_ativo() && fpsBase) { free(fpsBase); fpsBase = NULL; }
     }
     // SMOOTHNESS TEST (bench.h), started from Settings: the same injected keys, with the previous frame's split.
-    { int bk = bench_frame(dtms, fDes, fSwap, fFill, tex_upl_n, txtNQuadro);
+    { int bk = bench_frame(dtms, fDes, fDesCpu, fSwap, fFill, tex_upl_n, txtNQuadro, fNRect, fNProg, fNBind);
       if (bk) {
         SDL_Event ke;
         memset(&ke, 0, sizeof ke);
@@ -1707,7 +1714,8 @@ int main(int argc, char **argv) {
       int elegivel = cheia && (Sint32)(agora - gpuTransienteAte) >= 0;
       if (!quadros) { gpuRelatoCena = cena; gpuRelatoCheia = elegivel; }
       else if (cena != gpuRelatoCena || !elegivel) gpuRelatoMisto = 1;
-      gpun_medir(dtms, fClr + fSwap, fEv + fBomb + fUpd + fDes + fAux, cena, elegivel); }
+      // The smoothness test's frames are not the person's: they never move the automatic effects level.
+      gpun_medir(dtms, fClr + fSwap, fEv + fBomb + fUpd + fDes + fAux, cena, elegivel && !bench_active()); }
 #endif
     // zera os contadores do quadro que comeca agora; o que foi medido acima
     // pertence ao quadro anterior, que e o que acabou de custar dtms
@@ -1806,6 +1814,7 @@ int main(int argc, char **argv) {
     gfx_ambiente(1.0f);
     fClr = NV_DT(t0);
     t0 = NV_T0();
+    fDesCpu = NV_CPU_MS();
     txt_novo_quadro();
     ponteiro_quadro(agora);
     app_desenhar(agora);
@@ -1829,6 +1838,7 @@ int main(int argc, char **argv) {
     nv_win_present();
 #endif
     fDes = NV_DT(t0);
+    fDesCpu = NV_CPU_MS() - fDesCpu;
     fGfxMs = gfx_ms_rect; fTexMs = tex_ms_busca;
     fNRect = gfx_n_rect; fNProg = gfx_n_prog; fNBind = gfx_n_bind; fNBusca = tex_n_busca;
     fOutMs = gfx_ms_outros; fNOut = gfx_n_outros;

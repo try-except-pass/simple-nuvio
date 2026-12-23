@@ -332,6 +332,8 @@ void desc_mesclar_episodios(CatEp *base, int nb, const CatEp *outro, int no,
 // prefere, ou o TMDB no idioma configurado (#176). Chamada barata e repetivel:
 // o que ja foi resolvido vem do cache.
 void desc_localizar_indices(const int *idx, int n);
+void desc_localizar_visiveis(const int *idx, int n);   // on-screen titles: text and logo, never the backdrop
+int  desc_loc_conhecido(const CatItem *c);   // 1 = localized text/logo settled for this title (or nothing to do)
 // Sinopse dos candidatos do destaque (indices do catalogo), pedida ao mesmo
 // /meta do detalhe, em fio proprio e um pedido por vez. Quem falha segue sem
 // sinopse, com a falha no log. Ver o bloco em descoberta.c.

@@ -32,6 +32,10 @@ enum { VID_V0, VID_V1, VID_UVPX, VID_SCRT, VID_SCRB, VID_ARO, VID_AROLUZ, VID_LU
 static const char *const VID_NOMES[VID_NU] = {
   "uV0", "uV1", "uUvPx", "uScrT", "uScrB", "uAro", "uAroLuz", "uLuzBorda",
   "uLuzDir", "uEspec", "uDens", "uAmostra", "uRuido", "uRuidoEsc" };
+// The per-draw uniforms gfx_rect sends, each with the last value sent to its program (UNIFORM CACHE).
+enum { UC_RECT, UC_FOCO, UC_REFLEXO, UC_PAR, UC_RAIO, UC_PESO, UC_ASP, UC_TEXASP, UC_JAN, UC_FORCAR, UC_VEUTELA,
+       UC_HEROIVEU, UC_BORDA, UC_VARRE, UC_VEU, UC_DESL, UC_SOMBRA, UC_FUNDO, UC_ACENTO, UC_GRAD0, UC_GRAD1, UC_GRAD2,
+       UC_TEMPO, UC_REG0, UC_REG1, UC_REG2, UC_REG3, UC_VAZA, UC_DIN, UC_TEXASPB, UC_ALFAB, UC_AMBON, UC_COR, UC_N };
 typedef struct {
   GLuint prog;
   GLint rect, tela, tex, foco, reflexo, par, raio, cor, asp, texAsp, forcarCover, veuTela, heroiVeu, borda, varre, veu, desl, fundo,
@@ -53,6 +57,8 @@ typedef struct {
   float ditherAtual;
   float altAtual, margemAtual, leveAtual;  // o ultimo valor enviado: so chama o GL se mudar
   float telaAtual[2];       // o uTela enviado (muda so dentro de uma miniatura)
+  float uc[UC_N][4];        // UNIFORM CACHE: the last value of each per-draw uniform (UC_*)
+  unsigned char ucOk[UC_N]; // 0 = never sent since the link: the next call goes to GL
 } Programa;
 static Programa progs[GFX_NMODOS];
 static int progAtual = -1;
@@ -1850,6 +1856,7 @@ static int progMontar(int m) {
   progs[m].margemAtual = 0.0f;   // o default de um uniform recem-linkado e 0
   progs[m].leveAtual = 0.0f;
   progs[m].ditherAtual = -1.0f;
+  memset(progs[m].ucOk, 0, sizeof progs[m].ucOk);
   glUseProgram(p);
   glUniform2f(progs[m].tela, NV_TELA_W, NV_TELA_H);
   // O default de um uniform recem-linkado e 0: o pedaco tem de nascer inteiro.
@@ -2476,6 +2483,34 @@ void gfx_rect_furos(GfxRect r, GLuint tex, GfxModo modo, float foco,
   memcpy(subAtual, saved, sizeof saved);
 }
 
+
+// UNIFORM CACHE (2026-12-23). gfx_rect used to send every uniform its mode declares on every draw: about 31 calls
+// per rect, 91 % of them repeating what the program already held (callgrind on the Linux preview: ~1,940 calls
+// per Home frame for 63 draws). On the TV the draw phase cost ~0.2 ms per rect whatever its size, so 75-85 rects
+// made the Home miss 60 fps at 720p with the GPU idle. Each call now goes to GL only when its value changed for
+// that program. Only gfx_rect sets these uniforms (the link sets tela/sub/giro/samplers, the glass its own), and
+// a relink clears the cache.
+static inline int ucMesmo(Programa *P, int k, float a, float b, float c, float d) {
+  float *v = P->uc[k];
+  if (P->ucOk[k] && v[0] == a && v[1] == b && v[2] == c && v[3] == d) return 1;
+  v[0] = a; v[1] = b; v[2] = c; v[3] = d; P->ucOk[k] = 1;
+  return 0;
+}
+static inline void u1(Programa *P, int k, GLint loc, float a) {
+  if (loc >= 0 && !ucMesmo(P, k, a, 0, 0, 0)) glUniform1f(loc, a);
+}
+static inline void u2(Programa *P, int k, GLint loc, float a, float b) {
+  if (loc >= 0 && !ucMesmo(P, k, a, b, 0, 0)) glUniform2f(loc, a, b);
+}
+static inline void u3(Programa *P, int k, GLint loc, float a, float b, float c) {
+  if (loc >= 0 && !ucMesmo(P, k, a, b, c, 0)) glUniform3f(loc, a, b, c);
+}
+static inline void u4(Programa *P, int k, GLint loc, float a, float b, float c, float d) {
+  if (loc >= 0 && !ucMesmo(P, k, a, b, c, d)) glUniform4f(loc, a, b, c, d);
+}
+#define U3V(P, k, loc, v) u3(P, k, loc, (v)[0], (v)[1], (v)[2])
+#define U4V(P, k, loc, v) u4(P, k, loc, (v)[0], (v)[1], (v)[2], (v)[3])
+
 void gfx_rect(GfxRect r, GLuint tex, GfxModo modo, float foco,
               float parx, float pary, float raio,
               float cr, float cg, float cb, float ca) {
@@ -2705,69 +2740,65 @@ void gfx_rect(GfxRect r, GLuint tex, GfxModo modo, float foco,
   }
   Programa *P = &progs[modo];
   if (progAtual != (int)modo) { glUseProgram(P->prog); progAtual = (int)modo; gfx_n_prog++; }
-  // Uniform que o shader do modo nao declara volta como -1 do link; passar -1
-  // ao glUniform e no-op valido mas ainda paga a travessia da chamada GL. Num
-  // quadro tipico da home sao centenas de gfx_rect, a maioria em modos que nao
-  // usam foco/parallax/texAsp, entao o teste barato aqui poupa a chamada cara.
-  glUniform4f(P->rect, r.x, r.y, r.w, r.h);
-  if (P->foco >= 0)   glUniform1f(P->foco, foco);
-  // #410: o especular da arte tambem obedece a Reflexo/Profundidade.
-  // uFoco continua inteiro: contraste e rebordo nao sao intensidade de reflexo.
+  // Each per-draw uniform goes through the UNIFORM CACHE (u1..u4 above): a location of -1 (the mode's shader does
+  // not declare it) and an unchanged value both skip the GL call.
+  u4(P, UC_RECT, P->rect, r.x, r.y, r.w, r.h);
+  u1(P, UC_FOCO, P->foco, foco);
+  // #410: the art's specular also obeys Reflection/Depth. uFoco stays whole: contrast and rim are not
+  // reflection intensity.
   if (P->reflexo >= 0)
-    glUniform1f(P->reflexo, ajustes_profundidade() ? ajustes_profundidade_brilho() : 0.0f);
-  if (P->par >= 0)    glUniform2f(P->par, parx, pary);
-  if (P->raio >= 0)   glUniform1f(P->raio, raio);
-  if (P->peso >= 0 && parx < 0) glUniform3f(P->peso, -parx, pary, raio);
-  if (P->asp >= 0)    glUniform1f(P->asp, r.h > 0 ? r.w / r.h : 1.0f);
-  if (P->texAsp >= 0) glUniform1f(P->texAsp, gfx_tex_aspect_atual);
+    u1(P, UC_REFLEXO, P->reflexo, ajustes_profundidade() ? ajustes_profundidade_brilho() : 0.0f);
+  u2(P, UC_PAR, P->par, parx, pary);
+  u1(P, UC_RAIO, P->raio, raio);
+  if (parx < 0) u3(P, UC_PESO, P->peso, -parx, pary, raio);
+  u1(P, UC_ASP, P->asp, r.h > 0 ? r.w / r.h : 1.0f);
+  u1(P, UC_TEXASP, P->texAsp, gfx_tex_aspect_atual);
   if (P->jan >= 0) {
     const float *j = modo == GFX_TEXTURA ? txUv : gfx_janela_atual;
-    glUniform4f(P->jan, j[0], j[1], j[2], j[3]);
+    U4V(P, UC_JAN, P->jan, j);
   }
-  if (P->forcarCover >= 0) glUniform1f(P->forcarCover, gfx_card_forcar_cover_atual);
-  if (P->veuTela >= 0)     glUniform1f(P->veuTela, gfx_card_veu_tela_atual);
-  if (P->heroiVeu >= 0) glUniform4fv(P->heroiVeu, 1, gfx_card_heroi_veu_atual);
-  if (P->borda >= 0)  glUniform1f(P->borda, gfx_borda_foco_atual);
-  if (P->varre >= 0)  glUniform1f(P->varre, gfx_varre_atual);
-  // Depois da arte (gfx_veu_na_arte) a lista so serve para gfx_veu_base pular
-  // os mesmos veus: nenhum outro GFX_CARD do card (miniatura) ganha veu.
+  u1(P, UC_FORCAR, P->forcarCover, gfx_card_forcar_cover_atual);
+  u1(P, UC_VEUTELA, P->veuTela, gfx_card_veu_tela_atual);
+  if (P->heroiVeu >= 0) U4V(P, UC_HEROIVEU, P->heroiVeu, gfx_card_heroi_veu_atual);
+  u1(P, UC_BORDA, P->borda, gfx_borda_foco_atual);
+  u1(P, UC_VARRE, P->varre, gfx_varre_atual);
+  // After the art (gfx_veu_na_arte) the list only lets gfx_veu_base skip the same veils: no other GFX_CARD of
+  // the card (thumbnail) gets a veil.
   if (P->veu >= 0) {
     static const float zero[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
-    glUniform4fv(P->veu, 1, gfx_veu_na_arte ? zero : gfx_veu_card_atual);
+    U4V(P, UC_VEU, P->veu, gfx_veu_na_arte ? zero : gfx_veu_card_atual);
   }
-  if (P->desl >= 0)   glUniform1f(P->desl, gfx_desliza_atual);
-  if (P->sombra >= 0) glUniform1f(P->sombra, gfx_hero_sombra);
-  // So os tres modos de rampa declaram uFundo: e uma chamada por destaque ou
-  // fundo de detalhe desenhado, nao por retangulo.
-  if (P->fundo >= 0)  glUniform3f(P->fundo, NV_COR_FUNDO_R, NV_COR_FUNDO_G, NV_COR_FUNDO_B);
+  u1(P, UC_DESL, P->desl, gfx_desliza_atual);
+  u1(P, UC_SOMBRA, P->sombra, gfx_hero_sombra);
+  u3(P, UC_FUNDO, P->fundo, NV_COR_FUNDO_R, NV_COR_FUNDO_G, NV_COR_FUNDO_B);
   if (P->acento >= 0) {
     float ar, ag, ab; ajustes_acento(&ar, &ag, &ab);
-    glUniform3f(P->acento, ar, ag, ab);
+    u3(P, UC_ACENTO, P->acento, ar, ag, ab);
   }
-  // Cor viva: so os modos que declaram (degrade, luz, rampas) pagam a chamada.
+  // Vivid colour: only the modes that declare it (gradient, light, ramps).
   if (P->grad0 >= 0) {
-    glUniform3fv(P->grad0, 1, nv_grad_viva[0]);
-    glUniform3fv(P->grad1, 1, nv_grad_viva[1]);
-    glUniform3fv(P->grad2, 1, nv_grad_viva[2]);
+    U3V(P, UC_GRAD0, P->grad0, nv_grad_viva[0]);
+    U3V(P, UC_GRAD1, P->grad1, nv_grad_viva[1]);
+    U3V(P, UC_GRAD2, P->grad2, nv_grad_viva[2]);
   }
-  if (P->tempo >= 0)  glUniform1f(P->tempo, nv_tempo_viva);
+  u1(P, UC_TEMPO, P->tempo, nv_tempo_viva);
   if (P->reg0 >= 0) {
-    glUniform3fv(P->reg0, 1, nv_ambiente_viva[0]);
-    glUniform3fv(P->reg1, 1, nv_ambiente_viva[1]);
-    glUniform3fv(P->reg2, 1, nv_ambiente_viva[2]);
-    glUniform3fv(P->reg3, 1, nv_ambiente_viva[3]);
+    U3V(P, UC_REG0, P->reg0, nv_ambiente_viva[0]);
+    U3V(P, UC_REG1, P->reg1, nv_ambiente_viva[1]);
+    U3V(P, UC_REG2, P->reg2, nv_ambiente_viva[2]);
+    U3V(P, UC_REG3, P->reg3, nv_ambiente_viva[3]);
   }
-  if (P->vaza >= 0)   glUniform1f(P->vaza, nv_ambiente_forca > 0.001f ? 1.0f : 0.0f);
-  if (P->din >= 0)    glUniform4f(P->din, din[0], din[1], din[2], din[3]);
+  u1(P, UC_VAZA, P->vaza, nv_ambiente_forca > 0.001f ? 1.0f : 0.0f);
+  if (P->din >= 0) U4V(P, UC_DIN, P->din, din);
   if (duplo) {
-    glUniform1f(P->texAspB, camAspB);
-    glUniform1f(P->alfaB, camAlfaB * gfx_opacidade_grupo);
+    u1(P, UC_TEXASPB, P->texAspB, camAspB);
+    u1(P, UC_ALFAB, P->alfaB, camAlfaB * gfx_opacidade_grupo);
     glActiveTexture(GL_TEXTURE2);
     glBindTexture(GL_TEXTURE_2D, camTexB);
     glActiveTexture(GL_TEXTURE0);
   }
   if (P->ambOn >= 0) {
-    glUniform1f(P->ambOn, comAmb || veuAmb ? 1.0f : 0.0f);
+    u1(P, UC_AMBON, P->ambOn, comAmb || veuAmb ? 1.0f : 0.0f);
     if (comAmb || veuAmb) {
       glActiveTexture(GL_TEXTURE1);
       glBindTexture(GL_TEXTURE_2D, ambFonte);
@@ -2820,7 +2851,7 @@ void gfx_rect(GfxRect r, GLuint tex, GfxModo modo, float foco,
     P->leveAtual = (float)efeitosLeves;
     glUniform1f(P->leve, P->leveAtual);
   }
-  if (P->cor >= 0)    glUniform4f(P->cor, cr, cg, cb, ca * gfx_opacidade_grupo);
+  u4(P, UC_COR, P->cor, cr, cg, cb, ca * gfx_opacidade_grupo);
   if (modo == GFX_VIDRO) vidroAplicar(P, r);
   if (tex && tex != texAtual) {
     glActiveTexture(GL_TEXTURE0);

@@ -416,6 +416,9 @@ int   ajustes_1080p(void);
 // 1 = a pessoa escolheu 720p: desenhar em 1280x720 e ampliar (gpun_forcar_720).
 // Nunca automatico.
 int   ajustes_720p(void);
+int   ajustes_bench_resolucao(void);             // smoothness test: the saved resolution choice (RES_*)
+void  ajustes_bench_definir_resolucao(int v);    // saved; applies at the next launch
+void  ajustes_bench_vidro(int vidro, int fosco); // smoothness test: glass/frost for the run (-1 = the setting)
 // Device-local output choice; applied after restarting, only on a 4K panel.
 int   ajustes_ampliar_app(void);
 // Device-local upscaling algorithm and RCAS sharpness 0..4 (gpun_ampliacao).

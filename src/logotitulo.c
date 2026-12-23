@@ -29,7 +29,9 @@ int logotitulo_desenhar(const CatItem *ci, const char *nome, TxtEstilo estilo,
              0, 0, 0, 0.0f, 1, 1, 1, a);
     return 1;
   }
-  if (nome && nome[0]) {
+  // The name only when there is no logo or its file failed: a logo still decoding used to show the name for a
+  // moment and then replace it (owner, 2026-12-23).
+  if (nome && nome[0] && (!u || tex_falhou(u))) {
     TxtLinha l = txt_linha_corta(estilo, nome, 245, 248, 255, 255,
                                  largTexto > 0.0f ? largTexto : maxW);
     txt_desenhar_alpha(l, x, y + (maxH - (float)l.h) * 0.5f, a);

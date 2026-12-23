@@ -653,6 +653,7 @@ typedef struct {
   char imdb[sizeof(((CatItem *)0)->imdb)];
   char tipo[sizeof(((CatItem *)0)->tipo)];
   char url[512];
+  char fonte[512];   // the item->logo the pinned url came from ("" = a fallback, not the item's own)
   int ativo;
 } LogoSessao;
 
@@ -666,6 +667,19 @@ static int logo_sessao_mesma(const CatItem *item) {
 
 static void logo_sessao_guardar(const char *url) {
   if (url && url[0]) snprintf(logoSessao.url, sizeof logoSessao.url, "%s", url);
+}
+
+// THE PIN FOLLOWS THE TITLE'S OWN LOGO. The selection was kept for the whole session until its file failed, so
+// when the interface-language logo arrived after the English one (descoberta's localization) the spotlight and
+// the title page kept the English one (owner, 2026-12-23: "the logos are never changing, still in default
+// english"). Same title, new item->logo: the pin moves to it. Another title never touches it.
+static void logo_sessao_acompanhar(const CatItem *item) {
+  const char *url;
+  if (!logo_sessao_mesma(item) || !item->logo[0] || !strcmp(logoSessao.fonte, item->logo)) return;
+  url = artehero_url_logo(item->logo);
+  if (!url || !url[0] || falhou(url)) return;
+  logo_sessao_guardar(url);
+  snprintf(logoSessao.fonte, sizeof logoSessao.fonte, "%s", item->logo);
 }
 
 void artehero_logo_sessao_iniciar(const CatItem *item) {
@@ -686,8 +700,12 @@ void artehero_logo_sessao_iniciar(const CatItem *item) {
   }
   if (!logoSessao.url[0] && item->logo[0]) {
     url = artehero_url_logo(item->logo);
-    if (url && !falhou(url)) logo_sessao_guardar(url);
+    if (url && !falhou(url)) {
+      logo_sessao_guardar(url);
+      snprintf(logoSessao.fonte, sizeof logoSessao.fonte, "%s", item->logo);
+    }
   }
+  logo_sessao_acompanhar(item);
 }
 
 static const char *logoAutomatico(const CatItem *item) {
@@ -701,6 +719,7 @@ const char *artehero_logo_sessao(const CatItem *item) {
   const char *url;
   if (!item) return NULL;
   if (logo_sessao_mesma(item)) {
+    logo_sessao_acompanhar(item);
     if (logoSessao.url[0] && !falhou(logoSessao.url)) return logoSessao.url;
     logoSessao.url[0] = 0;
     url = logoAutomatico(item);
@@ -721,6 +740,7 @@ const char *artehero_logo_sessao_observar(const CatItem *item) {
     snprintf(logoSessao.imdb, sizeof logoSessao.imdb, "%s", item->imdb);
     snprintf(logoSessao.tipo, sizeof logoSessao.tipo, "%s", item->tipo);
   }
+  logo_sessao_acompanhar(item);
   if (logoSessao.url[0] && !falhou(logoSessao.url)) return logoSessao.url;
   logoSessao.url[0] = 0;
   const char *url = logoAutomatico(item);

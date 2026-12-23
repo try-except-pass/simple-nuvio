@@ -3477,22 +3477,21 @@ static void sincronizarFileiras(void) {
     focus_iniciar(&foco, nFileiras, cols);
     posAplicarTabela(posViva, nPosViva, posVivaFoco, posVivaCol);
   }
-  // Diz TAMBEM o limite e quantas vinham do catalogo. Com um numero so, uma
-  // home de 5 fileiras nao distinguia "o limite e 5" de "so 5 catalogos
-  // responderam" — as duas perguntas que o dono faz quando a home vem curta.
+  // ALSO says the limit and how many came from the catalog. With a single number, a Home of 5 rows did not tell
+  // "the limit is 5" from "only 5 catalogs answered": the two questions the owner asks when the Home comes up short.
   printf("[home] %d fileiras na tela (limite %d, %d fileira(s) no catalogo; fora da tela: %s)\n",
          nFileiras, fil_limite(), nCat, motivoCorte);
 }
 
 int home_tem_fileiras(void) { return nFileiras > 0; }
 
-// A HOME DE OUTRO PERFIL ABRE NO TOPO, como no arranque: destaque em foco,
-// fileira 0 no primeiro cartaz, sem rolagem, e a memoria de posicao da sessao
-// esquecida — ela e das fileiras do perfil anterior, e a proxima remontagem a
-// reaplicaria por chave (Continuar assistindo, Em alta...) no perfil novo.
+// ANOTHER PROFILE'S HOME OPENS AT THE TOP, as at startup: the spotlight focused (the first row when
+// there is no spotlight, as in the Gallery), row 0 on its first card, no scroll, and the session's
+// remembered positions forgotten: they belong to the previous profile's rows, and the next rebuild
+// would reapply them by key (Continue watching, Trending...) to the new profile.
 void home_ir_topo(void) {
   int r;
-  focoHero = 1;
+  focoHero = heroLigado() ? 1 : 0;
   foco.fileira = 0;
   foco.coluna = 0;
   memset(foco.colunaLembrada, 0, sizeof foco.colunaLembrada);
@@ -3506,9 +3505,46 @@ void home_ir_topo(void) {
   heroUltTecla = SDL_GetTicks();
 }
 
-// SEGUNDA ABA (dono, 2026-10-26): a mesma tela com outro conjunto de fileiras. Cada fileira
-// diz em qual aba aparece (fileiras.h, fil_na_vista); a vista so filtra o que a Home monta.
+// SECOND TAB (owner, 2026-10-26): the same screen with another set of rows. Each row says which tab it appears in
+// (fileiras.h, fil_na_vista); the view only filters what the Home builds.
 int home_vista(void) { return homeVista; }
+int home_foco_no_topo(void) { return focoHero || (!heroLigado() && foco.fileira <= 0); }
+// SMOOTHNESS TEST (bench.c). A row whose cards open a title page: not Continue/Return (OK resumes playback), not
+// the shortcut and collection rows (OK opens something else).
+static int benchFileiraAbreTitulo(const Fileira *f) {
+  return f && f->n >= 2 && f->tipo != FILEIRA_CONTINUE && f->tipo != FILEIRA_RETORNO &&
+         f->tipo != FILEIRA_CATALOGOS && f->tipo != FILEIRA_COLECAO && f->tipo != FILEIRA_REDONDA;
+}
+int home_bench_fileiras(void) {
+  int r, total = 0;
+  for (r = 0; r < nFileiras; r++) total += benchFileiraAbreTitulo(&fileiras[r]);
+  return total;
+}
+// Focuses the k-th such row (wrapping), on its first card. Returns the row index, or -1 when there is none.
+int home_bench_fileira(int k) {
+  int r, m = 0, total = 0;
+  for (r = 0; r < nFileiras; r++) total += benchFileiraAbreTitulo(&fileiras[r]);
+  if (!total) return -1;
+  k %= total;
+  for (r = 0; r < nFileiras; r++) {
+    if (!benchFileiraAbreTitulo(&fileiras[r])) continue;
+    if (m++ < k) continue;
+    focoHero = 0; foco.fileira = r; foco.coluna = 0; foco.colunaLembrada[r] = 0;
+    heroUltTecla = SDL_GetTicks();
+    return r;
+  }
+  return -1;
+}
+// The focus: row (-1 = the spotlight), column, cards in the row, whether it has the "See all" card (column n),
+// and whether OK there opens a title page.
+void home_bench_foco(int *fileira, int *coluna, int *n, int *verTudo, int *abreTitulo) {
+  const Fileira *f = (!focoHero && foco.fileira >= 0 && foco.fileira < nFileiras) ? &fileiras[foco.fileira] : NULL;
+  *fileira = f ? foco.fileira : -1;
+  *coluna = foco.coluna;
+  *n = f ? f->n : 0;
+  *verTudo = f ? vtOn(f) : 0;
+  *abreTitulo = f && benchFileiraAbreTitulo(f) && foco.coluna < f->n;
+}
 #ifdef NV_SHOT_HOOKS
 int home_teste_hero(int *out, int cap, int *atual) {
   int i, n = heroNLista();
@@ -3522,31 +3558,27 @@ void home_definir_vista(int v) {
   if (v == homeVista) return;
   homeVista = v;
   ajustes_galeria_vista(v);
-  heroSetRev = 0;      // o conjunto do destaque tambem depende da aba
+  heroSetRev = 0;      // the spotlight's set also depends on the tab
   home_ir_topo();
-  focoHero = heroLigado() ? 1 : 0;   // sem destaque (Galeria) o foco comeca na primeira fileira
+  focoHero = heroLigado() ? 1 : 0;   // without a spotlight (Gallery) the focus starts on the first row
 }
 
-// A HOME SE MONTA POR TRAS DA ESCOLHA DE PERFIL (app.c), mas NAO E PINTADA. Sem
-// isto o carrossel girava no vazio: marcava o proximo desejo a cada 7 s, o
-// desenho (quem efetiva a troca) nunca rodava e o desejo ficava preso — medido
-// na C9 (08/10, 2.0.3): 38 min na escolha de perfil, 0 linhas `[hero] espera` e
-// 327 de `pre-busca nao saiu: desejado=322`. Escondida, vale o mesmo que o
-// detalhe/player na frente: o hero nao muda e o relogio e rearmado na volta.
+// THE HOME IS BUILT BEHIND THE PROFILE PICKER (app.c), but IS NOT PAINTED. Without this the carousel spun in the
+// void: it marked the next wish every 7 s, the drawing (which carries out the switch) never ran and the wish got
+// stuck. Measured on the C9 (10/08, 2.0.3): 38 min on the profile picker, 0 `[hero] espera` lines and 327 of
+// `pre-busca nao saiu: desejado=322`. Hidden, it is the same as the title page or player in front: the hero does
+// not change and its clock is re-armed on return.
 static int homeOculta, heroOcultoAntes;
 void home_oculta(int oculta) { homeOculta = oculta ? 1 : 0; }
-// O painel de Salvos/Social na frente: a home de tras fica congelada numa copia
-// (spainel_fundo) e so e desenhada nas repinturas dela, entao o carrossel nao
-// pode girar por baixo: a troca e efetivada no DESENHO e uma repintura caia no
-// quadro inicial dela (texto em opacidade 0, arte velha ja despejada), que a
-// copia guardava ate fechar o painel (relato do dono, 13/10: sem fileiras e sem
-// destaque atras do painel).
+// The Saved/Social panel in front: the Home behind is frozen in a copy (spainel_fundo) and is only drawn when that
+// copy is repainted, so the carousel must not spin underneath: the switch happens in the DRAWING, and a repaint fell
+// on its first frame (text at opacity 0, old art already evicted), which the copy kept until the panel closed
+// (owner's report, 10/13: no rows and no spotlight behind the panel).
 static int homePainel, homePainelFoi;
 void home_painel_aberto(int aberto) { homePainel = aberto ? 1 : 0; }
 
-// Pede (uma vez por posicao) a arte do hero de heroAtual+-1, em prioridade
-// baixa. Barato no quadro: depois de pedidos os dois, so compara dois inteiros;
-// enquanto a URL nao resolve (catalogo chegando) tenta no maximo a cada 250 ms.
+// Asks (once per position) for the hero art of heroAtual+-1, at low priority. Cheap per frame: once both are asked,
+// it only compares two integers; while the URL does not resolve (catalog arriving) it tries at most every 250 ms.
 static void heroPedirLogo(const CatItem *ci, int lay, int cheio);
 static int heroInfoItem = -1;
 static void heroPreBuscarInfo(int indice) {
@@ -3611,9 +3643,55 @@ static void heroAquecerVizinhos(Uint32 agora) {
   }
 }
 
+// TITLES ON SCREEN IN THE INTERFACE LANGUAGE (owner, 2026-12-23: "only some of the titles and logos appear in
+// the interface language"). The localized name, synopsis and logo were only ever requested for the Continue row;
+// every other title stayed in the add-on's English unless an earlier session had cached it or its page had been
+// opened. Twice a second the Home now asks for what is on screen: the spotlight and its next three, and the
+// cards around the focus on the focused row and its neighbours. Titles already known return from the cache
+// without network, and an unchanged title does not republish the catalogue (cat_aplicar_localizado), so asking
+// again is cheap. In English without the metadata add-on preference desc_localizar_indices does nothing.
+static void homeLocalizarVisiveis(Uint32 agora) {
+  static Uint32 ultEm, pediuEm;
+  static unsigned ultAssin;
+  int idx[32], n = 0, i, r, pendente = 0;
+  unsigned h = 2166136261u;
+  if (agora - ultEm < 500u) return;
+  ultEm = agora;
+  // The signature is the visible titles' ids, not their catalogue indices: a republish can put other titles (or
+  // the same one with its English text back) at the same index.
+#define LOC_ADD(v) do { int v_ = (v), j_; if (v_ >= 0 && n < (int)(sizeof idx / sizeof *idx)) { \
+    for (j_ = 0; j_ < n && idx[j_] != v_; j_++) {} \
+    if (j_ == n) { const CatItem *c_ = cat_item(v_); idx[n++] = v_; \
+      if (c_) { const char *p_ = c_->imdb; while (*p_) h = (h ^ (unsigned char)*p_++) * 16777619u; \
+                if (!pendente && !desc_loc_conhecido(c_)) pendente = 1; } } } } while (0)
+  if (heroLigado()) {
+    int nh = heroNLista(), p = heroPosDe(heroAtual);
+    if (p < 0) p = 0;
+    for (i = 0; i < 4 && i < nh; i++) LOC_ADD(heroSet[(p + i) % nh]);
+  }
+  { int f0 = focoHero ? 0 : foco.fileira;
+    for (r = f0 - 1; r <= f0 + 2; r++) {
+      const Fileira *f;
+      int c0, c;
+      if (r < 0 || r >= nFileiras) continue;
+      f = &fileiras[r];
+      c0 = (r == foco.fileira && !focoHero) ? foco.coluna - 1 : 0;
+      if (c0 < 0) c0 = 0;
+      for (c = c0; c < c0 + 7; c++) LOC_ADD(fileiraItemIndice(f, c));
+    } }
+#undef LOC_ADD
+  // A new set is asked at once; the same set again every 3 s while any of it is unsettled (the request can be
+  // replaced by the Continue row's, or a title can fail and come back after its 90 s negative entry).
+  if (!n || (h == ultAssin && (!pendente || agora - pediuEm < 3000u))) return;
+  ultAssin = h;
+  pediuEm = agora;
+  desc_localizar_visiveis(idx, n);
+}
+
 static void home_atualizar_(float dt, Uint32 agora) {
   curadoria_passo();   // a curadoria da fileira Herói, no seu tempo (curadoria.h)
   sincronizarFileiras();
+  if (!homeOculta) homeLocalizarVisiveis(agora);
   // Primeira batida da home viva: ancora o ocio do carrossel no "agora", nao
   // no zero do BSS (ver nota em heroUltTecla).
   if (!heroUltTecla) heroUltTecla = agora;
@@ -4218,6 +4296,24 @@ void home_hero_rect(float *x, float *y, float *w, float *h) {
 
 // Only a language attached to this exact image confirms a foreign logo.
 // An unknown language or a pending decode keeps the artwork slot stable.
+// THE NAME/LOGO WAITS FOR THE INTERFACE LANGUAGE (owner, 2026-12-23: "the names of the titles still flash just
+// before the logos replace it"). A title not yet localized showed its English name (or the add-on's English logo)
+// and swapped it a moment later. For the spotlight title the name and logo now wait until the localized answer is
+// in (desc_loc_conhecido), 1.5 s at most, then fade in over 300 ms; a title already known shows at once.
+static float heroLocPorta(const CatItem *ci) {
+  static char id[sizeof ci->imdb];
+  static Uint32 desde, visEm;
+  static int vis;
+  Uint32 t = SDL_GetTicks();
+  if (!ci || !ci->imdb[0]) return 1.0f;
+  if (strcmp(id, ci->imdb)) { snprintf(id, sizeof id, "%s", ci->imdb); desde = t; vis = 0; }
+  if (!vis) {
+    if (!desc_loc_conhecido(ci) && t - desde < 1500u) return 0.0f;
+    vis = 1; visEm = t;
+  }
+  if (visEm - desde < 50u) return 1.0f;
+  return anim_suave(anim_clamp((float)(t - visEm) / 300.0f, 0.0f, 1.0f));
+}
 static int heroNomeLogo(const CatItem *ci, const char *url, int loaded,
                         const char *language) {
   if (!url || !url[0]) return !loaded;
@@ -4576,6 +4672,7 @@ static float desenhaCopiaHero(const CatItem *ci, int principal, float x,
   int mostraNomeLogo = heroNomeLogo(ci, urlLogo && tex_falhou(urlLogo) ? NULL : urlLogo,
                                     tlogo != 0, desc_tmdb_idioma());
   if (!piece_on(PIECE_HERO_LOGO)) { tlogo = 0; mostraNomeLogo = 0; logoH = 0; }
+  const float aNome = principal ? heroLocPorta(ci) : 1.0f;   // name and logo wait for the interface language
   int caption = mostraNomeLogo && urlLogo && !tex_falhou(urlLogo) && ci && ci->titulo[0];
   float captionH = caption ? txt_bloco_corta(heroMetaEstilo(), ci->titulo, 255, 255, 255,
                                             -1, 0, sinW, heroMetaLinha(), 0, 1) : 0;
@@ -4689,7 +4786,7 @@ static float desenhaCopiaHero(const CatItem *ci, int principal, float x,
       // OLED: com a opcao ligada o logo some enquanto o trailer toca (cin = 1) em vez
       // de ficar parado no canto; volta quando o trailer para.
       gfx_rect(rl, tlogo, m, 0, 0, 0, 0.0f, 1, 1, 1,
-               aTexto * heroEntra * (ajustes_esconder_logo_trailer() ? 1.0f - cin : 1.0f)); }
+               aNome * aTexto * heroEntra * (ajustes_esconder_logo_trailer() ? 1.0f - cin : 1.0f)); }
   } else if (mostraNomeLogo && !caption) {
     // .legacy-webos .home-hero-title-text: 76px (components.css:19164), nao os
     // 56 do tema padrao.
@@ -4703,19 +4800,19 @@ static float desenhaCopiaHero(const CatItem *ci, int principal, float x,
       TxtLinha tit = heroCompactoTelefone() ? tituloTelefone
                    : txt_linha_corta(TXT_TITULO1, ci->titulo, 255, 255, 255, 255, maxWNome);
       txt_desenhar_alpha(tit, x, logoY + logoH - (float)tit.h,
-                         aTexto * (1.0f - cin));
+                         aNome * aTexto * (1.0f - cin));
       // Sem logo, o nome pequeno entra embaixo (o mesmo do detalhe).
       if (cin > 0.005f) {
         TxtLinha t2 = txt_linha_corta(TXT_TITULO2, ci->titulo, 255, 255, 255, 255,
                                       NV_DETW_LOGO_MAXW * 0.5f);
-        txt_desenhar_alpha(t2, x, trailercinema_base() - t2.h, ajustes_esconder_logo_trailer() ? 0.0f : aTexto * cin);
+        txt_desenhar_alpha(t2, x, trailercinema_base() - t2.h, ajustes_esconder_logo_trailer() ? 0.0f : aNome * aTexto * cin);
       }
     }
   }
 
-  if (caption && aCopy > 0.004f)
+  if (caption && aCopy * aNome > 0.004f)
     txt_bloco_corta(heroMetaEstilo(), ci->titulo, 255, 255, 255, x, copy.caption,
-                    sinW, heroMetaLinha(), aCopy, 1);
+                    sinW, heroMetaLinha(), aCopy * aNome, 1);
 
   if (metaLinha[0] && aCopy > 0.004f) {
     // UMA LINHA: texto da meta (tipo, generos, ano, duracao) [classificacao] [IMDb].
@@ -4904,7 +5001,7 @@ static void desenhaPalcoItem(const CatItem *item, float a) {
     if (hL > lh) { hL = lh; wL = hL * asp; }
     gfx_rect((GfxRect){ centro ? lx + (lw - wL) * 0.5f : lx, meio ? ly + (lh - hL) * 0.5f : ly + lh - hL, wL, hL },
              tl, tex_marca_escura(uL) ? GFX_MARCA : GFX_TEXTO, 0, 0, 0, 0, 1, 1, 1, a);
-  } else if (item->titulo[0]) {
+  } else if (item->titulo[0] && (!uL || tex_falhou(uL))) {   // name only without a logo (not while it decodes)
     TxtLinha t = txt_linha_corta(TXT_ILHA_TITULO, item->titulo, 255, 255, 255, 255, lw);
     txt_desenhar_alpha(t, centro ? lx + (lw - t.w) * 0.5f : lx, ly + lh - t.h, a);
   }
@@ -5408,9 +5505,11 @@ static void desenhaHero(Uint32 agora, float saida) {
 
   float aTexto = (1.0f - saida) * aVis * heroVisivelToque();
   // Back from the rows (Moderna): the rows are still sliding down where the details sit, so they wait
-  // 220 ms and then fade in over 600 ms instead of appearing on top of them (owner, 2026-12-23).
-  if (lay == HOME_LAYOUT_MODERNA && heroTxtVoltaMs < 820.0f)
-    aTexto *= anim_suave(anim_clamp((heroTxtVoltaMs - 220.0f) / 600.0f, 0.0f, 1.0f));
+  // and then fade in slowly instead of appearing on top of them (owner, 2026-12-23: 220 + 600 ms was
+  // too quick; longer wait, slower fade).
+  { const float WAIT_MS = 550.0f, FADE_MS = 1300.0f;
+    if (lay == HOME_LAYOUT_MODERNA && heroTxtVoltaMs < WAIT_MS + FADE_MS)
+      aTexto *= anim_suave(anim_clamp((heroTxtVoltaMs - WAIT_MS) / FADE_MS, 0.0f, 1.0f)); }
   // Split hero focused: the row's panel already shows logo/meta/synopsis; only the background stays, so the details
   // appear once.
   if (!focoHero && foco.fileira >= 0 && foco.fileira < nFileiras &&
@@ -6521,7 +6620,7 @@ static void desenhaPosterGrande_(const CatItem *ci, const char *caminho,
       gfx_rect((GfxRect){ px + pad, yLogo - hL, wL, hL }, tl, m,
                0, 0, 0, 0.0f, 1, 1, 1, a);
       gfx_tex_aspect_atual = 0.0f;
-    } else if (ci->titulo[0]) {
+    } else if (ci->titulo[0] && (!uL || tex_falhou(uL))) {   // name only without a logo (not while it decodes)
       TxtLinha lt = txt_linha_corta(TXT_CW_TITULO, ci->titulo, tr, tg, tb, 255,
                                     w - pad * 2.0f);
       txt_desenhar_alpha(lt, px + pad, yLogo - lt.h, a);
@@ -6858,7 +6957,7 @@ static void desenhaEditorialCard_(const CatItem *cItem, TipoFileira tipo, float 
     gfx_tex_aspect_atual = 0.0f;
     { GfxModo m = tex_marca_escura(urlCl) ? GFX_MARCA : GFX_TEXTO;
     gfx_rect(rl, tlogo, m, 0, 0, 0, 0.0f, 1, 1, 1, 1.0f); }
-  } else if (nome) {
+  } else if (nome && (!urlCl || tex_falhou(urlCl))) {   // name only without a logo (not while it decodes)
     TxtLinha tn = txt_linha_corta(orig ? TXT_TITULO3 : TXT_CW_TITULO, nome,
                                   245, 246, 249, 255, w - pad*2);
     hTit = (float)tn.h;
@@ -7122,7 +7221,7 @@ static void desenhaHeroiCard_(const CatItem *ci, int completo, const char *texto
     gfx_tex_aspect_atual = 0;
     gfx_rect((GfxRect){px + pad, base - hL, wL, hL}, tl,
              tex_marca_escura(urlL) ? GFX_MARCA : GFX_TEXTO, 0,0,0,0,1,1,1,1);
-  } else if (ci && ci->titulo[0]) {
+  } else if (ci && ci->titulo[0] && (!urlL || tex_falhou(urlL))) {   // name only without a logo (not while it decodes)
     TxtLinha tn = txt_linha_corta(TXT_TITULO3, ci->titulo, 245,246,249,255,tw);
     txt_desenhar(tn, px + pad, base - tn.h);
   }
@@ -7220,7 +7319,7 @@ static void desenhaDividido(int r, float cardY) {
     GfxRect lr = divididoLogoRect(x, b.logoB, tex_aspecto(urlL));
     gfx_tex_aspect_atual = 0;
     gfx_rect(lr, tl, tex_marca_escura(urlL) ? GFX_MARCA : GFX_TEXTO, 0,0,0,0,1,1,1,1);
-  } else if (ci->titulo[0]) {
+  } else if (ci->titulo[0] && (!urlL || tex_falhou(urlL))) {   // name only without a logo (not while it decodes)
     TxtLinha tn = txt_linha_corta(TXT_TITULO1, ci->titulo, 245,246,249,255, tw);
     txt_desenhar(tn, x, b.logoB - tn.h);
   }
@@ -8267,6 +8366,7 @@ void home_retomar_esquecer(void) {
   cw_retido_definir("");
 }
 int home_quer_sair(void) { return sair; }
+void home_bench_sair(void) { sair = 1; }   // the smoothness test closes the app to change resolution
 
 static int home_ancora_foco_(GfxRect *out) {
   if (!temAncoraFoco || !out) return 0;

@@ -2274,7 +2274,9 @@ static void painel(float a) {
       int nl = 2;
       if (txt_bloco(es, it.titulo, 0, 0, 0, 0, 0, pw, ld, 0.0f, 0) > 2.0f * ld + 1.0f) {
         es = cartaz ? TXT_CALLOUT : TXT_HEADLINE; ld = cartaz ? 34.0f : 44.0f; nl = 3; }
-      y += txt_bloco_corta(es, it.titulo, 245, 245, 245, px, py, pw, ld, a, nl) * kp + 18.0f;
+      // A logo still decoding: the name keeps its place but stays invisible, instead of showing and being replaced.
+      float aNome = (!cartaz && it.logo[0] && !tex_falhou(it.logo)) ? 0.0f : a;
+      y += txt_bloco_corta(es, it.titulo, 245, 245, 245, px, py, pw, ld, aNome, nl) * kp + 18.0f;
       gfx_elemento_sair(ant);
     } }
 
@@ -3021,7 +3023,9 @@ static void fluxoInfo(float a, float x0) {
     gfx_rect((GfxRect){ x, y, wL, hL }, tl, tex_marca_escura(it.logo) ? GFX_MARCA : GFX_TEXTO,
              0, 0, 0, 0.0f, 1, 1, 1, a);
     y += hL + 10.0f;
-  } else y += txt_bloco_corta(TXT_HEADLINE, it.titulo, 245, 245, 245, x, y, w, 38.0f, a, 1) + 10.0f;
+  } else if (!it.logo[0] || tex_falhou(it.logo))   // name only without a logo (not while it decodes)
+    y += txt_bloco_corta(TXT_HEADLINE, it.titulo, 245, 245, 245, x, y, w, 38.0f, a, 1) + 10.0f;
+  else y += 52.0f + 10.0f;   // the logo's slot, kept while it decodes so the lines below do not jump
   if (it.meta[0]) {
     TxtLinha t = txt_linha_corta(TXT_DET_META2, it.meta, 240, 241, 244, 255, 260.0f);
     txt_desenhar_alpha(t, x, y + (BADGE_H - t.h) * 0.5f, a);
@@ -3179,7 +3183,8 @@ static void muralTile(int i, const CatItem *it, float cx, float cy, float w, flo
       int c = sel ? 255 : 236;
       TxtLinha t = txt_linha_corta(grande ? TXT_TITULO2 : TXT_DET_META2, it->titulo, c, c, c, 255,
                                    r.w - 2 * pad);
-      txt_desenhar_alpha(t, r.x + pad, yb - t.h, ac);
+      // A logo still decoding: no name in its place for a moment (it would be replaced).
+      txt_desenhar_alpha(t, r.x + pad, yb - t.h, (grande && it->logo[0] && !tex_falhou(it->logo)) ? 0.0f : ac);
     } }
 }
 

@@ -505,14 +505,14 @@ int ilha_modal_abrir(void) {
   return 1;
 }
 
-// O AVISO NA TELA ABRE O SEU MODAL (AZUL/CH+ ou o clique): a pilula cresce
-// dele, e o aviso sai da fila — respondido, ele nao volta quando o modal
-// recolhe. Com `cartao`, o modal e o do cartao (o episodio novo abre a estreia).
+// THE NOTICE ON SCREEN OPENS ITS MODAL (BLUE/CH+ or the click): the pill grows from it, and the notice leaves the
+// queue: answered, it does not come back when the modal shrinks. With `cartao`, the modal is the card's (the new
+// episode opens the premiere).
 static int abrirDoAviso(void) {
   if (modalAberto || !temCur || !curAte) return 0;
   modalAtividade = 0;
-  // AVISO COM ACAO (a atualizacao: o cartao dela nasce da propria pilula):
-  // quem pos decide, pelo contrato dos botoes do modal (ilha_aviso_pediu).
+  // NOTICE WITH AN ACTION (the update: its card is born from the pill itself): whoever posted it decides, through
+  // the contract of the modal's buttons (ilha_aviso_pediu).
   if (cur.acao) {
     avPedido = 1;
     snprintf(avPedidoChave, sizeof avPedidoChave, "%s", cur.chave);
@@ -1937,11 +1937,16 @@ static void ilha_desenharCorpo_(Uint32 agora) {
   // 2026-12-22). The pill stays where it is and tells the bar where its left edge will be; the bar slides left to
   // clear it (menu_topo_evitar, owner 2026-12-23). The wider of the current and target width, so the bar moves
   // as the pill starts growing and only comes back once it has shrunk.
+  // The pill is drawn scaled by the clock's size (desK, about the anchor desOx/desOy: ilha_desenhar), so its
+  // edges on screen are the scaled ones. 1.0.3 left desK out: with the clock above 100 % the left edge came out
+  // too far right and the bar never moved (owner, 23/12). k converts this file's virtual px to real px, the
+  // bar's units.
   { float b = menu_topo_baixo(), xGeo = 0.0f;
     if (b > 0.0f && dir && A > 0.01f) {
       const float k = NV_TELA_W / NV_TELA_BASE_W;
-      float pw = alvoW > W ? alvoW : W;
-      if (y < b * k) xGeo = (x - pw) / k;
+      float pw = (alvoW > W ? alvoW : W) * desK;
+      float esq = desOx + (x - desOx) * desK - pw, topo = desOy + (y - desOy) * desK;
+      if (topo < b * k) xGeo = esq / k;
     }
     menu_topo_evitar(xGeo); }
   // Whoever anchors at another x (tests) slides instead of jumping; a side change or a hidden pill settles at

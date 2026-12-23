@@ -79,6 +79,7 @@ static float escCamSlot[TXT_NCAM];   // o fator de cada casa (0 = livre; a 0 e s
 static unsigned long usoCam[TXT_NCAM];
 static unsigned long quadroCam[TXT_NCAM];   // last text frame (quadroTxt) that used the layer
 int txt_camadas_fechadas;   // layers closed to make room since the last report (main.c logs it)
+int txt_camadas_fechadas_total;   // the same, never reset (the smoothness test reads differences)
 static unsigned long relogioCam;
 #define escCam (escCamSlot[camada])
 // A panel's own text size (sizes.h size_text_k): the glyphs are rasterized at the layer's factor times it (ESC_R),
@@ -1295,7 +1296,7 @@ static void camadaAtualizar(void) {
   }
   // New factor: a free slot, or the least used idle one (closed before reuse); all busy, the least used.
   k = livre > 0 ? livre : velha > 0 ? velha : qualquer;
-  if (livre < 0) { fecharCamadaAmpliada(k); txt_camadas_fechadas++; }
+  if (livre < 0) { fecharCamadaAmpliada(k); txt_camadas_fechadas++; txt_camadas_fechadas_total++; }
   escCamSlot[k] = e;
   pisoCam[k] = floor;
   kCam[k] = kt;

@@ -2879,6 +2879,13 @@ int ajustes_1080p(void)               { return valor[AJ_RESOLUCAO] == RES_1080 &
 int ajustes_4k(void)                  { return valor[AJ_RESOLUCAO] == RES_4K && !SEGURO; }
 int ajustes_res_auto(void)            { return valor[AJ_RESOLUCAO] == RES_AUTO && !SEGURO; }
 int ajustes_720p(void)                { return valor[AJ_RESOLUCAO] == RES_720 && !SEGURO; }
+// Smoothness test: the saved resolution choice (RES_*), and setting it (saved: it only applies at the next launch).
+int  ajustes_bench_resolucao(void) { return valor[AJ_RESOLUCAO]; }
+void ajustes_bench_definir_resolucao(int v) {
+  if (v < 0 || v >= RES_N || v == valor[AJ_RESOLUCAO]) return;
+  valor[AJ_RESOLUCAO] = v;
+  gravar();
+}
 int ajustes_pausa_overlay(void)       { return lig(AJ_PAUSA_OVERLAY); }
 int ajustes_pausa_notas(void)         { return lig(AJ_PAUSA_NOTAS); }
 int ajustes_pausa_elenco(void)        { return lig(AJ_PAUSA_ELENCO); }
@@ -2979,7 +2986,12 @@ int ajustes_cor_logo(void) { return lig(AJ_COR_LOGO); }
 // So nas capturas (tests/vidro_shots.sh): liga o vidro sem passar pelo arquivo.
 int ajustes_vidro(void) { return 1; }
 #else
+// SMOOTHNESS TEST overrides (bench.c): -1 = the setting decides. Read here and never written to valor[], so a
+// save or an account sync during the run cannot keep the test's choice.
+static int benchVidro = -1, benchFosco = -1;
+void ajustes_bench_vidro(int vidro, int fosco) { benchVidro = vidro; benchFosco = fosco; }
 int ajustes_vidro(void) {
+  if (benchVidro >= 0) return benchVidro && !SEGURO;
   return (lig(AJ_VIDRO) || (valor[AJ_VIDRO] == 2 && !gpun_efeito_ativo(4))) && !SEGURO;
 }
 int ajustes_fundo(void) {
@@ -2997,6 +3009,7 @@ float ajustes_vidro_opacidade(void) {
   return v >= 0 && v < 5 ? F[v] : 0.55f;
 }
 int ajustes_vidro_fosco(void) {
+  if (benchFosco >= 0) return benchFosco;
   return valor[AJ_VIDRO_FOSCO] == 1 || (valor[AJ_VIDRO_FOSCO] == 2 && !gpun_fosco_vetado());
 }
 int ajustes_efeitos_automaticos(void) {
@@ -6734,7 +6747,7 @@ static const char *ajudaOpcaoBase(int op) {
     case AJ_ELEMENTOS: return "Passa por cada detalhe das telas para mostrar ou esconder, vendo o resultado.";
     case AJ_DICASCONTROLE: return "Dicas do controle";
     case AJ_WEB_AJUSTES: return "Abre uma página na rede de casa para mudar estes ajustes pelo navegador do computador ou do celular, com o efeito vendo-se na TV. As mudanças vão só para o perfil em uso. Ligue, abra o endereço abaixo na mesma rede e desligue quando terminar.";
-    case AJ_VELOCIDADE: return "Volta para o início e percorre sozinho as animações (destaque, fileiras, menu, galeria, página do título) com os efeitos completos, leves e mínimos, gravando no registro quanto cada quadro levou. Leva uns seis minutos; não mexa no controle. No fim os seus ajustes voltam como estavam.";
+    case AJ_VELOCIDADE: return "Percorre sozinho o app gravando no registro quanto cada quadro levou: início, fileiras até o fim, Ver tudo, menu, a bolha de Continuar assistindo, o painel Salvos, galeria, página do título e de um ator. Repete com o vidro desligado, transparente e fosco e com efeitos mínimos. Depois o app fecha: abra de novo para repetir na outra resolução. Leva uns 15 minutos; não mexa no controle. No fim os seus ajustes voltam como estavam.";
     case AJ_LOG_REDE: return "Mostra o registro desta TV numa página da sua rede: abra o endereço abaixo no celular ou no computador, na mesma rede. Sem senhas nem chaves; endereços vão cortados no host. Desligue quando terminar.";
     case AJ_DIAGNOSTICO: return "Testa manifestos, fontes e artes dos addons, mede os tempos e aplica um perfil seguro de Qualidade ou Desempenho. O teste não marca títulos como assistidos.";
     case AJ_MENU_EXPLORAR: case AJ_MENU_GUIA: case AJ_MENU_PERFIL: case AJ_MENU_GALERIA:

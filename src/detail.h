@@ -17,6 +17,8 @@ void detail_abrir(const HomeItem *item);
 // titulo abre a pagina dele e o painel dela na mesma tecla. Sem pagina aberta
 // nao faz nada; Voltar fecha o painel e deixa a pagina do titulo.
 void detail_mostrar_pessoa(long tmdb, const char *nome, const char *foto);
+int  detail_bench_ator(void);      // smoothness test: open the first cast member's page (0 = no cast id yet)
+int  detail_pessoa_aberta(void);
 void detail_pessoa_de_fora(void);   // call right after it when the person was picked outside a title page
 int  detail_aberto(void);
 const char *detail_transicao(void);   // "sobe", "desce" ou "-" ([quadro])

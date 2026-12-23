@@ -6284,6 +6284,20 @@ static int locValoresDoItem(const CatItem *c, char *tit, size_t nt, char *sin, s
   locChave(chave, sizeof chave, tipo, id);
   return locLerEx(chave, tit, nt, sin, ns, logo, nl, fundo, nf, &ok, 1) && ok;
 }
+// 1 when the interface-language text and logo of `c` are settled: nothing to localize (English without the
+// add-on preference, not an IMDb title) or the cache has an answer, positive or a fresh negative. 0 = the request
+// is still out; the spotlight holds the title text back for a moment instead of showing the English name and
+// swapping it (owner, 2026-12-23: "the names of the titles still flash just before the logos replace it").
+int desc_loc_conhecido(const CatItem *c) {
+  char id[24], chave[64], tit[8], sin[8];
+  const char *tipo;
+  int ok = 0;
+  if (!ajustes_meta_externo() && !idiomaNaoIngles()) return 1;
+  if (!locChaveDoItem(c, id, sizeof id, &tipo)) return 1;
+  locLerDisco();
+  locChave(chave, sizeof chave, tipo, id);
+  return locLerEx(chave, tit, sizeof tit, sin, sizeof sin, NULL, 0, NULL, 0, &ok, 1);
+}
 static int aplicarLocItem(CatItem *c) {
   char tit[160], sin[900], logo[512], fundo[512];
   int ok = 0;
@@ -6334,6 +6348,7 @@ int desc_localizar_catalogo_cache(void) {
 // ganha uma volta a mais (so o ultimo estado interessa, como no refazer do CW).
 #define LOC_LOTE 32
 static int locIdx[LOC_LOTE], locNIdx;
+static int locComFundo;   // the batch may replace the backdrop (Continue row); titles on screen keep theirs
 static NvPerfilSessao locSessao;
 static volatile int locVivo, locDeNovo;
 static pthread_mutex_t locFilaTrava = PTHREAD_MUTEX_INITIALIZER;
@@ -6342,15 +6357,18 @@ static void *fioLocalizar(void *u) {
   int novos = 0;
   (void)u;
   for (;;) {
-    int lista[LOC_LOTE], n, k;
+    int lista[LOC_LOTE], n, k, comFundo;
     pthread_mutex_lock(&locFilaTrava);
     n = locNIdx;
+    comFundo = locComFundo;
     NvPerfilSessao sessao = locSessao;
     memcpy(lista, locIdx, sizeof(int) * (size_t)n);
     locDeNovo = 0;
     pthread_mutex_unlock(&locFilaTrava);
     if (!descSessaoVincular(sessao)) n = 0;
     for (k = 0; k < n; k++) {
+      // A newer list (the screen moved on) wins: the rest of this one is stale.
+      if (__atomic_load_n(&locDeNovo, __ATOMIC_ACQUIRE)) break;
       // Copia sob a trava do catalogo: este fio nao vira quadro, entao um
       // ponteiro de cat_item() aqui pode apontar para bloco ja liberado
       // (revisao 2.0.3, como fioSinopseHero; tests/localizar_corrida.sh).
@@ -6369,7 +6387,7 @@ static void *fioLocalizar(void *u) {
       // titulo. Nada mais do item e reescrito.
       if (locValoresDoItem(e, tit, sizeof tit, sin, sizeof sin, logo, sizeof logo,
                            fundo, sizeof fundo))
-        descCatLocalizado(lista[k], imdb, tit, sin, logo, fundo);
+        descCatLocalizado(lista[k], imdb, tit, sin, logo, comFundo ? fundo : "");
       free(e);
     }
     pthread_mutex_lock(&locFilaTrava);
@@ -6386,7 +6404,7 @@ static void *fioLocalizar(void *u) {
   }
 }
 
-void desc_localizar_indices(const int *idx, int n) {
+static void localizarLista(const int *idx, int n, int comFundo) {
   pthread_t t;
   if (!idx || n < 1) return;
   if (!ajustes_meta_externo() && !idiomaNaoIngles()) return;
@@ -6394,6 +6412,7 @@ void desc_localizar_indices(const int *idx, int n) {
   pthread_mutex_lock(&locFilaTrava);
   memcpy(locIdx, idx, sizeof(int) * (size_t)n);
   locNIdx = n;
+  locComFundo = comFundo;
   locSessao = nv_perfil_sessao_ler();
   if (locVivo) { locDeNovo = 1; pthread_mutex_unlock(&locFilaTrava); return; }
   locVivo = 1;
@@ -6401,6 +6420,10 @@ void desc_localizar_indices(const int *idx, int n) {
   if (pthread_create(&t, NULL, fioLocalizar, NULL) != 0) locVivo = 0;
   else pthread_detach(t);
 }
+void desc_localizar_indices(const int *idx, int n) { localizarLista(idx, n, 1); }
+// Titles on screen (home.c homeLocalizarVisiveis): name, synopsis and logo only. Their backdrop stays the one the
+// row shows, so localizing what is visible never swaps a card's art in front of the person.
+void desc_localizar_visiveis(const int *idx, int n) { localizarLista(idx, n, 0); }
 
 // A fileira "Continuar assistindo" ja esta na tela: pede o texto localizado dos
 // cards. E isto que o destaque (hero) le quando o primeiro item do catalogo e o

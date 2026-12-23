@@ -1567,6 +1567,21 @@ void detail_fechar_seco(void) {
 
 void detail_mostrar_pessoa(long tmdb, const char *nome, const char *foto);
 static void pessoaBuscar(const CatItem *ci, int coluna);
+// SMOOTHNESS TEST (bench.c): the actor page of the open title's first cast member. A member without an id is
+// looked up as OK on the cast does (once per opened title); the page opens when the lookup answers. Returns 1 when
+// the page was opened here.
+int detail_bench_ator(void) {
+  static unsigned tried;
+  const CatItem *c = aberto ? cat_item(idx) : NULL;
+  if (!c || pessoaAberta || c->nElenco < 1) return 0;
+  if (c->elenco[0].tmdb > 0) {
+    detail_mostrar_pessoa(c->elenco[0].tmdb, c->elenco[0].nome, c->elenco[0].foto);
+    return 1;
+  }
+  if (c->elenco[0].nome[0] && tried != pessoaGeracao + 1) { tried = pessoaGeracao + 1; pessoaBuscar(c, 0); }
+  return 0;
+}
+int detail_pessoa_aberta(void) { return aberto && pessoaAberta; }
 // The removal guide's sample: the actor page open on a made-up actor (on = 0 closes it).
 void detail_amostra_pessoa(int on) {
   if (!aberto || pessoaAberta == !!on) return;
@@ -1656,9 +1671,8 @@ void detail_abrir(const HomeItem *it) {
   if (!replacing) { nVolta = 0; voltando = 0; }
   maisAcoes = 0;
   int pos = -1, n = 0;
-  // CARROSSEL: so quando a pagina NASCE de um cartaz de fileira da Dinamica
-  // (o item aberto e o focado na home). Trocar de titulo por dentro (credito,
-  // "Mais como este") e os outros caminhos de abertura seguem como sempre.
+  // CAROUSEL: only when the page is BORN from a row card of the Dinamica layout (the opened item is the one focused
+  // on the Home). Switching titles from inside (credits, "More like this") and the other ways in work as always.
   carro = 0;
   if (!detalheRetrato() && !(aberto && !saindo) && it && ajustes_previa_titulo())
     n = home_fileira_titulos(carIdx, CAR_MAX, &pos);
@@ -3868,7 +3882,7 @@ static void logoCinema(float a) {
     gfx_tex_aspect_atual = 0.0f;
     { GfxModo m = tex_marca_escura(arqLogo) ? GFX_MARCA : GFX_TEXTO;
       gfx_rect((GfxRect){ ANC(NV_DETW2_X), baseY - h, w, h }, texLogo, m, 0, 0, 0, 0.0f, 1, 1, 1, a); }
-  } else {
+  } else if (!arqLogo || tex_falhou(arqLogo)) {   // name only without a logo (not while it decodes)
     const CatItem *ci = cat_item(idx);
     const char *nome = ci ? ci->titulo : NULL;
     if (nome && nome[0]) {
@@ -4062,9 +4076,16 @@ static void heroWeb(float a, float desloc) {
     hSin = hSinVis; }
   const char *arqLogo = logoDe(idx);
   GLuint texLogo = arqLogo ? tex_obter_logo_larg_qualquer(arqLogo, larguraLogoHero() * heroFator(SIZE_TITLE_LOGO, SIZE_PREVIEW_LOGO)) : 0;
-  const char *nome = mostrarNomeLogo(ci, texLogo ? arqLogo : NULL,
+  // The name is written only when there is no logo or its file failed, as on the Home (desenhaCopiaHero). Passing
+  // the url only once the texture existed made every logo still decoding count as "no logo": the name showed and
+  // the logo replaced it a moment later (owner, 2026-12-23: "the names of the titles still flash just before the
+  // logos replace it").
+  const char *nome = mostrarNomeLogo(ci, arqLogo && !tex_falhou(arqLogo) ? arqLogo : NULL,
                                     texLogo != 0, desc_tmdb_idioma()) ? tituloDe(idx) : NULL;
   if (!heroPeca(PIECE_TITLE_LOGO, PIECE_PREVIEW_LOGO)) { texLogo = 0; nome = NULL; }
+  // A logo in another language gets the name as a caption under it; while that logo decodes the caption would be
+  // drawn big in its place and then jump below it. Nothing until the logo is in.
+  if (nome && !texLogo && arqLogo && !tex_falhou(arqLogo)) nome = NULL;
   int nomeAbaixo = nome && texLogo;
   float hNome = nome ? txt_bloco(TXT_DET_META2, nome, 255, 255, 255,
                                 -1, 0, larguraLogoHero(), 34, 0, 0) : 0;
