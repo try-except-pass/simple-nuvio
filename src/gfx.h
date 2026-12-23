@@ -546,6 +546,11 @@ extern int    gfx_n_rect;   // chamadas de gfx_rect
 extern int    gfx_n_prog;   // trocas de programa GL (glUseProgram)
 extern int    gfx_n_bind;   // trocas de textura (glBindTexture)
 extern double gfx_ms_rect;  // ms de CPU dentro de gfx_rect
+// SMOOTHNESS TEST: with gfx_medir_gl on, gfx_ms_gl adds up the time inside each draw's GL calls (program, uniforms,
+// texture, draw) this frame. gfx_bench_custos measures what each kind of call costs on this driver (bench.c).
+extern int    gfx_medir_gl;
+extern double gfx_ms_gl;
+void gfx_bench_custos(char *out, size_t n);
 extern int    gfx_n_outros;  // chamadas de recorte/FBO/desfoque
 extern double gfx_ms_outros; // ms de CPU nesses pontos de GL
 extern double gfx_fill;      // area submetida no quadro, em telas cheias

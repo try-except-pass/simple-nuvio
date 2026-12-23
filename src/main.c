@@ -1407,7 +1407,7 @@ int main(int argc, char **argv) {
   // Dentro de `des`: quanto e travessia de GL e quanto e busca no cache.
   double fFill=0, pFill=0; int fNCheio=0, pNCheio=0;
   const char *fTela = "?", *pTela = "?", *fTrans = "-", *pTrans = "-";   // tela/transicao do quadro
-  double fGfxMs=0, fTexMs=0, fOutMs=0; int fNRect=0, fNProg=0, fNBind=0, fNBusca=0, fNOut=0;
+  double fGfxMs=0, fTexMs=0, fOutMs=0, fGl=0, fFin=0; int fNRect=0, fNProg=0, fNBind=0, fNBusca=0, fNOut=0;
   double pGfxMs=0, pTexMs=0, pOutMs=0; int pNRect=0, pNProg=0, pNBind=0, pNBusca=0, pNOut=0;
 #define NV_T0() (SDL_GetPerformanceCounter())
 #define NV_DT(a) ((SDL_GetPerformanceCounter() - (a)) * 1000.0 / perFreq)
@@ -1641,7 +1641,9 @@ int main(int argc, char **argv) {
       if (fpsIni && !fpscena_ativo() && fpsBase) { free(fpsBase); fpsBase = NULL; }
     }
     // SMOOTHNESS TEST (bench.h), started from Settings: the same injected keys, with the previous frame's split.
-    { int bk = bench_frame(dtms, fDes, fDesCpu, fSwap, fFill, tex_upl_n, txtNQuadro, fNRect, fNProg, fNBind);
+    // txt_ms / txt_rasterizadas still hold the frame that was just drawn (they are cleared below).
+    bench_frame_detalhe(fGl, txt_ms, fOutMs, fFin, fUplN);
+    { int bk = bench_frame(dtms, fDes, fDesCpu, fSwap, fFill, tex_upl_n, txt_rasterizadas, fNRect, fNProg, fNBind);
       if (bk) {
         SDL_Event ke;
         memset(&ke, 0, sizeof ke);
@@ -1841,7 +1843,7 @@ int main(int argc, char **argv) {
     fDesCpu = NV_CPU_MS() - fDesCpu;
     fGfxMs = gfx_ms_rect; fTexMs = tex_ms_busca;
     fNRect = gfx_n_rect; fNProg = gfx_n_prog; fNBind = gfx_n_bind; fNBusca = tex_n_busca;
-    fOutMs = gfx_ms_outros; fNOut = gfx_n_outros;
+    fOutMs = gfx_ms_outros; fNOut = gfx_n_outros; fGl = gfx_ms_gl;
     fFill = gfx_fill; fNCheio = gfx_n_cheio;
     fTela = app_tela_nome(); fTrans = detail_transicao();
     // Media e pico do preenchimento real na janela de 3 s ([gpu-modos] fill).
@@ -1854,6 +1856,9 @@ int main(int argc, char **argv) {
 #endif
     fAux = NV_DT(t0);
     gputempo_quadro_fim();
+    // The smoothness test's GPU probe: how long the GPU still needs after the CPU has sent the frame.
+    fFin = 0.0;
+    if (bench_sonda_gpu()) { t0 = NV_T0(); glFinish(); fFin = NV_DT(t0); }
     t0 = NV_T0();
     int playerUi = player_ui_frame(player_aberto(), gfx_n_rect, gfx_n_outros);
 #ifdef NV_WINDOWS

@@ -1960,6 +1960,8 @@ void gfx_tex_esquecer(GLuint tex) {
 
 int    gfx_n_rect = 0, gfx_n_prog = 0, gfx_n_bind = 0, gfx_n_outros = 0;
 double gfx_ms_rect = 0.0, gfx_ms_outros = 0.0;
+int    gfx_medir_gl = 0;
+double gfx_ms_gl = 0.0;
 // PREENCHIMENTO SUBMETIDO no quadro, em telas cheias (1920x1080 = 1,0).
 // Nesta Mali o custo e de fragmento, nao de chamada: a nota no topo deste
 // arquivo diz que DUAS camadas de tela cheia derrubavam o quadro para ~40fps.
@@ -2325,7 +2327,7 @@ static void vidroAplicar(Programa *P, GfxRect r);
 void gfx_novo_quadro(void) {
   gfx_quadro_n++;
   gfx_n_rect = gfx_n_prog = gfx_n_bind = gfx_n_outros = 0;
-  gfx_ms_rect = gfx_ms_outros = 0.0;
+  gfx_ms_rect = gfx_ms_outros = gfx_ms_gl = 0.0;
   gfx_fill = 0.0; gfx_fill_vis = 0.0; gfx_n_cheio = 0; gfx_n_cheio_mistura = 0;
   gfx_fill_gpu_ult = gfx_fill_gpu; gfx_fill_gpu_mist_ult = gfx_fill_gpu_mist;
   gfx_fill_gpu = 0.0; gfx_fill_gpu_mist = 0.0;
@@ -2739,6 +2741,7 @@ void gfx_rect(GfxRect r, GLuint tex, GfxModo modo, float foco,
     if (blendLigado && !comAmb && !opaco) gfx_fill_gpu_mist += ag;
   }
   Programa *P = &progs[modo];
+  const Uint64 tGl = gfx_medir_gl ? SDL_GetPerformanceCounter() : 0;
   if (progAtual != (int)modo) { glUseProgram(P->prog); progAtual = (int)modo; gfx_n_prog++; }
   // Each per-draw uniform goes through the UNIFORM CACHE (u1..u4 above): a location of -1 (the mode's shader does
   // not declare it) and an unchanged value both skip the GL call.
@@ -2874,6 +2877,7 @@ void gfx_rect(GfxRect r, GLuint tex, GfxModo modo, float foco,
     glBindTexture(GL_TEXTURE_2D, 0);
     glActiveTexture(GL_TEXTURE0);
   }
+  if (gfx_medir_gl) gfx_ms_gl += (double)(SDL_GetPerformanceCounter() - tGl) * 1000.0 / (double)SDL_GetPerformanceFrequency();
   ambIntacta = 0;
 #ifdef NV_PERF_FINO
   gfx_ms_rect += (double)(SDL_GetPerformanceCounter() - t0) * gfxFreqMs;
@@ -5161,6 +5165,83 @@ void gfx_mini_esvanecer(GfxRect r, float alfa) {
   gfx_veu_css(r, 0, 1.0f, 1.0f, alfa);
   glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
 }
+// SMOOTHNESS TEST (bench.c): what each kind of GL call costs on this device's driver, and how fast its GPU fills a
+// 720p screen. On the TV the draw phase cost ~0.16 ms per draw while the app's own logic was ~1.1 M instructions per
+// frame (callgrind, Linux preview): the driver is most of the frame, and which of its calls costs what decides whether
+// the fix is fewer draws, fewer program switches or fewer texture switches. Draws go to a small offscreen target, so
+// nothing reaches the screen; each block ends with glFinish, and the difference between blocks is the call's cost.
+static double custoBloco(void (*corpo)(int i, GLuint a, GLuint b), int n, GLuint a, GLuint b) {
+  Uint64 t0;
+  int i;
+  glFinish();
+  t0 = SDL_GetPerformanceCounter();
+  for (i = 0; i < n; i++) corpo(i, a, b);
+  glFinish();
+  return (double)(SDL_GetPerformanceCounter() - t0) * 1e6 / (double)SDL_GetPerformanceFrequency();
+}
+static const GfxRect CUSTO_R = { 100.0f, 100.0f, 200.0f, 120.0f };
+static void custoMesmo(int i, GLuint a, GLuint b) { (void)i; (void)a; (void)b; gfx_rect(CUSTO_R, 0, GFX_COR, 0, 0, 0, 0.1f, 1, 1, 1, 0.5f); }
+static void custoUniforme(int i, GLuint a, GLuint b) {
+  GfxRect r = CUSTO_R; (void)a; (void)b; r.x += (float)(i & 63);
+  gfx_rect(r, 0, GFX_COR, 0, 0, 0, 0.1f, 1, 1, 1, 0.5f);
+}
+static void custoPrograma(int i, GLuint a, GLuint b) {
+  (void)a; (void)b;
+  gfx_rect(CUSTO_R, 0, (i & 1) ? GFX_ANEL : GFX_COR, 0, 0, 0, 0.1f, 1, 1, 1, 0.5f);
+}
+static void custoTexMesma(int i, GLuint a, GLuint b) { (void)i; (void)b; gfx_rect(CUSTO_R, a, GFX_SNAP, 0, 0, 0, 0, 1, 1, 1, 1); }
+static void custoTexTroca(int i, GLuint a, GLuint b) { gfx_rect(CUSTO_R, (i & 1) ? b : a, GFX_SNAP, 0, 0, 0, 0, 1, 1, 1, 1); }
+static void custoTela(int i, GLuint a, GLuint b) {
+  (void)b;
+  if (i & 1) gfx_rect((GfxRect){ 0, 0, NV_TELA_W, NV_TELA_H }, a, GFX_CARD, 0, 0, 0, 0.02f, 1, 1, 1, 0.9f);
+  else gfx_rect((GfxRect){ 0, 0, NV_TELA_W, NV_TELA_H }, 0, GFX_COR, 0, 0, 0, 0.02f, 0.2f, 0.2f, 0.2f, 0.5f);
+}
+void gfx_bench_custos(char *out, size_t n) {
+  static unsigned char px[16 * 16 * 4];
+  GfxMini alvo = { 0, 0, 0, 0 }, tela = { 0, 0, 0, 0 };
+  GLuint t[2] = { 0, 0 };
+  double mesmo, uni, prog, texM, texT, fill = -1.0;
+  const int N = 400;
+  float grupo = gfx_opacidade_grupo, aspecto = gfx_tex_aspect_atual;
+  int k;
+  if (out && n) out[0] = 0;
+  if (!out || !n || miniAtiva || snapAtivo || !gfx_mini_alvo(&alvo, 128, 72)) return;
+  for (k = 0; k < (int)sizeof px; k++) px[k] = (unsigned char)(k * 37);
+  glGenTextures(2, t);
+  for (k = 0; k < 2; k++) {
+    glBindTexture(GL_TEXTURE_2D, t[k]);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 16, 16, 0, GL_RGBA, GL_UNSIGNED_BYTE, px);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+  }
+  gfx_tex_esquecer(0);
+  gfx_opacidade_grupo = 1.0f; gfx_tex_aspect_atual = 0.0f;
+  gfx_mini_comecar(&alvo, 0, 0, 128.0f / NV_TELA_W);
+  custoBloco(custoMesmo, 50, 0, 0);   // links, caches and first-use costs out of the way
+  custoBloco(custoPrograma, 50, 0, 0);
+  custoBloco(custoTexTroca, 50, t[0], t[1]);
+  mesmo = custoBloco(custoMesmo, N, 0, 0) / N;
+  uni = custoBloco(custoUniforme, N, 0, 0) / N - mesmo;
+  prog = custoBloco(custoPrograma, N, 0, 0) / N - mesmo;
+  texM = custoBloco(custoTexMesma, N, t[0], t[1]) / N;
+  texT = custoBloco(custoTexTroca, N, t[0], t[1]) / N - texM;
+  gfx_mini_terminar();
+  // Fill: whole 720p screens, half flat colour and half textured card, blended.
+  if (gfx_mini_alvo(&tela, 1280, 720)) {
+    gfx_mini_comecar(&tela, 0, 0, 1280.0f / NV_TELA_W);
+    custoBloco(custoTela, 2, t[0], 0);
+    fill = custoBloco(custoTela, 20, t[0], 0) / 20.0 / 1000.0;
+    gfx_mini_terminar();
+  }
+  gfx_mini_liberar(&tela);
+  gfx_mini_liberar(&alvo);
+  glDeleteTextures(2, t);
+  gfx_tex_esquecer(t[0]); gfx_tex_esquecer(t[1]);
+  gfx_opacidade_grupo = grupo; gfx_tex_aspect_atual = aspecto;
+  snprintf(out, n, "draw=%.1fus uniform=+%.1fus program-switch=+%.1fus texture-switch=+%.1fus fill-720p-screen=%.2fms",
+           mesmo, uni, prog, texT, fill);
+}
+
 void gfx_mini_liberar(GfxMini *m) {
   if (m->fbo) glDeleteFramebuffers(1, &m->fbo);
   if (m->tex) { glDeleteTextures(1, &m->tex); gfx_tex_esquecer(m->tex); }
