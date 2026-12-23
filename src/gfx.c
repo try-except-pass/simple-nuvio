@@ -1947,6 +1947,7 @@ static GLuint texAtual = 0;
 // tex = 0 significa "esqueca tudo": e o que os uploads usam.
 static void desfEsquecerFonte(GLuint tex);
 static void vidroEsquecerFonte(GLuint tex);
+static void assarEsquecer(GLuint tex);   // the backdrop cache (gfx_rect)
 void gfx_tex_esquecer(GLuint tex) {
   if (tex == 0 || texAtual == tex) texAtual = 0;
   // Textura de arte que vai ser destruida: a copia desfocada dela deixa de
@@ -1956,6 +1957,7 @@ void gfx_tex_esquecer(GLuint tex) {
   // guardado do vidro deixa de valer. (tex = 0 e o bind por fora, todo quadro
   // no alvo interno do gpunivel — nao muda conteudo.)
   if (tex) vidroEsquecerFonte(tex);
+  if (tex) assarEsquecer(tex);
 }
 
 int    gfx_n_rect = 0, gfx_n_prog = 0, gfx_n_bind = 0, gfx_n_outros = 0;
@@ -2091,6 +2093,7 @@ static int ambPendente, ambIntacta;
 // uAmb dos modos de arte. A luz imersiva (ambTex) ou um fundo de tela cheia
 // adiado por gfx_luz_canal_adiar (o Frost assado). 0 = nenhuma.
 static GLuint ambFonte;
+static unsigned ambGeracao;   // every bake into a background target (ambAssarEm): the backdrop cache's key
 // O que gfx_ambiente_descarregar pinta: a textura e se passa pelo nv_dither.
 static GLuint ambPendTex;
 static int ambPendPont;
@@ -2242,7 +2245,7 @@ static int vidroDentro(GfxRect r) {
 }
 // Conteudo que muda sem passar pelo hash (textura reenviada no lugar, nome
 // de textura reaproveitado): nenhum vidro reaproveita a captura antiga.
-void gfx_vidro_sujar(void) { memset(vidroSlotValido, 0, sizeof vidroSlotValido); fundoValido = 0; }
+void gfx_vidro_sujar(void) { memset(vidroSlotValido, 0, sizeof vidroSlotValido); fundoValido = 0; assarEsquecer(0); }
 static void vidroEsquecerFonte(GLuint tex) {
   unsigned word = (tex / 32) % VID_DEP_WORDS, bit = 1u << (tex % 32);
   if (fundoDep[word] & bit) fundoValido = 0;
@@ -2328,6 +2331,7 @@ void gfx_novo_quadro(void) {
   gfx_quadro_n++;
   gfx_n_rect = gfx_n_prog = gfx_n_bind = gfx_n_outros = 0;
   gfx_ms_rect = gfx_ms_outros = gfx_ms_gl = 0.0;
+  gfx_assar_copias = gfx_assar_assados = 0;
   gfx_fill = 0.0; gfx_fill_vis = 0.0; gfx_n_cheio = 0; gfx_n_cheio_mistura = 0;
   gfx_fill_gpu_ult = gfx_fill_gpu; gfx_fill_gpu_mist_ult = gfx_fill_gpu_mist;
   gfx_fill_gpu = 0.0; gfx_fill_gpu_mist = 0.0;
@@ -2513,9 +2517,308 @@ static inline void u4(Programa *P, int k, GLint loc, float a, float b, float c, 
 #define U3V(P, k, loc, v) u3(P, k, loc, (v)[0], (v)[1], (v)[2])
 #define U4V(P, k, loc, v) u4(P, k, loc, (v)[0], (v)[1], (v)[2], (v)[3])
 
+// THE BACKDROP CACHE (owner, 2026-12-23: a locked 60 fps at 720p with the glass off). The smoothness test on the
+// TV (1.0.6, Mali-TDVX) measured the GPU at 16.7 ms per frame on the plain Home, ~1.2 screens of fill, 1.0 of them
+// the full-screen hero (GFX_HERO_CHEIO); the title page at 16.7-24 ms with the same kind of full-screen backdrop
+// (GFX_DETALHE); the open menu at 33 ms with a dark light over 1.15 screens (GFX_LUZ). This class of GPU pays per
+// shader operation per pixel (~0.25 ms per op per full screen, measured on a Mali-G52, see nv_dither), and those
+// layers run cover, ramps, the corner shadow, a radial falloff and the highp dither noise in every pixel, every
+// frame, for a picture that only changes when the slide, the art, the vignette or the veil does.
+//
+// So a big layer (a quarter of the screen or more) whose inputs did not change since the previous frame is drawn
+// once into a texture holding the pixels it covers and from then on copied: one texture read per pixel. Two kinds:
+//   OPAQUE backdrops (GFX_HERO_CHEIO, GFX_HERO, GFX_DETALHE at alpha 1, no slide offset: the condition under which
+//   gfx_rect already turns blending off; also over the Frost or the light read through uAmb, at the position it
+//   was baked at), copied with GFX_SNAP, without blending;
+//   TRANSLUCENT layers whose alpha is linear in uCor.a and whose colour does not depend on it (GFX_LUZ, the
+//   menu's veils; GFX_JANELA, the title's preview card, rounded corners), baked at alpha 1 (premultiplied, as a
+//   mini target holds it) and copied with GFX_MINI at the draw's alpha, so a fade in or out copies too.
+// Position is not part of the key (the shaders work in the rect's own coordinates), so the hero scrolling up with
+// the rows still copies, moved, as long as what is on the screen was baked. Anything else that changes the picture
+// changes the key, and the draw goes back to its shader until it is stable again. The bake is the very draw the
+// screen would get (assarComecar), so a still screen copies the same pixels; the comparison pass of the
+// smoothness test draws everything without the cache.
+//
+// BAKES HAPPEN AT THE START OF THE NEXT FRAME (gfx_assar_preparar, before the clear, like the ambient light):
+// switching render targets after the screen has been drawn to makes this GPU store and reload the whole frame. A
+// draw that found its picture stable for two frames leaves a request with everything gfx_rect reads, and is drawn
+// with its shader once more meanwhile.
+typedef struct {
+  int modo, telaW, telaH, leve;
+  GLuint tex;
+  float w, h, foco, parx, pary, raio, cr, cg, cb, jan[4], sub[4], texAsp, sombra, fundo[3], dither;
+  float extra[40];   // every other uniform the mode's shader declares (a location of -1 leaves its slot at 0)
+  GLuint amb;        // over the deferred background (uAmb): its texture, which bake of it, where on the screen
+  unsigned ambGer;
+  float px, py;
+} AssarChave;
+// Where a bake is: the rect's position when it was baked (screen layout units), and the pixels of the texture.
+// The texture holds screen pixels [x0 - ox, x0 - ox + tw) x [y0, y0 + th); [x0, x0 + pw) x [y0, y0 + ph) of them
+// are the layer's (the rest is the padding of the 2x2 quads, below).
+// inteiro: the whole layer, also what was off the screen (assarComecar's doubled viewport), for a layer in motion.
+typedef struct {
+  float bx, by;
+  int x0, y0, pw, ph, ox, tw, th, inteiro;
+} AssarLugar;
+// What gfx_rect reads from globals outside the key, kept to draw the same picture at the start of the next frame.
+typedef struct {
+  GfxRect r;   // screen layout units, at the screen position it is baked at
+  float cover, veuTela, heroiVeu[4], borda, varre, veuCard[4];
+  int veuNaArte;
+  AssarLugar lugar;
+} AssarPedido;
+#define ASSAR_N 4
+static struct {
+  AssarChave chave, visto, pedidoChave;
+  AssarPedido pedido;
+  AssarLugar lugar;
+  GfxMini alvo;
+  int pronto, vistoOk, pendente;
+  float ultX, ultY;   // where the rect was on the previous call
+  unsigned usado;     // the last frame that copied from this slot or looked at it
+} assar[ASSAR_N];
+int gfx_assar_desligado = 0;   // the smoothness test's comparison pass
+int gfx_assar_copias, gfx_assar_assados;   // per frame, for the smoothness test (reset in gfx_novo_quadro)
+static void gfxRect_(GfxRect r, GLuint tex, GfxModo modo, float foco, float parx, float pary, float raio,
+                     float cr, float cg, float cb, float ca);
+static void assarComecar(GfxMini *m, int px0, int py0, int inteiro);
+static void assarEsquecer(GLuint tex) {
+  int i;
+  for (i = 0; i < ASSAR_N; i++)
+    if (!tex || assar[i].chave.tex == tex || assar[i].visto.tex == tex || assar[i].pedidoChave.tex == tex)
+      assar[i].pronto = assar[i].vistoOk = assar[i].pendente = 0;
+}
+// The same values gfxRect_ uploads below, for the uniforms this program actually has. A key that missed one of
+// them would keep copying a stale picture after it changed (a vivid-colour gradient in motion, the accent colour).
+static void assarExtra(const Programa *P, float *e) {
+  int i;
+  if (P->reflexo >= 0) e[0] = ajustes_profundidade() ? ajustes_profundidade_brilho() : 0.0f;
+  if (P->forcarCover >= 0) e[1] = gfx_card_forcar_cover_atual;
+  if (P->veuTela >= 0) e[2] = gfx_card_veu_tela_atual;
+  if (P->heroiVeu >= 0) memcpy(e + 3, gfx_card_heroi_veu_atual, 4 * sizeof(float));
+  if (P->borda >= 0) e[7] = gfx_borda_foco_atual;
+  if (P->varre >= 0) e[8] = gfx_varre_atual;
+  if (P->veu >= 0 && !gfx_veu_na_arte) memcpy(e + 9, gfx_veu_card_atual, 4 * sizeof(float));
+  if (P->acento >= 0) ajustes_acento(e + 13, e + 14, e + 15);
+  if (P->grad0 >= 0)
+    for (i = 0; i < 3; i++) memcpy(e + 16 + 3 * i, nv_grad_viva[i], 3 * sizeof(float));
+  if (P->tempo >= 0) e[25] = nv_tempo_viva;
+  if (P->reg0 >= 0)
+    for (i = 0; i < 4; i++) memcpy(e + 26 + 3 * i, nv_ambiente_viva[i], 3 * sizeof(float));
+  if (P->din >= 0) e[38] = 1.0f;   // never baked: GFX_VITRINE_DIN is not one of the cached modes
+}
+static int assarOpaco(GfxModo m) { return m == GFX_HERO_CHEIO || m == GFX_HERO || m == GFX_DETALHE; }
+static int assarTranslucido(GfxModo m) { return m == GFX_LUZ || m == GFX_JANELA; }
+// The whole-layer bake draws through a viewport twice the screen's size (assarComecar).
+static int assarDobroCabe(void) {
+  static GLint dims[2];
+  if (!dims[0]) { glGetIntegerv(GL_MAX_VIEWPORT_DIMS, dims); if (!dims[0]) dims[0] = dims[1] = 1; }
+  return 2 * telaW <= dims[0] && 2 * telaH <= dims[1];
+}
+// 1 = drawn from the cache; 0 = the caller draws normally.
+static int assarTentar(GfxRect r, GLuint tex, GfxModo modo, float foco, float parx, float pary, float raio,
+                       float cr, float cg, float cb, float ca) {
+  AssarChave k;
+  int i, hit = -1, visto = -1, opaco = assarOpaco(modo), comAmb, vx0, vy0, vx1, vy1;
+  float grupo = gfx_opacidade_grupo, aspecto = gfx_tex_aspect_atual, janela[4], sub[4], esc = escAtiva;
+  const float sx = (float)telaW / NV_TELA_W, sy = (float)telaH / NV_TELA_H;
+  const unsigned agora = (unsigned)gfx_quadro_n;
+  GfxRect d;
+  if (gfx_assar_desligado || (!opaco && !assarTranslucido(modo))) return 0;
+  if (opaco ? (!tex || ca * gfx_opacidade_grupo < 0.999f || raio > 0.0f || parx > 0.5f)
+            : (ca * gfx_opacidade_grupo <= 0.001f || efeitosLeves))
+    return 0;
+  // Over the immersive light or a deferred background (Frost, Blurred art), the backdrop reads it through uAmb
+  // and comes out opaque in one pass (gfx_rect's comAmb): cacheable too, baked and copied at the same position
+  // (uAmb is read at the screen position). Any other ambient case blends: not cached.
+  comAmb = nv_ambiente_forca > 0.001f;
+  if (comAmb && !(opaco && ambIntacta && ambFonte && !efeitosMinimos && progs[modo].ambOn >= 0)) return 0;
+  if (gfx_desliza_atual != 0.0f || miniAtiva || snapAtivo || giroOn || gfxTr.on ||
+      gfx_hdr_ui < 0.999f || ((gfx_modos_desligados >> (unsigned)modo) & 1ull) || dinPendente ||
+      fabsf(sx - sy) > 1e-4f || (long)telaW * telaH > 2560L * 1440L)   // a 4K target: 33 MB a slot, not cached
+    return 0;
+  // The layers draw in layout units scaled by the interface size (escAtiva, 1.2 at the default text size): the
+  // cache works in screen units, so the rect is scaled here and the bake and the copy run at scale 1.
+  escAplicar(&r);
+  // What reaches the screen: the rect's uSub part (gfx_luz_canto draws only what its circle can reach), inside
+  // the screen. Only big layers: what a copy saves is proportional to its area, and the few slots must not go to
+  // the small glows a screen draws by the dozen (they would hold every slot and leave the menu's veil out).
+  d = (GfxRect){ r.x + r.w * subAtual[0], r.y + r.h * subAtual[1],
+                 r.w * (subAtual[2] - subAtual[0]), r.h * (subAtual[3] - subAtual[1]) };
+  // Rounded corners: the quad grows by uMargem (1 layout unit) on the rect's own sides, where the outer half of
+  // the edge's antialias ramp lands. Leaving it out of the copy dropped the card's outline.
+  if (raio > 0.0f && PRECISA[modo].sdf) {
+    if (subAtual[0] <= 0.0f) { d.x -= 1.0f; d.w += 1.0f; }
+    if (subAtual[1] <= 0.0f) { d.y -= 1.0f; d.h += 1.0f; }
+    if (subAtual[2] >= 1.0f) d.w += 1.0f;
+    if (subAtual[3] >= 1.0f) d.h += 1.0f;
+  }
+  vx0 = (int)ceilf(fmaxf(d.x, 0.0f) * sx - 0.5f); vx1 = (int)ceilf(fminf(d.x + d.w, NV_TELA_W) * sx - 0.5f);
+  vy0 = (int)ceilf(fmaxf(d.y, 0.0f) * sy - 0.5f); vy1 = (int)ceilf(fminf(d.y + d.h, NV_TELA_H) * sy - 0.5f);
+  if ((float)(vx1 - vx0) * (float)(vy1 - vy0) < 0.25f * (float)telaW * (float)telaH) return 0;
+  memset(&k, 0, sizeof k);
+  k.modo = (int)modo; k.tex = tex; k.w = r.w; k.h = r.h; k.foco = foco; k.parx = parx; k.pary = pary;
+  k.raio = raio; k.cr = cr; k.cg = cg; k.cb = cb; memcpy(k.jan, gfx_janela_atual, sizeof k.jan);
+  memcpy(k.sub, subAtual, sizeof k.sub);
+  k.texAsp = gfx_tex_aspect_atual; k.sombra = gfx_hero_sombra;
+  k.fundo[0] = NV_COR_FUNDO_R; k.fundo[1] = NV_COR_FUNDO_G; k.fundo[2] = NV_COR_FUNDO_B;
+  k.dither = ajustes_suavizar_degrades(); k.leve = efeitosLeves; k.telaW = telaW; k.telaH = telaH;
+  assarExtra(&progs[modo], k.extra);
+  if (comAmb) { k.amb = ambFonte; k.ambGer = ambGeracao; k.px = r.x; k.py = r.y; }
+  for (i = 0; i < ASSAR_N && hit < 0; i++) {
+    if (assar[i].pronto && !memcmp(&k, &assar[i].chave, sizeof k)) hit = i;
+    else if (visto < 0 && assar[i].vistoOk && !memcmp(&k, &assar[i].visto, sizeof k)) visto = i;
+  }
+  if (hit < 0 && visto < 0) {
+    // A picture not seen last frame: remember it in a slot nobody used this frame or the last (one not holding a
+    // bake first, then the longest unused). An animating layer only ever takes free slots.
+    int melhor = -1;
+    for (i = 0; i < ASSAR_N; i++) {
+      if (assar[i].usado + 1u >= agora && assar[i].usado != 0u) continue;
+      if (melhor < 0 || (assar[melhor].pronto && !assar[i].pronto) ||
+          (assar[melhor].pronto == assar[i].pronto && assar[i].usado < assar[melhor].usado))
+        melhor = i;
+    }
+    if (melhor < 0) return 0;
+    assar[melhor].visto = k; assar[melhor].vistoOk = 1; assar[melhor].usado = agora;
+    return 0;
+  }
+  i = hit >= 0 ? hit : visto;
+  assar[i].usado = agora;
+  {
+    const AssarLugar *L = &assar[i].lugar;
+    // Moved since the bake by (dx, dy) pixels: what is on the screen now must have been on it then.
+    float dx = hit >= 0 ? (r.x - L->bx) * sx : 0.0f, dy = hit >= 0 ? (r.y - L->by) * sy : 0.0f;
+    int dentro = hit >= 0 && (float)vx0 - dx >= (float)L->x0 - 0.5f && (float)vx1 - dx <= (float)(L->x0 + L->pw) + 0.5f &&
+                 (float)vy0 - dy >= (float)L->y0 - 0.5f && (float)vy1 - dy <= (float)(L->y0 + L->ph) + 0.5f;
+    // Eased motion creeps by fractions of a pixel long after it looks still: under 1/20 px a frame is still.
+    int parado = fabsf(r.x - assar[i].ultX) * sx < 0.05f && fabsf(r.y - assar[i].ultY) * sy < 0.05f;
+    // The bake request: when the picture came twice in a row, and when the rect stopped where the bake does not
+    // fit (part of it was off the screen) or somewhere else than its bake position. Moving (scrolling with the
+    // rows), the copy follows it, up to half a pixel off, which does not show in motion; a still screen gets an
+    // exact bake. Never every frame of a motion: a card sliding into view would pay a bake on top of its draw.
+    // IN MOTION, THE WHOLE LAYER (the title's preview card slides in from the side: baked as it entered, the bake
+    // held the 400 px strip on the screen then, and no frame of the slide could copy). Its shader works in the
+    // rect's own coordinates, so it is baked whole, off-screen part included, and the copy follows it: one bake per
+    // motion that the current one does not cover. Not over the ambient light (read at the screen position) nor
+    // past twice the screen. Stopped, the exact on-screen bake replaces it, even where the motion ended on the
+    // whole bake's own position (moved to the target's corner, its dither and 2x2 quads are not the screen's).
+    int wx0 = (int)ceilf(d.x * sx - 0.5f), wx1 = (int)ceilf((d.x + d.w) * sx - 0.5f);
+    int wy0 = (int)ceilf(d.y * sy - 0.5f), wy1 = (int)ceilf((d.y + d.h) * sy - 0.5f);
+    int inteiro = !parado && !comAmb && assarDobroCabe() && wx1 - wx0 <= 2 * telaW && wy1 - wy0 <= 2 * telaH &&
+                  (float)(wx1 - wx0) * (float)(wy1 - wy0) <= 1.6f * (float)telaW * (float)telaH;
+    int pedir = hit < 0 || (parado && (!dentro || L->inteiro || fabsf(dx) > 1.0f / 64.0f || fabsf(dy) > 1.0f / 64.0f)) ||
+                (inteiro && !dentro && !L->inteiro);
+    assar[i].ultX = r.x; assar[i].ultY = r.y;
+    if (pedir && !assar[i].pendente) {
+      AssarPedido *q = &assar[i].pedido;
+      AssarLugar *n = &q->lugar;
+      // THE 2x2 QUADS: the GPU picks a texture's mip level per 2x2 block of pixels, counted from the bottom-left
+      // of the target. A texture whose blocks paired other pixels than the screen's would bring the art's sharp
+      // edges out a little different, so it starts on an even column and ends on a row an even number of rows
+      // above the screen's bottom (padding of up to a column and a row, left out of the copy).
+      n->bx = r.x; n->by = r.y; n->x0 = vx0; n->y0 = vy0; n->pw = vx1 - vx0; n->ph = vy1 - vy0;
+      n->ox = vx0 & 1; n->tw = n->pw + n->ox;
+      n->th = n->ph + ((telaH - vy1) & 1);
+      n->inteiro = 0;
+      if (inteiro) {
+        n->x0 = wx0; n->y0 = wy0; n->pw = wx1 - wx0; n->ph = wy1 - wy0;
+        n->ox = 0; n->tw = n->pw; n->th = n->ph; n->inteiro = 1;
+      }
+      q->r = r;
+      q->cover = gfx_card_forcar_cover_atual; q->veuTela = gfx_card_veu_tela_atual;
+      memcpy(q->heroiVeu, gfx_card_heroi_veu_atual, sizeof q->heroiVeu);
+      q->borda = gfx_borda_foco_atual; q->varre = gfx_varre_atual;
+      memcpy(q->veuCard, gfx_veu_card_atual, sizeof q->veuCard); q->veuNaArte = gfx_veu_na_arte;
+      assar[i].pedidoChave = k; assar[i].pendente = 1;
+    }
+    if (hit < 0 || !dentro) return 0;
+    gfx_assar_copias++;
+    // The copy: the texture where it was baked, moved by (dx, dy), showing only what is on the screen now.
+    // Unmoved, texel on pixel. Opaque with GFX_SNAP (alpha 1 draws without blending, read as an FBO);
+    // translucent with GFX_MINI (it undoes the premultiplied colour) at the draw's alpha.
+    memcpy(janela, gfx_janela_atual, sizeof janela); memcpy(sub, subAtual, sizeof sub);
+    gfx_janela_atual[0] = gfx_janela_atual[1] = 0.0f; gfx_janela_atual[2] = gfx_janela_atual[3] = 1.0f;
+    { const float tx = (float)(L->x0 - L->ox) + dx, ty = (float)L->y0 + dy, tw = (float)L->tw, th = (float)L->th;
+      GfxRect copia = { tx / sx, ty / sy, tw / sx, th / sy };
+      subAtual[0] = ((float)vx0 - tx) / tw; subAtual[1] = ((float)vy0 - ty) / th;
+      subAtual[2] = ((float)vx1 - tx) / tw; subAtual[3] = ((float)vy1 - ty) / th;
+      gfx_tex_aspect_atual = 0.0f; gfx_opacidade_grupo = 1.0f; escAtiva = 1.0f;
+      if (opaco) gfxRect_(copia, assar[i].alvo.tex, GFX_SNAP, 0, 0, 1, 0, 1, 1, 1, 1);
+      else gfxRect_(copia, assar[i].alvo.tex, GFX_MINI, 0, 0, 0, 0, 1, 1, 1, ca * grupo); }
+    memcpy(gfx_janela_atual, janela, sizeof janela); memcpy(subAtual, sub, sizeof sub);
+    gfx_tex_aspect_atual = aspecto; gfx_opacidade_grupo = grupo; escAtiva = esc;
+  }
+  return 1;
+}
+// The bakes the previous frame asked for, before anything of this frame reaches the screen (main.c, before the
+// clear). A slot nobody copied from for ten seconds gives its texture back.
+void gfx_assar_preparar(void) {
+  int i, nRect = gfx_n_rect;
+  const unsigned agora = (unsigned)gfx_quadro_n;
+  for (i = 0; i < ASSAR_N; i++) {
+    const AssarChave *k = &assar[i].pedidoChave;
+    const AssarPedido *q = &assar[i].pedido;
+    if (assar[i].alvo.tex && !assar[i].pendente && agora - assar[i].usado > 600u) {
+      gfx_mini_liberar(&assar[i].alvo);
+      assar[i].pronto = assar[i].vistoOk = 0;
+    }
+    if (!assar[i].pendente) continue;
+    assar[i].pendente = 0;
+    if (gfx_assar_desligado || miniAtiva || snapAtivo || k->telaW != telaW || k->telaH != telaH ||
+        (k->amb && k->ambGer != ambGeracao) || !gfx_mini_alvo(&assar[i].alvo, q->lugar.tw, q->lugar.th))
+      continue;
+    {
+      float janela[4], sub[4], heroiVeu[4], veuCard[4];
+      float aspecto = gfx_tex_aspect_atual, sombra = gfx_hero_sombra, grupo = gfx_opacidade_grupo;
+      float desliza = gfx_desliza_atual, amb = nv_ambiente_forca, cover = gfx_card_forcar_cover_atual;
+      float veuTela = gfx_card_veu_tela_atual, borda = gfx_borda_foco_atual, varre = gfx_varre_atual;
+      int veuNaArte = gfx_veu_na_arte, pend = ambPendente, intacta = ambIntacta;
+      GLuint fonte = ambFonte;
+      memcpy(janela, gfx_janela_atual, sizeof janela); memcpy(sub, subAtual, sizeof sub);
+      memcpy(heroiVeu, gfx_card_heroi_veu_atual, sizeof heroiVeu); memcpy(veuCard, gfx_veu_card_atual, sizeof veuCard);
+      memcpy(gfx_janela_atual, k->jan, sizeof janela); memcpy(subAtual, k->sub, sizeof sub);
+      gfx_tex_aspect_atual = k->texAsp; gfx_hero_sombra = k->sombra; gfx_opacidade_grupo = 1.0f;
+      gfx_desliza_atual = 0.0f; nv_ambiente_forca = k->amb ? 1.0f : 0.0f;
+      ambPendente = 0; ambIntacta = k->amb != 0; ambFonte = k->amb;
+      gfx_card_forcar_cover_atual = q->cover; gfx_card_veu_tela_atual = q->veuTela;
+      memcpy(gfx_card_heroi_veu_atual, q->heroiVeu, sizeof heroiVeu);
+      gfx_borda_foco_atual = q->borda; gfx_varre_atual = q->varre;
+      memcpy(gfx_veu_card_atual, q->veuCard, sizeof veuCard); gfx_veu_na_arte = q->veuNaArte;
+      if (q->lugar.inteiro) {
+        // Moved by whole pixels so the layer starts at the target's corner (assarComecar, doubled viewport).
+        GfxRect rr = q->r;
+        rr.x -= (float)q->lugar.x0 * NV_TELA_W / (float)telaW; rr.y -= (float)q->lugar.y0 * NV_TELA_H / (float)telaH;
+        assarComecar(&assar[i].alvo, 0, 0, 1);
+        gfxRect_(rr, k->tex, (GfxModo)k->modo, k->foco, k->parx, k->pary, k->raio, k->cr, k->cg, k->cb, 1.0f);
+      } else {
+        assarComecar(&assar[i].alvo, q->lugar.x0 - q->lugar.ox, q->lugar.y0, 0);
+        gfxRect_(q->r, k->tex, (GfxModo)k->modo, k->foco, k->parx, k->pary, k->raio, k->cr, k->cg, k->cb, 1.0f);
+      }
+      gfx_mini_terminar();
+      memcpy(gfx_janela_atual, janela, sizeof janela); memcpy(subAtual, sub, sizeof sub);
+      gfx_tex_aspect_atual = aspecto; gfx_hero_sombra = sombra; gfx_opacidade_grupo = grupo;
+      gfx_desliza_atual = desliza; nv_ambiente_forca = amb;
+      ambPendente = pend; ambIntacta = intacta; ambFonte = fonte;
+      gfx_card_forcar_cover_atual = cover; gfx_card_veu_tela_atual = veuTela;
+      memcpy(gfx_card_heroi_veu_atual, heroiVeu, sizeof heroiVeu);
+      gfx_borda_foco_atual = borda; gfx_varre_atual = varre;
+      memcpy(gfx_veu_card_atual, veuCard, sizeof veuCard); gfx_veu_na_arte = veuNaArte;
+    }
+    assar[i].chave = *k; assar[i].lugar = q->lugar; assar[i].pronto = 1;
+    gfx_assar_assados++;
+  }
+  gfx_n_rect = nRect;   // the bakes are not screen draws
+}
 void gfx_rect(GfxRect r, GLuint tex, GfxModo modo, float foco,
               float parx, float pary, float raio,
               float cr, float cg, float cb, float ca) {
+  if (assarTentar(r, tex, modo, foco, parx, pary, raio, cr, cg, cb, ca)) return;
+  gfxRect_(r, tex, modo, foco, parx, pary, raio, cr, cg, cb, ca);
+}
+static void gfxRect_(GfxRect r, GLuint tex, GfxModo modo, float foco,
+                     float parx, float pary, float raio,
+                     float cr, float cg, float cb, float ca) {
   int comAmb = 0, veuAmb = 0, opaco = 0, cheia, clearCor, duplo = 0;
   float din[4] = { 0.0f, 0.0f, 0.0f, 0.0f }, dinResto = -1.0f;
   if ((int)modo < 0 || (int)modo >= GFX_NMODOS) return;
@@ -3041,6 +3344,7 @@ static int ambCriarAlvos(GLuint *tex, GLuint *fbo, int n) {
 // da camada, mistura) e volta como estava.
 static void ambAssarEm(GLuint fbo, void (*pintar)(void *), void *ctx) {
   GLint fboAnt, vpAnt[4];
+  ambGeracao++;
   int twAnt = telaW, thAnt = telaH, pend = ambPendente, intacta = ambIntacta, blendAnt = blendLigado, recAnt, dinAnt;
   float g = gfx_opacidade_grupo, desl = gfx_desliza_atual;
   GLboolean tesoura;
@@ -5097,6 +5401,39 @@ int gfx_mini_alvo(GfxMini *m, int w, int h) {
   if (st != GL_FRAMEBUFFER_COMPLETE) { gfx_mini_liberar(m); return 0; }
   return 1;
 }
+// THE BACKDROP CACHE'S BAKE TARGET (gfx_assar_preparar): a mini target holding screen pixels [px0, px0 + w) x
+// [py0, py0 + h), drawn with the SCREEN's own viewport and coordinates moved by whole pixels. Every fragment is
+// the one the screen would get, rasterization, interpolation and mip choice included; what falls outside the
+// target is simply not kept. (gfx_mini_comecar scales its own coordinates to the target, and the same draw came
+// out with the art's sharp edges a little different.)
+// inteiro: the viewport is twice the screen in each direction, with the coordinates scaled to match (same pixels
+// per layout unit), so a layer moved to the target's corner fits whole, its off-screen part included.
+static void assarComecar(GfxMini *m, int px0, int py0, int inteiro) {
+  if (!m->fbo || miniAtiva) return;
+  gfx_ambiente_descarregar();
+  GFX_OUTRO_INI();
+  glGetIntegerv(GL_FRAMEBUFFER_BINDING, &miniFboAnt);
+  glGetIntegerv(GL_VIEWPORT, miniVpAnt);
+  miniRecAnt = recorteAtivo;
+  glBindFramebuffer(GL_FRAMEBUFFER, m->fbo);
+  glDisable(GL_SCISSOR_TEST);
+  recorteAtivo = 0;
+  glClearColor(0, 0, 0, 0);
+  glClear(GL_COLOR_BUFFER_BIT);
+  miniEscAnt = escAtiva; escAtiva = 1.0f;
+  miniTrAnt = gfxTr; gfxTr.on = 0;
+  miniAtiva = 1; miniPxW = m->w; miniPxH = m->h;
+  miniEsc = (float)telaW / NV_TELA_W;
+  miniX0 = (float)px0 / miniEsc; miniY0 = (float)py0 / miniEsc;
+  if (inteiro) {
+    uTelaW = 2.0f * NV_TELA_W; uTelaH = 2.0f * NV_TELA_H;
+    glViewport(-px0, -(2 * telaH - py0 - m->h), 2 * telaW, 2 * telaH);
+  } else {
+    uTelaW = NV_TELA_W; uTelaH = NV_TELA_H;
+    glViewport(-px0, -(telaH - py0 - m->h), telaW, telaH);
+  }
+  GFX_OUTRO_FIM();
+}
 void gfx_mini_comecar(GfxMini *m, float x0, float y0, float esc) {
   if (!m->fbo || miniAtiva || esc <= 0.0f) return;
   // O fundo pendente (luz, Frost adiado, fundo da Dinamica) e da TELA: sai
@@ -5191,6 +5528,17 @@ static void custoPrograma(int i, GLuint a, GLuint b) {
 }
 static void custoTexMesma(int i, GLuint a, GLuint b) { (void)i; (void)b; gfx_rect(CUSTO_R, a, GFX_SNAP, 0, 0, 0, 0, 1, 1, 1, 1); }
 static void custoTexTroca(int i, GLuint a, GLuint b) { gfx_rect(CUSTO_R, (i & 1) ? b : a, GFX_SNAP, 0, 0, 0, 0, 1, 1, 1, 1); }
+// One whole screen of a single mode, opaque, read from a 720p texture: the price of each full-screen backdrop shader
+// next to GFX_SNAP (the backdrop cache's copy) and a bare clear (what an empty frame's target costs).
+static GfxModo custoModoM;
+static void custoModo(int i, GLuint a, GLuint b) {
+  (void)i; (void)b;
+  gfx_rect((GfxRect){ 0, 0, NV_TELA_W, NV_TELA_H }, a, custoModoM, 1, 0, custoModoM == GFX_SNAP ? 1 : 0, 0, 1, 1, 1, 1);
+}
+static void custoLimpar(int i, GLuint a, GLuint b) {
+  (void)i; (void)a; (void)b;
+  gfx_rect((GfxRect){ 0, 0, NV_TELA_W, NV_TELA_H }, 0, GFX_COR, 0, 0, 0, 0, 0.1f, 0.1f, 0.1f, 1);
+}
 static void custoTela(int i, GLuint a, GLuint b) {
   (void)b;
   if (i & 1) gfx_rect((GfxRect){ 0, 0, NV_TELA_W, NV_TELA_H }, a, GFX_CARD, 0, 0, 0, 0.02f, 1, 1, 1, 0.9f);
@@ -5198,7 +5546,12 @@ static void custoTela(int i, GLuint a, GLuint b) {
 }
 void gfx_bench_custos(char *out, size_t n) {
   static unsigned char px[16 * 16 * 4];
-  GfxMini alvo = { 0, 0, 0, 0 }, tela = { 0, 0, 0, 0 };
+  GfxMini alvo = { 0, 0, 0, 0 }, tela = { 0, 0, 0, 0 }, fonte = { 0, 0, 0, 0 };
+  static const struct { GfxModo m; const char *nome; } MODOS[] = {
+    { GFX_SNAP, "snap" }, { GFX_HERO_CHEIO, "hero" }, { GFX_DETALHE, "title" }, { GFX_LUZ, "light" } };
+  double porModo[sizeof MODOS / sizeof MODOS[0]], limpar = -1.0;
+  char modos[200] = "";
+  size_t mo = 0;
   GLuint t[2] = { 0, 0 };
   double mesmo, uni, prog, texM, texT, fill = -1.0;
   const int N = 400;
@@ -5232,14 +5585,28 @@ void gfx_bench_custos(char *out, size_t n) {
     custoBloco(custoTela, 2, t[0], 0);
     fill = custoBloco(custoTela, 20, t[0], 0) / 20.0 / 1000.0;
     gfx_mini_terminar();
+    if (gfx_mini_alvo(&fonte, 1280, 720)) {
+      gfx_mini_comecar(&tela, 0, 0, 1280.0f / NV_TELA_W);
+      custoBloco(custoLimpar, 2, 0, 0);
+      limpar = custoBloco(custoLimpar, 10, 0, 0) / 10.0 / 1000.0;
+      for (k = 0; k < (int)(sizeof MODOS / sizeof MODOS[0]); k++) {
+        custoModoM = MODOS[k].m;
+        custoBloco(custoModo, 2, fonte.tex, 0);
+        porModo[k] = custoBloco(custoModo, 10, fonte.tex, 0) / 10.0 / 1000.0;
+        mo += (size_t)snprintf(modos + mo, sizeof modos - mo, " %s=%.2f", MODOS[k].nome, porModo[k]);
+        if (mo >= sizeof modos) mo = sizeof modos - 1;
+      }
+      gfx_mini_terminar();
+    }
   }
+  gfx_mini_liberar(&fonte);
   gfx_mini_liberar(&tela);
   gfx_mini_liberar(&alvo);
   glDeleteTextures(2, t);
   gfx_tex_esquecer(t[0]); gfx_tex_esquecer(t[1]);
   gfx_opacidade_grupo = grupo; gfx_tex_aspect_atual = aspecto;
-  snprintf(out, n, "draw=%.1fus uniform=+%.1fus program-switch=+%.1fus texture-switch=+%.1fus fill-720p-screen=%.2fms",
-           mesmo, uni, prog, texT, fill);
+  snprintf(out, n, "draw=%.1fus uniform=+%.1fus program-switch=+%.1fus texture-switch=+%.1fus fill-720p-screen=%.2fms"
+           " screen-ms: clear=%.2f%s", mesmo, uni, prog, texT, fill, limpar, modos);
 }
 
 void gfx_mini_liberar(GfxMini *m) {

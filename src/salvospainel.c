@@ -2489,12 +2489,25 @@ void spainel_fundo(int podeParar, unsigned rev, void (*fundo)(void *), void *ctx
   }
   if (parado) {
     int mx = 0;
+    // THE BLACK-COPY CHECK READS PIXELS BACK, and a readback waits for the GPU to finish everything queued: on the
+    // owner's LG (smoothness test, 1.0.6) the frames that repainted the copy took 67 ms with 27 ms of CPU. The
+    // black copy is the TCL's (Android); on webOS one copy that came out right is trusted for the session.
+#if defined(NV_WEBOS)
+    static int copiaConferida;
+#else
+    const int copiaConferida = 0;
+#endif
     veuInteiro();
     gfx_sem_recorte();
-    if (gfx_snap_vazio(&mx)) {
-      copiaPreta = 1;
-      printf("[spainel] copia parada saiu PRETA (max=%d): desenhando a home direto\n", mx);
-      fflush(stdout);
+    if (!copiaConferida) {
+      if (gfx_snap_vazio(&mx)) {
+        copiaPreta = 1;
+        printf("[spainel] copia parada saiu PRETA (max=%d): desenhando a home direto\n", mx);
+        fflush(stdout);
+      }
+#if defined(NV_WEBOS)
+      else copiaConferida = 1;
+#endif
     }
     gfx_snap_terminar();
     if (copiaPreta) { veuNoFundo = 0; pronto = 0; if (fundo) fundo(ctx); return; }

@@ -211,6 +211,8 @@ extern int tex_n_recusa;
 // grande ou trinta pequenas leva a consertos diferentes. Zerados por quadro
 // por quem mede (main.c).
 extern int    tex_upl_n;
+// The drawing thread's waits for the cache's lock since the last tex_novo_quadro, in ms (smoothness test).
+extern double tex_espera_ms;
 extern long   tex_upl_bytes;
 // Pedidos que foram do indice do cache de disco direto ao decode, sem esperar
 // a fila de rede (discoDireto), e downloads poupados pela memoria de arte

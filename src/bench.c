@@ -114,12 +114,13 @@ static const Step ACTOR_SCROLL[] = {
 static const Step TITLE_CLOSE[] = {
   { 1, 0, 0, 0, 0, ACT_BACK_HOME }, { 2000, 0, 0, 0, 0, 0 },
 };
-// `core` 1 = also in the short passes (other glass and effects settings).
+// `core`, the shorter routes a scene is also in: 1 = the core route, 2 = the backdrop route (the screens with a
+// full-screen backdrop, for the pass that draws them without the backdrop cache).
 static const Scene SCENES[] = {
-  { "warm-up", NEED_HOME, WARM, N(WARM), 1 },
-  { "home-idle", NEED_HOME, IDLE, N(IDLE), 1 },
-  { "hero-slides", NEED_HOME, HERO, N(HERO), 1 },
-  { "rows-down-up", NEED_HOME, ROWS, N(ROWS), 1 },
+  { "warm-up", NEED_HOME, WARM, N(WARM), 3 },
+  { "home-idle", NEED_HOME, IDLE, N(IDLE), 3 },
+  { "hero-slides", NEED_HOME, HERO, N(HERO), 3 },
+  { "rows-down-up", NEED_HOME, ROWS, N(ROWS), 3 },
   { "row-left-right", NEED_HOME, ROW, N(ROW), 1 },
   { "row-to-end", NEED_HOME, TO_END, N(TO_END), 1 },
   { "see-all-open", NEED_HOME, SEEALL_OPEN, N(SEEALL_OPEN), 1 },
@@ -129,24 +130,26 @@ static const Scene SCENES[] = {
   { "bubble-scroll", NEED_BUBBLE, BUBBLE_SCROLL, N(BUBBLE_SCROLL), 1 },
   { "gallery-row", NEED_HOME, GALLERY_ROW, N(GALLERY_ROW), 0 },
   { "gallery-rows", NEED_HOME, GALLERY_ROWS, N(GALLERY_ROWS), 0 },
-  { "title-open", NEED_HOME, TITLE_OPEN, N(TITLE_OPEN), 1 },
-  { "preview-titles", NEED_TITLE, PREVIEW, N(PREVIEW), 1 },
-  { "title-scroll", NEED_TITLE, TITLE_SCROLL, N(TITLE_SCROLL), 1 },
+  { "title-open", NEED_HOME, TITLE_OPEN, N(TITLE_OPEN), 3 },
+  { "preview-titles", NEED_TITLE, PREVIEW, N(PREVIEW), 3 },
+  { "title-scroll", NEED_TITLE, TITLE_SCROLL, N(TITLE_SCROLL), 3 },
   { "actor-open", NEED_TITLE, ACTOR_OPEN, N(ACTOR_OPEN), 0 },
   { "actor-scroll", NEED_ACTOR, ACTOR_SCROLL, N(ACTOR_SCROLL), 0 },
-  { "title-close", NEED_ANY, TITLE_CLOSE, N(TITLE_CLOSE), 1 },
+  { "title-close", NEED_ANY, TITLE_CLOSE, N(TITLE_CLOSE), 3 },
 };
 #define NSCENES N(SCENES)
 
-// THE PASSES (owner, 2026-12-23: 720p with the glass off, and 60 fps everywhere). Both run at the person's resolution
-// with the glass off: the whole route timing each draw's GL calls (`gl`), then the core route with the GPU probe
-// (glFinish before every swap, `fin`: how long the GPU still needed after the CPU was done). The probe takes the
-// CPU/GPU overlap away, so its frame times are not the person's; only its `fin` numbers are read. The glass
-// variants and the second resolution are gone: the 1.0.4 runs settled them. -1 = the person's setting.
-typedef struct { const char *name; int glass, frost, effects, full, probe; } Pass;
+// THE PASSES (owner, 2026-12-23: 720p with the glass off, and 60 fps everywhere). All run at the person's resolution
+// with the glass off: the whole route timing each draw's GL calls (`gl`); the whole route again with the GPU probe
+// (glFinish before every swap, `fin`: how long the GPU still needed after the CPU was done); then the backdrop
+// screens probed with the backdrop cache off (gfx.c, gfx_rect), what the same frames cost the GPU without it. The
+// probe takes the CPU/GPU overlap away, so its frame times are not the person's; only its `fin` numbers are read.
+// -1 = the person's setting. route: 0 = every scene, else the scenes whose `core` has that bit.
+typedef struct { const char *name; int glass, frost, effects, route, probe, cache; } Pass;
 static const Pass PASSES[] = {
-  { "glass-off", 0, -1, -1, 1, 0 },
-  { "gpu-probe", 0, -1, -1, 0, 1 },
+  { "glass-off", 0, -1, -1, 0, 0, 1 },
+  { "gpu-probe", 0, -1, -1, 0, 1, 1 },
+  { "gpu-no-cache", 0, -1, -1, 2, 1, 0 },
 };
 #define NPASSES N(PASSES)
 
@@ -155,16 +158,16 @@ static const Pass PASSES[] = {
 #define RESULTS_FILE "bench-resultados.txt"
 #define RESUME_FILE "bench-retomar.txt"
 #define NWORST 5
-typedef struct { double ms, draw, cpu, gl, swap, fin, txtMs; int upl, txt, rects, progs; } Worst;
+typedef struct { double ms, draw, cpu, gl, out, swap, fin, txtMs, txtPrep, lock, ev, bomb, upd, clr, post; int upl, txt, rects, progs, bakes; } Worst;
 typedef struct {
   double ms[MAXF], swapv[MAXF], cpuv[MAXF], glv[MAXF], finv[MAXF], draw, drawCpu, swap, fill, gl, txtMs;
-  long upl, txt, rects, progs, binds;
-  int n, closed0;
+  long upl, txt, rects, progs, binds, copies, bakes;
+  int n, closed0, pend0, pendLast, pendFrames;   // text lines the budget deferred (txt_pendentes), frames with any
   Uint32 lastMove, pendZero;   // settle: from the last key that moved something to no texture pending
   Worst worst[NWORST];
 } Sample;
 // The split main.c hands over just before bench_frame, for the same frame (bench_frame_detalhe).
-static struct { double gl, txtMs, outMs, fin; int upl; } D;
+static struct { double gl, txtMs, outMs, fin, ev, bomb, upd, clr, post; int upl, bakes; } D;
 static struct {
   int requested, active, waitHome, phase, checkedResume;
   int pass, scene, step, pat, skipScene, rowK;
@@ -181,6 +184,9 @@ int  bench_active(void) { return B.active; }
 int  bench_sonda_gpu(void) { return B.active && PASSES[B.pass].probe; }
 void bench_frame_detalhe(double glMs, double txtMs, double outMs, double finMs, int uploads) {
   D.gl = glMs; D.txtMs = txtMs; D.outMs = outMs; D.fin = finMs; D.upl = uploads;
+}
+void bench_frame_fases(double evMs, double uplMs, double updMs, double clrMs, double postMs, int bakes) {
+  D.ev = evMs; D.bomb = uplMs; D.upd = updMs; D.clr = clrMs; D.post = postMs; D.bakes = bakes;
 }
 
 static int cmpd(const void *a, const void *b) {
@@ -201,7 +207,7 @@ static double pct(const double *v, int n, double p) {
 // run spans two (one per resolution). Each start prints what the file already holds.
 static void out(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 static void out(const char *fmt, ...) {
-  char line[1000], path[600];
+  char line[1600], path[600];
   va_list ap;
   FILE *f;
   va_start(ap, fmt);
@@ -266,6 +272,7 @@ static void applyPass(void) {
   ajustes_bench_vidro(p->glass, p->frost);
   gpun_preferencia(p->effects >= 0 ? p->effects : B.savedPref);
   gfx_medir_gl = !p->probe;
+  gfx_assar_desligado = !p->cache;
 }
 
 static void report(const char *suffix) {
@@ -278,11 +285,12 @@ static void report(const char *suffix) {
   if (s->pendZero && s->lastMove) snprintf(settle, sizeof settle, "%u", (unsigned)(s->pendZero - s->lastMove));
   else snprintf(settle, sizeof settle, s->lastMove ? "pending" : "-");
   out("[bench] %s %s%s n=%d p50=%.1f p95=%.1f p99=%.1f max=%.1f miss60=%.0f%% draw=%.1f draw-cpu=%.1f swap=%.1f "
-      "swap95=%.1f fill=%.2f rects=%.0f progs=%.0f binds=%.0f upl=%ld txt=%ld closed=%d settle=%s",
+      "swap95=%.1f fill=%.2f rects=%.0f progs=%.0f binds=%.0f upl=%ld txt=%ld txt-wait=%d/%df closed=%d settle=%s cache=%.2f bakes=%ld",
       PASSES[B.pass].name, sc->name, suffix, s->n, pct(s->ms, s->n, 50), pct(s->ms, s->n, 95), pct(s->ms, s->n, 99),
       pct(s->ms, s->n, 100), 100.0 * miss / s->n, s->draw / s->n, s->drawCpu / s->n, s->swap / s->n,
       pct(s->swapv, s->n, 95), s->fill / s->n, (double)s->rects / s->n, (double)s->progs / s->n,
-      (double)s->binds / s->n, s->upl, s->txt, txt_camadas_fechadas_total - s->closed0, settle);
+      (double)s->binds / s->n, s->upl, s->txt, s->pendLast - s->pend0, s->pendFrames, txt_camadas_fechadas_total - s->closed0, settle,
+      (double)s->copies / s->n, s->bakes);
   // Where the CPU time went: `gl` inside the draws' GL calls, `app` the rest of the draw, `txt-ms` rasterizing text
   // (part of app); cpu95/gl95 are the tails. In the probe pass, fin = the GPU's time after the CPU.
   if (PASSES[B.pass].probe)
@@ -292,21 +300,32 @@ static void report(const char *suffix) {
     out("[bench] %s %s%s split: cpu95=%.1f gl=%.1f gl95=%.1f app=%.1f txt-ms=%.2f", PASSES[B.pass].name, sc->name,
         suffix, pct(s->cpuv, s->n, 95), s->gl / s->n, pct(s->glv, s->n, 95), (s->drawCpu - s->gl) / s->n,
         s->txtMs / s->n);
-  { char w[680];
+  { char w[1000];
     size_t o = 0;
     for (i = 0; i < NWORST && s->worst[i].ms > 0.0 && o < sizeof w - 120; i++) {
       const Worst *x = &s->worst[i];
-      // other = the frame's time outside draw, probe and swap: events, uploads, updates.
-      o += (size_t)snprintf(w + o, sizeof w - o, " %.1f(draw %.1f cpu %.1f gl %.1f swap %.1f fin %.1f other %.1f upl %d txt %d/%.1fms r%d p%d)",
-                            x->ms, x->draw, x->cpu, x->gl, x->swap, x->fin, x->ms - x->draw - x->swap - x->fin,
+      // out = GL time in clips and offscreen targets (part of draw); other = the frame's time outside draw, probe and
+      // swap: events, uploads, updates (taken apart in worst-other below).
+      o += (size_t)snprintf(w + o, sizeof w - o, " %.1f(draw %.1f cpu %.1f gl %.1f out %.1f swap %.1f fin %.1f other %.1f upl %d txt %d/%.1fms r%d p%d)",
+                            x->ms, x->draw, x->cpu, x->gl, x->out, x->swap, x->fin, x->ms - x->draw - x->swap - x->fin,
                             x->upl, x->txt, x->txtMs, x->rects, x->progs);
     }
     if (o) out("[bench] %s %s%s worst:%s", PASSES[B.pass].name, sc->name, suffix, w);
+    // The same frames' `other` taken apart: events, texture uploads, updates, the clear with its preparation (where
+    // the backdrop bakes run), the end of the loop after the swap (the 3 s report), and how many bakes.
+    o = 0;
+    for (i = 0; i < NWORST && s->worst[i].ms > 0.0 && o < sizeof w - 100; i++) {
+      const Worst *x = &s->worst[i];
+      o += (size_t)snprintf(w + o, sizeof w - o, " %.1f(ev %.1f upl %.1f upd %.1f clr %.1f post %.1f bake %d tprep %.1f lock %.1f)",
+                            x->ms, x->ev, x->bomb, x->upd, x->clr, x->post, x->bakes, x->txtPrep, x->lock);
+    }
+    if (o) out("[bench] %s %s%s worst-other:%s", PASSES[B.pass].name, sc->name, suffix, w);
   }
 }
 
 static void restoreSettings(void) {
   gfx_medir_gl = 0;
+  gfx_assar_desligado = 0;
   ajustes_bench_vidro(-1, -1);
   gpun_preferencia(B.savedPref);
   if (menu_aberto()) menu_fechar();
@@ -364,7 +383,7 @@ static void nextScene(Uint32 now) {
       out("[bench] pass %s (glass %d, frost %d, effects %d)", PASSES[B.pass].name, PASSES[B.pass].glass,
           PASSES[B.pass].frost, PASSES[B.pass].effects);
     }
-  } while (!PASSES[B.pass].full && !SCENES[B.scene].core);
+  } while (PASSES[B.pass].route && !(SCENES[B.scene].core & PASSES[B.pass].route));
 }
 
 static void start(Uint32 now) {
@@ -562,7 +581,8 @@ int bench_frame(double frameMs, double drawMs, double drawCpuMs, double swapMs, 
   if (p->measure && B.s.n < MAXF) {
     Sample *s = &B.s;
     int pend = 0;
-    if (s->n == 0) s->closed0 = txt_camadas_fechadas_total;
+    if (s->n == 0) { s->closed0 = txt_camadas_fechadas_total; s->pend0 = s->pendLast = txt_pendentes; }
+    if (txt_pendentes != s->pendLast) { s->pendFrames++; s->pendLast = txt_pendentes; }
     s->ms[s->n] = frameMs; s->swapv[s->n] = swapMs;
     s->cpuv[s->n] = drawCpuMs; s->glv[s->n] = D.gl; s->finv[s->n] = D.fin;
     s->draw += drawMs; s->drawCpu += drawCpuMs; s->swap += swapMs; s->fill += fill;
@@ -570,12 +590,14 @@ int bench_frame(double frameMs, double drawMs, double drawCpuMs, double swapMs, 
     // The slowest frames, each with its own split (the means hide what one bad frame was made of).
     { int k = NWORST - 1, j;
       if (frameMs > s->worst[k].ms) {
-        Worst x = { frameMs, drawMs, drawCpuMs, D.gl, swapMs, D.fin, D.txtMs, D.upl, textLines, rects, progs };
+        Worst x = { frameMs, drawMs, drawCpuMs, D.gl, D.outMs, swapMs, D.fin, D.txtMs, txt_prep_ms, tex_espera_ms, D.ev, D.bomb, D.upd, D.clr, D.post,
+                    D.upl, textLines, rects, progs, D.bakes };
         while (k > 0 && frameMs > s->worst[k - 1].ms) k--;
         for (j = NWORST - 1; j > k; j--) s->worst[j] = s->worst[j - 1];
         s->worst[k] = x;
       } }
     s->upl += uploads; s->txt += textLines; s->rects += rects; s->progs += progs; s->binds += binds;
+    s->copies += gfx_assar_copias; s->bakes += gfx_assar_assados;
     s->n++;
     tex_estatisticas(NULL, &pend, NULL, NULL, NULL);
     // Settle ends at the first frame with nothing pending that stays so: a new request starts it over.

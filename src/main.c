@@ -1401,6 +1401,8 @@ int main(int argc, char **argv) {
   // de CPU aparece na fase que o causou.
   double perFreq = (double)SDL_GetPerformanceFrequency();
   double fEv=0, fBomb=0, fUpd=0, fDes=0, fSwap=0, fAux=0, fClr=0, fDesCpu=0;
+  // After the swap: the 3 s report and whatever else runs at the end of the loop (the smoothness test's `post`).
+  double fPos = 0; Uint64 tPos = 0;
   int fUplN=0, pUplN=0; long fUplB=0, pUplB=0;
   double pEv=0, pBomb=0, pUpd=0, pDes=0, pSwap=0, pAux=0, pClr=0;
   double pPrep=0, pGlClr=0;
@@ -1428,6 +1430,7 @@ int main(int argc, char **argv) {
     Uint32 frameStarted = SDL_GetTicks();
     Uint64 fpsT0 = SDL_GetPerformanceCounter();
     Uint64 tEv = NV_T0();
+    fPos = tPos ? NV_DT(tPos) : 0.0;
     // VIRADA DE QUADRO DO CATALOGO, antes de qualquer tela tocar em cat_item():
     // aqui nenhum ponteiro de item do quadro anterior esta mais na mao, entao
     // os blocos trocados fora durante ele podem morrer. Ver cat_quadro.
@@ -1643,6 +1646,7 @@ int main(int argc, char **argv) {
     // SMOOTHNESS TEST (bench.h), started from Settings: the same injected keys, with the previous frame's split.
     // txt_ms / txt_rasterizadas still hold the frame that was just drawn (they are cleared below).
     bench_frame_detalhe(fGl, txt_ms, fOutMs, fFin, fUplN);
+    bench_frame_fases(fEv, fBomb, fUpd, fClr, fPos, gfx_assar_assados);
     { int bk = bench_frame(dtms, fDes, fDesCpu, fSwap, fFill, tex_upl_n, txt_rasterizadas, fNRect, fNProg, fNBind);
       if (bk) {
         SDL_Event ke;
@@ -1722,7 +1726,7 @@ int main(int argc, char **argv) {
     // zera os contadores do quadro que comeca agora; o que foi medido acima
     // pertence ao quadro anterior, que e o que acabou de custar dtms
     txtMsQuadro = txt_ms; txtNQuadro = txt_rasterizadas;
-    txt_ms = 0.0; txt_rasterizadas = 0;
+    txt_ms = 0.0; txt_prep_ms = 0.0; txt_rasterizadas = 0;
 
     // Ate TRES por quadro: tex_bombear admite pelo pior custo de cada classe,
     // aquece offscreen antes de publicar e isola residencia num quadro SOLO.
@@ -1793,6 +1797,7 @@ int main(int argc, char **argv) {
     gfx_sem_recorte();
     fPrep = NV_DT(t0);
     gfx_ambiente_preparar();
+    gfx_assar_preparar();   // the backdrop cache's bakes, also before anything reaches the screen
     fPrep = NV_DT(t0) - fPrep;
     // Explicit 720p or 4K fallback: the frame
     // inteiro vai para o alvo interno (o clear abaixo ja limpa ele);
@@ -1898,6 +1903,7 @@ int main(int argc, char **argv) {
 #endif
     swapint_marca(&swapInt, (double)SDL_GetPerformanceCounter() * 1000.0 / perFreq);
     fSwap = NV_DT(t0);
+    tPos = NV_T0();
     // PRIMEIRO PIXEL. E o numero que responde "quanto tempo ate a TV mostrar
     // alguma coisa", que nenhuma metrica de quadro dava.
     //

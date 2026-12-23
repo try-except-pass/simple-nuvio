@@ -191,8 +191,9 @@ void txt_aliviar(void) { limparCacheTexto(); }
 // MEASURED on the LG OLED65C9 before the change: "texto 2.5ms em 2 linhas", worst frame 23.6 ms, 0 janks. Four
 // lines cost ~5 ms in the frame the screen opens, and ONLY there: in steady state the telemetry says
 // "texto 0.0ms em 0 linhas". The jank counter decides whether this number may go up; if it leaves zero when a
-// screen opens, go back to three rather than ignore it.
-#define TXT_POR_QUADRO 4
+// screen opens, go back to three rather than ignore it. (2026-12-23: now only the floor of the time budget below,
+// not a cap, and one line: two to five lines cost 5-13 ms on the owner's TV.)
+#define TXT_POR_QUADRO 1
 static int rastNesteQuadro;
 static unsigned long quadroTxt = 1;
 // Goes up when a font is closed: the letters txt_aquecer loaded went with it.
@@ -207,7 +208,14 @@ static double msIniQuadro;
 // to TXT_MAX_QUADRO lines). The price is ONE longer frame when the screen opens, covered by its entry animation,
 // in exchange for the whole text appearing together. In steady state nothing changes: no new line, nothing
 // rasterized.
-#define TXT_MS_QUADRO  24.0
+// A LOCKED 60 (owner, 2026-12-23: "never dipping"). The smoothness test on the owner's TV (1.0.6) caught that one
+// longer frame on every screen that opens: See all 41 ms with 20.7 ms of text in 8 lines, the title page 52 ms with
+// 24.3 ms in 15, the bubble 65 ms with 24.5 ms in 11 (2-3 ms a line on that CPU, font opening included). Now a frame
+// gives text TXT_MS_QUADRO and stops TXT_MS_DESENHO into its drawing, past a floor of TXT_POR_QUADRO lines so a
+// screen always progresses; the rest comes in the next frames. The blocks behind a text gate (textogate.h) still
+// appear together, a few frames later; the others fill in over those frames.
+#define TXT_MS_QUADRO  6.0
+#define TXT_MS_DESENHO 10.0
 #define TXT_MAX_QUADRO 64
 
 void txt_novo_quadro(void) {
@@ -1678,10 +1686,21 @@ static TxtLinha comCor(TxtLinha l, int r, int g, int b) {
   l.cr = (unsigned char)r; l.cg = (unsigned char)g; l.cb = (unsigned char)b;
   return l;
 }
+// Text time outside the rasterizing of lines: fonts opened for a new size or layer, the glyph checks. Counted
+// in txt_ms (the frame's text budget) when it is worth a clock read, and on its own for the smoothness test.
+double txt_prep_ms = 0.0;
+static double txtDesde(Uint64 t0) {
+  return (double)(SDL_GetPerformanceCounter() - t0) * 1000.0 / (double)SDL_GetPerformanceFrequency();
+}
+static void txtPrep(Uint64 t0) {
+  double ms = txtDesde(t0);
+  if (ms > 0.2) { txt_ms += ms; txt_prep_ms += ms; }
+}
 static TxtLinha linhaCache(TxtEstilo estilo, const char *s, int r, int g, int b,
                            int a, TxtFamilia familia, int enfase,
                            const float *trk, float *larg) {
   TxtLinha vazia = { 0 };
+  const Uint64 tIni = SDL_GetPerformanceCounter();   // font opening and cleanup count as text time too
   char limpo[1024], pre[16] = "";
   if (larg) *larg = 0.0f;
   camadaAtualizar();
@@ -1732,6 +1751,7 @@ static TxtLinha linhaCache(TxtEstilo estilo, const char *s, int r, int g, int b,
       cache[i].uso = ++relogio;
       cache[i].quadroUso = quadroTxt;
       if (larg) *larg = cache[i].larg;
+      txtPrep(tIni);
       return comCor(cache[i].linha, r, g, b);
     }
   }
@@ -1739,8 +1759,10 @@ static TxtLinha linhaCache(TxtEstilo estilo, const char *s, int r, int g, int b,
   // Budget spent: return empty and try again next frame. The line appears one frame late instead of stalling this
   // one.
   if (rastNesteQuadro >= TXT_POR_QUADRO &&
-      (rastNesteQuadro >= TXT_MAX_QUADRO || txt_ms - msIniQuadro >= TXT_MS_QUADRO)) {
+      (rastNesteQuadro >= TXT_MAX_QUADRO || txt_ms - msIniQuadro >= TXT_MS_QUADRO ||
+       txtDesde(iniQuadroCont) >= TXT_MS_DESENHO)) {
     txt_pendentes++;
+    txtPrep(tIni);
     return vazia;
   }
   rastNesteQuadro++;
@@ -1764,7 +1786,8 @@ static TxtLinha linhaCache(TxtEstilo estilo, const char *s, int r, int g, int b,
     glDeleteTextures(1, &cache[slot].linha.tex);
   }
 
-  Uint64 t0 = SDL_GetPerformanceCounter();
+  { double prep = txtDesde(tIni); if (prep > 0.2) txt_prep_ms += prep; }
+  Uint64 t0 = tIni;
   SDL_Color cor = { 255, 255, 255, (Uint8)a };
   float w = 0.0f;
   SDL_Surface *cv = trk ? rasterTracking(estilo, s, cor, familia, *trk, &w)

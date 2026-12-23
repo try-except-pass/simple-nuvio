@@ -643,12 +643,24 @@ static int pressaoPlayLigada;
 // la o piso e fixo por MemTotal (tex_pressao_play_pct).
 static volatile int pressaoPlayMin = 100;
 
+// The drawing thread's waits for the cache's lock in this frame (tex_cache.h). TryLock first: the usual free lock
+// costs no clock reads.
+double tex_espera_ms = 0.0;
+static void travarDesenho(void) {
+  Uint64 t0;
+  if (SDL_TryLockMutex(mtx) == 0) return;
+  t0 = SDL_GetPerformanceCounter();
+  SDL_LockMutex(mtx);
+  tex_espera_ms += (double)(SDL_GetPerformanceCounter() - t0) * 1000.0 / (double)SDL_GetPerformanceFrequency();
+}
+
 void tex_novo_quadro(void) {
   tex_n_busca = 0;
   tex_ms_busca = 0.0;
+  tex_espera_ms = 0.0;
   (void)texFreqMs;
   if (!mtx) return;
-  SDL_LockMutex(mtx);
+  travarDesenho();
   quadroAtual++;
   amostrar();
   // Um decode concluido mas nunca mais desenhado nao deve ocupar memoria nem
@@ -699,14 +711,14 @@ void tex_novo_quadro(void) {
 #define BUSCA_MEDIDA(idx, cam, h) do { \
   if (texFreqMs == 0.0) texFreqMs = 1000.0 / (double)SDL_GetPerformanceFrequency(); \
   Uint64 t0_ = SDL_GetPerformanceCounter(); \
-  SDL_LockMutex(mtx); \
+  travarDesenho(); \
   (idx) = acharIndice((cam), (h)); \
   tex_ms_busca += (double)(SDL_GetPerformanceCounter() - t0_) * texFreqMs; \
   tex_n_busca++; \
 } while (0)
 #else
 #define BUSCA_MEDIDA(idx, cam, h) do { \
-  SDL_LockMutex(mtx); \
+  travarDesenho(); \
   (idx) = acharIndice((cam), (h)); \
   tex_n_busca++; \
 } while (0)

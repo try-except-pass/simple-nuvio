@@ -41,6 +41,9 @@ int  bench_frame(double frameMs, double drawMs, double drawCpuMs, double swapMs,
 // Called just before bench_frame with the same frame's split: ms inside the draws' GL calls, ms rasterizing text,
 // ms in the other GL points (clips, offscreen targets), ms of the GPU probe's glFinish (0 outside it), uploads.
 void bench_frame_detalhe(double glMs, double txtMs, double outMs, double finMs, int uploads);
+// The rest of the same frame, for the worst frames' `other`: events (this frame's), texture uploads, updates, the
+// clear with its preparation (ambient light, backdrop bakes), the end of the loop after the swap, and the bakes.
+void bench_frame_fases(double evMs, double uplMs, double updMs, double clrMs, double postMs, int bakes);
 // 1 while the probe pass runs: main.c calls glFinish before the swap and times it.
 int  bench_sonda_gpu(void);
 #endif

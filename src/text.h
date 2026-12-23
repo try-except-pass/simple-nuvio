@@ -274,6 +274,8 @@ extern int    txt_despejos;
 extern int    txt_camadas_fechadas;   // layers closed to make room since the last report
 extern int    txt_camadas_fechadas_total;   // the same, never reset (smoothness test)
 extern double txt_ms;
+// The part of txt_ms outside rasterizing lines (fonts opened, glyph checks); reset with it, per frame.
+extern double txt_prep_ms;
 // Linhas recusadas por falta de orcamento de rasterizacao (voltaram vazias).
 // Leia a diferenca antes/depois de desenhar um bloco: zero = o bloco esta
 // inteiro na tela; diferente de zero = ainda faltam linhas (proximo quadro).
