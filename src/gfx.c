@@ -2544,7 +2544,7 @@ static inline void u4(Programa *P, int k, GLint loc, float a, float b, float c, 
 // draw that found its picture stable for two frames leaves a request with everything gfx_rect reads, and is drawn
 // with its shader once more meanwhile.
 typedef struct {
-  int modo, telaW, telaH, leve;
+  int modo, telaW, telaH, leve, vaza;   // vaza: the leaking path, baked translucent (assarTentar)
   GLuint tex;
   float w, h, foco, parx, pary, raio, cr, cg, cb, jan[4], sub[4], texAsp, sombra, fundo[3], dither;
   float extra[40];   // every other uniform the mode's shader declares (a location of -1 leaves its slot at 0)
@@ -2579,6 +2579,7 @@ static struct {
 } assar[ASSAR_N];
 int gfx_assar_desligado = 0;   // the smoothness test's comparison pass
 int gfx_assar_copias, gfx_assar_assados;   // per frame, for the smoothness test (reset in gfx_novo_quadro)
+static int assarSoOlhar;   // gfx_assar_conferir: look the picture up (and count the sighting), draw nothing
 static void gfxRect_(GfxRect r, GLuint tex, GfxModo modo, float foco, float parx, float pary, float raio,
                      float cr, float cg, float cb, float ca);
 static void assarComecar(GfxMini *m, int px0, int py0, int inteiro);
@@ -2624,14 +2625,34 @@ static int assarTentar(GfxRect r, GLuint tex, GfxModo modo, float foco, float pa
   const float sx = (float)telaW / NV_TELA_W, sy = (float)telaH / NV_TELA_H;
   const unsigned agora = (unsigned)gfx_quadro_n;
   GfxRect d;
+  int vaza = 0;
   if (gfx_assar_desligado || (!opaco && !assarTranslucido(modo))) return 0;
+  // THE LEAKING BACKDROP, FADING: over the ambient light or a deferred background that gfx_rect cannot read through
+  // uAmb (alpha under 1: the title page's art fading as the page scrolls, over the Frost; or the background already
+  // painted), the backdrop's shader takes its uVaza path: colour c with alpha (1 - vignette) * alpha, blended. That
+  // is a translucent layer like GFX_JANELA, independent of what is under it: baked once at alpha 1 (k.vaza), it is
+  // copied with GFX_MINI at the draw's alpha. The 1.0.7 TV test drew it with the full shader on every frame of the
+  // scroll (title-scroll 41% of frames slow, the same with the cache off).
+  if (opaco && nv_ambiente_forca > 0.001f && progs[modo].vaza >= 0 &&
+      !(ambIntacta && ambFonte && !efeitosMinimos && progs[modo].ambOn >= 0 && ca * gfx_opacidade_grupo >= 0.999f)) {
+    vaza = 1;
+    opaco = 0;
+  }
+  // THE SAME BACKDROP FADING WITH NO LIGHT UNDER IT: the shader's colour is the one its alpha-1 draw writes, and the
+  // alpha is the draw's own, the same over the whole rect. The settled picture's bake (same key) copied with GFX_MINI
+  // at that alpha is that pixel: the hero's crossfade and the title page's fade over a plain background.
+  else if (opaco && nv_ambiente_forca <= 0.001f && ca * gfx_opacidade_grupo < 0.999f) {
+    vaza = -1;   // not part of the key (the settled bake's), only the checks and the copy below
+    opaco = 0;
+  }
   if (opaco ? (!tex || ca * gfx_opacidade_grupo < 0.999f || raio > 0.0f || parx > 0.5f)
-            : (ca * gfx_opacidade_grupo <= 0.001f || efeitosLeves))
+      : vaza ? (!tex || ca * gfx_opacidade_grupo <= 0.001f || raio > 0.0f || parx > 0.5f)
+             : (ca * gfx_opacidade_grupo <= 0.001f || efeitosLeves))
     return 0;
   // Over the immersive light or a deferred background (Frost, Blurred art), the backdrop reads it through uAmb
   // and comes out opaque in one pass (gfx_rect's comAmb): cacheable too, baked and copied at the same position
-  // (uAmb is read at the screen position). Any other ambient case blends: not cached.
-  comAmb = nv_ambiente_forca > 0.001f;
+  // (uAmb is read at the screen position). Any other ambient case blends: the leaking path above, or not cached.
+  comAmb = !vaza && nv_ambiente_forca > 0.001f;
   if (comAmb && !(opaco && ambIntacta && ambFonte && !efeitosMinimos && progs[modo].ambOn >= 0)) return 0;
   if (gfx_desliza_atual != 0.0f || miniAtiva || snapAtivo || giroOn || gfxTr.on ||
       gfx_hdr_ui < 0.999f || ((gfx_modos_desligados >> (unsigned)modo) & 1ull) || dinPendente ||
@@ -2661,8 +2682,11 @@ static int assarTentar(GfxRect r, GLuint tex, GfxModo modo, float foco, float pa
   k.raio = raio; k.cr = cr; k.cg = cg; k.cb = cb; memcpy(k.jan, gfx_janela_atual, sizeof k.jan);
   memcpy(k.sub, subAtual, sizeof k.sub);
   k.texAsp = gfx_tex_aspect_atual; k.sombra = gfx_hero_sombra;
-  k.fundo[0] = NV_COR_FUNDO_R; k.fundo[1] = NV_COR_FUNDO_G; k.fundo[2] = NV_COR_FUNDO_B;
-  k.dither = ajustes_suavizar_degrades(); k.leve = efeitosLeves; k.telaW = telaW; k.telaH = telaH;
+  // The background colour in 8-bit steps: the tint that follows the art lands on the same colour by float paths that
+  // differ in the last bits (0.051 against 0.0509999767), which made the settled picture miss its own bake.
+  k.fundo[0] = roundf(NV_COR_FUNDO_R * 255.0f); k.fundo[1] = roundf(NV_COR_FUNDO_G * 255.0f);
+  k.fundo[2] = roundf(NV_COR_FUNDO_B * 255.0f);
+  k.dither = ajustes_suavizar_degrades(); k.leve = efeitosLeves; k.telaW = telaW; k.telaH = telaH; k.vaza = vaza > 0;
   assarExtra(&progs[modo], k.extra);
   if (comAmb) { k.amb = ambFonte; k.ambGer = ambGeracao; k.px = r.x; k.py = r.y; }
   for (i = 0; i < ASSAR_N && hit < 0; i++) {
@@ -2733,6 +2757,7 @@ static int assarTentar(GfxRect r, GLuint tex, GfxModo modo, float foco, float pa
       assar[i].pedidoChave = k; assar[i].pendente = 1;
     }
     if (hit < 0 || !dentro) return 0;
+    if (assarSoOlhar) return 1;   // gfx_assar_conferir: the answer, no copy
     gfx_assar_copias++;
     // The copy: the texture where it was baked, moved by (dx, dy), showing only what is on the screen now.
     // Unmoved, texel on pixel. Opaque with GFX_SNAP (alpha 1 draws without blending, read as an FBO);
@@ -2754,9 +2779,12 @@ static int assarTentar(GfxRect r, GLuint tex, GfxModo modo, float foco, float pa
 // The bakes the previous frame asked for, before anything of this frame reaches the screen (main.c, before the
 // clear). A slot nobody copied from for ten seconds gives its texture back.
 void gfx_assar_preparar(void) {
-  int i, nRect = gfx_n_rect;
+  int i, j, feito = 0, nRect = gfx_n_rect;
   const unsigned agora = (unsigned)gfx_quadro_n;
-  for (i = 0; i < ASSAR_N; i++) {
+  // ONE BAKE A FRAME: a bake is a full shader draw of a big layer (a slide change asked for both slides at once:
+  // two full-screen draws before the frame's own). The others stay asked for, the next frame takes them, in turns.
+  for (j = 0; j < ASSAR_N; j++) {
+    i = (int)((agora + (unsigned)j) % ASSAR_N);
     const AssarChave *k = &assar[i].pedidoChave;
     const AssarPedido *q = &assar[i].pedido;
     if (assar[i].alvo.tex && !assar[i].pendente && agora - assar[i].usado > 600u) {
@@ -2764,6 +2792,7 @@ void gfx_assar_preparar(void) {
       assar[i].pronto = assar[i].vistoOk = 0;
     }
     if (!assar[i].pendente) continue;
+    if (feito) continue;   // stays asked for (pendente)
     assar[i].pendente = 0;
     if (gfx_assar_desligado || miniAtiva || snapAtivo || k->telaW != telaW || k->telaH != telaH ||
         (k->amb && k->ambGer != ambGeracao) || !gfx_mini_alvo(&assar[i].alvo, q->lugar.tw, q->lugar.th))
@@ -2779,7 +2808,7 @@ void gfx_assar_preparar(void) {
       memcpy(heroiVeu, gfx_card_heroi_veu_atual, sizeof heroiVeu); memcpy(veuCard, gfx_veu_card_atual, sizeof veuCard);
       memcpy(gfx_janela_atual, k->jan, sizeof janela); memcpy(subAtual, k->sub, sizeof sub);
       gfx_tex_aspect_atual = k->texAsp; gfx_hero_sombra = k->sombra; gfx_opacidade_grupo = 1.0f;
-      gfx_desliza_atual = 0.0f; nv_ambiente_forca = k->amb ? 1.0f : 0.0f;
+      gfx_desliza_atual = 0.0f; nv_ambiente_forca = k->amb || k->vaza ? 1.0f : 0.0f;   // vaza: uVaza on, uAmb off
       ambPendente = 0; ambIntacta = k->amb != 0; ambFonte = k->amb;
       gfx_card_forcar_cover_atual = q->cover; gfx_card_veu_tela_atual = q->veuTela;
       memcpy(gfx_card_heroi_veu_atual, q->heroiVeu, sizeof heroiVeu);
@@ -2807,14 +2836,32 @@ void gfx_assar_preparar(void) {
     }
     assar[i].chave = *k; assar[i].lugar = q->lugar; assar[i].pronto = 1;
     gfx_assar_assados++;
+    feito = 1;
   }
   gfx_n_rect = nRect;   // the bakes are not screen draws
 }
 void gfx_rect(GfxRect r, GLuint tex, GfxModo modo, float foco,
               float parx, float pary, float raio,
               float cr, float cg, float cb, float ca) {
+  // THE TITLE PAGE'S SCROLL FADE IS AN ALPHA. On the settled page (uPar.y = 1) the GFX_JANELA shader uses uPar.x,
+  // the page's scroll, only as a factor (1 - uPar.x) on the output alpha, in both of its paths (the colour mix that
+  // also reads it is weighted by 1 - uPar.y). Passed as that alpha, every frame of the scroll has the settled
+  // page's cache key and is drawn as a copy of its bake instead of the full shader (1.0.7 TV test: title-scroll
+  // 41% of frames slow, the same with the cache off). Fully faded, there is nothing to draw.
+  if (modo == GFX_JANELA && pary >= 0.999f && parx > 0.0f) {
+    ca *= 1.0f - fminf(parx, 1.0f);
+    parx = 0.0f;
+    if (ca <= 0.0005f) return;
+  }
   if (assarTentar(r, tex, modo, foco, parx, pary, raio, cr, cg, cb, ca)) return;
   gfxRect_(r, tex, modo, foco, parx, pary, raio, cr, cg, cb, ca);
+}
+int gfx_assar_conferir(GfxRect r, GLuint tex, GfxModo modo, float ca) {
+  int achou;
+  assarSoOlhar = 1;
+  achou = assarTentar(r, tex, modo, 0, 0, 0, 0, 0, 0, 0, ca);
+  assarSoOlhar = 0;
+  return achou;
 }
 static void gfxRect_(GfxRect r, GLuint tex, GfxModo modo, float foco,
                      float parx, float pary, float raio,

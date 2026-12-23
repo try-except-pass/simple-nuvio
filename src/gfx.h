@@ -646,6 +646,10 @@ void gfx_sombra_vazada(GfxRect s, float foco, float parx, float raio, float cr, 
 // `raioPx` pixels: vazada quando o painel e opaco (>= 0,98), inteira senao.
 void gfx_sombra_sob(GfxRect s, float foco, float parx, float raio, float cr, float cg, float cb,
                     float ca, GfxRect painel, float raioPx, float alfaPainel);
+// Whether gfx_rect(r, tex, modo, 0, 0, 0, 0, 0, 0, 0, ca) would be drawn as a copy from the backdrop cache right
+// now, without drawing anything. It counts as a sighting, like the draw would: a picture asked about two frames
+// running gets baked. The hero crossfade uses it to pick its two cached layers over the one-pass shader.
+int gfx_assar_conferir(GfxRect r, GLuint tex, GfxModo modo, float ca);
 // Destaque em camadas numa passada so (o crossfade): devolve 0 sem desenhar
 // se nao puder garantir o mesmo pixel do caminho em duas passadas.
 int gfx_hero_camadas(GfxRect r, GfxModo modo, GLuint texA, float aspA, float alfaA,

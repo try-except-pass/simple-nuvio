@@ -5488,9 +5488,21 @@ static void desenhaHero(Uint32 agora, float saida) {
   int camadas = 0;
   if (tAnt && tAtu && heroSai > 0.004f && heroEntra > 0.0f && aArte > 0.004f) {
     float aspA = 0.0f, aspB = 0.0f;
-    if (heroArtePlana(ci, arteA, &aspA) && heroArtePlana(cAnt, arteB, &aspB))
-      camadas = gfx_hero_camadas(r, modoHero, tAtu, aspA, anim_suave(heroEntra) * aArte,
-                                 tAnt, aspB, anim_suave(heroSai) * aArte);
+    if (heroArtePlana(ci, arteA, &aspA) && heroArtePlana(cAnt, arteB, &aspB)) {
+      // BOTH SLIDES FROM THE BACKDROP CACHE when it holds them: over the Frost or the light each fading slide is a
+      // translucent layer (gfx.c, assarTentar's leaking path), and two copies blended over the background cost a
+      // fraction of the one-pass shader, which reads three pictures per pixel (1.0.7 TV test: about 25 ms of GPU
+      // on every frame of a slide change, cache on or off). Asking counts as seeing them: two frames into the
+      // change both are baked, and until then the one-pass shader draws.
+      float aA = anim_suave(heroEntra) * aArte, aB = anim_suave(heroSai) * aArte;
+      int emCache;
+      gfx_tex_aspect_atual = aspB;
+      emCache = gfx_assar_conferir(r, tAnt, modoHero, aB);
+      gfx_tex_aspect_atual = aspA;
+      emCache = gfx_assar_conferir(r, tAtu, modoHero, aA) && emCache;
+      gfx_tex_aspect_atual = 0.0f;
+      if (!emCache) camadas = gfx_hero_camadas(r, modoHero, tAtu, aspA, aA, tAnt, aspB, aB);
+    }
   }
   if (camadas) {
   } else if (tAnt) {
