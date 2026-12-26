@@ -2147,7 +2147,7 @@ int cat_completar_sinopse(int i, const char *imdb, const char *sinopse,
     snprintf(itens[i].sinopse, sizeof itens[i].sinopse, "%s", sinopse);
     if (!itens[i].titulo[0] && titulo && titulo[0])
       snprintf(itens[i].titulo, sizeof itens[i].titulo, "%s", titulo);
-    mudou();
+    textChanged();
     ok = 1;
   }
   pthread_mutex_unlock(&pubTrava);

@@ -8655,8 +8655,12 @@ static int vtProjetar(void) {
   unsigned itens = cat_state_revision();
   if (vtProjN == vtN && vtProjGeracao == vtGeracao &&
       vtProjOcultar == ocultar && (!ocultar || vtProjItens == itens)) return vtNVisiveis;
-  vtNVisiveis = 0;
-  for (int i = 0; i < vtN; i++)
+  // Titles arrive one by one and only at the end: the ones already looked at keep their answer. Each looks through the
+  // whole catalogue, and starting over at every arrival took up to 10 ms of a frame while See all scrolled.
+  int from = vtProjN >= 0 && vtProjN <= vtN && vtProjGeracao == vtGeracao && vtProjOcultar == ocultar &&
+             (!ocultar || vtProjItens == itens) ? vtProjN : 0;
+  if (!from) vtNVisiveis = 0;
+  for (int i = from; i < vtN; i++)
     if (!ocultar || !desc_filme_visto(&vtItens[i]))
       vtVisiveis[vtNVisiveis++] = i;
   vtProjN = vtN; vtProjGeracao = vtGeracao; vtProjOcultar = ocultar;
