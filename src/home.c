@@ -872,6 +872,7 @@ static float dinHeroY(void) {
 // its anchor (few or short rows: the page cannot scroll that far), and the rows above it fade out, so the band would be empty.
 // heroCrescePx chases the target (set in home_atualizar from where the focused row will rest) on the rows' own spring, so the
 // art and the row coming into view move in step.
+#define ROW_FOOT 40.0f   // under the last row: the focused card grows, and its second line of name ended at the edge of the screen
 static float heroCrescePx, heroCresceAlvo, velCresce;
 static float heroCresce(void) { return heroLigado() && !homeRetratoTelefone() ? heroCrescePx : 0.0f; }
 static GfxRect padBannerRect(void) {
@@ -4071,7 +4072,7 @@ static void home_atualizar_(float dt, Uint32 agora) {
   // UMA FILEIRA SO: ela termina rente a borda de baixo da tela em vez de deixar
   // o vazio embaixo. Rolagem negativa = fileiras descem (como o foco no destaque).
   float folgaUma = nFileiras == 1
-    ? fmaxf(0.0f, NV_TELA_H - (topoFileiras() + NV_LEGACY_ROW_HEAD_H + alturaTotalFil(0))) : 0.0f;
+    ? fmaxf(0.0f, NV_TELA_H - ROW_FOOT - (topoFileiras() + NV_LEGACY_ROW_HEAD_H + alturaTotalFil(0))) : 0.0f;
   if (focoHero) {
     // ROLAGEM NEGATIVA: as fileiras sao desenhadas em NV_SHELF_TOP - scrollY,
     // entao empurra-las para baixo e o mesmo movimento de sempre com o sinal
@@ -4093,17 +4094,14 @@ static void home_atualizar_(float dt, Uint32 agora) {
       alvoY += NV_LEGACY_ROW_HEAD_H + alturaTotalFil(i) + fileiraGap();
     if (layoutHome() == HOME_LAYOUT_DINAMICA) alvoY = dinRolagemCentrada(r, alvoY);
     else if (heroLigado() && !homeRetratoTelefone()) {
-      // Few rows (Default, Modern): never scroll past the last row (no blank slot under it); a single row floats
-      // in the middle of the space under the banner instead of being pushed to the bottom.
+      // Few rows (Default, Modern): never scroll past the last row (no blank slot under it). A single row rests at the
+      // bottom and the art grows to meet it. Its place must not depend on the art's height: in Modern each pushed the
+      // other down in every frame, until the art filled the screen and the row was below it.
       float tot = 0.0f;
       for (int i = 0; i < nFileiras; i++) tot += NV_LEGACY_ROW_HEAD_H + alturaTotalFil(i) + fileiraGap();
-      if (nFileiras == 1 && layoutHome() == HOME_LAYOUT_PADRAO) alvoY = -folgaUma;   // the row rests at the bottom; the banner grows to meet it
-      else if (nFileiras == 1) {
-        GfxRect a = heroArtworkRect(layoutHome(), 0);
-        float topo = a.y + a.h, h1 = tot - fileiraGap();
-        alvoY = topoFileiras() - (topo + fmaxf(0.0f, NV_TELA_H - topo - h1) * 0.5f);
-      } else {
-        float maxY = topoFileiras() + tot - fileiraGap() - NV_TELA_H;
+      if (nFileiras == 1) alvoY = -folgaUma;
+      else {
+        float maxY = topoFileiras() + tot - fileiraGap() + ROW_FOOT - NV_TELA_H;
         alvoY = fminf(alvoY, fmaxf(maxY, 0.0f));
       }
     } else alvoY -= folgaUma;
