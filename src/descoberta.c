@@ -9111,7 +9111,7 @@ static void *fioVerTudo(void *u) {
         for(int j=0;j<vtN;j++)
           if(lote[i].imdb[0]&&!strcmp(vtItens[j].imdb,lote[i].imdb)
              &&!strcmp(vtItens[j].tipo,lote[i].tipo)){dup=1;break;}
-        if(!dup){vtItens[vtN++]=lote[i];added++;}
+        if(!dup){vtItens[vtN]=lote[i];aplicarLocItem(&vtItens[vtN++]);added++;}
       }
       vtErro=!ok;
       if(ok){if(semMais||!added||vtN>=colecaoTeto(fonte.catId))vtFim=1;else vtPagina=skip+1;}
@@ -9154,7 +9154,7 @@ static void *fioVerTudo(void *u) {
       pthread_mutex_lock(&vtTrava);
       int duplicate=0;
       for(int i=0;i<vtN;i++)if(it.imdb[0]&&!strcmp(vtItens[i].imdb,it.imdb)&&!strcmp(vtItens[i].tipo,it.tipo)){duplicate=1;break;}
-      if(generation==vtGeracao&&descSessaoAtual()&&vtN<cap&&!duplicate){vtItens[vtN++]=it;added++;}
+      if(generation==vtGeracao&&descSessaoAtual()&&vtN<cap&&!duplicate){vtItens[vtN]=it;aplicarLocItem(&vtItens[vtN++]);added++;}
       pthread_mutex_unlock(&vtTrava);
     }
   }
@@ -9281,6 +9281,88 @@ int desc_vertudo_item(int i, CatItem *dst) {
   if (dst && i >= 0 && i < n) { memcpy(dst, &vtItens[vtVisiveis[i]], sizeof *dst); ok = 1; }
   pthread_mutex_unlock(&vtTrava);
   return ok;
+}
+
+// --- SEE ALL: THE TEXT OF THE TITLE IN FOCUS -----------------------------------
+// The list keeps its own copies of the titles, as the add-on sent them, mostly in English. The Home localizes its own
+// (fioLocalizar); these are localized here, the focused one first.
+#define VTD_TUDO VTD_TEXTO   // all there is to fetch
+static unsigned char vtDet[VT_MAX];   // VTD_* per entry of vtItens, for the list of vtDetGeracao
+static unsigned vtDetGeracao;
+static int vtDetFios;
+typedef struct { CatItem it; int i; unsigned geracao; NvPerfilSessao sessao; } VtDetPedido;
+
+// Under vtTrava, as the next two.
+static void vtDetAlinhar(void) {
+  if (vtDetGeracao == vtGeracao) return;
+  memset(vtDet, 0, sizeof vtDet);
+  vtDetGeracao = vtGeracao;
+}
+static CatItem *vtDetAlvo(const VtDetPedido *p) {
+  vtDetAlinhar();
+  return p->geracao == vtGeracao && p->i < vtN && descSessaoAtual() &&
+         !strcmp(vtItens[p->i].imdb, p->it.imdb) ? &vtItens[p->i] : NULL;
+}
+static void vtDetTexto(VtDetPedido *p) {
+  char id[24], tit[160], sin[900], logo[512], fundo[512];
+  const char *tipo;
+  CatItem *d;
+  if (locChaveDoItem(&p->it, id, sizeof id, &tipo))
+    localizarTexto(tipo, id, tit, sizeof tit, sin, sizeof sin, logo, sizeof logo, fundo, sizeof fundo);
+  aplicarLocItem(&p->it);
+  pthread_mutex_lock(&vtTrava);
+  if ((d = vtDetAlvo(p)) != NULL) {   // not the backdrop: a card on screen would change picture
+    snprintf(d->titulo, sizeof d->titulo, "%s", p->it.titulo);
+    snprintf(d->sinopse, sizeof d->sinopse, "%s", p->it.sinopse);
+    snprintf(d->logo, sizeof d->logo, "%s", p->it.logo);
+    vtDet[p->i] |= VTD_TEXTO;
+  }
+  pthread_mutex_unlock(&vtTrava);
+}
+static void *fioVtDet(void *u) {
+  VtDetPedido *p = u;
+  if (descSessaoVincular(p->sessao)) vtDetTexto(p);
+  pthread_mutex_lock(&vtTrava);
+  if (vtDetAlvo(p)) vtDet[p->i] = (unsigned char)((vtDet[p->i] | VTD_TUDO) & ~VTD_NO_AR);
+  vtDetFios--;
+  pthread_mutex_unlock(&vtTrava);
+  free(p);
+  return NULL;
+}
+void desc_vertudo_completar(const int *idx, int n) {
+  VtDetPedido *p = NULL;
+  pthread_t t;
+  int k, nv;
+  if (cat_em_amostra()) return;   // made-up titles are never fetched
+  pthread_mutex_lock(&vtTrava);
+  vtDetAlinhar();
+  nv = vtProjetar();
+  // The second request is kept for the title in focus, so a neighbour's never holds it up.
+  for (k = 0; k < n && vtDetFios < (k ? 1 : 2); k++) {
+    int i = idx[k] >= 0 && idx[k] < nv ? vtVisiveis[idx[k]] : -1;
+    if (i < 0 || (vtDet[i] & VTD_NO_AR) || (vtDet[i] & VTD_TUDO) == VTD_TUDO) continue;
+    if ((p = malloc(sizeof *p)) == NULL) break;
+    p->it = vtItens[i]; p->i = i; p->geracao = vtGeracao; p->sessao = vtSessao;
+    vtDet[i] |= VTD_NO_AR;
+    vtDetFios++;
+    break;
+  }
+  pthread_mutex_unlock(&vtTrava);
+  if (!p) return;
+  if (pthread_create(&t, NULL, fioVtDet, p) == 0) { pthread_detach(t); return; }
+  pthread_mutex_lock(&vtTrava);
+  vtDetFios--;
+  if (p->geracao == vtDetGeracao) vtDet[p->i] &= (unsigned char)~VTD_NO_AR;
+  pthread_mutex_unlock(&vtTrava);
+  free(p);
+}
+int desc_vertudo_pronto(int i) {
+  int r = 0;
+  pthread_mutex_lock(&vtTrava);
+  vtDetAlinhar();
+  if (i >= 0 && i < vtProjetar()) r = vtDet[vtVisiveis[i]];
+  pthread_mutex_unlock(&vtTrava);
+  return !ajustes_meta_externo() && !idiomaNaoIngles() ? r | VTD_TEXTO : r;
 }
 
 int desc_vertudo_item_bruto(int i, CatItem *dst) {

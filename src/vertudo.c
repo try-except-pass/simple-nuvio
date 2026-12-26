@@ -429,6 +429,30 @@ static int itemDaLista(int i, CatItem *out) {
   return desc_vertudo_item(i, out);
 }
 static int viewItem(int i,CatItem *out) {return itemDaLista(ordenaPorAno()&&i<orderN?order[i]:i,out);}
+// The same title as an index of desc_vertudo_item.
+static int viewIndex(int i) {
+  if (i < 0 || i >= nItens()) return -1;
+  if (ordenaPorAno() && i < orderN) i = order[i];
+  return vitTudo && vitTudoFiltro ? vitTudoIdx[i] : i;
+}
+
+// THE DETAILS OF THE FOCUSED TITLE, once the focus rests: the feed's text is not in the interface language. The titles
+// around it follow, so moving on finds them ready. The panel holds the name and synopsis back until they are right,
+// for DET_HOLD_MS at most, instead of showing English and swapping it.
+#define DET_REST_MS  200
+#define DET_HOLD_MS 1500
+static int detFocus = -1;
+static Uint32 detSince;
+static float detText = 1.0f;   // 0..1: the panel's name and synopsis
+static void detailsUpdate(float dt, Uint32 now) {
+  static const int near[] = { 0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6 };
+  int idx[sizeof near / sizeof near[0]], n = 0, i = viewIndex(foco), ready = desc_vertudo_pronto(i) & VTD_TEXTO;
+  if (i != detFocus) { detFocus = i; detSince = now; detText = ready ? 1.0f : 0.0f; }
+  detText = anim_mola(detText, ready || now - detSince > DET_HOLD_MS ? 1.0f : 0.0f, dt, NV_MOLA_FOCO);
+  if (i < 0 || now - detSince < DET_REST_MS) return;
+  for (size_t k = 0; k < sizeof near / sizeof near[0]; k++) idx[n++] = viewIndex(foco + near[k]);
+  desc_vertudo_completar(idx, n);
+}
 
 // O foco pertence ao titulo, nao ao indice: ocultar um filme pode trocar a
 // lista sem mudar seu tamanho. Chaves pequenas evitam guardar outro CatItem.
@@ -2151,6 +2175,7 @@ void vertudo_atualizar(float dt, Uint32 agora) {
          barraW = anim_mola(barraW, barraAlvoW, dt, NV_MOLA_FOCO * 0.6f); }
   if (lay == VT_LAY_VITRINE) { vitAtualizar(dt, agora); return; }
   n = atualizarGrade();
+  detailsUpdate(dt, agora);
   if (lay == VT_LAY_LINHA && celN > 0) {
     float alvoP = celY[foco < celN ? foco : celN - 1] + VT_TL_PONTO;
     for (int i = 0; i < celN; i++) {
@@ -2271,7 +2296,7 @@ static void painel(float a) {
       { GfxRect rl = { VT_PAN_X, y, wL, hL };
         GfxModo m = tex_marca_escura(it.logo) ? GFX_MARCA : GFX_TEXTO;
         gfx_tex_aspect_atual = 0.0f;
-        gfx_rect(rl, tl, m, 0, 0, 0, 0.0f, 1, 1, 1, a); }
+        gfx_rect(rl, tl, m, 0, 0, 0, 0.0f, 1, 1, 1, a * detText); }
       y += hL + 16.0f;
     } else {
       // Titulo longo nao corta na 2a linha ("The Beat of the..."): desce um
@@ -2284,7 +2309,7 @@ static void painel(float a) {
       if (txt_bloco(es, it.titulo, 0, 0, 0, 0, 0, pw, ld, 0.0f, 0) > 2.0f * ld + 1.0f) {
         es = cartaz ? TXT_CALLOUT : TXT_HEADLINE; ld = cartaz ? 34.0f : 44.0f; nl = 3; }
       // A logo still decoding: the name keeps its place but stays invisible, instead of showing and being replaced.
-      float aNome = (!cartaz && it.logo[0] && !tex_falhou(it.logo)) ? 0.0f : a;
+      float aNome = (!cartaz && it.logo[0] && !tex_falhou(it.logo)) ? 0.0f : a * detText;
       y += txt_bloco_corta(es, it.titulo, 245, 245, 245, px, py, pw, ld, aNome, nl) * kp + 18.0f;
       gfx_elemento_sair(ant);
     } }
@@ -2327,7 +2352,7 @@ static void painel(float a) {
       if (linhas > 0) {
         y += 6.0f;
         y += txt_bloco_corta(sinopse_estilo(TXT_DET_META2), it.sinopse, 226, 229, 236,
-                             sx, y / ks, sw, ld, a * 0.9f, linhas) * ks + 18.0f;
+                             sx, y / ks, sw, ld, a * 0.9f * detText, linhas) * ks + 18.0f;
       }
       gfx_elemento_sair(ant);
     }
