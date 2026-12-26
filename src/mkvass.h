@@ -167,6 +167,9 @@ void mkvass_ultima_falha(int *http, int *curl);
 // Para a colheita e grava o sidecar parcial com o que ja veio. NAO bloqueia:
 // o fio termina sozinho (pode estar no meio de um Range).
 void mkvass_parar(void);
+// The TV is short of memory: stops the reader only when no video is open.
+// During playback the overlay depends on it and nothing would start it again.
+void mkvass_low_memory(void);
 
 int  mkvass_estado(void);
 // #269: aceitar tambem faixa de TEXTO SIMPLES (S_TEXT/UTF8 e S_TEXT/WEBVTT),

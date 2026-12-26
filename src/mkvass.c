@@ -4077,6 +4077,14 @@ void mkvass_parar(void) {
   soltarEstado(s);
 }
 
+void mkvass_low_memory(void) {
+  MkvassPreparo *s = reterAtivo();
+  int open;
+  pthread_mutex_lock(&s->trava); open = s->videoAberto; pthread_mutex_unlock(&s->trava);
+  soltarEstado(s);
+  if (!open) mkvass_parar();
+}
+
 int mkvass_estado(void) {
   MkvassPreparo *s = reterAtivo();
   int e;

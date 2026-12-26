@@ -1055,7 +1055,7 @@ static void recarregarFonteVOD(void) {
 // a grade de linhas rasterizadas. O texto se refaz sob demanda no quadro.
 static void aliviarMemoria(void) {
   tex_aliviar();
-  mkvass_parar();
+  mkvass_low_memory();
   txt_aliviar();
   assrender_aliviar();
   memlog_devolver();
