@@ -2335,12 +2335,18 @@ static void painel(float a) {
     gfx_elemento_sair(ant); }
 
   // Os creditos ficam na base; a sinopse ocupa o que sobra entre os dois.
-  for (int k = 0, m = 0; k < it.nElenco && k < 3; k++)
-    if (it.elenco[k].nome[0])
+  // The list starts with the director, who has a line of their own.
+  for (int k = 0, m = 0, names = 0; k < it.nElenco && names < 3 && m < (int)sizeof elenco - 1; k++)
+    if (it.elenco[k].nome[0] && strcmp(it.elenco[k].nome, it.direcao)) {
       m += snprintf(elenco + m, sizeof elenco - (size_t)m, "%s%s", m ? ", " : "", it.elenco[k].nome);
+      names++;
+    }
   int mostraDir = it.direcao[0] && piece_on(PIECE_COL_DIRECTOR), mostraElenco = elenco[0] && piece_on(PIECE_COL_CAST);
+  // Still being fetched: their room is kept, so the synopsis does not shrink when they arrive.
+  int wait = !(desc_vertudo_pronto(viewIndex(foco)) & VTD_FICHA);
+  int roomDir = mostraDir || (wait && piece_on(PIECE_COL_DIRECTOR)), roomCast = mostraElenco || (wait && piece_on(PIECE_COL_CAST));
   { float kc = size_factor(SIZE_COLLECTION_CREDITS), ks = size_factor(SIZE_COLLECTION_SYNOPSIS);
-    float creditos = ((mostraDir ? 92.0f : 0.0f) + (mostraElenco ? 92.0f : 0.0f)) * kc;
+    float creditos = ((roomDir ? 92.0f : 0.0f) + (roomCast ? 92.0f : 0.0f)) * kc;
     if (it.sinopse[0] && piece_on(PIECE_COL_SYNOPSIS)) {
       float sx = VT_PAN_X / ks, sw = VT_PAN_W / ks;
       GfxElemento ant = gfx_elemento_entrar(gfx_escala() * ks);

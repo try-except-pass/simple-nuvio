@@ -288,8 +288,8 @@ int  desc_vertudo_item(int i, CatItem *dst);
 // what the catalog feed does not carry and writes it into the list. Call it often; it starts at most one new request.
 void desc_vertudo_completar(const int *idx, int n);
 // What title i already has: VTD_TEXTO once its name, synopsis and logo are in the interface language (or there is
-// nothing to translate).
-enum { VTD_TEXTO = 1, VTD_NO_AR = 4 };
+// nothing to translate), VTD_FICHA once its director and cast were asked for.
+enum { VTD_TEXTO = 1, VTD_FICHA = 2, VTD_NO_AR = 4 };
 int  desc_vertudo_pronto(int i);
 // Catalogo recebido, antes do filtro de vistos (#366). Para caches derivados
 // da Vitrine conservarem filmes que devem voltar ao desligar o ajuste.

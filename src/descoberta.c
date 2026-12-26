@@ -9283,10 +9283,10 @@ int desc_vertudo_item(int i, CatItem *dst) {
   return ok;
 }
 
-// --- SEE ALL: THE TEXT OF THE TITLE IN FOCUS -----------------------------------
+// --- SEE ALL: THE DETAILS OF THE TITLE IN FOCUS --------------------------------
 // The list keeps its own copies of the titles, as the add-on sent them, mostly in English. The Home localizes its own
 // (fioLocalizar); these are localized here, the focused one first.
-#define VTD_TUDO VTD_TEXTO   // all there is to fetch
+#define VTD_TUDO (VTD_TEXTO | VTD_FICHA)   // all there is to fetch
 static unsigned char vtDet[VT_MAX];   // VTD_* per entry of vtItens, for the list of vtDetGeracao
 static unsigned vtDetGeracao;
 static int vtDetFios;
@@ -9319,9 +9319,37 @@ static void vtDetTexto(VtDetPedido *p) {
   }
   pthread_mutex_unlock(&vtTrava);
 }
+// Director and cast: a catalog feed has neither. From the title's own page data, shared with the title page's cache.
+static void vtDetFicha(VtDetPedido *p) {
+  char id[64];
+  CatItem *d;
+  int faltou = !p->it.direcao[0] || !p->it.nElenco;
+  idbase_copiar(p->it.imdb, id, sizeof id);
+  if (faltou && !strncmp(id, "tt", 2)) {
+    char *corpo = cinemetaMeta(p->it.tipo, id, NULL);
+    if (corpo) fichaDe(&p->it, corpo, 1);
+    free(corpo);
+  }
+  if (!p->it.direcao[0] && !p->it.nElenco) {   // the add-on the title came from, which may use its own ids
+    int addon = addonDaOrigem(p->it.origem);
+    char *corpo = addon >= 0 ? metaDoAddonT(addon, p->it.tipo, id, 8) : NULL;
+    if (corpo && metaValida(corpo)) fichaDe(&p->it, corpo, 1);
+    free(corpo);
+  }
+  if (!faltou) return;
+  pthread_mutex_lock(&vtTrava);
+  if ((d = vtDetAlvo(p)) != NULL) {
+    memcpy(d->elenco, p->it.elenco, sizeof d->elenco);
+    d->nElenco = p->it.nElenco;
+    snprintf(d->direcao, sizeof d->direcao, "%s", p->it.direcao);
+    snprintf(d->genero, sizeof d->genero, "%s", p->it.genero);
+    if (d->nota <= 0) d->nota = p->it.nota;
+  }
+  pthread_mutex_unlock(&vtTrava);
+}
 static void *fioVtDet(void *u) {
   VtDetPedido *p = u;
-  if (descSessaoVincular(p->sessao)) vtDetTexto(p);
+  if (descSessaoVincular(p->sessao)) { vtDetTexto(p); vtDetFicha(p); }
   pthread_mutex_lock(&vtTrava);
   if (vtDetAlvo(p)) vtDet[p->i] = (unsigned char)((vtDet[p->i] | VTD_TUDO) & ~VTD_NO_AR);
   vtDetFios--;
