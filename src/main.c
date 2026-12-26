@@ -985,9 +985,6 @@ int main(int argc, char **argv) {
   // NV_PEDIR_4K continua existindo para a build de medicao, que precisa pedir
   // sem depender de ajuste gravado.
   { int quer4k = resolucaoDaTv() && ajustes_4k();
-    // App scaling requests 4K output while retaining the selected UI target.
-    int uiMenor4k = resolucaoDaTv() && ajustes_ampliar_app() &&
-                    (ajustes_720p() || ajustes_1080p());
     int uiMenor720 = resolucaoDaTv() && ajustes_720p();
     // 4K THAT DID NOT HOLD on this TV in an earlier session (resolucao.h):
     // start at 1080p. Picking 4K again in Settings deletes the file.
@@ -1022,8 +1019,8 @@ int main(int argc, char **argv) {
       printf("[4k] build de medicao: pedindo 3840x2160\n");
     }
 #endif
-    pedeW = quer4k || uiMenor4k ? 3840 : uiMenor720 ? 1280 : (int)NV_TELA_W;
-    pedeH = quer4k || uiMenor4k ? 2160 : uiMenor720 ? 720 : (int)NV_TELA_H;
+    pedeW = quer4k ? 3840 : uiMenor720 ? 1280 : (int)NV_TELA_W;
+    pedeH = quer4k ? 2160 : uiMenor720 ? 720 : (int)NV_TELA_H;
     if (quer4k) { printf("[4k] pedindo %dx%d — a linha `janela=` abaixo diz o "
                          "que a TV concedeu\n", pedeW, pedeH); fflush(stdout); } }
   SDL_Window *win;
@@ -1047,12 +1044,6 @@ int main(int argc, char **argv) {
   if (!win) { printf("[arranque] SDL_CreateWindow falhou: %s\n", SDL_GetError()); fflush(stdout); }
   win = nv_janela_simples(win, windowTitle, pedeW, pedeH, flags);
 #endif
-  if (!win && pedeW == 3840 && ajustes_ampliar_app()) {
-    // A rejected UHD surface must not prevent opening Settings again.
-    printf("[gpu-nivel] 4K window rejected: retrying 1920x1080\n");
-    win = SDL_CreateWindow(windowTitle, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
-                           (int)NV_TELA_W, (int)NV_TELA_H, flags);
-  }
   if (!win) {
     printf("janela: %s\n", SDL_GetError()); fflush(stdout);
     arranque_etapa("FALHA: sem janela SDL");
@@ -1132,8 +1123,6 @@ int main(int argc, char **argv) {
   if (!ctx) {
     printf("[arranque] SDL_GL_CreateContext falhou: %s\n", SDL_GetError()); fflush(stdout);
     ctx = nv_contexto_simples(&win, windowTitle, pedeW, pedeH, flags);
-    if (!ctx && pedeW == 3840 && ajustes_ampliar_app())
-      ctx = nv_contexto_simples(&win, windowTitle, (int)NV_TELA_W, (int)NV_TELA_H, flags);
     if (!ctx) {
       printf("[arranque] sem contexto GL em nenhuma config: %s\n", SDL_GetError()); fflush(stdout);
       arranque_etapa("FALHA: sem contexto GL");
@@ -1150,15 +1139,6 @@ int main(int argc, char **argv) {
     SDL_DestroyWindow(win); SDL_Quit(); return 2;
   }
 #endif
-  // Capability is known only after creating the GL context. A saved app choice
-  // must not leave a weak GPU paying for a 4K drawable.
-  if (resolucaoDaTv() && ajustes_ampliar_app() &&
-      (ajustes_720p() || ajustes_1080p()) && !gpun_upscale_suportado()) {
-    int fallbackW = ajustes_720p() ? 1280 : (int)NV_TELA_W;
-    int fallbackH = ajustes_720p() ? 720 : (int)NV_TELA_H;
-    SDL_SetWindowSize(win, fallbackW, fallbackH);
-    printf("[gpu-nivel] app 4K unavailable: restoring TV surface\n");
-  }
   // O cursor do Magic Remote e desenhado pelo app (ponteiro.c). Depois do
   // contexto: o log de arranque dele le a janela corrente.
   ponteiro_iniciar();
@@ -1172,10 +1152,6 @@ int main(int argc, char **argv) {
 #ifdef NV_WINDOWS
   nv_win_render_size(&dw, &dh);   // the UI is drawn offscreen at this size
 #endif
-  ajustes_ui_saida(dw, dh);
-  if (resolucaoDaTv() && ajustes_ampliar_app() && (ajustes_720p() || ajustes_1080p()))
-    printf("[gpu-nivel] app output requested=%dx%d drawable=%dx%d%s\n",
-           pedeW, pedeH, dw, dh, dw < 3840 || dh < 2160 ? " (platform limit; TV completes 4K)" : "");
   printf("GPU: %s | %s\n", glGetString(GL_RENDERER), glGetString(GL_VERSION));
   printf("janela=%dx%d drawable=%dx%d\n", jw, jh, dw, dh);
   // O plano de video e posicionado em pixels da superficie, o layout em 1920x1080
@@ -1245,9 +1221,6 @@ int main(int argc, char **argv) {
   if (gpuPref) gpun_preferencia(gpuPref);
   if (ajustes_720p()) gpun_forcar_720();
   else if (ajustes_1080p() && dw > (int)NV_TELA_W) gpun_alvo_1080();
-  // Scale to the granted drawable, including 1080p when 4K is refused.
-  gpun_ampliar_app(resolucaoDaTv() && ajustes_ampliar_app() &&
-                   (ajustes_720p() || ajustes_1080p()));
   texto_sistema_mic_modo(ajustes_mic_busca());   // .tpk/.wgt; nas outras nao faz nada
   printf("[arranque] gfx_iniciar (compila os shaders)\n"); fflush(stdout);
   marco("gfx_iniciar");
@@ -1836,7 +1809,6 @@ int main(int argc, char **argv) {
     // fechada, foco fora do cartaz). Ver gif_ocioso em gif.h.
     gif_ocioso();
     gfx_ambiente_descarregar();   // quadro sem desenho por cima: a luz ainda sai
-    gpun_ampliacao(ajustes_ampliacao_algo(), ajustes_ampliacao_nitidez());
     gpun_quadro_fim();
 #ifdef NV_WINDOWS
     nv_win_present();

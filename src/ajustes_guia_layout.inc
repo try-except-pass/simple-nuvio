@@ -76,7 +76,7 @@ static const LgGrupo LG[] = {
   { LGP_LIBRARY, LGT_LIBRARY, "Cartazes", { AJ_BIB_ESPACO, P(PIECE_LIB_NAMES), P(PIECE_LIB_COUNT), P(PIECE_LIB_HINT), -1 } },
   { LGP_CATALOGS, LGT_SEARCH, "Busca", { AJ_BUSCA_CATALOGOS, -1 } },
   { LGP_CATALOGS, LGT_BANNER, "Tela de descanso", { AJ_DESCANSO_CATALOGOS, -1 } },
-  { LGP_PERF, LGT_ROWS, "Opções", { AJ_RESOLUCAO, AJ_GPU_EFEITOS, AJ_AMPLIACAO_ALGO, AJ_AMPLIACAO_NITIDEZ, AJ_QUALIDADE_IMG, AJ_NAV_RAPIDA, AJ_TEX_MB, AJ_ESPACO, AJ_FPS_UI, -1 } },
+  { LGP_PERF, LGT_ROWS, "Opções", { AJ_RESOLUCAO, AJ_GPU_EFEITOS, AJ_QUALIDADE_IMG, AJ_NAV_RAPIDA, AJ_TEX_MB, AJ_ESPACO, AJ_FPS_UI, -1 } },
 };
 #define LG_N (int)(sizeof LG / sizeof *LG)
 // The performance page is last and has its own guide (Settings > Guia de desempenho): the layout guide stops before it.

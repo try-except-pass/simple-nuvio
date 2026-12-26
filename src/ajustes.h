@@ -406,13 +406,6 @@ int   ajustes_720p(void);
 int   ajustes_bench_resolucao(void);             // smoothness test: the saved resolution choice (RES_*)
 void  ajustes_bench_definir_resolucao(int v);    // saved; applies at the next launch
 void  ajustes_bench_vidro(int vidro, int fosco); // smoothness test: glass/frost for the run (-1 = the setting)
-// Device-local output choice; applied after restarting, only on a 4K panel.
-int   ajustes_ampliar_app(void);
-// Device-local upscaling algorithm and RCAS sharpness 0..4 (gpun_ampliacao).
-int   ajustes_ampliacao_algo(void);
-int   ajustes_ampliacao_nitidez(void);
-// Actual drawable granted by the platform; controls the output-limit hint.
-void  ajustes_ui_saida(int w, int h);
 // Ilha do relogio (ilha.h). _ligado: 0 = sem pilula em repouso (os avisos
 // continuam saindo dela). _pos: 0 automatica, 1 esquerda, 2 direita.
 int   ajustes_relogio_ligado(void);

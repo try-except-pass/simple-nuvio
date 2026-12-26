@@ -29,11 +29,8 @@ static unsigned long chave;
 static int telaW = 1920, telaH = 1080;
 // Explicit 720p target or 4K fallback (1920x1080, gpun_alvo_1080).
 static GLuint intFbo, intTex;
-// RCAS input: the upscaled frame at drawable size (only SGSR sharp / FSR 1).
-static GLuint rcasFbo, rcasTex;
-static int rcasFalhou, upAlgo, upNitidez;
-static int alvo1080, prefFixa, upscaleSgsr;
-static int forca720, ampliarApp;
+static int alvo1080, prefFixa;
+static int forca720;
 static int intW, intH, intFalhou, intLigado;
 // Descarte (glInvalidateFramebuffer ou glDiscardFramebufferEXT).
 typedef void (*PfnDescarte)(GLenum, GLsizei, const GLenum *);
@@ -136,30 +133,6 @@ static void aplicar(int n, const char *porque) {
   fflush(stdout);
 }
 
-int gpun_upscale_suportado(void) {
-  if (!SDL_GL_GetCurrentContext()) return 0;
-  const char *gpu = (const char *)glGetString(GL_RENDERER);
-  if (!gpu || strstr(gpu, "Mali-4")) return 0;
-  GLint range[2], precision = 0;
-  glGetShaderPrecisionFormat(GL_FRAGMENT_SHADER, GL_HIGH_FLOAT, range, &precision);
-  if (!precision) return 0;
-  return 1;
-}
-
-void gpun_ampliar_app(int app) {
-  // Owner scope (#205): app scaling covers 720->1080, 720->4K and 1080->4K.
-  // Automatic/4K falling back to a 1080 target is the same opt-in 1080->4K path.
-  // The caller supplies panel eligibility via ajustes_ampliar_app(). A 4K panel
-  // may grant only 1080p (C9); drawable size must not veto its 720p upscaler.
-  ampliarApp = app && upscaleSgsr;
-  // Caminho identidade (sem alvo interno ou drawable 720 nativo): nao ha
-  // ampliacao pelo app, qualquer que seja a escolha gravada — o log diz o
-  // modo efetivo.
-  if ((!forca720 && !alvo1080) || (forca720 && telaW <= 1280 && telaH <= 720))
-    printf("[gpu-nivel] ampliar=tv upscale=bilinear %dx%d -> %dx%d\n",
-           telaW, telaH, telaW, telaH);
-}
-
 static void alvoApagar(GLuint *fbo, GLuint *tex) {
   if (*fbo) glDeleteFramebuffers(1, fbo);
   if (*tex) glDeleteTextures(1, tex);
@@ -196,14 +169,11 @@ void gpun_iniciar(int w, int h) {
   degrau = foscoVetado = 0;
   nivel = adaptativo = prefFixa = 0; origem = "padrao";
   alvoApagar(&intFbo, &intTex);
-  alvoApagar(&rcasFbo, &rcasTex);
-  rcasFalhou = 0;
-  intW = intH = intFalhou = intLigado = alvo1080 = forca720 = ampliarApp = 0;
+  intW = intH = intFalhou = intLigado = alvo1080 = forca720 = 0;
   telaW = w > 0 ? w : 1920;
   telaH = h > 0 ? h : 1080;
   snprintf(renderer, sizeof renderer, "%s", glTxt(GL_RENDERER));
   snprintf(versaoGl, sizeof versaoGl, "%s", glTxt(GL_VERSION));
-  upscaleSgsr = gpun_upscale_suportado();
   ext = glTxt(GL_EXTENSIONS);
   glGetIntegerv(GL_DEPTH_BITS, &db);
   glGetIntegerv(GL_STENCIL_BITS, &sb);
@@ -323,43 +293,6 @@ void gpun_descartar_cor(int padrao) {
   if (descarte) descarte(GL_FRAMEBUFFER, 1, &a);
 }
 
-static int upscaleNitido(void) {
-  return ampliarApp && intW > 0 && intH > 0 &&
-         telaW > intW && telaH > intH;
-}
-
-// Settings > This TV > Upscaling algorithm, applied only while the app upscales.
-// 0 Automatic: fractional SGSR, integer Sharp-Bilinear (the original rule).
-// 1 SGSR, 2 SGSR sharp (+RCAS), 3 FSR 1 (EASU+RCAS), 4 Lanczos, 5 Bilinear.
-enum { UP_BILINEAR, UP_NITIDA, UP_SGSR, UP_EASU, UP_LANCZOS };
-static int upEtapa(void) {
-  if (!upscaleNitido()) return UP_BILINEAR;
-  switch (upAlgo) {
-    case 1: case 2: return UP_SGSR;
-    case 3: return UP_EASU;
-    case 4: return UP_LANCZOS;
-    case 5: return UP_BILINEAR;
-  }
-  return telaW % intW || telaH % intH ? UP_SGSR : UP_NITIDA;
-}
-static int upRcas(void) {
-  return upscaleNitido() && (upAlgo == 2 || upAlgo == 3) && upNitidez > 0 && !rcasFalhou;
-}
-static const char *upscaleAlgoNome(void) {
-  static const char *N[] = { "bilinear", "sharp-bilinear", "sgsr", "easu", "lanczos" };
-  static const char *R[] = { "", "", "sgsr+rcas", "easu+rcas", "" };
-  return upRcas() ? R[upEtapa()] : N[upEtapa()];
-}
-
-void gpun_ampliacao(int algo, int nitidez) {
-  if (algo == upAlgo && nitidez == upNitidez) return;
-  upAlgo = algo; upNitidez = nitidez;
-  if (intFbo) {
-    printf("[gpu-nivel] upscale=%s nitidez=%d\n", upscaleAlgoNome(), upNitidez);
-    fflush(stdout);
-  }
-}
-
 static int intPreparar(void) {
   GLenum st;
   if (intFbo) return 1;
@@ -375,8 +308,7 @@ static int intPreparar(void) {
     // Target failure must not override the person's effects choice.
     return 0;
   }
-  printf("[gpu-nivel] ampliar=%s upscale=%s %dx%d -> %dx%d\n",
-         ampliarApp ? "app" : "tv", upscaleAlgoNome(),
+  printf("[gpu-nivel] target %dx%d stretched to %dx%d\n",
          intW, intH, telaW, telaH);
   fflush(stdout);
   return 1;
@@ -412,37 +344,10 @@ void gpun_quadro_fim(void) {
     gfx_tex_aspect_atual = 0.0f;
     gfx_opacidade_grupo = 1.0f;
     glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
-    // RCAS reads the upscaled frame back from a drawable-sized target.
-    int rcas = !gfx_hdr_output && upRcas();
-    if (rcas && !rcasFbo && alvoCriar(&rcasFbo, &rcasTex, telaW, telaH) != GL_FRAMEBUFFER_COMPLETE) {
-      printf("[gpu-nivel] alvo RCAS %dx%d incompleto: sem nitidez\n", telaW, telaH);
-      rcasFalhou = 1; rcas = 0;
-    }
-    if (rcas) glBindFramebuffer(GL_FRAMEBUFFER, rcasFbo);
     if (gfx_hdr_output)
       gfx_rect(tela, intTex, GFX_HDR_OUTPUT, (float)gfx_hdr_output, 0, 0, 0, 1, 1, 1, 1);
-    else switch (upEtapa()) {
-      case UP_SGSR:
-        gfx_rect(tela, intTex, GFX_COPIA, 0, (float)intW, (float)intH, 0.0f, 1, 1, 1, 1);
-        break;
-      case UP_NITIDA:
-        gfx_rect(tela, intTex, GFX_COPIA_NITIDA, (float)telaW / intW,
-                 1.0f / intW, 1.0f / intH, 0.0f, 1, 1, 1, 1);
-        break;
-      case UP_EASU:
-        gfx_rect(tela, intTex, GFX_COPIA_EASU, 0, (float)intW, (float)intH, 0.0f, 1, 1, 1, 1);
-        break;
-      case UP_LANCZOS:
-        gfx_rect(tela, intTex, GFX_COPIA_LANCZOS, 0, (float)intW, (float)intH, 0.0f, 1, 1, 1, 1);
-        break;
-      default:
-        gfx_rect(tela, intTex, GFX_COPIA, 0, 0.0f, 1.0f, 0.0f, 1, 1, 1, 1);
-    }
-    if (rcas) {
-      glBindFramebuffer(GL_FRAMEBUFFER, NV_SCREEN_FBO);
-      gfx_rect(tela, rcasTex, GFX_RCAS, upNitidez / 4.0f,
-               1.0f / telaW, 1.0f / telaH, 0.0f, 1, 1, 1, 1);
-    }
+    else
+      gfx_rect(tela, intTex, GFX_COPIA, 0, 0.0f, 1.0f, 0.0f, 1, 1, 1, 1);
     // Solta a textura do alvo: no quadro seguinte ela volta a ser o alvo de
     // desenho, e ficar ligada para leitura ao mesmo tempo e o laco de
     // realimentacao que o GLES deixa indefinido.
@@ -468,10 +373,6 @@ void gpun_teste_reiniciar(void) {
   aplicar(0, "teste");
 }
 int gpun_teste_decidido(void) { return decidido; }
-const char *gpun_teste_upscale(int sw, int sh, int iw, int ih, int app) {
-  telaW = sw; telaH = sh; intW = iw; intH = ih; ampliarApp = app;
-  return upscaleAlgoNome();
-}
 #endif
 
 void gpun_relatar(double fps, double pior, double periodo, int cena, int cheia) {

@@ -33,7 +33,7 @@ static const Item TELA[] = {
     OPC(AJ_DESEMPENHO_GUIA),
     // Idem: as opcoes e o teste do aparelho moram no guia de desempenho.
     ROT("Imagem e desempenho"),
-      OPC(AJ_RESOLUCAO), OPC(AJ_GPU_EFEITOS), OPC(AJ_AMPLIACAO_ALGO), OPC(AJ_AMPLIACAO_NITIDEZ),
+      OPC(AJ_RESOLUCAO), OPC(AJ_GPU_EFEITOS),
       OPC(AJ_QUALIDADE_IMG), OPC(AJ_NAV_RAPIDA), OPC(AJ_TEX_MB), OPC(AJ_ESPACO),
       OPC(AJ_FPS_UI),
   SEC("Salvar preferências de interface", "Para restaurar depois nos guias", "aj_bookmark"),

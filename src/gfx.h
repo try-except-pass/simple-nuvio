@@ -284,20 +284,12 @@ typedef enum {
   //   uFoco  = Triptych skew: top edge shift, in fractions of the rect width
   //   uCor.a = alpha; uTexAsp = texture w/h
   GFX_PALCO_ARTE = 48,
-  // Integer prescale with a bilinear transition. uPar=inverse source size,
-  // uFoco=integer scale; alpha remains the original bilinear sample.
-  GFX_COPIA_NITIDA = 49,
-// Opt-in upscalers (Settings > This TV > Upscaling algorithm), compiled on demand
-  // on first use. Source = internal FBO: uPar = source size in texels.
-  GFX_COPIA_EASU = 50,     // FSR 1 EASU
-  GFX_COPIA_LANCZOS = 51,  // Lanczos3
-  GFX_RCAS = 52,           // FSR 1 RCAS (sharpening after upscale)
-  GFX_HDR_OUTPUT = 53,     // Final SDR UI to HDR conversion; preserves all color accuracy
+  GFX_HDR_OUTPUT = 49,     // Final SDR UI to HDR conversion; preserves all color accuracy
   // Selected internally for GFX_CARD at rest: no focus, veil or letterbox.
-  GFX_CARD_REST = 54,
+  GFX_CARD_REST = 50,
   // Two baked pictures of the same art seen through one rounded window (gfx_window_blend).
-  GFX_WINDOW_BLEND = 55,
-  GFX_NMODOS = 56
+  GFX_WINDOW_BLEND = 51,
+  GFX_NMODOS = 52
 } GfxModo;
 
 typedef struct {

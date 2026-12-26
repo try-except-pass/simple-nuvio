@@ -295,8 +295,8 @@ static const char *ajVisualIcone(int op) {
     case AJ_EM_SERVIDOR: case AJ_PX_SERVIDOR: return "aj_server";
     case AJ_EM_ENTRAR: case AJ_PX_ENTRAR: return "aj_log-in";
     case AJ_EM_SAIR: case AJ_PX_SAIR: return "aj_log-out";
-    case AJ_AMPLIACAO_ALGO: case AJ_AMPLIACAO_NITIDEZ: case AJ_HDR_INTERFACE:
-    case AJ_AMPLIAR_UI: case AJ_RESOLUCAO: return "aj_monitor-play";
+    case AJ_HDR_INTERFACE:
+    case AJ_RESOLUCAO: return "aj_monitor-play";
     case AJ_QUALIDADE_IMG: return "aj_images";
     case AJ_NAV_RAPIDA: case AJ_FPS_UI: return "aj_zap";
     case AJ_MEDIDOR: return "aj_activity";
@@ -427,8 +427,8 @@ static const signed char FAMILIA_OP[AJ_N] = {
   [AJ_TRAILER_ASPECTO] = 9, [AJ_PERFIL_ATIVO] = 10, [AJ_SYNC] = 10, [AJ_PERFIL_PESQ] = 10, [AJ_PERFIL_EDITAR] = 10,
   [AJ_PERFIL_INFANTIL] = 10, [AJ_SAIR] = 10, [AJ_TRAKT] = 10, [AJ_SIMKL] = 10, [AJ_SALVOS_DEST] = 10,
   [AJ_CW_FONTE] = 10, [AJ_CW_PROXIMO] = 10, [AJ_HIST_CONTA] = 10, [AJ_SOCIAL] = 10,
-  [AJ_ENQUETES] = 10, [AJ_RESOLUCAO] = 11, [AJ_GPU_EFEITOS] = 11, [AJ_AMPLIAR_UI] = 11, [AJ_AMPLIACAO_ALGO] = 11,
-  [AJ_AMPLIACAO_NITIDEZ] = 11, [AJ_HDR_INTERFACE] = 11, [AJ_QUALIDADE_IMG] = 11, [AJ_NAV_RAPIDA] = 11, [AJ_FPS_UI] = 11,
+  [AJ_ENQUETES] = 10, [AJ_RESOLUCAO] = 11, [AJ_GPU_EFEITOS] = 11,
+  [AJ_HDR_INTERFACE] = 11, [AJ_QUALIDADE_IMG] = 11, [AJ_NAV_RAPIDA] = 11, [AJ_FPS_UI] = 11,
   [AJ_MEDIDOR] = 11, [AJ_VELOCIDADE] = 11, [AJ_ESPACO] = 11, [AJ_TEX_MB] = 11, [AJ_GUIA] = 12,
   [AJ_DICASCONTROLE] = 12, [AJ_WEB_AJUSTES] = 12, [AJ_AVISO_LEGAL] = 12,
   [AJ_VERSAO_I] = 12, [AJ_ATUALIZAR] = 12, [AJ_VER_REGISTRO] = 12, [AJ_ENVIAR_LOG] = 12, [AJ_ENVIO_AUTO] = 12,
@@ -522,7 +522,7 @@ static const signed char ARTE_OP[AJ_N] = {
   [AJ_SYNC] = 24, [AJ_PERFIL_PESQ] = 24, [AJ_PERFIL_EDITAR] = 24, [AJ_PERFIL_INFANTIL] = 24, [AJ_SAIR] = 24,
   [AJ_TRAKT] = 34, [AJ_SIMKL] = 34, [AJ_SALVOS_DEST] = 34, [AJ_CW_FONTE] = 34, [AJ_CW_PROXIMO] = 34,
   [AJ_HIST_CONTA] = 34, [AJ_SOCIAL] = 34, [AJ_ENQUETES] = 9, [AJ_RESOLUCAO] = 27,
-  [AJ_GPU_EFEITOS] = 27, [AJ_AMPLIAR_UI] = 27, [AJ_AMPLIACAO_ALGO] = 27, [AJ_AMPLIACAO_NITIDEZ] = 27,
+  [AJ_GPU_EFEITOS] = 27,
   [AJ_HDR_INTERFACE] = 27, [AJ_QUALIDADE_IMG] = 27, [AJ_NAV_RAPIDA] = 27, [AJ_FPS_UI] = 27, [AJ_MEDIDOR] = 27,
   [AJ_VELOCIDADE] = 27, [AJ_ESPACO] = 27, [AJ_TEX_MB] = 27, [AJ_GUIA] = 31,
   [AJ_DICASCONTROLE] = 31, [AJ_WEB_AJUSTES] = 31, [AJ_AVISO_LEGAL] = 31, [AJ_VERSAO_I] = 31, [AJ_ATUALIZAR] = 31,

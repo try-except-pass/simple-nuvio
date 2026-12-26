@@ -319,7 +319,6 @@
   0, /* suggest Live TV categories: On, names only */
   0, /* #578: audio presentation offset, unchanged by default */
   0, /* Xtream limited connections: Auto; account storage owns the value. */
-  2, /* interface scaling: Automatic */
   0, 0, 0, 0, 0, /* guide source, refresh and M3U actions */
 
   0, 0, 0, 0, 0, 0, 0, /* native Live TV account registry views/actions */
@@ -328,8 +327,6 @@
   0, 0, /* guide category/account order and account reorder action */
   0, 0, /* EPG memory policy and hidden-category editor */
   1, /* #507: Library row on Home: Off */
-  0, /* upscaling algorithm: Automatic (default) */
-  2, /* upscaling RCAS sharpness, 0..4 */
   0, /* experimental HDR menus: Off */
   0, /* clear cache action */
   0, /* tunneled playback: Off */

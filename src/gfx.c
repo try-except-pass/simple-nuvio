@@ -317,7 +317,6 @@ static const char *VS =
 #define NV_STR(x) NV_STR_(x)
 
 #include "gfx_sgsr.h"
-#include "gfx_upscale.h"
 
 static const char *FS_CABECA =
   NV_GLSL_PREFIXO
@@ -1707,7 +1706,6 @@ static const char *FS_CORPO[GFX_NMODOS] = {
   "  }\n"
   "  gl_FragColor = nv_dither(c, a);\n"
   "}\n",
-  NV_SHARP_BILINEAR_SHADER,
   // Explicit slots keep independently merged output passes aligned with GfxModo.
   // Decode sRGB, convert primaries for PQ, and anchor SDR white at 203 nits.
   [GFX_HDR_OUTPUT] = "void main(){\n"
@@ -1727,9 +1725,6 @@ static const char *FS_CORPO[GFX_NMODOS] = {
   "  }else c*=203.0/80.0;\n"
   "  gl_FragColor=vec4(c*t.a,t.a);\n"
   "}\n",
-  [GFX_COPIA_EASU] = NV_EASU_SHADER,
-  [GFX_COPIA_LANCZOS] = NV_LANCZOS_SHADER,
-  [GFX_RCAS] = NV_RCAS_SHADER,
   // GFX_CARD with everything that a poster at rest does not use left out: the
   // focus light, the veils, the letterbox. Same pixel (cardAtRest picks it).
   [GFX_CARD_REST] = "void main(){\n"
@@ -1789,8 +1784,6 @@ static const struct { int sdf, cover; } PRECISA[GFX_NMODOS] = {
   {1,1},   /* GFX_CARD_HERO — same artwork, compiled with the reading tint */
   {0,0},   /* GFX_PALCO_CHAO — procedural floor pool */
   {0,0},   /* GFX_PALCO_ARTE — own anchored cover */
-  {0,0},   /* GFX_COPIA_NITIDA */
-  {0,0}, {0,0}, {0,0},   /* GFX_COPIA_EASU, GFX_COPIA_LANCZOS, GFX_RCAS */
   {0,0},   /* GFX_HDR_OUTPUT */
   {1,1},   /* GFX_CARD_REST */
   {1,0}    /* GFX_WINDOW_BLEND */
@@ -1898,8 +1891,7 @@ int gfx_iniciar(void) {
   // interface" sem passar por Ajustes. No app quem define e ajustes.c.
   { const char *t = getenv("NUVIO_TAMANHO_UI"); if (t && *t) { gfx_escala_ui_definir((float)atof(t)); escUiFixa = 1; } }
   for (int m = 0; m < GFX_NMODOS; m++) {
-    if (m == GFX_VIDRO || m >= GFX_COPIA_EASU) continue;   // sob demanda   // sob demanda: progMontar em gfx_rect
-    if (m == GFX_VIDRO || m >= GFX_COPIA_EASU) continue;   // sob demanda: progMontar em gfx_rect
+    if (m == GFX_VIDRO || m >= GFX_HDR_OUTPUT) continue;   // sob demanda: progMontar em gfx_rect
     if (!progMontar(m)) return 0;
   }
   // Without it posters at rest just keep the full GFX_CARD.
@@ -2999,8 +2991,8 @@ static void gfxRect_(GfxRect r, GLuint tex, GfxModo modo, float foco,
   float din[4] = { 0.0f, 0.0f, 0.0f, 0.0f }, dinResto = -1.0f;
   if ((int)modo < 0 || (int)modo >= GFX_NMODOS) return;
   if (modo == GFX_VIDRO && !progs[modo].prog) return;   // gfx_vidro so chega aqui com o programa pronto
-  if (modo >= GFX_COPIA_EASU && !progs[modo].prog) {
-    // Opt-in upscaler: link on first use; a failed link falls back to the bilinear copy.
+  if (modo >= GFX_HDR_OUTPUT && !progs[modo].prog) {
+    // Linked on first use; a failed link falls back to the bilinear copy.
     static int falhou[GFX_NMODOS];
     if (falhou[modo] || !progMontar(modo)) { falhou[modo] = 1; modo = GFX_COPIA; parx = 0.0f; pary = 1.0f; }
     progAtual = -1;

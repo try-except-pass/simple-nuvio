@@ -39,15 +39,6 @@
 // decide o nivel inicial e marca a GPU fraca no perfil (perfiltv.h).
 // `w`,`h` = drawable da janela.
 void gpun_iniciar(int w, int h);
-// Query with the current GL context; Mali-4xx/no fragment highp use bilinear.
-int gpun_upscale_suportado(void);
-// Output choice, independent of drawable size and internal resolution/effects.
-// Pass panel eligibility + opt-in from ajustes_ampliar_app(); this gate rejects
-// unsupported GPUs (Mali-4xx/no-highp), even on an eligible 4K panel.
-void gpun_ampliar_app(int app);
-// Settings > This TV: upscaling algorithm (0 = automatic) and RCAS sharpness
-// 0..4. Read every frame; only used while gpun_ampliar_app upscales.
-void gpun_ampliacao(int algo, int nitidez);
 // Preview resize: keep the selected GPU level and rebuild its internal target.
 // Called on the drawing thread before beginning the next frame; other builds ignore it.
 

@@ -37,7 +37,6 @@ static float galeriaOu(SizeId home, SizeId galeria);   // Home or Gallery entry
 #include "dados.h"
 #include "resolucao.h"
 #include "gpunivel.h"
-#include "painel.h"
 #include "perfisessao.h"
 #include "teclado.h"
 #include "memlog.h"
@@ -649,7 +648,6 @@ typedef enum {
   AJ_LIVETV_SUGERIR,   // Live TV: Jev suggests sections for channels with none (livecat.h); default on; local, append-only
   AJ_AUDIO_OFFSET,     // #578: device-local converted audio offset, append-only
   AJ_XTREAM_CONEXOES,  // Stored with this IPTV account, not global settings.
-  AJ_AMPLIAR_UI,      // Device-local output scaler, append-only; Automatic by default.
   AJ_GUIA_FONTE, AJ_GUIA_RECARREGAR, AJ_M3U_URL, AJ_M3U_EPG, AJ_M3U_LIMPAR,
   AJ_IPTV_CONTA, AJ_IPTV_ADD_XTREAM, AJ_IPTV_ADD_M3U, AJ_IPTV_ADD_STALKER,
   AJ_IPTV_NOME, AJ_IPTV_ATIVA, AJ_IPTV_REMOVER,
@@ -657,8 +655,6 @@ typedef enum {
   AJ_IPTV_ACOES, AJ_IPTV_EXCLUIR, AJ_IPTV_SALVAR, AJ_IPTV_CANCELAR,
   AJ_GUIA_ORDEM, AJ_IPTV_ORDEM, AJ_EPG_MEMORIA, AJ_GUIA_CATEGORIAS,
   AJ_BIB_HOME,        // #507: Library row on Home; default off; per profile on this device, append-only
-  AJ_AMPLIACAO_ALGO,  // Device-local upscaling algorithm, append-only; automatic by default.
-  AJ_AMPLIACAO_NITIDEZ, // Device-local RCAS sharpness for SGSR sharp / FSR 1, append-only.
   AJ_HDR_INTERFACE,    // Experimental Android HDR output; device-local
   AJ_LIMPAR_CACHE,
   AJ_TUNNELING,        // Android-only, device-local; off by default, append-only.
@@ -1016,8 +1012,6 @@ static const char *V_FONTE_UI[]  = { "Inter", "LG Display", "Droid Sans",
 // Order = RES_* (resolucao.h). The old order lives only in res_migrar.
 static const char *V_FPS_UI[] = { "Automático", "30 fps", "60 fps", "120 fps", "144 fps", "180 fps" };
 static const char *V_RESOLUCAO[] = { "Automática", "1080p", "4K (experimental)", "720p (leve)" };
-static const char *V_AMPLIAR_UI[] = { "Pela TV", "Pelo app (4K)", "Automático" };
-static const char *V_AMPLIACAO_ALGO[] = { "Automático", "SGSR", "SGSR nítido", "FSR 1 (EASU+RCAS)", "Lanczos", "Bilinear" };
 
 static const char *V_LEG_COR[] = { "Branco", "Amarelo", "Verde", "Azul", "Vermelho", "Preto" };
 static const char *V_LEG_COR_BORDA[] = { "Preto", "Branco", "Amarelo", "Verde", "Azul", "Vermelho" };
@@ -1790,7 +1784,6 @@ static const Opcao OPCOES[AJ_N] = {
   ESC("Sugerir categorias dos canais", V_LIGA, 2),   // local: liveTvSugerirLocal
   NUM("Ajuste do áudio (ms)", -AUDSYNC_OFFSET_MAX_MS, AUDSYNC_OFFSET_MAX_MS, AUDSYNC_OFFSET_STEP_MS, " ms"),
   ESC("Conta com limite de conexões", V_CONEXOES, 3),
-  ESC("Ampliar interface", V_AMPLIAR_UI, 3),
   ESC("Fontes do Guia de TV", V_GUIA_FONTE, 5),
   ACAO("Atualizar canais e programação"),
   ACAO("URL da lista M3U"),
@@ -1815,8 +1808,6 @@ static const Opcao OPCOES[AJ_N] = {
   ESC("Memória da programação", V_EPG_MEMORIA, 3),
   ESC("Ocultar categorias", NULL, 1),
   ESC("Fileira da Biblioteca", V_LIGA, 2),   // local: libraryRowLocal
-  ESC("Algoritmo de ampliação", V_AMPLIACAO_ALGO, 6),
-  NUM("Nitidez", 0, 4, 1, NULL),
   ESC("Interface em HDR (teste)", V_VIDRO_FOSCO, 2),
   ACAO("Limpar cache"),
   ESC("Reprodução em túnel", V_VIDRO_FOSCO, 2),
@@ -2203,7 +2194,6 @@ static const char *CHAVE[] = {
   "liveTvSugerirLocal",
   "audioOffsetMsLocal",
   "-xtreamConexoes",
-  "ampliarUiLocal",
   "guiaFonteLocal", "-guiaRecarregar", "-m3uUrl", "-m3uEpg", "-m3uLimpar",
   "-iptvConta", "-iptvAddXtream", "-iptvAddM3u", "-iptvAddStalker",
   "-iptvNome", "-iptvAtiva", "-iptvRemover",
@@ -2211,8 +2201,6 @@ static const char *CHAVE[] = {
   "-iptvAcoes", "-iptvExcluir", "-iptvSalvar", "-iptvCancelar",
   "guiaOrdemLocal", "-iptvOrdem", "epgMemoriaLocal", "-guiaCategorias",
   "libraryRowLocal",
-  "ampliarAlgoLocal",
-  "ampliarNitidezLocal",
   "hdrInterfaceLocal",
   "-limparCache",
   "tunneledPlaybackLocal",
@@ -2453,7 +2441,7 @@ static const struct { int op, v; } FIXAS[] = {
   // Replaced by the size guide (sizeguide.h): pinned, so a stored value is ignored.
   { AJ_TAMANHO_UI, -1 }, { AJ_TAMANHO_UI_PCT, -1 }, { AJ_ESCALA_TEXTO, -1 }, { AJ_ESCALA_TEXTO_PCT, -1 }, { AJ_TAMANHO_AJUSTES, -1 },
   { AJ_HERO_TAMANHO, -1 }, { AJ_HERO_SINOPSE_TAM, -1 }, { AJ_DET_ESPACO, -1 }, { AJ_BUSCA_CARTAZ_GAP_PCT, -1 },
-  { AJ_AMPLIAR_UI, -1 }, { AJ_RELOGIO_PCT, -1 }, { AJ_PAUSA_ILHA_PCT, -1 },
+  { AJ_RELOGIO_PCT, -1 }, { AJ_PAUSA_ILHA_PCT, -1 },
   { AJ_PAUSA_OVERLAY, 0 },
   { AJ_FONTE_TEXTO, 0 }, { AJ_RAIL, 0 }, { AJ_RAIL_MODERNA, 0 },
   { AJ_PS_FUNDO, 0 }, { AJ_NOME_ADDON, 1 }, { AJ_SUFIXO_TIPO, 1 }, { AJ_CW_OK, 2 }, { AJ_CW_FONTE, 0 },
@@ -2545,7 +2533,7 @@ static void padroesTvAplicar(void) {
 }
 static int performanceAutoVersao, vidroOpacVersao;
 static const int performanceAuto[] = {
-  AJ_AMPLIACAO_ALGO, AJ_AMPLIAR_UI, AJ_RESOLUCAO, AJ_GPU_EFEITOS,
+  AJ_RESOLUCAO, AJ_GPU_EFEITOS,
   AJ_ANIM, AJ_VIDRO, AJ_VIDRO_FOSCO, AJ_VIDRO_QUALIDADE
 };
 static void performanceAutoMigrar(void) {
@@ -2857,21 +2845,6 @@ static void interfaceAplicar(void) {
 // seguro.c: varios testes compilam ajustes.c com uma lista curta de fontes.
 static int perfilSeguro;
 #define SEGURO perfilSeguro
-static int saidaLimitada;
-void ajustes_ui_saida(int w, int h) { saidaLimitada = w > 0 && h > 0 && (w < 3840 || h < 2160); }
-int ajustes_ampliar_app(void) {
-  // Automatic keeps the existing panel check and GPU gate in gpun_ampliar_app.
-  int panel = painel4k();   // always asked: it logs the panel size
-  // 720p is the choice for speed: the TV enlarges it for free, while the app would paint a 4K screen on every frame.
-  if (ajustes_720p()) return 0;
-  return panel && (valor[AJ_AMPLIAR_UI] == 1 || valor[AJ_AMPLIAR_UI] == 2) && !SEGURO;
-}
-// #205: a escolha so tem efeito com a resolucao em 1080p/720p (main.c
-// uiMenor4k). Na Automatica e na 4K quem amplia e a TV. O valor gravado NAO
-// muda: voltar a 1080p restaura a escolha da pessoa.
-static int ampliarUiVale(void) { return ajustes_720p() || ajustes_1080p(); }
-int ajustes_ampliacao_algo(void)    { return valor[AJ_AMPLIACAO_ALGO]; }
-int ajustes_ampliacao_nitidez(void) { return valor[AJ_AMPLIACAO_NITIDEZ]; }
 int ajustes_1080p(void)               { return valor[AJ_RESOLUCAO] == RES_1080 && !SEGURO; }
 int ajustes_4k(void)                  { return valor[AJ_RESOLUCAO] == RES_4K && !SEGURO; }
 int ajustes_res_auto(void)            { return valor[AJ_RESOLUCAO] == RES_AUTO && !SEGURO; }
@@ -3164,8 +3137,6 @@ static int ajOpcaoDisponivel(int op) {
                    op == AJ_FONTE_REGEX_MODELO || op == AJ_ENQUETES ||
                    op == AJ_PERFIL_PESQ || op == AJ_PERFIL_EDITAR || op == AJ_PERFIL_INFANTIL ||
                    op == AJ_TRAKT || op == AJ_SIMKL || op == AJ_SAIR)) return 0;
-  if (op == AJ_AMPLIAR_UI)
-    return painel4k() && !telefoneui_ativo();
   if (op == AJ_ARTE_TOM) return valor[AJ_TEMA] == AJ_TEMA_DINAMICA;
   if (op == AJ_FALHA_ADDON_LIMITE) return faAddonEditar[0] != 0;
   if (op == AJ_HDR_INTERFACE) return 0;
@@ -4513,21 +4484,6 @@ static void ajustesDirBase(const char *dir) {
       dados_gravar("profundidade-205.txt", "1\n");
       gravar();
     } }
-  // MIGRACAO UNICA (2.0.6, dono 19/10/2026): "Ampliar interface" de fabrica
-  // virou App (4K) em vez de TV. Quem nunca tocou nesta opcao recebe o novo
-  // padrao uma so vez; quem ja tinha gravado sua escolha (explicitamente TV)
-  // mantem. Como o arquivo nao distingue "default" de "never touched",
-  // usamos um marcador.
-  { char *m = dados_ler("ampliarUi-206.txt");
-    if (m) free(m);
-    else {
-      if (performanceAutoVersao < 1 && valor[AJ_AMPLIAR_UI] == 0) {
-        valor[AJ_AMPLIAR_UI] = 1;
-        printf("[ajustes] ampliar interface -> App (4K) by default (migracao unica da 2.0.6)\n");
-      }
-      dados_gravar("ampliarUi-206.txt", "1\n");
-      gravar();
-    } }
 #ifdef NV_TEX_MB_FIXO
   memoriaMigrar();
 #endif
@@ -5057,9 +5013,6 @@ static int somenteDesteAparelho(int op) {
     // consentimento de registro) ou uma escolha que so este port tem, ele fica.
     // A TV da sala e a do quarto nao tem a mesma memoria nem a mesma tela, e a
     // conta e uma so.
-    case AJ_AMPLIAR_UI:    /* output workload belongs to this device */
-    case AJ_AMPLIACAO_ALGO: /* upscaling algorithm: depends on GPU capabilities */
-    case AJ_AMPLIACAO_NITIDEZ:
     case AJ_FPS_UI:         /* taxa do monitor desta maquina */
     case AJ_PREVIA_TITULO:  /* escolha deste aparelho */
     case AJ_DET_LOGO_TRAILER: /* OLED protection of this TV */
@@ -6145,9 +6098,6 @@ static int inativa(int op) {
     case AJ_TMDB_LIGADO: return desc_tmdb_origem() == 0;
     case AJ_FUNDO_DIN: return ajustes_home_layout() != HOME_LAYOUT_DINAMICA;
     case AJ_FUNDO_DIN_COR: return ajustes_home_layout() != HOME_LAYOUT_DINAMICA || ajustes_fundo_din() != 1;
-    case AJ_AMPLIACAO_ALGO: return !(ajustes_ampliar_app() && gpun_upscale_suportado());
-    case AJ_AMPLIACAO_NITIDEZ:
-      return !(ajustes_ampliar_app() && gpun_upscale_suportado()) || (valor[AJ_AMPLIACAO_ALGO] != 2 && valor[AJ_AMPLIACAO_ALGO] != 3);
     case AJ_PROXIMO_CONTAGEM: return !lig(AJ_PROXIMO_AUTO);
     case AJ_TAMANHO_UI_PCT: return valor[AJ_TAMANHO_UI] != UI_SIZE_CUSTOM;
     case AJ_ESCALA_TEXTO_PCT: return valor[AJ_ESCALA_TEXTO] != ESCALA_TEXTO_PERSONALIZADA;
@@ -6169,7 +6119,6 @@ static int inativa(int op) {
     case AJ_HERO_SOMBRA_PCT: return !ajustes_hero_ligado();
     // Only a row set to the Stage card type uses it, and only on Modern and Dynamic.
     case AJ_PALCO_FUNDO: return (ajustes_home_layout() != HOME_LAYOUT_MODERNA && ajustes_home_layout() != HOME_LAYOUT_DINAMICA) || !fil_tem_na_home(FIL_TIPO_PALCO);
-    case AJ_AMPLIAR_UI: return !gpun_upscale_suportado() || !ampliarUiVale();
     case AJ_VIDRO_CONTORNO: case AJ_FOCO_ACENTO: case AJ_VIDRO_OPAC: case AJ_VIDRO_FOSCO: case AJ_VIDRO_QUALIDADE: return !lig(AJ_VIDRO);
     case AJ_RAIL:         return ajustes_rail_moderna();
     case AJ_RAIL_BLUR:    return !ajustes_rail_moderna();
@@ -6406,8 +6355,6 @@ static const char *ajudaOpcaoBase(int op) {
     // com elas ("Espera pelos add-ons" mandava ligar o Efeito de profundidade).
     if (op == AJ_SEEKR_FITA || op == AJ_SEEKR_AJUSTE)
       return "Use sua própria chave do Seekr, gratuita em seekr.tv.";
-    if (op == AJ_AMPLIAR_UI && !ampliarUiVale())
-      return "Na resolução Automática ou 4K quem amplia a interface é a TV. A escolha fica guardada e volta a valer em 1080p ou 720p.";
     if (op == AJ_SELOS_PACOTE_REM)
       return "Só dá para remover um pacote que foi adicionado nesta TV.";
     if (op == AJ_SAIDA_PLAYER)
@@ -6674,10 +6621,7 @@ static const char *ajudaOpcaoBase(int op) {
     case AJ_ESPACO_TITULOS: return "O espaço horizontal entre os cartazes de uma fileira da Home.";
     case AJ_TUNNELING: return "Sincronização de áudio e vídeo por hardware. Pode melhorar a reprodução em alguns aparelhos Android TV. Vale a partir do próximo vídeo.";
     case AJ_HDR_INTERFACE: return "HDR experimental para os menus. Branco limitado a 203 nits. Reinicie o app após mudar. Sem suporte, usa SDR.";
-    case AJ_AMPLIAR_UI: return "Só vale com a resolução em 1080p ou 720p: o app amplia a interface para a tela (usa mais GPU). Na Automática e na 4K quem amplia é a TV. Reinicie o app depois de mudar.";
     case AJ_AUDIO_OFFSET: return "Positivo atrasa; negativo adianta. Só áudio convertido, a partir do próximo vídeo.";
-    case AJ_AMPLIACAO_ALGO: return "Como o app amplia a interface para a tela. Automático escolhe sozinho; SGSR nítido e FSR 1 usam mais GPU. Vale na hora.";
-    case AJ_AMPLIACAO_NITIDEZ: return "Reforço de contorno do SGSR nítido e do FSR 1. 0 desliga.";
     case AJ_TAM_MIN: return "Na escolha automática, fontes menores que este tamanho ficam para o fim da fila. Se for maior que o tamanho máximo, o mínimo é ignorado. Só vale para arquivos com tamanho conhecido; se só houver fontes fora da faixa, a melhor delas ainda toca.";
     case AJ_DTS_AC3: return "Como o áudio DTS é entregue à TV quando o app o converte (só na LG). Estéreo (AAC) é o modo provado e serve qualquer TV. 5.1 (Dolby Digital) mantém o som surround para barra de som e receiver por ARC/eARC; vale a partir do próximo vídeo.";
     case AJ_PS_CONTINUAR: return "Ligado, cada perfil mostra na escolha de perfil o cartão com o que ele estava assistindo. Desligado, a tela mostra só os perfis.";
@@ -6787,11 +6731,6 @@ static const char *ajudaOpcao(int op) {
   }
   if (op == AJ_LOG_REDE && logrede_url()[0]) {
     snprintf(b, sizeof b, "%s\n%s", i18n(base), logrede_url());
-    return b;
-  }
-  if (op == AJ_AMPLIAR_UI && saidaLimitada && ampliarUiVale()) {
-    snprintf(b, sizeof b, "%s\n%s",
-      i18n("A saída da interface nesta TV está limitada a 1080p. O app amplia até esse limite; a TV completa até 4K."), i18n(base));
     return b;
   }
   // A linha Ligada que NAO vale: diz por que em vez de parecer obedecida.
@@ -8632,8 +8571,6 @@ static int nValores(int op) {
 // por vez dentro de desenhaLinha.
 static const char *textoValor(int op) {
   if (ajFonte(op)) return ajFonteNome(op, ajFonteAtual(op));
-  // Fora de 1080p/720p a linha mostra o valor EFETIVO, nao o gravado.
-  if (op == AJ_AMPLIAR_UI && valor[op] != 2 && !ampliarUiVale()) return "Pela TV";
   static char buf[48];
   if (ajFalhaBackend(op)) {
     int v = ajFalhaValor(op);
@@ -8945,7 +8882,7 @@ static AjPreview familiaPreviaOpcao(int op) {
     case AJ_NT_METAUSER: case AJ_NT_TRAKT: case AJ_NT_TMDB: case AJ_NT_LETTER:
     case AJ_NT_MAL: case AJ_NT_EBERT: case AJ_NT_SCORE: case AJ_NT_ORDEM: case AJ_NT_EP:
       return AJPV_MDB;
-    case AJ_AMPLIAR_UI: case AJ_AMPLIACAO_ALGO: case AJ_AMPLIACAO_NITIDEZ: case AJ_RESOLUCAO: case AJ_GPU_EFEITOS:
+    case AJ_RESOLUCAO: case AJ_GPU_EFEITOS:
     case AJ_QUALIDADE_IMG: case AJ_TEX_MB: case AJ_FPS_UI:
     case AJ_ESPACO:
       return AJPV_TV;
@@ -9118,9 +9055,6 @@ void ajustes_teste_ux_captura(int cenario) {
   }
   if (cenario == 21) focarOpcao(getenv("NUVIO_SHOT_TRAILER_AUDIO") ? AJ_TRAILER_AUDIO : AJ_FOCO_TRAILER);
   if (cenario == 22) { focarOpcao(AJ_FOCO_TRAILER); uxAbrirEditor(AJ_FOCO_TRAILER); }
-  // Upscaling algorithm row (needs NUVIO_PANEL_SIZE=3840x2160): FSR 1 shows Sharpness.
-  if (cenario == 23 || cenario == 24) { valor[AJ_AMPLIACAO_ALGO] = 3; focarOpcao(AJ_AMPLIACAO_ALGO); }
-  if (cenario == 24) uxAbrirEditor(AJ_AMPLIACAO_ALGO);
   // NUVIO_SHOT_TRAILER_VETO=1: captura da linha Ligada que nao vale (veto de
   // GPU): a ajuda tem de dizer por que, em vez de a linha parecer obedecida.
   if (cenario == 21 && getenv("NUVIO_SHOT_TRAILER_VETO")) {
