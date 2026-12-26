@@ -147,7 +147,7 @@ void descanso_quadro(unsigned agora, float dt, int ativo, int estilo, int fonte)
   if (atual < 0) { atual = itemDaFila(filaPos); itemT = 0.0f; }
   c = atual >= 0 ? cat_item(atual) : NULL;
   texArte = c ? tex_obter_larg(c->backdrop, DESC_ARTE_LARG) : 0;
-  texLogo = c && c->logo[0] ? tex_obter_logo_larg(c->logo, DESC_LOGO_W) : 0;
+  texLogo = c && c->logo[0] && !tex_logo_unusable(c->logo) ? tex_obter_logo_larg(c->logo, DESC_LOGO_W) : 0;
   // O relogio do item so anda com a arte na tela: sem isto o fade de entrada
   // gastaria o tempo baixando.
   if (texArte || !c) itemT += dt;

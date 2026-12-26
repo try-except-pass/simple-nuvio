@@ -544,6 +544,23 @@ static unsigned long hashCaminho(const char *s) {
   return h;
 }
 
+// LOGOS ON A SOLID BOX, by address hash, under `mtx`. Kept apart from the slots: a logo thrown out of the cache would
+// be asked for, decoded and refused all over again.
+#define NV_BOXED_LOGOS 64
+static unsigned long boxedLogos[NV_BOXED_LOGOS];
+static int boxedCount;
+static int boxedKnown(unsigned long h) {
+  int n = boxedCount < NV_BOXED_LOGOS ? boxedCount : NV_BOXED_LOGOS;
+  for (int i = 0; i < n; i++) if (boxedLogos[i] == h) return 1;
+  return 0;
+}
+static void boxedRemember(const char *path) {
+  unsigned long h = hashCaminho(path);
+  if (boxedKnown(h)) return;
+  boxedLogos[boxedCount % NV_BOXED_LOGOS] = h;
+  boxedCount++;
+}
+
 unsigned long tex_hash_public(const char *caminho) {
   return caminho && *caminho ? hashCaminho(caminho) : 0;
 }
@@ -2672,7 +2689,7 @@ static int threadDecode(void *arg) {
     // 1/16 dos pixels bastam para dizer se uma arte e escura, e a conta inteira
     // num logo de 700x271 seria trabalho sem retorno.
     int lumMedia = -1, cromaMedia = 0, desvio1 = 0;
-    int corR = -1, corG = 0, corB = 0, opaca = 0;
+    int corR = -1, corG = 0, corB = 0, opaca = 0, boxed = 0;
     // OPACA DE PONTA A PONTA? Conferido pixel a pixel (para no primeiro alfa <
     // 255): e o que deixa o desenho dispensar a camada de tela cheia que ficaria
     // inteira atras desta arte (gfx_arte_opaca_atual). Uma amostra nao basta —
@@ -2709,6 +2726,10 @@ static int threadDecode(void *arg) {
         lumMedia = (int)(soma / n); cromaMedia = (int)(somaC / n);
         desvio1 = (int)(v > 0.0 ? sqrt(v) : 0.0) + 1;
       }
+      // Share of the whole picture that is opaque: cut-out logos measured 0.28-0.47, one on a solid box 1.00. The
+      // border alone does not tell them apart (the same boxed file has 0.83 of it opaque).
+      { long all = (long)((conv->h + 3) / 4) * ((conv->w + 3) / 4);
+        boxed = n * 10 >= all * 9; }
       // COR DE FUNDO: a media da BORDA da imagem (uma moldura de 1 px de
       // cada lado). Logo com fundo proprio (o quadrado cinza do Disney+) tem
       // a borda opaca e de uma cor so; logo recortado tem a borda
@@ -2832,6 +2853,7 @@ static int threadDecode(void *arg) {
       if (temCores) memcpy(itens[idx].cores, cores, sizeof cores);
       itens[idx].croma = cromaMedia;
       itens[idx].desvio1 = desvio1;
+      if (conv && boxed && cromaMedia < NV_LOGO_CROMA_MAX) boxedRemember(itens[idx].caminho);
       itens[idx].corR = corR; itens[idx].corG = corG; itens[idx].corB = corB;
       itens[idx].sup = conv;
       if (conv) {
@@ -3756,6 +3778,18 @@ int tex_magica(const char *caminho, unsigned char magica[4]) {
   return tem;
 }
 
+int tex_logo_unusable(const char *path) {
+  int bad = 0;
+  unsigned long h;
+  int i;
+  if (!path || !*path) return 0;
+  h = hashCaminho(path);
+  BUSCA_MEDIDA(i, path, h);
+  bad = (i >= 0 && itens[i].estado == FALHOU) || boxedKnown(h);
+  SDL_UnlockMutex(mtx);
+  return bad;
+}
+
 int tex_falhou(const char *caminho) {
   int falhou = 0;
   unsigned long h;
@@ -3831,7 +3865,8 @@ int tex_marca_escura(const char *caminho) {
   // lum < 0 e "ainda nao medi": responde NAO, para nao tingir arte que ainda
   // vai chegar. Errar para o lado de nao mexer.
   if (i >= 0 && itens[i].tex && itens[i].lum >= 0)
-    r = (itens[i].lum < NV_LOGO_LUM_MIN && itens[i].croma < NV_LOGO_CROMA_MAX);
+    r = (itens[i].lum < NV_LOGO_LUM_MIN && itens[i].croma < NV_LOGO_CROMA_MAX) &&
+        !boxedKnown(h);   // painted from its alpha, a picture on a solid box is a white rectangle (#60)
   SDL_UnlockMutex(mtx);
   return r;
 }

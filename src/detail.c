@@ -1202,7 +1202,7 @@ static int  arteFixaPoster;
 static GfxRect morphLogo;   // o logo do hero no ultimo quadro (player_morph_de)
 static const char *logoDe(int i) {
   const CatItem *c = cat_item(i);
-  if (i == idx && logoFixo[0] && !tex_falhou(logoFixo)) return logoFixo;
+  if (i == idx && logoFixo[0] && !tex_logo_unusable(logoFixo)) return logoFixo;
   if (i == idx) logoFixo[0] = 0;
   if (i == idx) {
     const char *u = artehero_logo_sessao(c);

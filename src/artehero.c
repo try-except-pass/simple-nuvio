@@ -45,6 +45,11 @@ void artehero_definir_falhou(int (*falhou)(const char *caminho)) {
 }
 static int falhou(const char *u) { return u && jaFalhou && jaFalhou(u); }
 
+static int (*logoUnusable)(const char *) = NULL;
+void artehero_set_logo_unusable(int (*unusable)(const char *path)) { logoUnusable = unusable; }
+// Failed, or a logo on a solid box (see tex_logo_unusable): the next source is tried.
+static int logoBad(const char *u) { return u && (logoUnusable ? logoUnusable(u) : falhou(u)); }
+
 static int (*mesmaImagem)(const char *, const char *) = NULL;
 void artehero_definir_igual(int (*igual)(const char *a, const char *b)) {
   mesmaImagem = igual;
@@ -183,7 +188,7 @@ static const char *tmdbReserva(const CatItem *item, int logo) {
     size_t len = strlen(tmp);
     snprintf(tmp + len, sizeof tmp - len, "/%c%ld", !strcmp(item->tipo, "series") ? 't' : 'm', id);
   }
-  return falhou(tmp) ? NULL : fixar(tmp, tmp);
+  return (logo ? logoBad(tmp) : falhou(tmp)) ? NULL : fixar(tmp, tmp);
 }
 
 const char *artehero_url(const CatItem *item) {
@@ -677,7 +682,7 @@ static void logo_sessao_acompanhar(const CatItem *item) {
   const char *url;
   if (!logo_sessao_mesma(item) || !item->logo[0] || !strcmp(logoSessao.fonte, item->logo)) return;
   url = artehero_url_logo(item->logo);
-  if (!url || !url[0] || falhou(url)) return;
+  if (!url || !url[0] || logoBad(url)) return;
   logo_sessao_guardar(url);
   snprintf(logoSessao.fonte, sizeof logoSessao.fonte, "%s", item->logo);
 }
@@ -691,7 +696,7 @@ void artehero_logo_sessao_iniciar(const CatItem *item) {
   if (logo_sessao_mesma(item)) {
     // Só uma falha definitiva libera a seleção. Enquanto está pendente, a
     // tela continua apontando para a arte que já estava escolhida.
-    if (logoSessao.url[0] && falhou(logoSessao.url)) logoSessao.url[0] = 0;
+    if (logoSessao.url[0] && logoBad(logoSessao.url)) logoSessao.url[0] = 0;
   } else {
     memset(&logoSessao, 0, sizeof logoSessao);
     logoSessao.ativo = 1;
@@ -700,7 +705,7 @@ void artehero_logo_sessao_iniciar(const CatItem *item) {
   }
   if (!logoSessao.url[0] && item->logo[0]) {
     url = artehero_url_logo(item->logo);
-    if (url && !falhou(url)) {
+    if (url && !logoBad(url)) {
       logo_sessao_guardar(url);
       snprintf(logoSessao.fonte, sizeof logoSessao.fonte, "%s", item->logo);
     }
@@ -711,7 +716,7 @@ void artehero_logo_sessao_iniciar(const CatItem *item) {
 static const char *logoAutomatico(const CatItem *item) {
   if (!item) return NULL;
   const char *url = artehero_url_logo(item->logo);
-  if (url && url[0] && !falhou(url)) return url;
+  if (url && url[0] && !logoBad(url)) return url;
   return tmdbReserva(item, 1);
 }
 
@@ -720,7 +725,7 @@ const char *artehero_logo_sessao(const CatItem *item) {
   if (!item) return NULL;
   if (logo_sessao_mesma(item)) {
     logo_sessao_acompanhar(item);
-    if (logoSessao.url[0] && !falhou(logoSessao.url)) return logoSessao.url;
+    if (logoSessao.url[0] && !logoBad(logoSessao.url)) return logoSessao.url;
     logoSessao.url[0] = 0;
     url = logoAutomatico(item);
     if (url) logo_sessao_guardar(url);
@@ -741,7 +746,7 @@ const char *artehero_logo_sessao_observar(const CatItem *item) {
     snprintf(logoSessao.tipo, sizeof logoSessao.tipo, "%s", item->tipo);
   }
   logo_sessao_acompanhar(item);
-  if (logoSessao.url[0] && !falhou(logoSessao.url)) return logoSessao.url;
+  if (logoSessao.url[0] && !logoBad(logoSessao.url)) return logoSessao.url;
   logoSessao.url[0] = 0;
   const char *url = logoAutomatico(item);
   if (url) logo_sessao_guardar(url);

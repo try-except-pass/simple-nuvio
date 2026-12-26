@@ -2284,7 +2284,7 @@ static void painel(float a) {
   // infos nao colocar a logo"). Sem o cartaz ele cresce e e a ancora da ficha.
   if (piece_on(PIECE_COL_LOGO)) { float kp = size_factor(SIZE_COLLECTION_LOGO);
     float maxW = VT_PAN_W;
-    GLuint tl = !cartaz && it.logo[0] ? tex_obter_logo_larg(it.logo, maxW) : 0;
+    GLuint tl = !cartaz && it.logo[0] && !tex_logo_unusable(it.logo) ? tex_obter_logo_larg(it.logo, maxW) : 0;
     float ap = tl ? tex_aspecto(it.logo) : 0.0f;
     if (tl && ap > 0.0f) {
       // Every step changes every logo, wide or tall: a share of the biggest that fits (panel wide, 170 high),
@@ -2309,7 +2309,7 @@ static void painel(float a) {
       if (txt_bloco(es, it.titulo, 0, 0, 0, 0, 0, pw, ld, 0.0f, 0) > 2.0f * ld + 1.0f) {
         es = cartaz ? TXT_CALLOUT : TXT_HEADLINE; ld = cartaz ? 34.0f : 44.0f; nl = 3; }
       // A logo still decoding: the name keeps its place but stays invisible, instead of showing and being replaced.
-      float aNome = (!cartaz && it.logo[0] && !tex_falhou(it.logo)) ? 0.0f : a * detText;
+      float aNome = (!cartaz && it.logo[0] && !tex_logo_unusable(it.logo)) ? 0.0f : a * detText;
       y += txt_bloco_corta(es, it.titulo, 245, 245, 245, px, py, pw, ld, aNome, nl) * kp + 18.0f;
       gfx_elemento_sair(ant);
     } }
@@ -3056,14 +3056,14 @@ static void fluxoInfo(float a, float x0) {
   int nota;
   GLuint tl;
   if (!viewItem(foco, &it)) return;
-  tl = it.logo[0] ? tex_obter_logo_larg(it.logo, 360.0f) : 0;
+  tl = it.logo[0] && !tex_logo_unusable(it.logo) ? tex_obter_logo_larg(it.logo, 360.0f) : 0;
   if (tl && tex_aspecto(it.logo) > 0.0f) {
     float ap = tex_aspecto(it.logo), hL = 52.0f, wL = hL * ap;
     if (wL > 360.0f) { wL = 360.0f; hL = wL / ap; }
     gfx_rect((GfxRect){ x, y, wL, hL }, tl, tex_marca_escura(it.logo) ? GFX_MARCA : GFX_TEXTO,
              0, 0, 0, 0.0f, 1, 1, 1, a);
     y += hL + 10.0f;
-  } else if (!it.logo[0] || tex_falhou(it.logo))   // name only without a logo (not while it decodes)
+  } else if (!it.logo[0] || tex_logo_unusable(it.logo))   // name only without a logo (not while it decodes)
     y += txt_bloco_corta(TXT_HEADLINE, it.titulo, 245, 245, 245, x, y, w, 38.0f, a, 1) + 10.0f;
   else y += 52.0f + 10.0f;   // the logo's slot, kept while it decodes so the lines below do not jump
   if (it.meta[0]) {
@@ -3212,7 +3212,7 @@ static void muralTile(int i, const CatItem *it, float cx, float cy, float w, flo
     TxtLinha m = txt_linha_corta(TXT_HERO_META, it->meta, 222, 226, 234, 255, r.w - 2 * pad);
     yb -= m.h; txt_desenhar_alpha(m, r.x + pad, yb, ac * 0.92f); yb -= 8.0f;
   }
-  if (nome) { GLuint tl = grande && it->logo[0] ? tex_obter_logo_larg(it->logo, 320.0f) : 0;
+  if (nome) { GLuint tl = grande && it->logo[0] && !tex_logo_unusable(it->logo) ? tex_obter_logo_larg(it->logo, 320.0f) : 0;
     float ap = tl ? tex_aspecto(it->logo) : 0.0f;
     if (tl && ap > 0.0f) {
       float wl = vtTelefone() ? fminf(320.0f, r.w - 2 * pad) : 320.0f, hl = wl / ap;
@@ -3224,7 +3224,7 @@ static void muralTile(int i, const CatItem *it, float cx, float cy, float w, flo
       TxtLinha t = txt_linha_corta(grande ? TXT_TITULO2 : TXT_DET_META2, it->titulo, c, c, c, 255,
                                    r.w - 2 * pad);
       // A logo still decoding: no name in its place for a moment (it would be replaced).
-      txt_desenhar_alpha(t, r.x + pad, yb - t.h, (grande && it->logo[0] && !tex_falhou(it->logo)) ? 0.0f : ac);
+      txt_desenhar_alpha(t, r.x + pad, yb - t.h, (grande && it->logo[0] && !tex_logo_unusable(it->logo)) ? 0.0f : ac);
     } }
 }
 
