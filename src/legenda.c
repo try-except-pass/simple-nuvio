@@ -1,3 +1,4 @@
+#include "subfetch.h"
 #include "legenda.h"
 #include "assrender.h"
 #include "rede.h"
@@ -709,7 +710,7 @@ static double msAgora(void) {
 static void *preBaixar(void *u) {
   PreDownload *p = u;
   double t0 = msAgora(); long nb = 0;
-  char *bruto = rede_baixar_bin(p->url, 20, &nb);
+  char *bruto = sub_fetch(p->url, 20, 1, NULL, NULL, &nb);
   char host[128]; hostDoLink(p->url, host, sizeof host);
   printf("[legenda] download: host=%s %ld bytes em %.0f ms%s\n",
          host, bruto ? nb : 0L, msAgora() - t0, bruto ? "" : " (falhou)");
@@ -764,7 +765,7 @@ static void *baixar(void *u) {
     if (bruto) { memcpy(bruto, p->pre->bruto, (size_t)nb); bruto[nb] = 0; }
     preLiberar(p->pre); p->pre = NULL;
     pthread_mutex_unlock(&trava);
-  } else bruto = rede_baixar_bin(p->url,20,&nb);
+  } else bruto = sub_fetch(p->url, 20, 1, NULL, NULL, &nb);
   if (!reaproveitado) {
     printf("[legenda] download: host=%s %ld bytes em %.0f ms%s\n",host,bruto?nb:0L,msAgora()-t0,bruto?"":" (falhou)");
     fflush(stdout);

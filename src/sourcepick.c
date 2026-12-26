@@ -1,3 +1,4 @@
+#include "subfetch.h"
 #include "sourcepick.h"
 #include "addons.h"
 #include "fontesinc.h"
@@ -294,7 +295,7 @@ static LegendaDocumento *fetch(Worker *w, int u) {
   char *body;
   if (w->fetched[u]) return w->doc[u];
   w->fetched[u] = 1;
-  body = rede_baixar_bin(w->subs[u].url, 15, &n);
+  body = sub_fetch(w->subs[u].url, 15, 0, cancelled, w, &n);
   if (body && n > 0) {
     memset(&info, 0, sizeof info);
     info.sessao = w->session;

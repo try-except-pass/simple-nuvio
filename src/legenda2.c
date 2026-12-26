@@ -1,4 +1,5 @@
 // Second subtitle session. See legenda2.h for the contract.
+#include "subfetch.h"
 #include "legenda2.h"
 #include "rede.h"
 #include <pthread.h>
@@ -32,21 +33,9 @@ static Pedido pedido;
 
 static int baixarPadrao(const char *url, long maxBytes, unsigned prazoMs,
                         int (*parar)(void *), void *u, char **corpo, long *n) {
-  RedePedido p;
-  RedeResposta r;
-  int ok;
-  memset(&p, 0, sizeof p);
-  p.url = url; p.seguir = 1; p.prazo_ms = prazoMs;
-  p.max_bytes = (size_t)maxBytes; p.parar = parar; p.parar_usuario = u;
-  ok = rede_pedir(&p, &r);
-  if (!ok || r.erro != REDE_OK || r.status < 200 || r.status > 299 || !r.corpo) {
-    printf("[legenda2] download failed: http=%d err=%d curl=%d\n", r.status, (int)r.erro, r.curl_erro);
-    fflush(stdout);
-    rede_resposta_limpar(&r);
-    return -1;
-  }
-  *corpo = r.corpo; *n = (long)r.n_corpo; r.corpo = NULL;
-  rede_resposta_limpar(&r);
+  *corpo = sub_fetch(url, (int)((prazoMs + 999u) / 1000u), 1, parar, u, n);
+  if (*corpo && *n > maxBytes) { free(*corpo); *corpo = NULL; }
+  if (!*corpo) { printf("[legenda2] download failed\n"); fflush(stdout); return -1; }
   return 0;
 }
 static Leg2Baixador baixador = baixarPadrao;

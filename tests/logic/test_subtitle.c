@@ -1,6 +1,8 @@
 #include "world.h"
 #include "subpick.h"
 #include "legsync.h"
+#include "subfetch.h"
+#include <string.h>
 
 static World w;
 static SelSubIn in;
@@ -256,7 +258,16 @@ static void R18_failed_add_on_subtitle_gives_the_next(void) {
   CHECK_EQ(subpick(&p, NULL), 1);
 }
 
+static void server_error_notice_is_not_a_subtitle(void) {
+  const char *notice = "WEBVTT\n\nheader\n00:00:01.000 --> 02:00:00.000\n&gt;&gt;OpenSubtitles v3+ v0.0.4&lt;&lt;\nerror getting sub, Sub ID:6266441\n";
+  const char *forced = "1\n00:10:01,000 --> 00:10:04,000\nMoscow, 1986\n";
+  CHECK_EQ(sub_is_notice(notice, (long)strlen(notice)), 1);
+  CHECK_EQ(sub_is_notice(forced, (long)strlen(forced)), 0);   // a short but real one
+  CHECK_EQ(sub_is_notice(NULL, 0), 0);
+}
+
 int main(void) {
+  RUN(server_error_notice_is_not_a_subtitle);
   RUN(R12_app_lists_keep_their_places);
   RUN(R10_same_file_name_is_probably_in_sync);
   RUN(R18_failed_add_on_subtitle_gives_the_next);
