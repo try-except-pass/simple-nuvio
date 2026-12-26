@@ -1257,7 +1257,7 @@ static int heroIdxDoHash(unsigned h, int antes) {
 static void heroSetGarantir(void) {
   unsigned fr = fil_revisao();
   int ocultar = ajustes_ocultar_filmes_vistos();
-  unsigned ir = ocultar ? cat_revisao_itens() : 0;
+  unsigned ir = ocultar ? cat_state_revision() : 0;
   int cn = cat_n(), nf = nFileiras;
   unsigned pr = cat_revisao_reserva();
   if (heroSetRev && fr == heroSetFilRev && cn == heroSetCat && nf == heroSetNFil &&
@@ -2915,7 +2915,16 @@ static void sincronizarFileiras(void) {
   // que troca fils[].
   static unsigned ultCatRev, ultFilRev, ultColRev, ultFilLim, ultCwoRev, ultOrdemRev, ultRetRev, ultItensRev, ultCurRev;
   unsigned catRev = cat_revisao(), filRev = fil_revisao();
-  unsigned itensRev = ajustes_ocultar_filmes_vistos() || ajustes_bib_home() || homeVista ? cat_revisao_itens() : 0;
+  unsigned itensRev = ajustes_ocultar_filmes_vistos() || ajustes_bib_home() || homeVista ? cat_state_revision() : 0;
+  // Building the rows again takes 10 to 14 ms on the TV. A change in the items' state alone moves no index: while
+  // something moves on screen the rows wait for it to stop, 3 s at most.
+  { static Uint32 waitingSince;
+    if (itensRev == ultItensRev) waitingSince = 0;
+    else if (ultCatRev && gfx_still_frames < 8) {
+      Uint32 now = SDL_GetTicks();
+      if (!waitingSince) waitingSince = now ? now : 1;
+      if (now - waitingSince < 3000u) itensRev = ultItensRev;
+    } }
   int filLim = fil_limite();
   // A CURADORIA da fileira Herói entra na guarda: a recomendação chega DEPOIS
   // do catálogo (e volta a cada 30 min), e sem este termo o cartão só trocaria

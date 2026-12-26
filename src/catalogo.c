@@ -274,7 +274,10 @@ unsigned cat_geracao_episodios(void) { return __atomic_load_n(&epGeracao, __ATOM
 // de 15 KB cada, um desencontro de cache por item no ARM da TV). Atomico: a
 // descoberta escreve de outro fio. Ver cat_revisao_itens em catalogo.h.
 static unsigned catMudancas;
-static void mudou(void) { __atomic_add_fetch(&catMudancas, 1u, __ATOMIC_RELEASE); }
+static unsigned catStateRev;
+// Only what is READ on screen changed (name, synopsis, pictures): lists made from the items' state stay as they are.
+static void textChanged(void) { __atomic_add_fetch(&catMudancas, 1u, __ATOMIC_RELEASE); }
+static void mudou(void) { __atomic_add_fetch(&catStateRev, 1u, __ATOMIC_RELEASE); textChanged(); }
 
 // O progresso de reproducao e uma posicao, nao uma prova de que o titulo foi
 // marcado como assistido. O historico do Trakt fica separado, por identidade
@@ -1851,6 +1854,7 @@ int cat_salvar_progresso_ep(int indice, double posSeg, double durSeg, int tempor
 
 unsigned cat_revisao(void) { return __atomic_load_n(&catRevisao, __ATOMIC_ACQUIRE); }
 unsigned cat_revisao_itens(void) { return __atomic_load_n(&catMudancas, __ATOMIC_ACQUIRE); }
+unsigned cat_state_revision(void) { return __atomic_load_n(&catStateRev, __ATOMIC_ACQUIRE); }
 
 // Leitores: epTrava so pelo tempo de ler dois inteiros. `indiceItem` alem de
 // nFaixas e "sem episodios", e nao leitura fora do vetor: cat_acrescentar*
@@ -2199,7 +2203,7 @@ int cat_aplicar_localizado(int i, const char *imdb, const char *titulo,
       snprintf(c->backdropCatalogo, sizeof c->backdropCatalogo, "%s", fundo);
       ok = 1;
     }
-    if (ok) mudou();
+    if (ok) textChanged();
   }
   pthread_mutex_unlock(&pubTrava);
   return ok;

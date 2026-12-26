@@ -573,6 +573,9 @@ double        cat_relogio_ms(void);
 // substituido ou removido), alem de toda troca do bloco. Barata de ler por
 // quadro; quem deriva uma lista do catalogo reconstroi so quando ela muda.
 unsigned      cat_revisao_itens(void);
+// The same without the translated name, synopsis and pictures, which arrive title by title while the person moves:
+// for lists that depend on what is watched, saved or present, not on its text.
+unsigned      cat_state_revision(void);
 int           cat_n_episodios(int indiceItem);
 const CatEp  *cat_episodio(int indiceItem, int i);   // indice circular; NULL se o catalogo esta vazio
 // O id que se pede aos addons de FONTE para o episodio (t,e) do item. Serie do

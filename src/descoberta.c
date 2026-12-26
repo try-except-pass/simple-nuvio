@@ -8652,7 +8652,7 @@ static unsigned vtProjGeracao, vtProjItens, vtProjRevisao;
 // do cartaz; tipos incertos, series e canais nunca entram no filtro de FILMES.
 static int vtProjetar(void) {
   int ocultar = ajustes_ocultar_filmes_vistos();
-  unsigned itens = cat_revisao_itens();
+  unsigned itens = cat_state_revision();
   if (vtProjN == vtN && vtProjGeracao == vtGeracao &&
       vtProjOcultar == ocultar && (!ocultar || vtProjItens == itens)) return vtNVisiveis;
   vtNVisiveis = 0;
