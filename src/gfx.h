@@ -645,7 +645,8 @@ void gfx_sombra_sob(GfxRect s, float foco, float parx, float raio, float cr, flo
 // Whether gfx_rect(r, tex, modo, foco, 0, 0, 0, 0, 0, 0, ca) would be drawn as a copy from the backdrop cache right
 // now, without drawing anything. It counts as a sighting, like the draw would: a picture asked about two frames
 // running gets baked. The hero crossfade uses it to pick its two cached layers over the one-pass shader.
-int gfx_assar_conferir(GfxRect r, GLuint tex, GfxModo modo, float foco, float ca);
+int gfx_assar_conferir(GfxRect r, GLuint tex, GfxModo modo, float foco, float parx, float pary, float raio, float cr,
+                       float ca);
 // While on, gfx_rect draws nothing: every big layer it is given is only asked for, to be saved before it appears.
 void gfx_look_only(int on);
 // Set around the drawing of a big picture that is changing size (it cannot be copied): it goes without the grain that

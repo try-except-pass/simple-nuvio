@@ -6635,7 +6635,7 @@ void detail_ready(int item, int card) {
   if (card && ajustes_previa_titulo()) gfx_window_ready(tex, CAR_VEU, -1.0f);
   else {
     if (lit) nv_ambiente_forca = 1.0f;
-    (void)gfx_assar_conferir((GfxRect){ 0, 0, NV_TELA_W, NV_TELA_H }, tex, GFX_DETALHE, lit ? 1.0f : ajustes_detalhe_veu(), 0.5f);
+    (void)gfx_assar_conferir((GfxRect){ 0, 0, NV_TELA_W, NV_TELA_H }, tex, GFX_DETALHE, lit ? 1.0f : ajustes_detalhe_veu(), 0, 0, 0, 0, 0.5f);
     nv_ambiente_forca = amb;
   }
   gfx_tex_aspect_atual = 0.0f;
@@ -6884,7 +6884,7 @@ static void detalheFundo(float s) {
       if (a >= 0.003f &&   // scrolled to the cast: the art is gone, no draw call
           // Grown from the card, its last picture (the page end of the window, the same art and vignette) goes on until
           // the page's own copy is ready.
-          !(carro && !gfx_assar_conferir(alvo, tex, GFX_DETALHE, 1.0f, a) && !gfx_assar_conferir(alvo, tex, GFX_DETALHE, 1.0f, 0.5f) &&
+          !(carro && !gfx_assar_conferir(alvo, tex, GFX_DETALHE, 1.0f, 0, 0, 0, 0, a) && !gfx_assar_conferir(alvo, tex, GFX_DETALHE, 1.0f, 0, 0, 0, 0, 0.5f) &&
             gfx_window_blend(alvo, tex, CAR_VEU, 1.0f, 0.0f, 1.0f, 0.0f, a)))
         gfx_rect(alvo, tex, GFX_DETALHE, 1.0f, 0, 0, 0.0f, 0, 0, 0, a); }
     gfx_tex_aspect_atual = 0.0f;

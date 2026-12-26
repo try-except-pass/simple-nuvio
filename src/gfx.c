@@ -2551,7 +2551,8 @@ static inline void u4(Programa *P, int k, GLint loc, float a, float b, float c, 
 //   gfx_rect already turns blending off; also over the Frost or the light read through uAmb, at the position it
 //   was baked at), copied with GFX_SNAP, without blending;
 //   TRANSLUCENT layers whose alpha is linear in uCor.a and whose colour does not depend on it (GFX_LUZ, the
-//   menu's veils; GFX_JANELA, the title's preview card, rounded corners), baked at alpha 1 (premultiplied, as a
+//   menu's veils; GFX_JANELA, the title's preview card, rounded corners; GFX_VITRINE, the spotlight of the Standard
+//   and Dynamic Home, which dissolves at its foot), baked at alpha 1 (premultiplied, as a
 //   mini target holds it) and copied with GFX_MINI at the draw's alpha, so a fade in or out copies too.
 // Position is not part of the key (the shaders work in the rect's own coordinates), so the hero scrolling up with
 // the rows still copies, moved, as long as what is on the screen was baked. Anything else that changes the picture
@@ -2651,7 +2652,7 @@ static void assarExtra(const Programa *P, float *e) {
   if (P->din >= 0) e[38] = 1.0f;   // never baked: GFX_VITRINE_DIN is not one of the cached modes
 }
 static int assarOpaco(GfxModo m) { return m == GFX_HERO_CHEIO || m == GFX_HERO || m == GFX_DETALHE; }
-static int assarTranslucido(GfxModo m) { return m == GFX_LUZ || m == GFX_JANELA; }
+static int assarTranslucido(GfxModo m) { return m == GFX_LUZ || m == GFX_JANELA || m == GFX_VITRINE; }
 // The whole-layer bake draws through a viewport twice the screen's size (assarComecar).
 static int assarDobroCabe(void) {
   static GLint dims[2];
@@ -2691,16 +2692,17 @@ static int assarTry(GfxRect r, GLuint tex, GfxModo modo, float foco, float parx,
   if (modo == GFX_JANELA && nv_ambiente_forca > 0.001f && pary > 0.001f) vaza = 1;
   if (opaco ? (!tex || ca * gfx_opacidade_grupo < 0.999f || raio > 0.0f || parx > 0.5f)
       : vaza && modo != GFX_JANELA ? (!tex || ca * gfx_opacidade_grupo <= 0.001f || raio > 0.0f || parx > 0.5f)
-             : (ca * gfx_opacidade_grupo <= 0.001f || efeitosLeves))
+             : (ca * gfx_opacidade_grupo <= 0.001f || (modo == GFX_VITRINE ? !tex : efeitosLeves)))
     return 0;
   // Over the immersive light or a deferred background (Frost, Blurred art), the backdrop reads it through uAmb
   // and comes out opaque in one pass (gfx_rect's comAmb): cacheable too, baked and copied at the same position
   // (uAmb is read at the screen position). Any other ambient case blends: the leaking path above, or not cached.
-  // The closed preview card (GFX_JANELA, uPar.y = 0) does not read the light at all.
-  comAmb = !vaza && modo != GFX_JANELA && nv_ambiente_forca > 0.001f;
+  // The closed preview card (GFX_JANELA, uPar.y = 0) and GFX_VITRINE do not read the light at all.
+  comAmb = !vaza && modo != GFX_JANELA && modo != GFX_VITRINE && nv_ambiente_forca > 0.001f;
   if (comAmb && !(opaco && ambIntacta && ambFonte && !efeitosMinimos && progs[modo].ambOn >= 0)) return 0;
   if (gfx_desliza_atual != 0.0f || miniAtiva || giroOn || gfxTr.on ||
-      gfx_hdr_ui < 0.999f || ((gfx_modos_desligados >> (unsigned)modo) & 1ull) || dinPendente ||
+      gfx_hdr_ui < 0.999f || ((gfx_modos_desligados >> (unsigned)modo) & 1ull) ||
+      (dinPendente && modo != GFX_VITRINE) ||   // Dynamic's background waits: the copy's own draw paints it first
       fabsf(sx - sy) > 1e-4f || (long)telaW * telaH > 2560L * 1440L)   // a 4K target: 33 MB a slot, not cached
     return 0;
   // The layers draw in layout units scaled by the interface size (escAtiva, 1.2 at the default text size): the
@@ -3009,10 +3011,11 @@ void gfx_rect(GfxRect r, GLuint tex, GfxModo modo, float foco,
   gfxRect_(r, tex, modo, foco, parx, pary, raio, cr, cg, cb, ca);
 }
 void gfx_look_only(int on) { assarSoOlhar = on; }
-int gfx_assar_conferir(GfxRect r, GLuint tex, GfxModo modo, float foco, float ca) {
+int gfx_assar_conferir(GfxRect r, GLuint tex, GfxModo modo, float foco, float parx, float pary, float raio, float cr,
+                       float ca) {
   int achou;
   assarSoOlhar = 1;
-  achou = assarTentar(r, tex, modo, foco, 0, 0, 0, 0, 0, 0, ca);
+  achou = assarTentar(r, tex, modo, foco, parx, pary, raio, cr, 0, 0, ca);
   assarSoOlhar = 0;
   return achou;
 }

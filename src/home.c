@@ -1413,6 +1413,8 @@ static int heroArtePlana(const CatItem *item, const char *path, float *asp) {
   return 1;
 }
 
+// The spotlight's full-width pictures, whatever the layout: all of them go through the backdrop cache.
+static int heroCacheable(GfxModo mode) { return mode == GFX_HERO || mode == GFX_HERO_CHEIO || mode == GFX_VITRINE; }
 // Is this slide's picture saved in the backdrop cache (gfx.c)? Asking has it saved. A slide too faint to be drawn
 // (desenhaArteHero) needs none. -1: this picture is never saved (a poster, a blurred still).
 static int heroSaved(GfxRect r, GfxModo mode, const CatItem *item, const char *art, GLuint tex, float alpha) {
@@ -1421,7 +1423,9 @@ static int heroSaved(GfxRect r, GfxModo mode, const CatItem *item, const char *a
   if (alpha <= 0.004f) return 1;
   if (!tex || !heroArtePlana(item, art, &asp)) return -1;
   gfx_tex_aspect_atual = asp;
-  saved = gfx_assar_conferir(r, tex, mode, 0.0f, alpha);
+  // The same parameters as desenhaArteHero's draw: they are part of what is saved.
+  saved = mode == GFX_VITRINE ? gfx_assar_conferir(r, tex, mode, vitVeu, vitAncora, vitDissolve, vitRaio, vitVeuIni, alpha)
+                              : gfx_assar_conferir(r, tex, mode, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, alpha);
   gfx_tex_aspect_atual = 0.0f;
   return saved;
 }
@@ -5369,8 +5373,7 @@ static void desenhaHero(Uint32 agora, float saida) {
         else if (!still && moved < HERO_MOVE_MAX) { moved++; artePronta = 0; }   // still growing to meet the rows, or just back
       }
       if (artePronta && !heroEstourou && arteD && still && !motionReduzido && waited < HERO_COPY_MAX &&
-          !(heroDirDesejado != 0 && ajustes_hero_deslizar()) &&
-          (modoHero == GFX_HERO || modoHero == GFX_HERO_CHEIO)) {
+          !(heroDirDesejado != 0 && ajustes_hero_deslizar()) && heroCacheable(modoHero)) {
         const char *artNow = arte_por_identidade(heroAtual, 2);
         const int next = heroSaved(r, modoHero, cat_item_exato(heroDesejado), arteD, tex_obter_hero(arteD), 0.5f);
         const int shown = artNow ? heroSaved(r, modoHero, cat_item_exato(heroAtual), artNow, tex_obter_hero(artNow), 0.5f) : 1;
@@ -5590,7 +5593,7 @@ static void desenhaHero(Uint32 agora, float saida) {
   // (heroPreItem) and the two a press of left or right would show, when their pictures are already here. Asking the
   // backdrop cache has them saved, a band a frame.
   if (!deslizando && heroSai <= 0.0f && tAtu && aArte > 0.999f && aTrailer <= 0.0f && heroDesejado < 0 &&
-      (modoHero == GFX_HERO || modoHero == GFX_HERO_CHEIO)) {
+      heroCacheable(modoHero)) {
     int next[3] = { heroPreItem, -1, -1 }, n = heroNLista(), pos = focoHero && n >= 2 ? heroPosDe(heroAtual) : -1, k;
     if (pos >= 0) { next[1] = heroIdxEm((pos + 1) % n); next[2] = heroIdxEm((pos + n - 1) % n); }
     for (k = 0; k < 3; k++) {
