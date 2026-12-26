@@ -1190,6 +1190,8 @@ static int tetoDoHeroiQualidade(void) {
   if (qualidadeImg == 0 || (orcMemTotal > 0 && orcMemTotal <= 1300)) return 1280;
   return NV_TEX_HERO_LARG_MAX;
 }
+// The 1280 is this TV's own and no setting raises it.
+static int heroCapFixed(void) { return (tetoHeroiPerfil >= 640 && tetoHeroiPerfil <= 1280) || (orcMemTotal > 0 && orcMemTotal <= 1300); }
 static float escalaBuf = 1.0f;
 // Budget scale. On a TV the MB are physical RAM: a 4K drawable (escala 2) must
 // not multiply them by 4 (128 MB became 512 and the TCL hit the LMK at 720 MB).
@@ -1653,8 +1655,9 @@ int tex_negativas_poupadas(void) { return negAcertos; }
 
 // A server that just let a request run out: for a minute its other pictures get 3 s, not 8. One dead server held a
 // download thread for 8 s per picture while the posters of the working ones waited (4 s on the TV).
-static struct { char name[96]; Uint32 until; } deadHosts[8];
-static int deadHost(const char *name) {   // under negMtx; -1 = answers
+// Two in a row, and only those that had the whole time: a poster maker that needs 5 s is slow, not dead.
+static struct { char name[96]; Uint32 until; int misses; } deadHosts[8];
+static int deadHost(const char *name) {   // under negMtx; -1 = no request ran out lately
   for (int i = 0; i < 8; i++)
     if (!strcmp(deadHosts[i].name, name) && (Sint32)(deadHosts[i].until - SDL_GetTicks()) > 0) return i;
   return -1;
@@ -1664,7 +1667,7 @@ __attribute__((unused)) static int imageTimeout(const char *url) {
   int slow;
   if (!vazao_host_publico(url, host, sizeof host)) return 8;
   pthread_mutex_lock(&negMtx);
-  slow = deadHost(host) >= 0;
+  { int at = deadHost(host); slow = at >= 0 && deadHosts[at].misses >= 2; }
   pthread_mutex_unlock(&negMtx);
   return slow ? 3 : 8;
 }
@@ -1676,12 +1679,15 @@ __attribute__((unused)) static void hostAnswered(const char *url, int answered) 
   at = deadHost(host);
   if (answered) { if (at >= 0) deadHosts[at].name[0] = 0; }
   else {
-    if (at < 0)   // a free place, or the one that ends first
+    if (at < 0) {   // a free place, or the one that ends first
       for (int i = at = 0; i < 8; i++) {
         if (!deadHosts[i].name[0] || (Sint32)(deadHosts[i].until - SDL_GetTicks()) <= 0) { at = i; break; }
         if ((Sint32)(deadHosts[i].until - deadHosts[at].until) < 0) at = i;
       }
-    snprintf(deadHosts[at].name, sizeof deadHosts[at].name, "%s", host);
+      snprintf(deadHosts[at].name, sizeof deadHosts[at].name, "%s", host);
+      deadHosts[at].misses = 0;
+    }
+    deadHosts[at].misses++;
     deadHosts[at].until = SDL_GetTicks() + 60000u;
   }
   pthread_mutex_unlock(&negMtx);
@@ -1734,7 +1740,7 @@ static char *baixarImagem(const char *url, long *n, TexFetchTrace *trace) {
       // Prazo estourado (sem resposta, quase o prazo inteiro): o host esta
       // morto AGORA. 30 s, e nao mais: o recuo do item (2/10/60 s) ainda
       // ganha a tentativa de 60 s se a rede voltar.
-      else if (!corpo && md.status == 0 && md.ms >= limitS * 750) { negPor(url, NV_NEG_FALHA_S, 0); hostAnswered(url, 0); }
+      else if (!corpo && md.status == 0 && md.ms >= limitS * 750) { negPor(url, NV_NEG_FALHA_S, 0); if (limitS >= 8) hostAnswered(url, 0); }
       // "SUCESSO" SEM CORPO (2xx com 0 B): o servidor respondeu, mas o que
       // veio nao e arte — corpo abortado/conexao cortada que a transferencia
       // conta como ok. Sem recuo, a mesma URL voltava a cada item para sempre.
@@ -2487,8 +2493,8 @@ static SDL_Surface *decodeArteArquivo(const char *caminho, int limite,
 
 // THE BIG PICTURE IS KEPT ON DISK AT THE SIZE THAT IS DRAWN. metahub's backgrounds are progressive JPEGs of 1920x1080 and
 // about 1 MB: 345 ms to read plus 97 to reduce on the TV (33 of them in one session), every time the title came back.
-// After the first time the file is the 1280 result as a plain JPEG. Only at the spotlight's own width: nothing on this
-// TV asks for more (tetoDoHeroi).
+// After the first time the file is the 1280 result as a plain JPEG. Only at the spotlight's own width, and only where
+// that is the TV's limit: with a low quality chosen in Settings the original is needed again when it is raised.
 static void keepReduced(const char *url, unsigned char *px, int w, int h) {
   char dst[600];
   size_t n = 0;
@@ -2830,7 +2836,7 @@ static int threadDecode(void *arg) {
     // Copied now: once published, the pixels belong to the drawing thread.
     unsigned char *kept = NULL;
     int keptW = 0, keptH = 0;
-    if (conv && !localDireto && !card && opaca && limTam <= 0 && srcW > limite && limite == tetoDoHeroi() && conv->w == limite &&
+    if (conv && !localDireto && !card && opaca && limTam <= 0 && srcW > limite && limite == tetoDoHeroi() && heroCapFixed() && conv->w == limite &&
         magDec[0] != 0x89 && !strncmp(urlOrig, "http", 4) && (kept = malloc((size_t)conv->w * conv->h * 4)) != NULL) {
       keptW = conv->w; keptH = conv->h;
       for (int y = 0; y < keptH; y++)
