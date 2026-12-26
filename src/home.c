@@ -886,7 +886,6 @@ static float dinHeroY(void) {
 // posters, more). The hero's text and button rise with it, or the row's title ends up touching the button.
 static float heroLift, velLift;
 #define ROW_RISE_MAX 160.0f   // more would push the hero's text off the top
-#define MODERN_BUTTON_AIR 30.0f   // Modern: button to the title of the row below, the same distance as in the other layouts
 static int heroLiftSet;
 static float heroCrescePx, heroCresceAlvo, velCresce;
 static float heroCresce(void) { return heroLigado() && !homeRetratoTelefone() ? heroCrescePx : 0.0f; }
@@ -2196,6 +2195,19 @@ static int palcoColunaEm(int r, float u);
 
 static float homeScrollYPasso(float alvo, float dt, int reduzido) {
   return anim_mola2_reduzida(&velY, scrollY, alvo, dt, NV_MOLA2_SCROLL, reduzido);
+}
+// The hero's part of the same movement, on the rows' own spring. It stops at the last half pixel: that part took half a
+// second, the art's height changing in every frame.
+static float heroSpring(float *vel, float now, float target, float dt, int reduced) {
+  now = anim_mola2_reduzida(vel, now, target, dt, NV_MOLA2_SCROLL, reduced);
+  if (fabsf(now - target) < 0.6f && fabsf(*vel) < 12.0f) { now = target; *vel = 0.0f; }
+  return now;
+}
+// From the top of the first row to the top of row r (nFileiras: the whole height, last gap included).
+static float rowOffset(int r) {
+  float y = 0.0f;
+  for (int i = 0; i < r && i < nFileiras; i++) y += NV_LEGACY_ROW_HEAD_H + alturaTotalFil(i) + fileiraGap();
+  return y;
 }
 
 // FilTipo (escolha em Ajustes) -> TipoFileira (forma que o desenho conhece).
@@ -4129,31 +4141,26 @@ static void home_atualizar_(float dt, Uint32 agora) {
       {
         float lift = fmaxf(0.0f, empurraHero() + alvoY);
         if (!heroLiftSet) { heroLift = lift; velLift = 0.0f; heroLiftSet = 1; }
-        else heroLift = anim_mola2_reduzida(&velLift, heroLift, lift, dt, NV_MOLA2_SCROLL, motionReduzido);
-        if (fabsf(heroLift - lift) < 0.6f && fabsf(velLift) < 12.0f) { heroLift = lift; velLift = 0.0f; }
+        else heroLift = heroSpring(&velLift, heroLift, lift, dt, motionReduzido);
       }
     }
   } else {
     int r = foco.fileira;
-    for (int i = 0; i < r && i < nFileiras; i++)
-      alvoY += NV_LEGACY_ROW_HEAD_H + alturaTotalFil(i) + fileiraGap();
+    alvoY = rowOffset(r);
     if (layoutHome() == HOME_LAYOUT_DINAMICA) alvoY = dinRolagemCentrada(r, alvoY);
     else if (heroLigado() && !homeRetratoTelefone()) {
       // Few rows (Default, Modern): never scroll past the last row (no blank slot under it). A single row rests at the
       // bottom and the art grows to meet it. Its place must not depend on the art's height: in Modern each pushed the
       // other down in every frame, until the art filled the screen and the row was below it.
-      float tot = 0.0f;
-      for (int i = 0; i < nFileiras; i++) tot += NV_LEGACY_ROW_HEAD_H + alturaTotalFil(i) + fileiraGap();
       if (nFileiras == 1) alvoY = -folgaUma;
       else {
-        float maxY = topoFileiras() + tot - fileiraGap() + ROW_FOOT - NV_TELA_H;
+        float maxY = topoFileiras() + rowOffset(nFileiras) - fileiraGap() + ROW_FOOT - NV_TELA_H;
         alvoY = fminf(alvoY, fmaxf(maxY, 0.0f));
       }
       // Large posters or names: a row taller than the space under its anchor rises until its names fit, and the art
       // and the text above give way (heroCresceAlvo below zero).
       if (r >= 0 && r < nFileiras) {
-        float foot = topoFileiras() + NV_LEGACY_ROW_HEAD_H + alturaTotalFil(r) + ROW_FOOT - NV_TELA_H;
-        for (int i = 0; i < r; i++) foot += NV_LEGACY_ROW_HEAD_H + alturaTotalFil(i) + fileiraGap();
+        float foot = topoFileiras() + rowOffset(r) + NV_LEGACY_ROW_HEAD_H + alturaTotalFil(r) + ROW_FOOT - NV_TELA_H;
         if (foot > alvoY) alvoY = fminf(foot, alvoY + ANC(ROW_RISE_MAX));
       }
     } else alvoY -= folgaUma;
@@ -4161,13 +4168,9 @@ static void home_atualizar_(float dt, Uint32 agora) {
   scrollY = homeScrollYPasso(alvoY, dt, motionReduzido);
   {   // where the focused row will rest (focus on the banner: the first row) decides how far the art must reach
     int f = focoHero || foco.fileira < 0 || foco.fileira >= nFileiras ? 0 : foco.fileira;
-    float repouso = topoFileiras() - alvoY;
-    for (int i = 0; i < f; i++) repouso += NV_LEGACY_ROW_HEAD_H + alturaTotalFil(i) + fileiraGap();
-    heroCresceAlvo = repouso - topoFileiras();
+    heroCresceAlvo = rowOffset(f) - alvoY;
     if (heroCresceAlvo < 0.0f && (layoutHome() == HOME_LAYOUT_DINAMICA || !heroLigado() || homeRetratoTelefone())) heroCresceAlvo = 0.0f;
-    heroCrescePx = anim_mola2_reduzida(&velCresce, heroCrescePx, heroCresceAlvo, dt, NV_MOLA2_SCROLL, motionReduzido);
-    // Its last thousandths of a pixel took half a second, the art's height changing in every frame.
-    if (fabsf(heroCrescePx - heroCresceAlvo) < 0.6f && fabsf(velCresce) < 12.0f) { heroCrescePx = heroCresceAlvo; velCresce = 0.0f; }
+    heroCrescePx = heroSpring(&velCresce, heroCrescePx, heroCresceAlvo, dt, motionReduzido);
   }
   for (int r = 0; r < nFileiras && r < MAX_FIL; r++)
     (void)anim_borda_passo(&bordaFil[r], dt, motionReduzido);
@@ -5004,7 +5007,10 @@ static float heroBaseCopia(int lay, GfxRect r, float empurra, float descida) {
   // full-page Standard: the text rides with the rows, above the first one, as in Modern
   if (lay == HOME_LAYOUT_PADRAO) return (heroPadCheio() ? padBannerHTexto() + empurra : r.y + r.h - ANC(PAD_ART_REACH)) - ANC(NV_PAD_TEXTO_BASE) + descida;
   if (lay == HOME_LAYOUT_DINAMICA) return r.y + alturaTextoHeroDin() - ANC(NV_DIN_TEXTO_BASE) + descida;
-  return ANC(NV_SHELF_TOP - NV_HERO_COPY_GAP - 24.0f + 30.0f) + empurra + descida + heroCresce() * heroCantoK;   // dono (2026-10-26): titulo e detalhes um pouco mais abaixo; desce com a arte que cresce (foco nas fileiras)
+  // 30 lower over the rows (owner, 2026-10-26), not on the banner: there the button keeps the same distance to the title
+  // of the row below as in the other layouts. It goes down with the art when that one grows.
+  return ANC(NV_SHELF_TOP - NV_HERO_COPY_GAP - 24.0f) + ANC(30.0f) * (homeRetratoTelefone() ? 1.0f : heroCantoK)
+       + empurra + descida + heroCresce() * heroCantoK;
 }
 static GfxRect heroEditorialRect(int editorial, float aspect) {
   float largura = NV_TELA_W;
@@ -5714,7 +5720,7 @@ static void desenhaHero(Uint32 agora, float saida) {
   (void)empurraMax;
   // The text rides with the hero's own state, not the rows' scroll: rows can rest anywhere when there are few of them.
   float empurraTxt = lay == HOME_LAYOUT_PADRAO ? (empurraHero() - heroLift) * (1.0f - padK)
-                   : lay == HOME_LAYOUT_MODERNA ? (empurraHero() - heroLift - (homeRetratoTelefone() ? 0.0f : ANC(MODERN_BUTTON_AIR))) * (1.0f - heroCantoK) : empurra;
+                   : lay == HOME_LAYOUT_MODERNA ? (empurraHero() - heroLift) * (1.0f - heroCantoK) : empurra;
   float base = heroBaseCopia(lay, r, empurraTxt, descidaCopy);
   // Padrao e Dinamica ancoram o bloco na BASE DO PROPRIO DESTAQUE (e o botao
   // sempre existe, com o foco ou sem ele): o texto anda com a arte, e nao com
