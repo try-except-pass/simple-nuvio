@@ -1730,6 +1730,12 @@ static const char *FS_CORPO[GFX_NMODOS] = {
   [GFX_COPIA_EASU] = NV_EASU_SHADER,
   [GFX_COPIA_LANCZOS] = NV_LANCZOS_SHADER,
   [GFX_RCAS] = NV_RCAS_SHADER,
+  // GFX_CARD with everything that a poster at rest does not use left out: the
+  // focus light, the veils, the letterbox. Same pixel (cardAtRest picks it).
+  [GFX_CARD_REST] = "void main(){\n"
+  "  float m = borda(sdf(vUv, uRaio, uAspect));\n"
+  "  gl_FragColor = vec4(texture2D(uTex, clamp(cover(vUv), 0.0, 1.0)).rgb * 0.80, m * uCor.a);\n"
+  "}\n",
 };
 
 // Cada corpo declara o que usa; montar so o necessario mantem o shader enxuto.
@@ -1774,7 +1780,8 @@ static const struct { int sdf, cover; } PRECISA[GFX_NMODOS] = {
   {0,0},   /* GFX_PALCO_ARTE — own anchored cover */
   {0,0},   /* GFX_COPIA_NITIDA */
   {0,0}, {0,0}, {0,0},   /* GFX_COPIA_EASU, GFX_COPIA_LANCZOS, GFX_RCAS */
-  {0,0}    /* GFX_HDR_OUTPUT */
+  {0,0},   /* GFX_HDR_OUTPUT */
+  {1,1}    /* GFX_CARD_REST */
 };
 
 static GLuint compila(GLenum tipo, const char *src) {
@@ -1883,6 +1890,8 @@ int gfx_iniciar(void) {
     if (m == GFX_VIDRO || m >= GFX_COPIA_EASU) continue;   // sob demanda: progMontar em gfx_rect
     if (!progMontar(m)) return 0;
   }
+  // Without it posters at rest just keep the full GFX_CARD.
+  if (!progMontar(GFX_CARD_REST)) progs[GFX_CARD_REST].prog = 0;
   glUseProgram(progs[GFX_CARD].prog);
   progAtual = GFX_CARD;
 
@@ -2863,6 +2872,15 @@ int gfx_assar_conferir(GfxRect r, GLuint tex, GfxModo modo, float ca) {
   assarSoOlhar = 0;
   return achou;
 }
+// 1 = this GFX_CARD draw takes none of the shader's optional paths, so the
+// short GFX_CARD_REST gives the same pixels. Most posters on any screen.
+static int cardAtRest(GfxRect r, float foco) {
+  float ra;
+  if (!progs[GFX_CARD_REST].prog || foco > 0.004f || gfx_card_veu_tela_atual > 0.5f || r.h <= 0.0f) return 0;
+  if (!gfx_veu_na_arte && (gfx_veu_card_atual[0] < 0.0f || gfx_veu_card_atual[1] > 0.0f || gfx_veu_card_atual[3] > 0.0f)) return 0;
+  ra = r.w / r.h / fmaxf(gfx_tex_aspect_atual, 0.01f);
+  return gfx_card_forcar_cover_atual >= 0.5f || gfx_tex_aspect_atual <= 0.05f || (ra >= 0.80f && ra <= 1.25f);
+}
 static void gfxRect_(GfxRect r, GLuint tex, GfxModo modo, float foco,
                      float parx, float pary, float raio,
                      float cr, float cg, float cb, float ca) {
@@ -2877,6 +2895,7 @@ static void gfxRect_(GfxRect r, GLuint tex, GfxModo modo, float foco,
     progAtual = -1;
   }
   if (modo == GFX_CARD && gfx_card_heroi_veu_atual[3] > 0.0f) modo = GFX_CARD_HERO;
+  if (modo == GFX_CARD && cardAtRest(r, foco)) modo = GFX_CARD_REST;
   // Grupo a 0 = "desenhar sem aparecer" (quem mede uma previa ou pede as
   // texturas de uma cena que ainda nao entrou): todo modo multiplica o alfa
   // pelo grupo, entao nada chegaria a tela — nao gasta a GPU com isso.

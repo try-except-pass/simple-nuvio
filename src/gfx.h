@@ -293,7 +293,9 @@ typedef enum {
   GFX_COPIA_LANCZOS = 51,  // Lanczos3
   GFX_RCAS = 52,           // FSR 1 RCAS (sharpening after upscale)
   GFX_HDR_OUTPUT = 53,     // Final SDR UI to HDR conversion; preserves all color accuracy
-  GFX_NMODOS = 54
+  // Selected internally for GFX_CARD at rest: no focus, veil or letterbox.
+  GFX_CARD_REST = 54,
+  GFX_NMODOS = 55
 } GfxModo;
 
 typedef struct {
