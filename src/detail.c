@@ -6197,6 +6197,8 @@ static void desenhaAbaConteudo(int aba, float yAba, float a) {
   else desenhaColecao(x, yAba,
                       foco.fileira == SEC_ELENCO ? animFoco[SEC_ELENCO][0] : 0.0f, a);
 }
+#define SEC_READY_Y 300.0f
+static int secReadying;   // sectionsReady is drawing: every section in the same visible place
 static void desenhaSecao(int r, float a, Uint32 agora) {
   int n = secaoN(r);
   // Aba de informacao que nao seja "Criador e elenco": o web TROCA o conteudo
@@ -6251,7 +6253,7 @@ static void desenhaSecao(int r, float a, Uint32 agora) {
     default:             y = epElencoY();   break;
   }
   y -= scrollY;
-
+  if (secReadying) y = SEC_READY_Y;
 
   // TITULO DA SECAO ("Temporadas", "Elenco"), como a referencia. O port nao
   // tinha cabecalho nenhum e as fileiras apareciam soltas, sem dizer o que
@@ -6909,6 +6911,40 @@ static void detail_desenhar_(Uint32 agora) {
   // it was the larger part of the actor page's draw calls (1.0.7 TV test).
   if ((pessoaAberta || colListaAberta) && s >= 0.999f && gfx_opacidade_grupo >= 0.999f) {
     const char *art = arteDe(idx);
+// THE SECTIONS' TEXT, BEFORE THEY ARE SCROLLED TO. A line of text is made the first time it is drawn, within a few
+// milliseconds a frame: going down from the top, the cast, the details and the rest came in gaps (1.0.11 TV test: some
+// 45 lines short in each of 44 frames of the scroll), on the busiest frames of the page. While nothing moves, one
+// section a frame is drawn with opacity 0, until none of its lines is missing. Again when the content changed, and
+// once in a while so that the lines stay in the text cache.
+static void sectionsReady(Uint32 now) {
+  static float last[4];
+  static Uint32 since, doneAt;
+  static unsigned sig;
+  static int next = N_SECOES;
+  float pos[4] = { carOff, cartao, pg, scrollY }, group = gfx_opacidade_grupo, y = scrollY, f = menuOrigemF, a = menuOrigemA;
+  GfxRect origin = menuOrigem;
+  int i, moved = 0, col = menuOrigemCol, before;
+  unsigned h = (unsigned)idx + 1u;
+  for (i = 0; i < 4; i++) { if (fabsf(pos[i] - last[i]) > 0.0005f) moved = 1; last[i] = pos[i]; }
+  if (moved || !since) since = now ? now : 1u;
+  if (now - since < 300u || t < 0.9999f || saindo || pessoaAberta || colListaAberta || trailer_cheia() ||
+      !textogate_aberto(&gateHero) || group < 0.999f) return;
+  for (i = 0; i < N_SECOES; i++) h = (h ^ (unsigned)secaoN(i)) * 16777619u;
+  if (h != sig || (next >= N_SECOES && now - doneAt > 15000u)) { sig = h; next = 0; }
+  while (next < N_SECOES && (next == SEC_PROGTEMP || secaoN(next) <= 0)) next++;   // the chart plays its own entrance
+  if (next >= N_SECOES) return;
+  before = txt_pendentes;
+  gfx_opacidade_grupo = 0.0f;
+  secReadying = 1;
+  scrollY = epElencoY() - SEC_READY_Y;
+  desenhaSecao(next, 1.0f, now);
+  scrollY = y;
+  secReadying = 0;
+  gfx_opacidade_grupo = group;
+  menuOrigem = origin; menuOrigemCol = col; menuOrigemF = f; menuOrigemA = a;
+  if (ponteiro_ativo()) ponteiro_camada();   // its hidden cards cannot be pointed at
+  if (txt_pendentes == before && ++next >= N_SECOES) doneAt = now;
+}
     if (art) (void)tex_obter_hero(art);   // stays in memory for the way back
     gfx_sem_recorte();
     detail_desenhar_topo(s, agora);
@@ -6942,6 +6978,7 @@ static void detail_desenhar_(Uint32 agora) {
       float k = 1.0f - c;
       if (gh > 0.0f) {
         float f = textogate_passo(&gateHero, 0, SDL_GetTicks());
+  sectionsReady(agora);
         float aCar = 1.0f, dyCar = 0.0f;
         if (carro) {
           // O texto e do titulo MONTADO e anda com o cartao dele na tira:
