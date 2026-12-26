@@ -135,12 +135,15 @@ void dicascontrole_abrir(void) {
   compAberto = -1; compPedido = 0;
 }
 // Marker holds the app version that last showed the tips (per device).
+static int seen;   // the file already said yes: it is not read again at every pause on Home
 static int jaVisto(void) {
+  if (seen) return 1;
   char *v = dados_ler(DICASCONTROLE_ARQUIVO);
   char atual[64];
   snprintf(atual, sizeof atual, "%s\n", NV_VERSAO);
   int igual = v && !strcmp(v, atual);
   free(v);
+  seen = igual;
   return igual;
 }
 void dicascontrole_depois_novidades(void) {}
