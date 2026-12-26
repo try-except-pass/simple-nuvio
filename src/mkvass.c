@@ -28,6 +28,15 @@
 // ou um letreiro de 8 s que comecou antes do seek precisa aparecer.
 #define MKVASS_ATRAS_SEG 8.0
 #define MKVASS_LATERAL_SEG 12.0
+// The short side window only protects the start of playback. After this long
+// the reader goes back to MKVASS_JANELA_SEG: with 12 s in hand, one round of
+// failed reads (15 s of back-off, then a 10-60 s pause) emptied the overlay in
+// the middle of the film until the track was picked again.
+#define MKVASS_LATERAL_MS 20000L
+// Below this much video buffered ahead, the side window stays short.
+#define MKVASS_LATERAL_FOLGA_SEG 5.0
+// Longest pause while a line that is still missing is about to be spoken.
+#define MKVASS_PAUSA_CURTA_MS 10000L
 // Teto de Ranges por segundo de relogio. O fio de rede compete com o pipeline
 // pela MESMA conexao/servidor (ver a nota de 320 KB em mkv.c); 8 pedidos
 // pequenos por segundo e uma fracao do que um segmento de video custa.
@@ -3364,13 +3373,21 @@ static void despejar(Fio *f, double pos) {
   }
 }
 
+// 1 while the side reader must stay close to the playhead: before it is
+// adopted, for the first seconds of playback, and whenever video is short.
+static int sideWindowShort(const Fio *f) {
+  if (!f->lateral) return 0;
+  if (f->prebusca) return 1;
+  if (f->folgaJan >= 0.0 && f->folgaJan < MKVASS_LATERAL_FOLGA_SEG) return 1;
+  return !f->herdar && agoraMs() - f->t0 < MKVASS_LATERAL_MS;
+}
+
 // Ate onde a frente do playhead a colheita vai. Em janela, com o corpo ja
 // acima do alvo do despejo (metade de MKVASS_CORPO_ALTO), nao alem do que o
 // ultimo despejo manteve: colher mais longe seria baixar o que o proximo
 // despejo joga fora. Abaixo do alvo ha espaco, e vale a janela de sempre.
 static double alcanceFrente(const Fio *f) {
-  // O leitor lateral conserva a janela depois de adotado por faixas.c.
-  double a = f->lateral ? MKVASS_LATERAL_SEG : f->prebusca ? MKVASS_PREBUSCA_SEG : MKVASS_JANELA_SEG;
+  double a = sideWindowShort(f) ? MKVASS_LATERAL_SEG : f->prebusca ? MKVASS_PREBUSCA_SEG : MKVASS_JANELA_SEG;
   return f->janela && f->manterFrente < a && f->corpoTam >= (size_t)(MKVASS_CORPO_ALTO / 2)
          ? f->manterFrente : a;
 }
@@ -3409,7 +3426,7 @@ static int grupoFim(const Fio *f, int i) {
          f->pontos[j + 1].cluster == f->pontos[i].cluster &&
          f->pontos[j + 1].rel >= f->pontos[i].rel &&
          f->pontos[j + 1].rel - f->pontos[i].rel < MKVASS_JUNTAR &&
-         (!f->lateral || segundosDe(f, f->pontos[j + 1].tempo) <= f->posRef + MKVASS_LATERAL_SEG)) j++;
+         (!f->lateral || segundosDe(f, f->pontos[j + 1].tempo) <= f->posRef + alcanceFrente(f))) j++;
   return j;
 }
 
@@ -3699,7 +3716,9 @@ static void *trabalhar(void *arg) {
                  f->ultSt, f->ultErro, f->pausaMs);
           fflush(stdout);
           f->falhas = 1;
-          esperarMs(f, f->pausaMs);
+          // A missing line due before the pause ends: ask again sooner.
+          esperarMs(f, f->pausaMs > MKVASS_PAUSA_CURTA_MS && t < pos + f->pausaMs / 1000.0
+                       ? MKVASS_PAUSA_CURTA_MS : f->pausaMs);
           continue;
         }
         if (f->falhas >= MKVASS_FALHAS_MAX) {
