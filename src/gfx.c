@@ -5186,6 +5186,18 @@ int gfx_snap_iniciar(int w, int h) {
 }
 
 int gfx_snap_ok(void) { return snapFbo != 0; }
+// THE SNAPSHOT AT THE SCREEN'S OWN SIZE. It was always 1920x1080: with the screen at 720p the frozen Home behind the
+// Saved panel cost 2.25 times the screen's pixels (41 to 47 ms of GPU on the TV, four times per opening) for a copy
+// shown at 720p. At the same size the copy is pixel on pixel, and the backdrop cache serves it.
+static void snapFit(void) {
+  GLint before;
+  if (snapW == telaW && snapH == telaH) return;
+  snapW = telaW; snapH = telaH;
+  glGetIntegerv(GL_TEXTURE_BINDING_2D, &before);
+  glBindTexture(GL_TEXTURE_2D, snapTex);
+  glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, snapW, snapH, 0, GL_RGB, GL_UNSIGNED_BYTE, NULL);
+  glBindTexture(GL_TEXTURE_2D, (GLuint)before);
+}
 
 static unsigned snapGeracao;
 int gfx_snap_ativo(void) { return snapAtivo; }
@@ -5195,6 +5207,7 @@ void gfx_snap_comecar(void) {
   snapGeracao++;
   gfx_ambiente_descarregar();   // a luz e da tela, nao do snapshot
   GFX_OUTRO_INI();
+  snapFit();
   snapTelaW = telaW; snapTelaH = telaH;
   telaW = snapW; telaH = snapH;
   snapAtivo = 1;

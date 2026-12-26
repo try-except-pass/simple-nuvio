@@ -1331,10 +1331,9 @@ int main(int argc, char **argv) {
   // ontem por dois segundos.
   desc_espera_addons_definir(esperaAddonsDaConta);
   desc_iniciar();
-  // RESOLUCAO DE LAYOUT, e nao metade: o snapshot e o fundo parado atras do
-  // painel de Salvos (app.c), e a esquerda dele e uma faixa de 1120 px da home
-  // a 42 % de brilho — na metade, o texto das fileiras amolecia no instante em
-  // que a copia entrava no lugar da home desenhada. RGB, ~6 MB.
+  // Full size, not half: the snapshot is the still background behind the Saved panel (app.c), and to its left a
+  // 1120 px strip of the Home shows at 42% brightness, where half size softened the rows' text the moment the copy
+  // replaced the drawn Home. The first snapshot gives it the screen's own size (gfx.c, snapFit). RGB, up to 6 MB.
   gfx_snap_iniciar((int)NV_TELA_W, (int)NV_TELA_H);
   // Alvo minusculo de proposito: e ele esticado que vira o desfoque do fundo.
   // 480x270: com o gaussiano de duas passadas, o que importa nao e o alvo ser
