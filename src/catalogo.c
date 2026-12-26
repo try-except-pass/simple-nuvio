@@ -2352,7 +2352,7 @@ unsigned cat_revisao_reserva(void) { return __atomic_load_n(&reservaRev, __ATOMI
 int cat_definir_reserva(CatItem *lista, int qtd) {
   CatItem *novo;
   ProgRegistro *regs;
-  int i, k, q, m = 0, ini, moveu = 0, entrou = 0, room;
+  int i, k, q, m = 0, ini, moveu = 0, entrou = 0, room, firstPick;
   if (qtd < 0 || (qtd > 0 && !lista)) return 0;   // qtd 0 = drop the picks (every source is gone)
   // No idiomaorig lookup here: up to 300 picks would each cost a request; the one on screen asks for itself (home.c).
   regs = lerProgresso(&k);
@@ -2360,6 +2360,7 @@ int cat_definir_reserva(CatItem *lista, int qtd) {
   free(regs);
   catTravar();
   room = withSpare(n + qtd);
+  firstPick = n;
   if (n < 1 || !(novo = malloc(sizeof *novo * (size_t)room))) {
     pthread_mutex_unlock(&pubTrava);
     return 0;
@@ -2367,7 +2368,7 @@ int cat_definir_reserva(CatItem *lista, int qtd) {
   ini = inicioReserva(itens, n, fils, nFils);
   if (!qtd && ini >= n) { free(novo); pthread_mutex_unlock(&pubTrava); return 0; }   // nothing to drop
   for (i = 0; i < n; i++) {
-    if (i >= ini && itens[i].heroPool) continue;
+    if (i >= ini && itens[i].heroPool) { if (i < firstPick) firstPick = i; continue; }
     if (i != m) moveu = 1;
     novo[m++] = itens[i];
   }
@@ -2380,13 +2381,22 @@ int cat_definir_reserva(CatItem *lista, int qtd) {
     if (lista[q].poster[0])   arte_reserva_registrar(lista[q].poster,   lista[q].imdb, 1);
     if (lista[q].backdrop[0]) arte_reserva_registrar(lista[q].backdrop, lista[q].imdb, 0);
   }
+  k = n;
   __atomic_store_n(&n, 0, __ATOMIC_RELEASE);
+  pthread_mutex_lock(&epTrava);
+  if (moveu) zerarFaixas(room);
+  else {
+    // A place where another title comes to live (now, or the next one opened) must not keep the old one's episodes.
+    int cleared = 0;
+    garantirFaixas(room);
+    for (i = firstPick; i < nFaixas; i++)
+      if (epQtd[i] && !(i < m && i < k && !strcmp(novo[i].imdb, itens[i].imdb))) { epIni[i] = epQtd[i] = 0; cleared = 1; }
+    if (cleared) epGeracaoSobe();
+  }
+  pthread_mutex_unlock(&epTrava);
   aposentar(itens);
   __atomic_store_n(&itens, novo, __ATOMIC_RELEASE);
   nAlocado = room;
-  pthread_mutex_lock(&epTrava);
-  if (moveu) zerarFaixas(nAlocado); else garantirFaixas(nAlocado);
-  pthread_mutex_unlock(&epTrava);
   __atomic_store_n(&n, m, __ATOMIC_RELEASE);
   __atomic_add_fetch(&reservaRev, 1u, __ATOMIC_RELEASE);
   if (moveu) revisaoSobe();
@@ -2615,6 +2625,8 @@ void cat_trocar_continuar(const CatItem *lista, int qtd) {
     const CatItem *base;
     unsigned rev, state;
     int n0;
+    // Somebody wrote during the last copy, maybe a newer position: the old records must not go over it.
+    if (attempt) { free(regs); regs = lerProgresso(&nRegs); }
     catTravar();
     tTrava = cat_relogio_ms();
     base = itens; n0 = n; qtd = asked;
