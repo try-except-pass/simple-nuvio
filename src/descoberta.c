@@ -501,6 +501,7 @@ static int tituloSemTraducao(const char *json, int serie, const char *t) {
 // LOGOS IN EUROPEAN PORTUGUESE (owner, 2026-12-23). TMDB and fanart.tv tag logos "pt" with no country, so a Brazilian
 // logo cannot be told from a Portuguese one and pt-PT used the English logo (desc_tmdb_arte_idioma). The Apple TV store
 // for Portugal has its own logos (trailerapple_logo_pt); in pt-PT it is asked first.
+static int idiomaNaoIngles(void);
 static int idiomaPtPt(void) {
   const char *l = desc_tmdb_idioma();
   return l && !strncmp(l, "pt-PT", 5);
@@ -662,8 +663,10 @@ static void fotosDoElenco(CatItem *d, const char *imdbSerie, int serie, int mant
         }
         // "LOGO DO ADDON" (Ajustes, desligado de fabrica): o logo que o addon
         // mandou no catalogo fica; o do TMDB so entra em quem nao tinha.
+        // Except one in the interface language, which wins over the add-on's, almost always English (textoDoTmdb).
         int manterAddon = ajustes_logo_addon() && d->origem[0] && logoAntes[0] &&
-                          !ehSvg(logoAntes) && strcmp(logoAntes, d->poster);
+                          !ehSvg(logoAntes) && strcmp(logoAntes, d->poster) &&
+                          !(idiomaNaoIngles() && esc[0] && !strcmp(escIso, base));
         // pt-PT: the Portuguese store's logo instead of TMDB's (see idiomaPtPt). One the item already has (from the
         // translation step) is kept without asking again.
         if (!manterAddon && idiomaPtPt()) {
