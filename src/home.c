@@ -1,3 +1,4 @@
+#include "step.h"
 #include "imdbnota.h"
 #include "pieces.h"
 // Home nativa compatível com a interface moderna do Nuvio 1.0.1 legacy:
@@ -3744,8 +3745,10 @@ static void homeLocalizarVisiveis(Uint32 agora) {
 }
 
 static void home_atualizar_(float dt, Uint32 agora) {
+  step("before-home");
   curadoria_passo();   // a curadoria da fileira Herói, no seu tempo (curadoria.h)
   sincronizarFileiras();
+  step("home-rows");
   if (!homeOculta) homeLocalizarVisiveis(agora);
   // Primeira batida da home viva: ancora o ocio do carrossel no "agora", nao
   // no zero do BSS (ver nota em heroUltTecla).

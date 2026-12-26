@@ -1,4 +1,5 @@
 // Bootstrap: janela, contexto GL, loop e telemetria. Toda a UI vive nos modulos.
+#include "step.h"
 #include "app_id.h"
 #include "arranque.h"
 #include "swapint.h"
@@ -1263,6 +1264,7 @@ int main(int argc, char **argv) {
   // passar do metahub (1920, barato) para a reserva do TMDB sem pedir duas
   // vezes a mesma arte que nao existe. Ver artehero.h.
   artehero_definir_falhou(tex_falhou);
+  artehero_set_logo_unusable(tex_logo_unusable);
   // "Destaque com outra arte" confere se a outra arte nao e o MESMO arquivo
   // do card (mesma url real ou mesmos bytes) — artereserva.h.
   artehero_definir_igual(arte_mesma_imagem);
@@ -1369,6 +1371,7 @@ int main(int argc, char **argv) {
   // devia — um quadro pesado de GPU aparece como swap grande, um quadro pesado
   // de CPU aparece na fase que o causou.
   double perFreq = (double)SDL_GetPerformanceFrequency();
+  const char *fStep = "-", *pStep = "-"; double fStepMs = 0, pStepMs = 0;   // the slowest part of the update (step.h)
   double fEv=0, fBomb=0, fUpd=0, fDes=0, fSwap=0, fAux=0, fClr=0, fDesCpu=0;
   // After the swap: the 3 s report and whatever else runs at the end of the loop (the smoothness test's `post`).
   double fPos = 0; Uint64 tPos = 0;
@@ -1641,7 +1644,7 @@ int main(int argc, char **argv) {
     // a three-second window has only 15 frames and otherwise reports 0 ms.
     if (nvPrimeiroQuadroFeito) {
       if (dtms > pior) { pior = dtms; piorTxtMs = txtMsQuadro; piorTxtN = txtNQuadro;
-                         pEv=fEv; pBomb=fBomb; pUpd=fUpd; pDes=fDes; pSwap=fSwap; pAux=fAux; pClr=fClr; pPrep=fPrep; pGlClr=fGlClr;
+                         pStep=fStep; pStepMs=fStepMs; pEv=fEv; pBomb=fBomb; pUpd=fUpd; pDes=fDes; pSwap=fSwap; pAux=fAux; pClr=fClr; pPrep=fPrep; pGlClr=fGlClr;
                          pUplN=fUplN; pUplB=fUplB;
                          pGfxMs=fGfxMs; pTexMs=fTexMs; pNRect=fNRect; pNProg=fNProg;
                          pNBind=fNBind; pNBusca=fNBusca; pOutMs=fOutMs; pNOut=fNOut; pFill=fFill; pNCheio=fNCheio; pTela=fTela; pTrans=fTrans; }
@@ -1715,7 +1718,9 @@ int main(int argc, char **argv) {
     fBomb = NV_DT(t0);
     fUplN = tex_upl_n; fUplB = tex_upl_bytes;
     t0 = NV_T0();
+    step_reset();
     app_atualizar(dt, agora);
+    step("screen");
     // COR VIVA: UMA vez por quadro, antes do desenho. Consome o pedido que o
     // desenho do quadro anterior fez (corviva_definir) e anda a transicao; o
     // desenho deste quadro so le o resultado (ajustes_acento, NV_COR_FUNDO_*).
@@ -1749,6 +1754,8 @@ int main(int argc, char **argv) {
     corviva_quadro(dt, ajustes_cor_viva(), ajustes_cor_logo(),
                    ajustes_animacoes_reduzidas());
     ajustes_textura_quadro();   // Textura: a do titulo em cena vai ao gfx
+    step("colour");
+    fStep = step_worst(&fStepMs);
     fUpd = NV_DT(t0);
 
     // RECORTE DESLIGADO ANTES DO CLEAR. glClear respeita o scissor test: se
@@ -2025,9 +2032,9 @@ int main(int argc, char **argv) {
         } }
       if (pior > 33.0) {
         printf("[quadro] pior=%.1fms | ev=%.1f bomb=%.1f(%d tex, %.1fMB)"
-               " upd=%.1f clr=%.1f des=%.1f aux=%.1f swap=%.1f tela=%s trans=%s\n",
+               " upd=%.1f clr=%.1f des=%.1f aux=%.1f swap=%.1f tela=%s trans=%s slowest-step=%s/%.1f\n",
                pior, pEv, pBomb, pUplN, pUplB / 1048576.0,
-               pUpd, pClr, pDes, pAux, pSwap, pTela, pTrans);
+               pUpd, pClr, pDes, pAux, pSwap, pTela, pTrans, pStep, pStepMs);
         // 2.0.1: `clr` de 6 e 14 s no Android ao abrir video (Expressluck, TCL
         // A14) e o numero junta seis passos. Aberto em partes so quando pesa:
         // prep = luz ambiente + vidro fosco, gl = o glClear (primeira chamada

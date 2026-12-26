@@ -11,6 +11,7 @@
 //   2. detalhe — camada sobre a tela corrente
 //   3. menu    — camada sobre a tela corrente
 //   4. a tela corrente (home, busca, biblioteca ou ajustes)
+#include "step.h"
 #include "linguas.h"
 #include "arranque.h"
 #include "celbotao.h"
@@ -2141,12 +2142,14 @@ void app_atualizar(float dt, Uint32 agora) {
   // Pausa entre quadros medida uma vez, antes de qualquer tela perguntar se o
   // OK segurado venceu (segurar.h, #387).
   segurar_quadro(agora);
+  step("settings");
   central_atualizar(dt, agora);
   // OK na vitrine da tela de descanso (descanso.h): abre o titulo, so com a
   // Home na frente. Em outra tela o OK so acordou.
   { int k = descanso_pedido_abrir();
     if (k >= 0 && app_na_home()) abrirPorIndice(k); }
   spot_atualizar(dt, agora);
+  step("panels");
   celb_atualizar(dt);
   if (spot_aberto() && !searchAllowed()) spot_fechar();
   cancelarFonteSeSaiu();
@@ -2349,7 +2352,9 @@ void app_atualizar(float dt, Uint32 agora) {
   // E o ciclo automatico — nunca com o player aberto: rajada de HTTP no meio
   // do video disputa CPU e rede com o decodificador.
 #ifndef NV_LEVE
+  step("video");
   if (!player_aberto()) sync_periodico((unsigned)agora);
+  step("sync");
 #endif
   // "CONTINUAR ASSISTINDO" ENVELHECE (issue #66, "it's not updating"). A
   // fileira so era refeita no arranque, ao sair do player e na troca de
@@ -2376,10 +2381,12 @@ void app_atualizar(float dt, Uint32 agora) {
   // no fim do ciclo; esta precisa ser por quadro porque a lista local tambem
   // muda por acao do dono, e nao so quando o sync termina).
   salvos_reconciliar();
+  step("saved");
 
   // Durante a verificacao nao substituir a lista que os workers consultam.
   // ACRESCENTAR pode (#221): os indices de quem ja estava nao mudam.
   addons_drenar();
+  step("sources");
   if (aguardandoFonte != 2) addons_estado();
   // A marca "Sua escolha anterior" na folha que abriu antes de o addon da
   // lembrada responder: confere de novo quando a lista cresce.
@@ -3041,13 +3048,17 @@ void app_atualizar(float dt, Uint32 agora) {
   }
 
   cwRetidoSincronizar();
+  step("routing");
   player_atualizar(dt, agora);
+  step("player");
   // A barra por cima da pagina: o trailer do fundo fica mudo enquanto ela
   // esta aberta (detail_sob_menu). O pedido de barra da pagina e lido em
   // app_evento, no mesmo evento da ESQUERDA, e abre por cima dela.
   detail_sob_menu(detail_aberto() && menu_aberto());
   detail_atualizar(dt, agora);
+  step("title");
   menu_atualizar(dt, agora);
+  step("menu");
   // PÓS-REPRODUÇÃO. O proximo episodio reabre a busca de fonte com o id novo;
   // o titulo relacionado sai do player e abre o detalhe, que e onde o dono
   // escolhe se quer mesmo assistir.
@@ -3074,6 +3085,7 @@ void app_atualizar(float dt, Uint32 agora) {
     } }
 
   vertudo_atualizar(dt, agora);
+  step("see-all");
   ctx_atualizar(dt, agora);
   // Titulo escolhido na grade: abre o detalhe, como se tivesse vindo da home.
   { int idx = vertudo_pediu_abrir();
