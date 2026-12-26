@@ -528,6 +528,7 @@ static float  expAbre = 0.0f;   // 0 fechado, 1 aberto
 // half way through the opening, and the card showed the loading surface for a moment. No wide picture: it stays shut.
 #define EXP_ART_REST_MS 250u
 static int expWideReady;
+#define HERO_ART_EARLY_MS 140u
 
 // MEDIDO na TCL (1920x1080, com.nuvio.tv), capturando 0,8 s e 7,8 s apos a
 // tecla: o card focado vai de 214x320 para 565x320. A ALTURA NAO MUDA e a
@@ -5342,6 +5343,14 @@ static void desenhaHero(Uint32 agora, float saida) {
   // O logo do desejado entra na fila JUNTO com a arte (ver heroPedirLogo).
   if (heroDesejado >= 0 && heroDesejado != heroAtual)
     heroPedirLogo(cat_item_exato(heroDesejado), lay, cheio);
+  // THE FOCUSED TITLE'S ART LOADS WHILE THE FOCUS IS STILL SETTLING. It was asked for only after NV_HERO_REPOUSO_MS, and
+  // then the spotlight waited for the whole decode. HERO_ART_EARLY_MS is just over the repeat of a key held down (130
+  // ms), so going through a row asks for nothing.
+  else if (!focoHero && heroPendente >= 0 && heroPendente != heroAtual && SDL_GetTicks() - heroPendenteEm >= HERO_ART_EARLY_MS) {
+    const char *art = arte_por_identidade(heroPendente, 2);
+    if (art) (void)tex_obter_hero(art);
+    heroPedirLogo(cat_item_exato(heroPendente), lay, cheio);
+  }
   // O proximo do carrossel, nos ultimos NV_HERO_PRE_MS (ver heroPreItem).
   if (heroPreItem >= 0 && heroPreItem != heroAtual && heroDesejado < 0) {
     const char *arteP = arte_por_identidade(heroPreItem, 2);
