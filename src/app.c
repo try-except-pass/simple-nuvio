@@ -1438,27 +1438,28 @@ int app_iniciar(const char *dirArte) {
   return 1;
 }
 
-// --- SPOTLIGHT (spotlight.h) ---------------------------------------------------
-// Atalho: F6 (microfone traduzido por plataforma), F5 (amarela traduzida) e a
-// AMARELA da LG direto — menos no Guia, onde ela alterna a vista. Nao abre por
-// cima do player em tela cheia nem do painel de Salvos (que tem fundo parado
-// proprio, no mesmo FBO).
-static int spotAtalho(const SDL_Event *e) {
+// SEARCH FROM ANY SCREEN: CH-, yellow (or F5) and the voice key (F6) open the Search tab. Not over the player, nor
+// over the Saved panel or the long-press menu.
+static int searchKey(const SDL_Event *e) {
   SDL_Keycode k;
   if (e->type != SDL_KEYDOWN) return 0;
   k = e->key.keysym.sym;
-  if (k == SPOT_TECLA_VOZ || k == SPOT_TECLA_ABRIR) return 1;
-  // AMARELA e CH- abrem o Spotlight. As dicas do controle ensinam CH+/CH- nas tres plataformas.
-  return e->key.keysym.scancode == NV_SCANCODE_YELLOW ||
+  return k == SPOT_TECLA_VOZ || k == SPOT_TECLA_ABRIR || e->key.keysym.scancode == NV_SCANCODE_YELLOW ||
          e->key.keysym.scancode == NV_SCANCODE_CH_DOWN;
 }
-static int spotPode(void) {
-  return tela != TELA_LOGIN && tela != TELA_ESCOLHA_PERFIL && !player_aberto() &&
-         !spainel_aberto();
+static int searchAllowed(void) {
+  return tela != TELA_LOGIN && tela != TELA_ESCOLHA_PERFIL && !player_aberto() && !spainel_aberto() && !ctx_aberto();
+}
+static void openSearch(void) {
+  if (menu_aberto()) menu_fechar();
+  if (detail_aberto()) detail_fechar_seco();
+  if (vertudo_aberta()) vertudo_fechar_seco();
+  trocarTela(TELA_BUSCA);
+  menu_definir_destino(MENU_BUSCAR);
 }
 // LINK EXTERNO (deeplink.h, docs/deeplink.md): o titulo/busca/reproducao que
 // outro app, o launcher ou o adb pediu. Fora do player e do detalhe de antes,
-// como um clique do Spotlight. Titulo fora do catalogo so abre (a descoberta o
+// como um clique num resultado da Busca. Titulo fora do catalogo so abre (a descoberta o
 // busca num fio); o episodio pedido so toca se ele ja esta no catalogo.
 static void deeplinkAbrir(const DeepLink *d) {
   int k = -1, i;
@@ -1490,22 +1491,12 @@ static void deeplinkAbrir(const DeepLink *d) {
   else desc_pedir_titulo_tmdb(d->tmdb, d->serie ? "tv" : "movie");
 }
 
-static void spotAbrir(int voz) {
-  static Uint32 ultimo;
-  Uint32 t = SDL_GetTicks();
-  // Segurar a tecla manda KEYDOWNs separados (ver a AZUL em app_evento): um so abre.
-  if (t - ultimo < 400) return;
-  ultimo = t;
-  if (menu_aberto()) menu_fechar();
-  if (ctx_aberto()) return;
-  spot_abrir(voz);
-}
 // Pessoa do TMDB esperando a pagina do titulo dela chegar (ver SPOT_PESSOA).
 // Vale SPOT_PESSOA_PRAZO_MS: um titulo que chegue depois disso e outro pedido.
 #define SPOT_PESSOA_PRAZO_MS 20000u
 static SpotPedido spotPessoaDepois;
 static Uint32 spotPessoaDesde;
-// Abre a filmografia da pessoa: do Spotlight e da Busca (busca_pediu_pessoa).
+// Abre a filmografia da pessoa da Busca (busca_pediu_pessoa).
 static void abrirPessoa(const SpotPedido *pp) {
   SpotPedido p = *pp;
   // A pagina do titulo de onde a pessoa veio, com a filmografia por cima.
@@ -1531,30 +1522,11 @@ static void abrirPessoa(const SpotPedido *pp) {
       desc_pedir_titulo_tmdb(p.tituloTmdb, p.tituloTipo);
     } }
 }
-// O que a pessoa escolheu no Spotlight, ja com a caixa fechada.
+// What was chosen in the Settings search or the guide search, its box already closed.
 static void spotAtender(void) {
   SpotPedido p;
   if (!spot_pediu(&p)) return;
   switch (p.tipo) {
-    case SPOT_TITULO:
-      abrirPorIndice(p.indice);
-      break;
-    case SPOT_PESSOA:
-      abrirPessoa(&p);
-      break;
-    case SPOT_COLECAO: {
-      const ColFolder *f = col_folder(p.indice);
-      if (f) { detail_fechar(); vertudo_colecao(f); }
-      break; }
-    case SPOT_CATALOGO: {
-      const CatFileira *cf = cat_fileira(p.indice);
-      if (cf && cf->base[0]) { detail_fechar(); vertudo_abrir(cf->base, cf->tipo, cf->catId, cf->titulo); }
-      break; }
-    case SPOT_ADDONS:
-      detail_fechar();
-      addonsui_abrir();
-      trocarTela(TELA_ADDONS);
-      break;
     case SPOT_GUIA:
       if (tela != TELA_AJUSTES) { ajustes_abrir_no_guia(); trocarTela(TELA_AJUSTES); menu_definir_destino(MENU_AJUSTES); }
       ajustes_guia_ir(p.indice);
@@ -1932,7 +1904,7 @@ void app_evento(const SDL_Event *e) {
     saiuPorEsquerda = (e->key.keysym.sym == SDLK_LEFT);
     saiuPorCima = (e->key.keysym.sym == SDLK_UP);
   }
-  if (spotAtalho(e) && spotPode()) { spotAbrir(e->key.keysym.sym == SPOT_TECLA_VOZ); return; }
+  if (searchKey(e) && searchAllowed()) { openSearch(); return; }
   if (player_aberto()) { player_evento(e); return; }
   // A BARRA LATERAL POR CIMA DA PAGINA DO TITULO (dono, 03/10: "pode abrir por
   // cima"): ESQUERDA no comeco de uma fileira pede a barra e a pagina fica
@@ -2191,12 +2163,9 @@ void app_atualizar(float dt, Uint32 agora) {
   { int k = descanso_pedido_abrir();
     if (k >= 0 && app_na_home()) abrirPorIndice(k); }
   diagnostico_intro_atualizar(dt, agora);
-  // Spotlight: a mola de entrada/saida e o ditado correm em qualquer tela; o
-  // OK segurado em "Buscar" (menu.c) abre por aqui, no quadro em que cruza.
   spot_atualizar(dt, agora);
   celb_atualizar(dt);
-  if (menu_pediu_spotlight() && spotPode()) spotAbrir(0);
-  if (spot_aberto() && !spotPode()) spot_fechar();
+  if (spot_aberto() && !searchAllowed()) spot_fechar();
   cancelarFonteSeSaiu();
   processarFonteJob();
   // A QUALIDADE DA IMAGEM CHEGA AOS DOIS MODULOS QUE A CONSOMEM, e so quando

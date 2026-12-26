@@ -6,7 +6,7 @@
 //      da dica acende; tecla de toque faz a prensa (encolhe + onda) e tecla de
 //      segurar mostra o ANEL enchendo pelo tempo do gesto;
 //   2. o COMPONENTE DE VERDADE abre pela mesma funcao da tecla de verdade
-//      (spainel_abrir, spot_abrir, central_abrir, ctx_abrir, menu_abrir),
+//      (spainel_abrir, central_abrir, ctx_abrir, menu_abrir),
 //      enquanto o controle encolhe para o canto;
 //   3. a legenda (titulo + uma frase) esmaece ao lado do componente;
 //   4. o componente fecha e a proxima dica entra.
@@ -31,24 +31,24 @@
 #include "menu.h"
 #include "ponteiro.h"
 #include "salvospainel.h"
-#include "spotlight.h"
 #include "telefoneui.h"
 #include "text.h"
 #include <math.h>
 #include <stdlib.h>
 
 // O QUE CADA DICA ABRE. A ordem e a verificada em docs/dicas-controle-205.md.
-enum { COMP_SALVOS, COMP_SPOT, COMP_CENTRAL, COMP_CTX, COMP_MENU };
+// COMP_NONE: the Search tab is a whole screen, so its tip only shows the key.
+enum { COMP_SALVOS, COMP_NONE, COMP_CENTRAL, COMP_CTX, COMP_MENU };
 static int compDaDica(int modo, int pagina) {
   if (modo == DICAS_TOQUE) {
-    static const int t[] = { COMP_SALVOS, COMP_SPOT, COMP_CTX, COMP_MENU };
+    static const int t[] = { COMP_SALVOS, COMP_NONE, COMP_CTX, COMP_MENU };
     return t[pagina];
   }
-  static const int t[] = { COMP_SALVOS, COMP_SPOT, COMP_CENTRAL, COMP_CTX };
+  static const int t[] = { COMP_SALVOS, COMP_NONE, COMP_CENTRAL, COMP_CTX };
   return t[pagina];
 }
 static int ehSegurar(int modo, int pagina) {
-  if (modo == DICAS_TOQUE) return pagina == 1 || pagina == 2;
+  if (modo == DICAS_TOQUE) return pagina == 2;
   return pagina == 2 || pagina == 3;
 }
 
@@ -106,8 +106,6 @@ static void compAbrir(int comp) {
       else spainel_abrir();
       break;
     }
-    // Demo: abre sem o teclado nativo (spot_abrir chamaria o IME no Android).
-    case COMP_SPOT: if (!spot_aberto()) spot_abrir_demo(); break;
     case COMP_CENTRAL: if (!central_aberta()) central_abrir(); break;
     case COMP_CTX: {
       if (ctx_aberto()) break;
@@ -123,7 +121,6 @@ static void compFechar(int comp) {
   if (secoTeste) return;
   switch (comp) {
     case COMP_SALVOS: if (spainel_aberto()) spainel_fechar(); break;
-    case COMP_SPOT: if (spot_aberto()) spot_fechar(); break;
     case COMP_CENTRAL: if (central_aberta()) central_fechar(); break;
     case COMP_CTX: if (ctx_aberto()) {
         SDL_Event e = {0};
@@ -224,15 +221,15 @@ const char *dicascontrole_tecla(int p) {
   return p == 2 ? "Segurar CH+" : "Segure OK";
 }
 static const char *titulo(int p) {
-  static const char *const tv[] = { "Painel de Salvos", "Spotlight", "Central de controle", "Segurar OK num cartaz" };
-  static const char *const toque[] = { "Painel de Salvos", "Spotlight", "Segure para opções", "Barra lateral" };
+  static const char *const tv[] = { "Painel de Salvos", "Buscar", "Central de controle", "Segurar OK num cartaz" };
+  static const char *const toque[] = { "Painel de Salvos", "Buscar", "Segure para opções", "Barra lateral" };
   return dicascontrole_modo() == DICAS_TOQUE ? toque[p] : tv[p];
 }
 static const char *frase(int p) {
   if (dicascontrole_modo() == DICAS_TOQUE) {
     static const char *const toque[] = {
       "Toque no relógio para abrir Salvos e Avisos.",
-      "Segure Buscar no menu para abrir o Spotlight.",
+      "Buscar filmes, séries, pessoas e canais",
       "Toque e segure um cartaz para abrir o menu.",
       "Deslize da borda esquerda para abrir o menu."
     };
@@ -240,7 +237,7 @@ static const char *frase(int p) {
   }
   static const char *const tv[] = {
     "CH+ abre Salvos e Avisos na lateral direita.",
-    "CH- abre o Spotlight, a busca de qualquer tela.",
+    "CH- abre a busca de qualquer tela.",
     "Segure CH+ e a ilha vira um painel de ajustes rápidos, com atalhos que você escolhe.",
     "Segure OK num cartaz para ver opções do título."
   };

@@ -260,8 +260,7 @@ static SDL_Keycode codigoDaTecla(const char *nome) {
   if (!strcmp(nome, "azul"))  return SDLK_PAGEUP;
   // "zero" cicla o modo de aspecto no player (tecla 0 do controle).
   if (!strcmp(nome, "zero"))  return SDLK_0;
-  // "spotlight" abre a caixa de busca por cima da tela (a AMARELA), "voz" e o
-  // botao de microfone (F6: abre e, onde ha ditado, ja comeca). spotlight.h.
+  // "spotlight" is the yellow key and "voz" the microphone button: both open the Search tab.
   if (!strcmp(nome, "spotlight")) return SDLK_F5;
   if (!strcmp(nome, "voz"))   return SDLK_F6;
   return 0;

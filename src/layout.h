@@ -106,7 +106,7 @@ int layout_modo_mobile(void);
 // SDL_scancode.h padrao, por isso vem como numero.
 #define NV_SCANCODE_BACK 482
 #define NV_SCANCODE_BLUE 489 // SDL_webOS.h: SDL_WEBOS_SCANCODE_BLUE
-// AMARELA: abre o Spotlight (spotlight.h) fora do Guia, que a usa para alternar
+// AMARELA: abre a Busca (app.c, openSearch) fora do Guia, que a usa para alternar
 // a vista. 488 MEDIDO no D1: "[tecla] scancode=488" em 34 envios de log webOS.
 #define NV_SCANCODE_YELLOW 488 // SDL_WEBOS_SCANCODE_YELLOW
 // CH+/CH- do controle da LG. Existiam no SDL_webOS.h do sysroot e nao tinham
