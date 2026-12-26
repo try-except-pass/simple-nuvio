@@ -114,10 +114,12 @@ extern void NV_CAT_TEST_CACHE_MEIO(void);
 #define CAT_APOSENTADOS_MAX 16
 static CatItem *aposentados[CAT_APOSENTADOS_MAX];
 static int nAposentados;
+static int copying;   // under pubTrava: threads copying the published block without the lock; nothing is freed meanwhile
 
 // Sob pubTrava.
 static void aposentar(CatItem *bloco) {
   if (!bloco) return;
+  if (nAposentados == CAT_APOSENTADOS_MAX && copying) return;   // full and somebody still reading: this one is left behind
   if (nAposentados == CAT_APOSENTADOS_MAX) {
     static int avisou;
     if (!avisou) {
@@ -140,7 +142,7 @@ void cat_quadro(void) {
   int k;
   if (!catFioPrincipalOk) { catFioPrincipal = pthread_self(); catFioPrincipalOk = 1; }
   if (pthread_mutex_trylock(&pubTrava)) return;   // another thread is publishing: the old blocks wait for the next frame
-  if (nAposentados > 1) {
+  if (nAposentados > 1 && !copying) {
     for (k = 0; k < nAposentados - 1; k++) free(aposentados[k]);
     aposentados[0] = aposentados[nAposentados - 1];
     nAposentados = 1;
@@ -2604,36 +2606,66 @@ void cat_definir_tudo(const CatItem *lista, int qtd,
 // disjuntas, entao nenhuma outra muda de conteudo. Fileira esvaziada sai da
 // lista; fileira que nao existia entra na posicao 0, onde montar() a poria.
 //
-// Roda sob pubTrava: a descoberta pode estar trocando o catalogo neste mesmo
-// instante, e duas trocas simultaneas liberariam o mesmo bloco duas vezes.
+// THE COPY IS MADE WITHOUT THE LOCK. The block is 9 MB: copied under pubTrava, every 10 minutes and after every video, it
+// held the drawing thread for up to 44 ms (28 ms with the row empty and nothing to change). The new block is built from
+// a pinned one and published only if nobody wrote to the catalogue meanwhile; the third try keeps the lock. A result
+// equal to what is published is thrown away, and the Home does not rebuild its rows for it.
 void cat_trocar_continuar(const CatItem *lista, int qtd) {
   // static (40 KB): so e usado depois de pubTrava, que serializa as chamadas.
   static CatFileira novas[CAT_FIL_MAX];
-  CatItem *novo;
-  int r, cw = -1, cwIni = 0, cwN = 0, delta, novoN, nv = 0, nRegs;
-  double tTrava, tProg;
+  CatItem *novo = NULL;
+  int r, cw = -1, cwIni = 0, cwN = 0, delta = 0, novoN = 0, nv = 0, nRegs, attempt, same = 0;
+  const int asked = qtd < 0 ? 0 : qtd;
+  double tTrava = 0.0, tProg = 0.0;
   // O disco e lido ANTES da trava (#203); a aplicacao e no bloco novo, antes
   // de ele ser publicado. Ver aplicarProgressoEm.
-  ProgRegistro *regs;
-  if (qtd < 0) qtd = 0;
-  regs = lerProgresso(&nRegs);
-  catTravar();
-  tTrava = cat_relogio_ms();
-  for (r = 0; r < nFils; r++)
-    if (!strcmp(fils[r].chave, "continue_watching")) {
-      cw = r; cwIni = fils[r].ini; cwN = fils[r].n; break;
+  ProgRegistro *regs = lerProgresso(&nRegs);
+  for (attempt = 0; ; attempt++) {
+    const int locked = attempt >= 2;
+    const CatItem *base;
+    unsigned rev, state;
+    int n0;
+    catTravar();
+    tTrava = cat_relogio_ms();
+    base = itens; n0 = n; qtd = asked;
+    rev = __atomic_load_n(&catRevisao, __ATOMIC_RELAXED); state = __atomic_load_n(&catMudancas, __ATOMIC_RELAXED);
+    cw = -1; cwIni = cwN = 0;
+    for (r = 0; r < nFils; r++)
+      if (!strcmp(fils[r].chave, "continue_watching")) {
+        cw = r; cwIni = fils[r].ini; cwN = fils[r].n; break;
+      }
+    delta = qtd - cwN;
+    novoN = n0 + delta;
+    if (novoN > CAT_MAX) { qtd -= novoN - CAT_MAX; delta = qtd - cwN; novoN = CAT_MAX; }
+    if (novoN < 0 || !(novo = malloc(sizeof(CatItem) * (size_t)(novoN > 0 ? novoN : 1)))) {
+      pthread_mutex_unlock(&pubTrava); free(regs); return;
     }
-  delta = qtd - cwN;
-  novoN = n + delta;
-  if (novoN > CAT_MAX) { qtd -= novoN - CAT_MAX; delta = qtd - cwN; novoN = CAT_MAX; }
-  if (novoN < 0) { pthread_mutex_unlock(&pubTrava); free(regs); return; }
-  novo = malloc(sizeof(CatItem) * (size_t)(novoN > 0 ? novoN : 1));
-  if (!novo) { pthread_mutex_unlock(&pubTrava); free(regs); return; }
-  if (cwIni) memcpy(novo, itens, sizeof(CatItem) * (size_t)cwIni);
-  if (qtd) memcpy(novo + cwIni, lista, sizeof(CatItem) * (size_t)qtd);
-  if (n - cwIni - cwN > 0)
-    memcpy(novo + cwIni + qtd, itens + cwIni + cwN,
-           sizeof(CatItem) * (size_t)(n - cwIni - cwN));
+    if (!locked) { copying++; pthread_mutex_unlock(&pubTrava); }
+    if (cwIni) memcpy(novo, base, sizeof(CatItem) * (size_t)cwIni);
+    if (qtd) memcpy(novo + cwIni, lista, sizeof(CatItem) * (size_t)qtd);
+    if (n0 - cwIni - cwN > 0)
+      memcpy(novo + cwIni + qtd, base + cwIni + cwN, sizeof(CatItem) * (size_t)(n0 - cwIni - cwN));
+    tProg = cat_relogio_ms();
+    aplicarProgressoEm(novo, novoN, regs, nRegs);   // still private: nobody else sees `novo`
+    tProg = cat_relogio_ms() - tProg;
+    same = delta == 0 && (novoN < 1 || !memcmp(novo, base, sizeof(CatItem) * (size_t)novoN));
+    if (locked) break;
+    catTravar();
+    copying--;
+    tTrava = cat_relogio_ms();
+    if (itens == base && n == n0 && rev == __atomic_load_n(&catRevisao, __ATOMIC_RELAXED) &&
+        state == __atomic_load_n(&catMudancas, __ATOMIC_RELAXED)) break;
+    pthread_mutex_unlock(&pubTrava);
+    free(novo);
+  }
+  if (same) {
+    if (podarContinuar(removidoVence, NULL)) { revisaoSobe(); mudou(); }
+    pthread_mutex_unlock(&pubTrava);
+    free(novo); free(regs);
+    printf("[cat] continuar assistindo: %d item(ns), nothing changed (try %d)\n", qtd, attempt + 1);
+    fflush(stdout);
+    return;
+  }
   for (r = 0; r < nFils; r++) {
     CatFileira f = fils[r];
     if (r == cw) { f.n = qtd; }
@@ -2650,11 +2682,6 @@ void cat_trocar_continuar(const CatItem *lista, int qtd) {
     novas[0].ini = 0; novas[0].n = qtd;
     nv++;
   }
-  // Ainda privado: ninguem mais enxerga `novo`. O custo fica dentro da trava
-  // (o bloco so pode ser montado com ela), e e medido abaixo.
-  tProg = cat_relogio_ms();
-  aplicarProgressoEm(novo, novoN, regs, nRegs);
-  tProg = cat_relogio_ms() - tProg;
   __atomic_store_n(&n, 0, __ATOMIC_RELEASE);
   nFils = 0;
   aposentar(itens);
