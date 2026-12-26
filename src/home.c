@@ -1411,6 +1411,19 @@ static int heroArtePlana(const CatItem *item, const char *path, float *asp) {
   return 1;
 }
 
+// Is this slide's picture saved in the backdrop cache (gfx.c)? Asking has it saved. A slide too faint to be drawn
+// (desenhaArteHero) needs none. -1: this picture is never saved (a poster, a blurred still).
+static int heroSaved(GfxRect r, GfxModo mode, const CatItem *item, const char *art, GLuint tex, float alpha) {
+  float asp = 0.0f;
+  int saved;
+  if (alpha <= 0.004f) return 1;
+  if (!tex || !heroArtePlana(item, art, &asp)) return -1;
+  gfx_tex_aspect_atual = asp;
+  saved = gfx_assar_conferir(r, tex, mode, alpha);
+  gfx_tex_aspect_atual = 0.0f;
+  return saved;
+}
+
 static void desenhaPlaceholderHero(GfxRect r, const CatItem *item, float alpha,
                                    int esperando) {
   GfxRect bloco = { r.x + r.w * 0.58f, r.y + 32.0f,
@@ -5330,6 +5343,23 @@ static void desenhaHero(Uint32 agora, float saida) {
       artePronta = 1;
       heroEstourou = 1;
     }
+    // THE CHANGE STARTS WITH THE NEW SLIDE'S COPY READY: a few frames, the time of its bake. Without it the first
+    // frames of every change drew both slides with the full shader, 25 ms of GPU each on the TV. Not while the
+    // hero itself changes size (nothing to save then), nor past HERO_COPY_MAX frames.
+    { enum { HERO_COPY_MAX = 12 };
+      static GfxRect lastR;
+      static int waited, waitedFor = -1;
+      int still = !memcmp(&lastR, &r, sizeof r);
+      lastR = r;
+      if (waitedFor != heroDesejado) { waitedFor = heroDesejado; waited = 0; }
+      if (artePronta && !heroEstourou && arteD && still && !motionReduzido && waited < HERO_COPY_MAX &&
+          !(heroDirDesejado != 0 && ajustes_hero_deslizar()) && (modoHero == GFX_HERO || modoHero == GFX_HERO_CHEIO) &&
+          heroSaved(r, modoHero, cat_item_exato(heroDesejado), arteD, tex_obter_hero(arteD), 0.5f) == 0) {
+        waited++;
+        artePronta = 0;
+      }
+      if (artePronta) waitedFor = -1;
+    }
     if (artePronta) {
       // A ESPERA REAL, medida e nao suposta. E o intervalo entre o foco parar
       // (heroDesejadoEm) e o heroi corresponder — que e exatamente o que o
@@ -5500,15 +5530,11 @@ static void desenhaHero(Uint32 agora, float saida) {
       // BOTH SLIDES FROM THE BACKDROP CACHE when it holds them: over the Frost or the light each fading slide is a
       // translucent layer (gfx.c, assarTentar's leaking path), and two copies blended over the background cost a
       // fraction of the one-pass shader, which reads three pictures per pixel (1.0.7 TV test: about 25 ms of GPU
-      // on every frame of a slide change, cache on or off). Asking counts as seeing them: two frames into the
-      // change both are baked, and until then the one-pass shader draws.
+      // on every frame of a slide change, cache on or off). Asking counts as seeing them: the change waits
+      // for them (above), and without them the one-pass shader draws.
       float aA = anim_suave(heroEntra) * aArte, aB = anim_suave(heroSai) * aArte;
-      int emCache;
-      gfx_tex_aspect_atual = aspB;
-      emCache = gfx_assar_conferir(r, tAnt, modoHero, aB);
-      gfx_tex_aspect_atual = aspA;
-      emCache = gfx_assar_conferir(r, tAtu, modoHero, aA) && emCache;
-      gfx_tex_aspect_atual = 0.0f;
+      int emCache = heroSaved(r, modoHero, cAnt, arteB, tAnt, aB) == 1;
+      emCache = heroSaved(r, modoHero, ci, arteA, tAtu, aA) == 1 && emCache;
       if (!emCache) camadas = gfx_hero_camadas(r, modoHero, tAtu, aspA, aA, tAnt, aspB, aB);
     }
   }
@@ -5533,22 +5559,18 @@ static void desenhaHero(Uint32 agora, float saida) {
                            arteA != NULL && arteA[0] != 0);
   }
   }
-  // THE NEXT SLIDE'S COPIES, BEFORE THE CHANGE. The carousel knows what comes
-  // next (heroPreItem) while this slide is still: asking the backdrop cache for
-  // both at a fading alpha has them saved, one per frame, so the crossfade
-  // starts as two copies instead of two or three frames of the full shader.
-  if (heroPreItem >= 0 && heroPreItem != indiceAtual && !deslizando && heroSai <= 0.0f && tAtu &&
-      aArte > 0.999f && aTrailer <= 0.0f) {
-    const CatItem *next = cat_item_exato(heroPreItem);
-    const char *art = arte_por_identidade(heroPreItem, 2);
-    GLuint tex = art ? tex_obter_hero(art) : 0;
-    float asp = 0.0f, aspNow = 0.0f;
-    if (tex && heroArtePlana(next, art, &asp) && heroArtePlana(ci, arteA, &aspNow)) {
-      gfx_tex_aspect_atual = asp;
-      (void)gfx_assar_conferir(r, tex, modoHero, 0.5f);
-      gfx_tex_aspect_atual = aspNow;
-      (void)gfx_assar_conferir(r, tAtu, modoHero, 0.5f);
-      gfx_tex_aspect_atual = 0.0f;
+  // THE NEXT SLIDES' COPIES, BEFORE THE CHANGE: while this slide is still, the one the carousel shows next
+  // (heroPreItem) and the two a press of left or right would show, when their pictures are already here. Asking the
+  // backdrop cache has them saved, a band a frame.
+  if (!deslizando && heroSai <= 0.0f && tAtu && aArte > 0.999f && aTrailer <= 0.0f && heroDesejado < 0 &&
+      (modoHero == GFX_HERO || modoHero == GFX_HERO_CHEIO)) {
+    int next[3] = { heroPreItem, -1, -1 }, n = heroNLista(), pos = focoHero && n >= 2 ? heroPosDe(heroAtual) : -1, k;
+    if (pos >= 0) { next[1] = heroIdxEm((pos + 1) % n); next[2] = heroIdxEm((pos + n - 1) % n); }
+    for (k = 0; k < 3; k++) {
+      const char *art;
+      if (next[k] < 0 || next[k] == indiceAtual || (k && next[k] == next[0]) || (k == 2 && next[2] == next[1])) continue;
+      art = arte_por_identidade(next[k], 2);
+      if (art) (void)heroSaved(r, modoHero, cat_item_exato(next[k]), art, tex_obter_hero_quente(art), 0.5f);
     }
   }
   // RAMPAS SOBRE O TRAILER (#290, dono 06/10: "vamos colocar o gradiente
