@@ -1,7 +1,6 @@
 // Second subtitle session. See legenda2.h for the contract.
 #include "subfetch.h"
 #include "legenda2.h"
-#include "rede.h"
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>

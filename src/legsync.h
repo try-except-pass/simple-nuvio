@@ -151,6 +151,9 @@ typedef struct {
   int estado, rastreia, espera, final, troca;   // final: 0 nao sincronizada, 1 sincronizada, 2 embutida
   unsigned desde, iniciou;
 } LegSyncPil;
+// The start of a state, 0 being "none". It was `now | 1`: one millisecond ahead whenever now was even, so the elapsed
+// time wrapped around and the final notice was taken down in the same step that put it up, half of the times.
+static inline unsigned legsync_stamp(unsigned now) { return now ? now : 1u; }
 // Um passo (so com rastreia ou espera). Devolve bits LEGSYNC_PIL_*.
 int legsync_pil_passo(LegSyncPil *p, const LegSyncVisao *v, unsigned agora, const char *provedor, char *texto, unsigned tam);
 // The last notice (applied, synced, failed) counts its time only while it can be seen: it used to run out behind the

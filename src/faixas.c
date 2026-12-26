@@ -230,7 +230,7 @@ static char pilNotice[200];      // the text asked for in the last frame
 static uint64_t pilEsperaHash;   // a legenda que o plano esta tentando
 
 static Uint32 pilAgora(void) { return SDL_GetTicks(); }
-static void pilIr(int e, Uint32 agora) { if (pil.estado != e) { pil.estado = e; pil.desde = agora ? agora : 1u; } }
+static void pilIr(int e, Uint32 agora) { if (pil.estado != e) { pil.estado = e; pil.desde = legsync_stamp(agora); } }
 static void pilZerar(void) { pil.estado = pil.rastreia = pilBusca = pil.final = pilFalhaBaixar = 0; pil.troca = 0; pilHash = 0; pilTexto[0] = 0; }
 
 // Nome do provedor sem o sufixo de hospedagem ("AIOStreams | ElfHosted" -> "AIOStreams").
@@ -359,7 +359,7 @@ void faixas_shot_pilula(int estado, const char *idioma, const char *provedor, Ui
     pil.final = legsync_pilula_final(&v, pilProvedor, pilTexto, sizeof pilTexto);
     estado = PIL_APLICADA;
   }
-  pil.estado = estado; pil.desde = agora | 1u;
+  pil.estado = estado; pil.desde = legsync_stamp(agora);
 }
 #endif
 

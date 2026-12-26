@@ -7,7 +7,6 @@
 #include "linguas.h"
 #include "naovideo.h"
 #include "perfisessao.h"
-#include "rede.h"
 #include <SDL2/SDL.h>
 #include <pthread.h>
 #include <stdatomic.h>

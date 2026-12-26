@@ -1,7 +1,7 @@
 #include "subfetch.h"
 #include "legenda.h"
 #include "assrender.h"
-#include "rede.h"
+#include "vazao.h"
 #include "idioma.h"
 #include <pthread.h>
 #include <stdlib.h>
@@ -689,20 +689,6 @@ void legenda_pre_reiniciar(void) {
 
 typedef struct { char url[1400]; unsigned g; LegendaBaixada pronto; void *u; PreDownload *pre; } Pedido;
 
-/* So o host do link, para o log de tempo: caminho e query levam a chave do
- * addon/debrid e nunca saem daqui; "usuario:senha@" tambem cai fora. */
-static void hostDoLink(const char *url, char *dst, size_t n) {
-  const char *a = strstr(url, "://"), *f, *arroba;
-  size_t k;
-  a = a ? a + 3 : url;
-  f = a + strcspn(a, "/?#");
-  for (arroba = a; arroba < f; arroba++) if (*arroba == '@') a = arroba + 1;
-  k = (size_t)(f - a);
-  if (k >= n) k = n - 1;
-  memcpy(dst, a, k); dst[k] = 0;
-  if (!k) snprintf(dst, n, "-");
-}
-
 static double msAgora(void) {
   struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t);
   return t.tv_sec * 1000.0 + t.tv_nsec / 1e6;
@@ -721,7 +707,7 @@ static void *preBaixar(void *u) {
   PreDownload *p = u;
   double t0 = msAgora(); long nb = 0;
   char *bruto = sub_fetch(p->url, 20, 1, unwanted, p, &nb);
-  char host[128]; hostDoLink(p->url, host, sizeof host);
+  char host[128]; if (!vazao_host_publico(p->url, host, sizeof host)) snprintf(host, sizeof host, "-");   // the path and query carry the add-on's key
   printf("[legenda] download: host=%s %ld bytes em %.0f ms%s\n",
          host, bruto ? nb : 0L, msAgora() - t0, bruto ? "" : " (falhou)");
   fflush(stdout);
@@ -764,7 +750,7 @@ void legenda_pre_baixar(const char *url) {
 static void *baixar(void *u) {
   Pedido *p=u; long nb=0; const char *cs="utf-8";
   char host[128]; double t0=msAgora();
-  hostDoLink(p->url,host,sizeof host);
+  if (!vazao_host_publico(p->url, host, sizeof host)) snprintf(host, sizeof host, "-");
   char *bruto;
   int reaproveitado = p->pre != NULL;
   if (p->pre) {

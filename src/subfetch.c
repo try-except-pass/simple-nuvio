@@ -1,6 +1,7 @@
 // See subfetch.h.
 #include "subfetch.h"
 #include "rede.h"
+#include "vazao.h"
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -70,24 +71,20 @@ static void drop(int i) {
   free(kept[i].url); free(kept[i].body);
   memset(&kept[i], 0, sizeof kept[i]);
 }
-static void keep(const char *url, const char *body, long n) {
+static int oldest(void) {   // an empty place has `used` 0
   int at = 0;
+  for (int i = 1; i < SUB_KEEP; i++) if (kept[i].used < kept[at].used) at = i;
+  return at;
+}
+static void keep(const char *url, const char *body, long n) {
+  int at;
   if (n > SUB_KEEP_BYTES / 4) return;
-  for (;;) {
-    at = 0;
-    for (int i = 0; i < SUB_KEEP; i++) {
-      if (!kept[i].url) { at = i; break; }
-      if (kept[i].used < kept[at].used) at = i;
-    }
-    if (!kept[at].url && keptBytes + n <= SUB_KEEP_BYTES) break;
-    if (!kept[at].url) {   // room for one more, not for its bytes: the oldest one leaves
-      int old = -1;
-      for (int i = 0; i < SUB_KEEP; i++) if (kept[i].url && (old < 0 || kept[i].used < kept[old].used)) old = i;
-      if (old < 0) return;
-      at = old;
-    }
+  while (keptBytes + n > SUB_KEEP_BYTES) {
+    at = -1;
+    for (int i = 0; i < SUB_KEEP; i++) if (kept[i].url && (at < 0 || kept[i].used < kept[at].used)) at = i;
     drop(at);
   }
+  drop(at = oldest());
   kept[at].url = strdup(url);
   kept[at].body = copyOf(body, n);
   if (!kept[at].url || !kept[at].body) { free(kept[at].url); free(kept[at].body); memset(&kept[at], 0, sizeof kept[at]); return; }
@@ -96,16 +93,9 @@ static void keep(const char *url, const char *body, long n) {
 }
 
 static Host *hostOf(const char *url) {   // under `lock`
-  const char *a = strstr(url, "://"), *e, *at;
   char name[sizeof hosts[0].name];
-  size_t n;
   Host *free_ = NULL;
-  a = a ? a + 3 : url;
-  e = a + strcspn(a, "/?#");
-  for (at = a; at < e; at++) if (*at == '@') a = at + 1;
-  n = (size_t)(e - a);
-  if (n >= sizeof name) n = sizeof name - 1;
-  memcpy(name, a, n); name[n] = 0;
+  if (!vazao_host_publico(url, name, sizeof name)) snprintf(name, sizeof name, "-");
   for (size_t i = 0; i < sizeof hosts / sizeof *hosts; i++) {
     Host *h = &hosts[i];
     if (h->name[0] && !strcasecmp(h->name, name)) return h;
