@@ -883,6 +883,7 @@ static float dinHeroY(void) {
 // Focus on the hero: how far the first row was raised above its usual place so that a tenth of its cards shows (taller
 // posters, more). The hero's text and button rise with it, or the row's title ends up touching the button.
 static float heroLift, velLift;
+#define ROW_RISE_MAX 160.0f   // more would push the hero's text off the top
 #define MODERN_BUTTON_AIR 30.0f   // Modern: button to the title of the row below, the same distance as in the other layouts
 static int heroLiftSet;
 static float heroCrescePx, heroCresceAlvo, velCresce;
@@ -4143,6 +4144,13 @@ static void home_atualizar_(float dt, Uint32 agora) {
         float maxY = topoFileiras() + tot - fileiraGap() + ROW_FOOT - NV_TELA_H;
         alvoY = fminf(alvoY, fmaxf(maxY, 0.0f));
       }
+      // Large posters or names: a row taller than the space under its anchor rises until its names fit, and the art
+      // and the text above give way (heroCresceAlvo below zero).
+      if (r >= 0 && r < nFileiras) {
+        float foot = topoFileiras() + NV_LEGACY_ROW_HEAD_H + alturaTotalFil(r) + ROW_FOOT - NV_TELA_H;
+        for (int i = 0; i < r; i++) foot += NV_LEGACY_ROW_HEAD_H + alturaTotalFil(i) + fileiraGap();
+        if (foot > alvoY) alvoY = fminf(foot, alvoY + ANC(ROW_RISE_MAX));
+      }
     } else alvoY -= folgaUma;
   }
   scrollY = homeScrollYPasso(alvoY, dt, motionReduzido);
@@ -4150,7 +4158,8 @@ static void home_atualizar_(float dt, Uint32 agora) {
     int f = focoHero || foco.fileira < 0 || foco.fileira >= nFileiras ? 0 : foco.fileira;
     float repouso = topoFileiras() - alvoY;
     for (int i = 0; i < f; i++) repouso += NV_LEGACY_ROW_HEAD_H + alturaTotalFil(i) + fileiraGap();
-    heroCresceAlvo = fmaxf(0.0f, repouso - topoFileiras());
+    heroCresceAlvo = repouso - topoFileiras();
+    if (heroCresceAlvo < 0.0f && (layoutHome() == HOME_LAYOUT_DINAMICA || !heroLigado() || homeRetratoTelefone())) heroCresceAlvo = 0.0f;
     heroCrescePx = anim_mola2_reduzida(&velCresce, heroCrescePx, heroCresceAlvo, dt, NV_MOLA2_SCROLL, motionReduzido);
     // Its last thousandths of a pixel took half a second, the art's height changing in every frame.
     if (fabsf(heroCrescePx - heroCresceAlvo) < 0.6f && fabsf(velCresce) < 12.0f) { heroCrescePx = heroCresceAlvo; velCresce = 0.0f; }
@@ -5194,7 +5203,7 @@ static void desenhaHero(Uint32 agora, float saida) {
       r.h = full.h + (r.h - full.h) * e;
       resizing = e > 0.0f && e < 1.0f;
     }
-    if (heroCresce() > 0.0f && heroCrescePx != heroCresceAlvo) resizing = 1;   // growing to meet the row
+    if (heroCresce() != 0.0f && heroCrescePx != heroCresceAlvo) resizing = 1;   // growing to meet the row
     heroVeuLayout(lay, r.h);
     logoH = NV_PAD_LOGO_H; sinW = NV_PAD_SIN_W; sinLinhas = HOME_HERO_SIN_LINHAS;
     btnH = NV_HERO_BOTAO_COMPACTO_H / 0.9f * homeParteK(SIZE_HOME_BUTTON); btnGap = 22.0f;
@@ -7978,7 +7987,7 @@ static void home_desenhar_(Uint32 agora) {
     // No retrato a visibilidade acompanha o recorte real, inclusive antes
     // do primeiro gesto; a memoria do foco nao esconde fileiras acessiveis.
     // Rows above the focused one fade from where it really rests, so a stretched hero has nothing over it.
-    float fade=alfaFileiraHome(r, y, !focoHero && r < foco.fileira ? topoFil + heroCresce() : topoFil, corte);
+    float fade=alfaFileiraHome(r, y, !focoHero && (r < foco.fileira || heroCresce() < 0.0f) ? topoFil + heroCresce() : topoFil, corte);   // below zero: the row in focus itself rests higher
     gfx_opacidade_grupo=fade*fade*(3-2*fade)*(1.0f-cinema);
     const float grupoFil = gfx_opacidade_grupo;
     { int n = fileiras[r].n;
