@@ -205,6 +205,17 @@ int cachearte_nativo_indice_tem(const char *path) {
   pthread_mutex_unlock(&s_idx_mtx);
   return r;
 }
+long cachearte_nativo_indice_tamanho(const char *path) {
+  NvEnt *e;
+  long n;
+  if (!path || atomic_load(&s_idx_estado) != 2 || !native_image_name(base_name(path)) ||
+      strlen(base_name(path)) >= sizeof e->nome) return -1;
+  pthread_mutex_lock(&s_idx_mtx);
+  e = *idx_achar(base_name(path));
+  n = e ? e->bytes : 0;
+  pthread_mutex_unlock(&s_idx_mtx);
+  return n;
+}
 long cachearte_nativo_indice_bytes(void) { return atomic_load(&s_idx_bytes_pub); }
 
 typedef struct { char nome[24]; long bytes; long uso; } NvCand;

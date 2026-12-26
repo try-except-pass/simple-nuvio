@@ -3623,8 +3623,10 @@ const char *tex_arquivo(const char *url) {
   if (strncmp(url, "http://", 7) && strncmp(url, "https://", 8)) return url;
   if (!dirCache[0]) return NULL;
   nomeDeCache(url, local, sizeof local);
-  f = fopen(local, "rb");
-  if (f) { fseek(f, 0, SEEK_END); n = ftell(f); fclose(f); }
+  // Called by the drawing thread on almost every key: once the list of the folder is in memory it answers, and the
+  // TV's storage is left alone (an open can wait for a download being written).
+  n = cachearte_nativo_indice_tamanho(local);
+  if (n < 0 && (f = fopen(local, "rb")) != NULL) { fseek(f, 0, SEEK_END); n = ftell(f); fclose(f); }
   // Mesmo piso de garantirLocal: abaixo disso e pagina de erro, nao arquivo.
   if (n > 512) return local;
   // O ARQUIVO SUMIU, MAS ERA GIF (#141): o "limite conhecido" da nota acima.
