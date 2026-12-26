@@ -226,6 +226,7 @@ static int pilBusca, pilFalhaBaixar;
 static char pilTexto[200];
 static char pilIdioma[16], pilProvedor[64];
 static uint64_t pilHash;
+static char pilNotice[200];      // the text asked for in the last frame
 static uint64_t pilEsperaHash;   // a legenda que o plano esta tentando
 
 static Uint32 pilAgora(void) { return SDL_GetTicks(); }
@@ -320,6 +321,7 @@ static void pilAtualizar(Uint32 agora) {
   if (!player_aberto()) pil.espera = 0;
   if (pil.estado == PIL_OFF && !pil.espera) return;
   if (pil.estado != PIL_OFF && (!player_aberto() || (pilBusca && !legAuto))) { pilZerar(); return; }
+  legsync_pil_hold(&pil, plrilha_shows(pilNotice), agora);
   if (pil.estado != PIL_FALHOU && (pil.rastreia || pil.espera)) {
     v = legsync_visao(0);
     r = legsync_pil_passo(&pil, &v, agora, pilProvedor, pilTexto, sizeof pilTexto);
@@ -335,7 +337,7 @@ static void pilAtualizar(Uint32 agora) {
 
 // OK na pilula de falha: o caminho de volta para a lista de legendas.
 int faixas_pilula_tecla(const SDL_Event *e) {
-  if (pil.estado != PIL_FALHOU || faixas_aberta() || !player_aberto()) return 0;
+  if (pil.estado != PIL_FALHOU || faixas_aberta() || !player_aberto() || !plrilha_shows(pilNotice)) return 0;
   if (e->type != SDL_KEYDOWN) return 0;
   if (e->key.keysym.sym != SDLK_RETURN && e->key.keysym.sym != SDLK_KP_ENTER) return 0;
   pilZerar();
@@ -367,7 +369,7 @@ void faixas_shot_pilula(int estado, const char *idioma, const char *provedor, Ui
 static void ponteiroPilula(int a, int b) { (void)a; (void)b; }
 
 static void pilPedir(void) {
-  static char texto[200], dir[48];
+  char *texto = pilNotice;
   char nome[64];
   PlrIlhaPedido p;
   if (pil.estado == PIL_OFF || aberta) return;
@@ -375,21 +377,21 @@ static void pilPedir(void) {
   snprintf(nome, sizeof nome, "%s", i18n(ling_nome(pilIdioma)));
   switch (pil.estado) {
     case PIL_PROCURANDO:
-      snprintf(texto, sizeof texto, i18n("Procurando legendas em %s…"), nome);
+      snprintf(texto, sizeof pilNotice, i18n("Procurando legendas em %s…"), nome);
       p.respira = 1; break;
     case PIL_SINCRONIZANDO:
-      snprintf(texto, sizeof texto, "%s", i18n("Sincronizando…"));
+      snprintf(texto, sizeof pilNotice, "%s", i18n("Sincronizando…"));
       p.respira = 1; break;
     case PIL_APLICADA:
       // Embutida: acompanha o video. Externa: so o texto que legsyncui montou
       // do estado real; sem sincronia o icone e o aviso ambar, nunca o check.
-      if (pil.final == 2 || !pilTexto[0]) snprintf(texto, sizeof texto, i18n("Legenda aplicada · %s"), pilProvedor);
-      else snprintf(texto, sizeof texto, "%s", pilTexto);
+      if (pil.final == 2 || !pilTexto[0]) snprintf(texto, sizeof pilNotice, i18n("Legenda aplicada · %s"), pilProvedor);
+      else snprintf(texto, sizeof pilNotice, "%s", pilTexto);
       if (pil.final == 0 && pilTexto[0]) { p.icone = "pl_triangle-alert"; p.corIcone = 1; }
       else { p.icone = "pl_check"; p.corIcone = 2; }
       break;
     default:
-      snprintf(texto, sizeof texto, pilFalhaBaixar ? "%s" : i18n("Nenhuma legenda em %s"),
+      snprintf(texto, sizeof pilNotice, pilFalhaBaixar ? "%s" : i18n("Nenhuma legenda em %s"),
                pilFalhaBaixar ? i18n("Não deu para baixar a legenda") : nome);
       p.icone = "pl_triangle-alert"; p.corIcone = 1;
       p.ponteiroOk = ponteiroPilula; break;

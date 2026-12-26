@@ -62,6 +62,8 @@ typedef struct {
 #define PLR_TIT_B 181
 
 void plrilha_pedir(const PlrIlhaPedido *p);
+// Was this notice the one on screen in the last frame? The loading card, an open panel or another notice can win.
+int plrilha_shows(const char *text);
 // A pilula da hora acompanhando o OSD: `a` e a opacidade dos controles.
 // `falta` em segundos ate o fim do titulo (< 0 = sem "termina as": canal).
 void plrilha_relogio(float a, double falta);

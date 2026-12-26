@@ -153,6 +153,9 @@ typedef struct {
 } LegSyncPil;
 // Um passo (so com rastreia ou espera). Devolve bits LEGSYNC_PIL_*.
 int legsync_pil_passo(LegSyncPil *p, const LegSyncVisao *v, unsigned agora, const char *provedor, char *texto, unsigned tam);
+// The last notice (applied, synced, failed) counts its time only while it can be seen: it used to run out behind the
+// opening screen or an open panel.
+void legsync_pil_hold(LegSyncPil *p, int visible, unsigned now);
 // Liga o AutoSync como provedor da linha de sincronizacao do seletor de
 // legendas do F04 (legendasui_definir_sync). Idempotente; thread da UI.
 void legsync_ui_ligar(void);

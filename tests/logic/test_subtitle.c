@@ -266,7 +266,42 @@ static void server_error_notice_is_not_a_subtitle(void) {
   CHECK_EQ(sub_is_notice(NULL, 0), 0);
 }
 
+static void found_message_shows_on_every_millisecond(void) {
+  for (unsigned t = 5000; t < 5010; t++) {   // even times used to remove it at once
+    LegSyncPil p;
+    LegSyncVisao v;
+    char text[200];
+    memset(&p, 0, sizeof p); memset(&v, 0, sizeof v);
+    v.fase = LEGSYNC_ACEITA; v.autoFase = 2;
+    p.estado = LEGSYNC_PIL_PROCURANDO; p.rastreia = 1; p.desde = 1;
+    CHECK_EQ(legsync_pil_passo(&p, &v, t, "X", text, sizeof text) & LEGSYNC_PIL_ZERAR, 0);
+    CHECK_EQ(p.estado, LEGSYNC_PIL_APLICADA);
+  }
+}
+
+static void found_message_waits_until_it_can_be_seen(void) {
+  LegSyncPil p;
+  LegSyncVisao v;
+  char text[200];
+  memset(&p, 0, sizeof p); memset(&v, 0, sizeof v);
+  v.fase = LEGSYNC_ACEITA; v.autoFase = 2;
+  p.estado = LEGSYNC_PIL_PROCURANDO; p.rastreia = 1; p.desde = 1;
+  // ten seconds behind the opening screen
+  for (unsigned t = 1000; t < 11000; t += 100) {
+    legsync_pil_hold(&p, 0, t);
+    CHECK_EQ(legsync_pil_passo(&p, &v, t, "X", text, sizeof text) & LEGSYNC_PIL_ZERAR, 0);
+  }
+  CHECK_EQ(p.estado, LEGSYNC_PIL_APLICADA);
+  // on screen: it stays its full time from here, then goes
+  legsync_pil_hold(&p, 1, 11000);
+  CHECK_EQ(legsync_pil_passo(&p, &v, 13000, "X", text, sizeof text) & LEGSYNC_PIL_ZERAR, 0);
+  legsync_pil_hold(&p, 1, 15000);
+  CHECK_EQ(legsync_pil_passo(&p, &v, 15000, "X", text, sizeof text) & LEGSYNC_PIL_ZERAR, LEGSYNC_PIL_ZERAR);
+}
+
 int main(void) {
+  RUN(found_message_shows_on_every_millisecond);
+  RUN(found_message_waits_until_it_can_be_seen);
   RUN(server_error_notice_is_not_a_subtitle);
   RUN(R12_app_lists_keep_their_places);
   RUN(R10_same_file_name_is_probably_in_sync);

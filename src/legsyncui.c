@@ -168,6 +168,14 @@ int legsync_pilula_final(const LegSyncVisao *v, const char *provedor, char *dst,
   return 0;
 }
 
+// The start of a state, 0 being "none". It was `now | 1`: one millisecond ahead whenever now was even, so the elapsed
+// time wrapped around and the final notice was taken down in the same step that put it up, half of the times.
+static unsigned stamp(unsigned now) { return now ? now : 1u; }
+
+void legsync_pil_hold(LegSyncPil *p, int visible, unsigned now) {
+  if (!visible && (p->estado == LEGSYNC_PIL_APLICADA || p->estado == LEGSYNC_PIL_FALHOU)) p->desde = stamp(now);
+}
+
 int legsync_pil_passo(LegSyncPil *p, const LegSyncVisao *v, unsigned agora, const char *provedor, char *texto, unsigned tam) {
   int quer, r = 0;
   // Sync pedido a mao segue o mesmo ciclo, com o automatico ligado ou nao.
@@ -180,7 +188,7 @@ int legsync_pil_passo(LegSyncPil *p, const LegSyncVisao *v, unsigned agora, cons
     if (af == 2 || af == 3) {
       p->espera = 0; p->rastreia = 0;
       p->final = legsync_pilula_final(v, provedor, texto, tam);
-      p->estado = LEGSYNC_PIL_APLICADA; p->desde = agora | 1u;
+      p->estado = LEGSYNC_PIL_APLICADA; p->desde = stamp(agora);
       r |= LEGSYNC_PIL_FINAL_TARDE | (af == 2 ? LEGSYNC_PIL_LEMBRAR : 0);
     } else if (af != 1) p->espera = 0;
     return r;
@@ -202,13 +210,13 @@ int legsync_pil_passo(LegSyncPil *p, const LegSyncVisao *v, unsigned agora, cons
     if (quer != p->estado && (p->estado == LEGSYNC_PIL_PROCURANDO || (p->estado == LEGSYNC_PIL_SINCRONIZANDO && quer == LEGSYNC_PIL_APLICADA) ||
                               (p->estado == LEGSYNC_PIL_APLICADA && quer == LEGSYNC_PIL_SINCRONIZANDO && p->troca)) &&
         agora - p->desde >= LEGSYNC_PIL_MIN_MS) {
-      p->estado = quer; p->desde = agora | 1u;
+      p->estado = quer; p->desde = stamp(agora);
     }
     // O texto final sai do estado REAL ("sincronizada" so com o offset aceito).
     if (p->estado == LEGSYNC_PIL_APLICADA) {
       int antes = p->final;
       p->final = legsync_pilula_final(v, provedor, texto, tam);
-      if (p->final && !antes) p->desde = agora | 1u;
+      if (p->final && !antes) p->desde = stamp(agora);
     }
   }
   if (p->estado == LEGSYNC_PIL_APLICADA && agora - p->desde >= (p->final == 0 ? LEGSYNC_PIL_SEMSYNC_MS : LEGSYNC_PIL_APLICADA_MS))

@@ -44,6 +44,7 @@ static float escAlvo = 1.0f;       // the scale this frame is heading to
 static PlrIlhaPedido ped, ult;      // o deste quadro e o ultimo com corpo
 static int temPed, temUlt, escondida;
 static char pedTexto[200], pedDir[80], pedIcone[32];
+static char shownText[200];   // the notice of the last frame drawn, empty when there was none or a panel took its place
 static char ultTexto[200], ultDir[80], ultIcone[32];
 static float relA;                  // opacidade do OSD neste quadro
 static double falta = -1.0;
@@ -117,6 +118,8 @@ void plrilha_pedir(const PlrIlhaPedido *p) {
   copiar(&ped, p, pedTexto, pedDir, pedIcone);
   temPed = 1;
 }
+
+int plrilha_shows(const char *text) { return shownText[0] && text && !strncmp(shownText, text, sizeof shownText - 1); }
 
 void plrilha_relogio(float a, double f) {
   if (a > relA) relA = a;
@@ -390,6 +393,7 @@ static void plrilha_desenharCorpo_(Uint32 agora) {
     if (!corpo && corpoA < 0.02f) { corpoA = 0.0f; temUlt = 0; } }
   textoA = anim_mola(textoA, 1.0f, dt, 12.0f);
 
+  snprintf(shownText, sizeof shownText, "%s", temPed && !escondida && ped.w <= 0.0f ? pedTexto : "");
   temPed = 0; relA = 0.0f; escondida = 0;
   if (A < 0.01f) { ultOk = 0; W = H = 0.0f; vW = vH = 0.0f; return; }
 
