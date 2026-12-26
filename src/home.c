@@ -460,6 +460,7 @@ static int heroAtual = 0, heroAnterior = 0;
 // Candidato a heroi e desde quando ele e o candidato. Ver NV_HERO_REPOUSO_MS.
 static int    heroPendente = 0;
 static Uint32 heroPendenteEm = 0;
+static Uint32 heroFocusGap = 0;   // how long the focus had been still before its last move
 // ARTE JA ESCOLHIDA MAS AINDA NAO NO AR.
 //
 // O repouso de NV_HERO_REPOUSO_MS decide QUANDO trocar; isto decide SE ja da
@@ -529,6 +530,7 @@ static float  expAbre = 0.0f;   // 0 fechado, 1 aberto
 #define EXP_ART_REST_MS 250u
 static int expWideReady;
 #define HERO_ART_EARLY_MS 140u
+#define HERO_ART_PAUSE_MS 450u
 
 // MEDIDO na TCL (1920x1080, com.nuvio.tv), capturando 0,8 s e 7,8 s apos a
 // tecla: o card focado vai de 214x320 para 565x320. A ALTURA NAO MUDA e a
@@ -3774,12 +3776,14 @@ static void home_atualizar_(float dt, Uint32 agora) {
       // Um desejo armado antes da abertura nao pode ser efetivado pelo
       // desenho que ainda aparece por baixo durante a transição.
       heroDesejado = -1;
+      heroFocusGap = agora - heroPendenteEm;
       heroPendenteEm = agora;
     }
     heroUltTecla = agora;
     heroOcultoAntes = 1;
   } else if (heroOcultoAntes) {
     heroUltTecla = agora;
+    heroFocusGap = agora - heroPendenteEm;
     heroPendenteEm = agora;
     heroTrocaEm = agora + NV_HERO_INTERVALO_MS;
     heroDesejado = -1;
@@ -3873,6 +3877,7 @@ static void home_atualizar_(float dt, Uint32 agora) {
       heroInfoItem = -1;
       heroPendente = alvo;
       heroTempoInicio(alvo);
+      heroFocusGap = agora - heroPendenteEm;
       heroPendenteEm = agora;
       // AQUECE O ARQUIVO JA, no passo do foco e nao no da troca. O pedido de
       // 1920 so acontecia quando o candidato virava heroi desejado — depois do
@@ -5365,8 +5370,8 @@ static void desenhaHero(Uint32 agora, float saida) {
     heroPedirLogo(cat_item_exato(heroDesejado), lay, cheio);
   // THE FOCUSED TITLE'S ART LOADS WHILE THE FOCUS IS STILL SETTLING. It was asked for only after NV_HERO_REPOUSO_MS, and
   // then the spotlight waited for the whole decode. HERO_ART_EARLY_MS is just over the repeat of a key held down (130
-  // ms), so going through a row asks for nothing.
-  else if (!focoHero && heroPendente >= 0 && heroPendente != heroAtual && SDL_GetTicks() - heroPendenteEm >= HERO_ART_EARLY_MS) {
+  // ms), and only a press after a pause counts: going through a row, however fast, loads nothing big on the way.
+  else if (!focoHero && heroPendente >= 0 && heroPendente != heroAtual && heroFocusGap >= HERO_ART_PAUSE_MS && SDL_GetTicks() - heroPendenteEm >= HERO_ART_EARLY_MS) {
     const char *art = arte_por_identidade(heroPendente, 2);
     if (art) (void)tex_obter_hero(art);
     heroPedirLogo(cat_item_exato(heroPendente), lay, cheio);
