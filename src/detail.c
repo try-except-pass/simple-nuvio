@@ -2133,7 +2133,9 @@ static float epAbasY(void) { return numerosTopoSerie(); }
 static float epElencoY(void) {
   if (secaoN(SEC_ABAS_INFO) > 0)   // the tab bar heads the cast, as a heading does
     return epAbasY() + NV_DETP_ABA_H + NV_DETF_CAB_GAP + (ajustes_vidro() ? 14.0f * secaoK(SEC_ELENCO) : 0.0f);
-  return epAbasY() + (ajustes_vidro() ? 14.0f * secaoK(SEC_ELENCO) : 0.0f);   // the glass card starts 14 above its row
+  // No tab bar: the cast carries its own heading, which needs its line below the episodes (Silo).
+  return epAbasY() + (cabecalhoDe(SEC_ELENCO) ? CAB_ESPACO(SEC_ELENCO) : 0.0f) +
+         (ajustes_vidro() ? 14.0f * secaoK(SEC_ELENCO) : 0.0f);   // the glass card starts 14 above its row
 }
 
 // Name top to role top: the names have their own size, so the role and the card follow it.
