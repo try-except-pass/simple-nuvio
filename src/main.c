@@ -1886,7 +1886,10 @@ int main(int argc, char **argv) {
     RelAmostra amostra;
     static int amostraPedida;
     if (!amostraPedida && agora - ultRelato >= 2800) { amostraPedida = 1; relPedir(); }
-    if (agora - ultRelato >= 3000 && relColher(&amostra, agora - ultRelato >= 4000)) {
+    // This report costs 8 to 16 ms on the TV (log lines, small files): it waits for a moment when nothing moves, 20 s
+    // at most.
+    if (agora - ultRelato >= 3000 && (gfx_still_frames >= 3 || agora - ultRelato >= 20000 || player_aberto()) &&
+        relColher(&amostra, agora - ultRelato >= 4000)) {
       int itens, pend, quentes; long bytes, bytesQ;
       char memoria[96];
       double rss = amostra.mem.rssKb > 0 ? amostra.mem.rssKb / 1024.0 : 0.0;

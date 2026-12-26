@@ -651,6 +651,12 @@ void gfx_look_only(int on);
 // Set around the drawing of a big picture that is changing size (it cannot be copied): it goes without the grain that
 // hides colour steps, about a third of its cost, which does not show on a picture in motion.
 extern int gfx_art_moving;
+// How many frames in a row drew exactly the same as the one before: 0 = something is moving.
+extern int gfx_still_frames;
+// This frame's area drawn by those pictures' full shaders, in screens (smoothness test).
+extern double gfx_art_uncached;
+// 1 = this frame already uploads pictures: the backdrop cache's next band waits, up to a few frames.
+extern int gfx_bake_hold;
 // Get the bake of a layer that is about to appear ready, wherever it is now (also off the screen): called every
 // frame while the screen is still. 1 = it is ready.
 // The window of GFX_JANELA while it grows or shrinks: a blend of the two ends (`open` 0 = card, 1 = page), both

@@ -2343,7 +2343,11 @@ static void vidroFuro(GfxRect r) {
   f[0] = r.x; f[1] = r.y; f[2] = r.x + r.w; f[3] = r.y + r.h;
 }
 static void vidroAplicar(Programa *P, GfxRect r);
+static unsigned stillHash, stillLast;
+int gfx_still_frames;
 void gfx_novo_quadro(void) {
+  gfx_still_frames = stillHash == stillLast ? gfx_still_frames + 1 : 0;
+  stillLast = stillHash; stillHash = 2166136261u;
   gfx_quadro_n++;
   gfx_n_rect = gfx_n_prog = gfx_n_bind = gfx_n_outros = 0;
   gfx_ms_rect = gfx_ms_outros = gfx_ms_gl = 0.0;
@@ -3287,6 +3291,14 @@ static void gfxRect_(GfxRect r, GLuint tex, GfxModo modo, float foco,
     if (blendLigado && !comAmb && !opaco) gfx_fill_gpu_mist += ag;
   }
   Programa *P = &progs[modo];
+    { const float v[6] = { r.x, r.y, r.w, r.h, foco, ca };   // what this frame draws, for gfx_still_frames
+      unsigned b[6]; int k;
+      memcpy(b, v, sizeof b);
+      for (k = 0; k < 6; k++) stillHash = (stillHash ^ b[k]) * 16777619u;
+      stillHash = (stillHash ^ tex ^ (unsigned)modo << 24) * 16777619u; }
+    if (!snapAtivo && ((1ull << (unsigned)modo) & (1ull << GFX_HERO | 1ull << GFX_HERO_CHEIO | 1ull << GFX_DETALHE |
+                       1ull << GFX_JANELA | 1ull << GFX_LUZ | 1ull << GFX_HERO_CAM | 1ull << GFX_HERO_CHEIO_CAM)))
+      gfx_art_uncached += ag;
   const Uint64 tGl = gfx_medir_gl ? SDL_GetPerformanceCounter() : 0;
   if (progAtual != (int)modo) { glUseProgram(P->prog); progAtual = (int)modo; gfx_n_prog++; }
   // Each per-draw uniform goes through the UNIFORM CACHE (u1..u4 above): a location of -1 (the mode's shader does
