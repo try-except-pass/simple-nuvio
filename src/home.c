@@ -880,6 +880,10 @@ static GfxRect padBannerRect(void) {
   h = fminf(h + heroCresce(), ANC(NV_HERO_CHEIO_H));
   return (GfxRect){ 0.0f, y, NV_TELA_W, h };
 }
+// The art goes on below the banner, behind the title of the row: it dissolves at its foot, and ending at the banner's
+// edge it had faded to nothing well above the row (a black band between them).
+#define PAD_ART_REACH 56.0f
+static GfxRect padArtRect(void) { GfxRect r = padBannerRect(); r.h += ANC(PAD_ART_REACH); return r; }
 // The text sits at the banner foot; with the hero focused (full page) it keeps the normal height, then follows the grown banner.
 static float padBannerHTexto(void) { float h0 = ANC(NV_PAD_BANNER_H); return h0 + (padBannerRect().h - h0) * padK; }
 // O numeral do Top 10 mora ANTES do cartaz: a fileira comeca deslocada por esta
@@ -4938,7 +4942,7 @@ static int heroPadCheio(void) {
   return layoutHome() == HOME_LAYOUT_PADRAO && heroLigado() && ajustes_hero_cheio() && !homeRetratoTelefone();
 }
 static GfxRect heroArtworkRect(int lay, int cheio) {
-  if (lay == HOME_LAYOUT_PADRAO) return padBannerRect();
+  if (lay == HOME_LAYOUT_PADRAO) return padArtRect();
   GfxRect r = lay == HOME_LAYOUT_DINAMICA
             ? (GfxRect){0, dinHeroY(), NV_TELA_W, ANC(NV_DIN_ARTE_H)}
             : cheio ? (GfxRect){0, 0, NV_TELA_W, ANC(NV_HERO_CHEIO_H)}
@@ -4953,7 +4957,7 @@ static GfxRect heroArtworkOverlayRect(GfxRect r, GfxRect hero) {
 
 static float heroBaseCopia(int lay, GfxRect r, float empurra, float descida) {
   // full-page Standard: the text rides with the rows, above the first one, as in Modern
-  if (lay == HOME_LAYOUT_PADRAO) return (heroPadCheio() ? padBannerHTexto() + empurra : r.y + r.h) - ANC(NV_PAD_TEXTO_BASE) + descida;
+  if (lay == HOME_LAYOUT_PADRAO) return (heroPadCheio() ? padBannerHTexto() + empurra : r.y + r.h - ANC(PAD_ART_REACH)) - ANC(NV_PAD_TEXTO_BASE) + descida;
   if (lay == HOME_LAYOUT_DINAMICA) return r.y + alturaTextoHeroDin() - ANC(NV_DIN_TEXTO_BASE) + descida;
   return ANC(NV_SHELF_TOP - NV_HERO_COPY_GAP - 24.0f + 30.0f) + empurra + descida + heroCresce() * heroCantoK;   // dono (2026-10-26): titulo e detalhes um pouco mais abaixo; desce com a arte que cresce (foco nas fileiras)
 }
