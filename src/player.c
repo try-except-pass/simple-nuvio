@@ -4297,6 +4297,9 @@ static void desenharAcoesEpisodio(void){
 static void desenharAcoesEpisodioCorpo(void){
   const CatEp *prox=player_proximo_episodio();double fim;int tipo=0;
   if (!skipDisponivel()) { skipFoco = 0; return; }
+  // The next-episode card has the focus and takes every key: a skip button beside it could not be reached, yet it
+  // was drawn filled as if it were the one selected.
+  if (posplay_visivel()) { skipFoco = 0; return; }
   intro_definir_duracao(duracaoReal ? (double)duracaoSeg : 0.0, epE <= 0);
   int trecho=intro_botao(posSeg,monoSeg(),visivel,skipFoco&&visivel,&fim,&tipo);
   if (AMOSTRA_RG) { trecho=visivel; tipo=0; }   // removal guide sample: the button is there with the controls only (not under the pause screen)
@@ -4320,7 +4323,7 @@ static void desenharAcoesEpisodioCorpo(void){
     TxtLinha t=txt_linha(TXT_G21B,rot,255,255,255,255);
     const float h=64.0f;
     float w=22.0f+26.0f+12.0f+(float)t.w+28.0f;
-    float k=anim, xa=posplay_visivel() ? NV_VTELA_W-PLR_DIR-w : PLR_ESQ, ya=NV_VTELA_H-120.0f;
+    float k=anim, xa=PLR_ESQ, ya=NV_VTELA_H-120.0f;
     float xb=NV_VTELA_W-PLR_DIR-w, yb=transporteBarraY()-36.0f-h;
     GfxRect p={xa+(xb-xa)*k,ya+(yb-ya)*k,w,h};
     int tinta=sel?plrui_tinta():243;
