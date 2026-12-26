@@ -68,7 +68,10 @@ static float escalaTxt = 1.0f;
 // element sizes on top of the text size): the layers evicted each other every frame, the budget went on the same
 // 10 lines again and again, and names, episode titles and the actor page captions stayed blank or flashed. Fifteen
 // live factors, and a layer drawn in this frame or the last one is never the one closed (camadaAtualizar).
-#define TXT_NCAM 16
+// 26/12: Home, the title page and the actor page together need more than fifteen on the owner's TV ("camadas fechadas"
+// in the log): a layer's fonts were closed, to be opened again on the way back. Fonts open only when used, so an unused
+// slot costs a few KB of pointers.
+#define TXT_NCAM 32
 static int camada;
 static char arabeBoldCaminho[600];   // Real Sans Arabic Bold (#335), set by txt_iniciar
 static char naskhBoldCaminho[600];   // Matching Bold for the Naskh fallback
