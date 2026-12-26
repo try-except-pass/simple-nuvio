@@ -548,6 +548,7 @@ static float heroEntra = 1.0f;
 // THE CORNER (owner, 2026-10-28): 0 = the banner art full screen, 1 = pulled back to the top right strip (Modern,
 // focus on the rows). A spring goes from one to the other: the art shrinks and moves instead of appearing/vanishing.
 static float heroCantoK = 0.0f;
+static int heroResizing;   // the art was drawn at a changing size in the last frame
 static float padK = 0.0f;   // Default layout, full-page banner: 0 full page (hero focus) .. 1 banner (rows focus)
 static int heroVoltaWait;          // frames that fade has waited for the art's copy (gfx.c)
 static float heroVolta = 1.0f;   // 0..1: back on the banner the full-page art fades in instead of growing back
@@ -4006,7 +4007,8 @@ static void home_atualizar_(float dt, Uint32 agora) {
     if (fabsf(heroCantoK - alvoCanto) < 0.002f) heroCantoK = alvoCanto;
     else gfx_vidro_movimento(); }   // vidro chapado enquanto a arte anda
   if (heroSai > 0.0f) {
-    heroSai -= dt * (1000.0f / NV_HERO_FADE_MS);
+    // A slide change caught by the art starting to change size ends sooner: two pictures at a size that is not saved.
+    heroSai -= dt * (1000.0f / NV_HERO_FADE_MS) * (heroResizing ? 4.0f : 1.0f);
     if (heroSai < 0.0f) heroSai = 0.0f;
     heroEntra = motionReduzido ? 1.0f : 1.0f - heroSai;
   } else {
@@ -5159,8 +5161,11 @@ static void desenhaHero(Uint32 agora, float saida) {
     // Full-page banner: ONE image whose bottom edge slides between full page and banner on its own spring (padK).
     if (heroPadCheio()) {
       GfxRect full = { 0, 0, NV_TELA_W, ANC(NV_HERO_CHEIO_H) };
-      r.h = full.h + (r.h - full.h) * anim_suave(padK);
+      float e = anim_suave(fminf(1.0f, padK / 0.92f));   // arrives early, as Modern's art does (above)
+      r.h = full.h + (r.h - full.h) * e;
+      resizing = e > 0.0f && e < 1.0f;
     }
+    if (heroCresce() > 0.0f && heroCrescePx != heroCresceAlvo) resizing = 1;   // growing to meet the row
     heroVeuLayout(lay, r.h);
     logoH = NV_PAD_LOGO_H; sinW = NV_PAD_SIN_W; sinLinhas = HOME_HERO_SIN_LINHAS;
     btnH = NV_HERO_BOTAO_COMPACTO_H / 0.9f * homeParteK(SIZE_HOME_BUTTON); btnGap = 22.0f;
@@ -5549,7 +5554,7 @@ static void desenhaHero(Uint32 agora, float saida) {
   // Cai no caminho de sempre quando uma das artes e poster ou o modo nao e
   // o do destaque.
   int camadas = 0;
-  gfx_art_moving = resizing;
+  gfx_art_moving = heroResizing = resizing;
   // Back from the rows the art fades in at full size: the fade starts with its copy ready.
   if (lay == HOME_LAYOUT_MODERNA && focoHero && heroVolta < 0.2f && heroVoltaWait < 12 && tAtu && heroSai <= 0.0f &&
       heroSaved(r, modoHero, ci, arteA, tAtu, 0.5f) == 0) {
