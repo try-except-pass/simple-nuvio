@@ -319,7 +319,14 @@ static void report(const char *suffix) {
           txt_slow.layer, txt_slow.opened, txt_slow.chars);
     memset(&txt_slow, 0, sizeof txt_slow);
     for (i = 0; i < s->n; i++) if (brief[i].ms > period * 1.25) late++;
-    out("[bench] %s %s%s late=%d/%d period=%.1f", PASSES[B.pass].name, sc->name, suffix, late, s->n, period); }
+    // `late` also counts a long frame made up for by a short one right after it, which nobody sees. `lost` is what the
+    // screen really missed: the refreshes that went by in the scene's whole time, less the frames shown.
+    { double total = 0.0, refresh = pct(s->ms, s->n, 50) > 18.3 ? 20.0 : 1000.0 / 60.0;
+      int lost;
+      for (i = 0; i < s->n; i++) total += brief[i].ms;
+      lost = (int)(total / refresh + 0.5) - s->n;
+      out("[bench] %s %s%s late=%d/%d period=%.1f lost=%d", PASSES[B.pass].name, sc->name, suffix, late, s->n, period, lost > 0 ? lost : 0); }
+  }
   { char w[1000];
     size_t o = 0;
     for (i = 0; i < NWORST && s->worst[i].ms > 0.0 && o < sizeof w - 120; i++) {
