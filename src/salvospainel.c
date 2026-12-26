@@ -1647,20 +1647,6 @@ void spainel_atualizar(float dt, Uint32 agora) {
                                 ajustes_animacoes_reduzidas());
 }
 
-// "Salvo há 2 horas". A FRASE INTEIRA passa por i18n como FORMATO, nao montada
-// de pedacos: "há" e "atrás" trocam de lugar na traducao e uma frase remendada
-// aqui sairia "2 horas ago" em ingles.
-static void quandoTexto(char *dst, size_t tam, long long quandoS) {
-  long long agora = (long long)time(NULL);
-  long long d = agora - quandoS;
-  if (quandoS <= 0) { dst[0] = 0; return; }
-  if (d < 0) d = 0;
-  if (d < 90)            snprintf(dst, tam, "%s", i18n("Salvo agora"));
-  else if (d < 5400)     snprintf(dst, tam, i18n("Salvo há %d min"), (int)(d / 60));
-  else if (d < 172800)   snprintf(dst, tam, i18n("Salvo há %d h"),   (int)(d / 3600));
-  else                   snprintf(dst, tam, i18n("Salvo há %d dias"),(int)(d / 86400));
-}
-
 // O catalogo guarda a posicao como percentual e o restante em minutos. Com
 // os dois valores presentes, esta e uma aproximacao honesta da parte ja vista:
 // restante * p / (100 - p). Nao usamos p=100 (divisao por zero) nem inventamos
@@ -1839,19 +1825,6 @@ static void capaArte(GfxRect r, const char *url, float raioPx, float a) {
     gfx_cor(r, raio, NV_COR_ESQUELETO_R, NV_COR_ESQUELETO_G, NV_COR_ESQUELETO_B, a);
   }
 }
-// Nota do IMDb em texto ("IMDb 8,1"), com o separador do idioma.
-static void notaTexto(char *dst, size_t tam, int nota) {
-  if (nota <= 0) { dst[0] = 0; return; }
-  snprintf(dst, tam, idioma_ponto_decimal(ajustes_idioma()) ? "IMDb %d.%d" : "IMDb %d,%d",
-           nota / 10, nota % 10);
-}
-// Junta `parte` ao fim de `dst` com " · ".
-static void juntar(char *dst, size_t tam, const char *parte) {
-  size_t k = strlen(dst);
-  if (!parte || !parte[0] || k + 1 >= tam) return;
-  snprintf(dst + k, tam - k, "%s%s", k ? " \xc2\xb7 " : "", parte);
-}
-
 // `dx` e o deslocamento da animacao de entrada. Ele PRECISA chegar ate aqui: as
 // linhas sao desenhadas em coordenada absoluta, e sem somar o mesmo `dx` do
 // painel elas ficariam paradas no lugar final enquanto a moldura ainda desliza
@@ -1995,19 +1968,15 @@ static void desenhaCelulaPaisagem(int i, float dx, float y, float a) {
   (void)tf; (void)tf2; (void)v;
 }
 
-// A LINHA DE SALVOS, na gramatica da ilha: o cartaz e a coisa (fica a
-// esquerda, onde o feed poe o rosto), o titulo em 24 semibold, o que ele e em
-// 19 a 62 % ("Série · 2016 · IMDb 8,7 · Kids") e o andar de baixo em 15 —
-// quando foi salvo, ou o trilho fino com o que falta. Os SELOS em pilula
-// (tipo, ano, IMDb amarelo) sairam: o mockup escreve qualidade como texto, e
-// tres pilulas por linha eram o "menos polido" que o dono apontou.
+// The list row: the poster on the left, the title (24 semibold) with the season and episode beside it, and the thin
+// bar with the time left and watched under it.
 static void desenhaLinhaAberta(int i, float dx, float y, float a);
 static void desenhaBlocoAberto(int i, float dx, float y, float a);
 static void desenhaLinha(int i, float dx, float y, float a) {
   const SPLinha *l = &linhas[i];
   float f = animFoco[i], v = focoVisual(f);
   float px = SP_X + dx + SP_PAD, tx = SP_X + dx + SP_TEXTO_X;
-  char buf[192], meta[256];
+  char buf[192];
   GfxRect poster = { px, y + SP_LINHA_PADY, SP_POSTER_W, SP_POSTER_H };
   if (i == expIdx()) {
     desenhaLinhaAberta(i, dx, y, a);
@@ -2025,21 +1994,17 @@ static void desenhaLinha(int i, float dx, float y, float a) {
   // retangulo da cor do fundo le como card quebrado, nao como carregando.
   capaArte(poster, l->poster, 10.0f, a);
 
-  meta[0] = 0;
-  juntar(meta, sizeof meta, i18n(tipoRotulo(l)));
-  juntar(meta, sizeof meta, l->meta);
-  notaTexto(buf, sizeof buf, l->nota);
-  juntar(meta, sizeof meta, buf);
-  // A CATEGORIA DA PESSOA, quando a lista nao esta agrupada por ela: e a
-  // resposta visivel do "Mover para categoria" — sem ela, mover com a lista
-  // agrupada por progresso nao mudaria nada na tela.
-  if (l->cat && grupoAtual != SORG_GRUPO_CATEGORIA)
-    juntar(meta, sizeof meta, sorg_categoria_nome_id(l->cat));
-
-  { float ty = y + SP_LINHA_PADY + (SP_POSTER_H - 92.0f) * 0.5f;
-    nomeVerboEst(TXT_ILHA_NOME_L, l->titulo, NULL, tx, ty, SP_TEXTO_W / 0.6f, v, a);
-    txt_desenhar_alpha(txtIlha(TXT_ILHA_SUB_L, meta, SP_TEXTO_W), tx, ty + 39.0f, a * 0.62f);
-    ty += 71.0f;
+  // The owner's list (2026-12-24): the title, the episode beside it, and the time left and watched. Nothing else.
+  { float ty = y + SP_LINHA_PADY + (SP_POSTER_H - 66.0f) * 0.5f, epW = 0.0f, nw;
+    TxtLinha ep = { 0 };
+    if (l->serie && l->episodio > 0) {
+      snprintf(buf, sizeof buf, i18n("T%dE%d"), l->temporada, l->episodio);
+      ep = txtIlha(TXT_ILHA_NOME_L, buf, SP_TEXTO_W * 0.4f);
+      epW = (float)ep.w + 14.0f;
+    }
+    nw = nomeVerboEst(TXT_ILHA_NOME_L, l->titulo, NULL, tx, ty, (SP_TEXTO_W - epW) / 0.6f, v, a);
+    if (epW > 0.0f) txt_desenhar_alpha(ep, tx + nw + 14.0f, ty, a * 0.62f);
+    ty += 45.0f;
     if (l->progresso > 0) {
       // O TRILHO DA HOME em miniatura: branco a 18 % e o preenchimento no
       // acento (e estado — o quanto falta). Ao lado, o que FALTA ("T3E4 · 43
@@ -2048,7 +2013,7 @@ static void desenhaLinha(int i, float dx, float y, float a) {
       float lx = tx + SP_BARRA_W + SP_BARRA_LABEL_GAP;
       GfxRect trilho = { tx, ty + (21.0f - SP_BARRA_H) * 0.5f, SP_BARRA_W, SP_BARRA_H };
       GfxRect cheio = trilho;
-      TxtLinha r = txtIlha(TXT_ILHA_HORA_L, l->txtRestante, SP_TEXTO_W - SP_BARRA_W - SP_BARRA_LABEL_GAP);
+      TxtLinha r = txtIlha(TXT_ILHA_HORA_L, l->txtFalta, SP_TEXTO_W - SP_BARRA_W - SP_BARRA_LABEL_GAP);
       ajustes_acento(&pr, &pg, &pb);
       cheio.w = trilho.w * p;
       gfx_cor(trilho, 0.5f, 1.0f, 1.0f, 1.0f, 0.18f * a);
@@ -2059,9 +2024,8 @@ static void desenhaLinha(int i, float dx, float y, float a) {
         txt_desenhar_alpha(txtIlha(TXT_ILHA_HORA_L, buf, tx + SP_TEXTO_W - lx - (float)r.w - 7.0f),
                            lx + (float)r.w + 7.0f, ty, a * 0.38f);
       }
-    } else {
-      quandoTexto(buf, sizeof buf, l->quandoS);
-      if (buf[0]) txt_desenhar_alpha(txtIlha(TXT_ILHA_HORA_L, buf, SP_TEXTO_W), tx, ty, a * 0.38f);
+    } else if (l->txtFalta[0]) {
+      txt_desenhar_alpha(txtIlha(TXT_ILHA_HORA_L, l->txtFalta, SP_TEXTO_W), tx, ty, a * 0.62f);
     } }
 }
 

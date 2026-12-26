@@ -54,7 +54,7 @@ typedef struct {
   char poster[NV_ARTE_URL_MAX];
   char meta[96];      // "2002" ou "2022 · 3 temporadas", como vem do catalogo
   int  nota;          // imdb_rating em porcentagem; 0 = desconhecida
-  long long quandoS;  // time(NULL) do salvamento, para "Salvo há 2 horas"
+  long long quandoS;  // time(NULL) do salvamento
 } SalvoItem;
 
 // Qual perfil a lista em memoria representa (padrao 1). Trocar de perfil
