@@ -17,6 +17,7 @@
 #include "vistoep.h"
 #include "detail.h"
 #include "descoberta.h"
+#include "artehero.h"
 #include "video.h"
 #include "vistoep.h"
 #include "player.h"
@@ -65,6 +66,11 @@
 #define PP_LD_SIN     28.0f
 
 static int    visivel, serie, idx = -1, foco;
+// Each poster's own focus (0..1): size, brightness and the room beside it glide.
+static float  posterFocus[PP_MAX];
+// 1 = the film is about to reach the panel: everything it shows is made ready.
+static int    nearEnd;
+#define PP_READY_S 60.0
 // O titulo de `idx` (#190). O catalogo e refeito com o player aberto e a mesma
 // posicao passa a ser de outro titulo: sem o id, o cartao A seguir mostrava o
 // episodio de outra serie. Ver fixarTitulo.
@@ -438,6 +444,11 @@ void posplay_atualizar(float dt, Uint32 agora, double posSeg, double durSeg,
     if (cenaNoFim && cenaPendente) { cenaPendente = 0; dispensado = 0; }
   }
 
+  nearEnd = !ehSerie && (visivel || deveAparecer || posplay_regra_filme(posSeg + PP_READY_S, durSeg, creditosSeg));
+  { int i;
+    for (i = 0; i < PP_MAX; i++)
+      posterFocus[i] = anim_mola(posterFocus[i], i == foco ? 1.0f : 0.0f, dt, NV_MOLA_FOCO); }
+
   if (deveAparecer && !visivel && !dispensado) {
     if (!ehSerie)
       printf("[posplay] relacionados em %.0fs de %.0fs (%s)\n", posSeg, durSeg,
@@ -643,7 +654,19 @@ static void posplay_desenharCorpo_(Uint32 agora, float baseY) {
   { static unsigned vez;
     int nr = extras_n_relacionados();
     if (nr > PP_MAX) nr = PP_MAX;
-    if (nr > 0) tex_lookahead_pedir(extras_relacionado_poster((int)(vez++ % (unsigned)nr)), 200.0f); }
+    if (nr > 0) {
+      int i = (int)(vez++ % (unsigned)nr);
+      if (!nearEnd) tex_lookahead_pedir(extras_relacionado_poster(i), 200.0f);
+      else {
+        // About to open: ask for real (the idle-only request above can be
+        // refused or evicted) and have the names and the backdrop ready too.
+        const CatItem *c = cat_item(idx);
+        const char *po = extras_relacionado_poster(i), *art = c && c->backdrop[0] ? artehero_url(c) : "";
+        if (po[0]) (void)tex_obter_larg(po, 200.0f);
+        if (i == 0 && art[0]) { GLuint tb = tex_obter_larg(art, 480); if (tb) (void)gfx_desfocado(tb, art); }
+        (void)txt_linha_corta(TXT_ILHA_SECAO, extras_relacionado_titulo(i), 243, 242, 239, 255, 700);
+        (void)txt_linha(TXT_G18R, extras_relacionado_ano(i), 243, 242, 239, 128);
+      } } }
   if (a < 0.01f) return;
   if (visivel) ponteiro_alvo(0, 0, NV_TELA_W, NV_TELA_H, NULL, NULL, 0, 0);   // anteparo
   { int i = cat_indice_vivo(idx, idTitulo);
@@ -787,28 +810,27 @@ static void posplay_desenharCorpo_(Uint32 agora, float baseY) {
     for (i = 0; i < n; i++) {
       const char *po = extras_relacionado_poster(i);
       GLuint t = po[0] ? tex_obter_larg(po, 200.0f) : 0;
-      int sel = (i == foco);
-      float k = sel ? 1.08f : 1.0f, w = 182.0f * k, h = 273.0f * k;
+      float pf = posterFocus[i], k = 1.0f + 0.08f * pf, w = 182.0f * k, h = 273.0f * k;
       GfxRect r = { cx + (182.0f - w) * 0.5f, y + 273.0f - h, w, h };
       if (!telefoneui_ativo() && cx + 182.0f > ilha.x + ilha.w - 20.0f) break;
       // A faixa do cartaz inteira, vao incluido: as faixas se encostam e o
       // deslocamento do focado (+8) nao faz o foco oscilar na borda.
       if (visivel && a > 0.99f && a < 1.01f) {
-        float ax = cx, aw = 182.0f + 30.0f + (sel ? 8.0f : 0.0f);
+        float ax = cx, aw = 182.0f + 30.0f + 8.0f * pf;
         if (telefoneui_ativo()) {
           float right = fminf(ax + aw, ilha.x + ilha.w - 20);
           ax = fmaxf(ax, ilha.x + 34); aw = right - ax;
         }
         if (aw > 0) ponteiro_alvo(ax, y - 20.0f, aw, 313.0f, ponteiroCartaz, NULL, i, 0);
       }
-      if (sel) gfx_rect((GfxRect){ r.x - 20.0f, r.y + 4.0f, r.w + 40.0f, r.h + 40.0f }, 0, GFX_SOMBRA,
-                        1.0f, 0, 0, 0.5f, 0, 0, 0, 0.55f * a);
+      if (pf > 0.01f) gfx_rect((GfxRect){ r.x - 20.0f, r.y + 4.0f, r.w + 40.0f, r.h + 40.0f }, 0, GFX_SOMBRA,
+                        1.0f, 0, 0, 0.5f, 0, 0, 0, 0.55f * a * pf);
       if (t) {
         gfx_tex_aspect_atual = tex_aspecto(po);
-        gfx_rect(r, t, GFX_CARD, 0, 0, 0, 14.0f / r.h, 0, 0, 0, a * (sel ? 1.0f : 0.82f));
+        gfx_rect(r, t, GFX_CARD, 0, 0, 0, 14.0f / r.h, 0, 0, 0, a * (0.82f + 0.18f * pf));
         gfx_tex_aspect_atual = 0.0f;
       } else gfx_cor(r, 14.0f / r.h, .133f, .133f, .133f, a);
-      cx += 182.0f + 30.0f + (telefoneui_ativo() ? 0 : sel ? 8.0f : 0.0f);
+      cx += 182.0f + 30.0f + (telefoneui_ativo() ? 0 : 8.0f * pf);
     }
     gfx_sem_recorte(); }
 }

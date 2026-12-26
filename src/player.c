@@ -1334,10 +1334,15 @@ static PlrRect aspectoVisivel(int modo) {
 // continua sendo uma chamada ao pipeline por degrau, entao a fluidez vem
 // principalmente da curva — comecar e terminar devagar esconde a natureza
 // discreta do movimento muito melhor que dobrar o numero de chamadas.
-#define PLR_ENC_PASSOS      12
-#define PLR_ENC_MS         38u    // entre um degrau e o seguinte
+#define PLR_ENC_DUR_S     0.456f
+#define PLR_ENC_MS         38u    // between two calls to the video pipeline
+// Growing back, the plane is sent this far ahead so it never trails the hole.
+#define PLR_ENC_LEAD_S    0.114f
 
+// The hole in the interface follows `encolhe` on every frame; the hardware
+// plane follows `planeScale` in spaced steps and is never smaller than the hole.
 static float  encolhe = 1.0f;     // 1 = tela cheia
+static float  planeScale = 1.0f;
 static float  encolheAlvo = 1.0f;
 static float  encolheT;           // 0 = tela cheia, 1 = recuado
 static Uint32 encolheEm;
@@ -1352,14 +1357,14 @@ static float suaveEnc(float t) {
 
 // O destino do plano, ja com o recuo aplicado. Ancorado no ALTO: o painel vive
 // no rodape, entao o espaco que se abre tem de ser embaixo.
-static PlrRect destinoComRecuo(PlrRect d) {
-  float k = encolhe;
+static PlrRect destinoComRecuo(PlrRect d, float k) {
   PlrRect o;
   if (k > 0.999f) return d;
   o.w = d.w * k;
   o.h = d.h * k;
   o.x = d.x + (d.w - o.w) * 0.5f;
-  o.y = PLR_ENC_TOPO;
+  // The top margin opens with the shrink: set at once it was a 48 px jump.
+  o.y = d.y + (PLR_ENC_TOPO - d.y) * anim_clamp((1.0f - k) / (1.0f - PLR_ENC_ALVO), 0.0f, 1.0f);
   if (o.y + o.h > NV_TELA_H) o.y = NV_TELA_H - o.h;
   if (o.y < 0.0f) o.y = 0.0f;
   return o;
@@ -1388,6 +1393,19 @@ static int modoPrecisaRecorte(int modo);
 #define aspPendente 0
 static void aspArmar(void) {}
 
+static float shrinkAt(float t) {
+  return 1.0f - (1.0f - PLR_ENC_ALVO) * suaveEnc(t);
+}
+
+// The hole for this frame: where the picture should be, kept inside the plane.
+static PlrRect shrinkHole(PlrRect d) {
+  PlrRect h = destinoComRecuo(d, encolhe), p = destinoComRecuo(d, planeScale);
+  float x1 = fminf(h.x + h.w, p.x + p.w), y1 = fminf(h.y + h.h, p.y + p.h);
+  h.x = fmaxf(h.x, p.x); h.y = fmaxf(h.y, p.y);
+  h.w = fmaxf(x1 - h.x, 0.0f); h.h = fmaxf(y1 - h.y, 0.0f);
+  return h;
+}
+
 static void aplicarAspecto(void) {
   PlrRect r, d;
   float qw, qh;
@@ -1414,7 +1432,7 @@ static void aplicarAspecto(void) {
   // no caminho antigo, que serve ao caso sem recorte — e o unico em que ele
   // funciona. Assim que o videoInfo chegar, aplicarAspecto roda de novo.
   if (qw < 2.0f || qh < 2.0f) {
-    PlrRect o = destinoComRecuo(d);
+    PlrRect o = destinoComRecuo(d, planeScale);
     video_janela((int)(o.x + 0.5f), (int)(o.y + 0.5f),
                  (int)(o.w + 0.5f), (int)(o.h + 0.5f));
     return;
@@ -1440,7 +1458,7 @@ static void aplicarAspecto(void) {
   // O LOG UMA LINHA por aplicacao e o que o aparelho devolve na duvida:
   // sem URL nem ficha, so modo + destino + recorte — a troca que nao chega
   // ao plano fica visivel no registro da TV.
-  { PlrRect o = destinoComRecuo(d);
+  { PlrRect o = destinoComRecuo(d, planeScale);
     printf("[aspecto] modo=%d rect=%d,%d %dx%d crop=%d,%d %dx%d\n",
            aspecto, (int)(o.x + 0.5f), (int)(o.y + 0.5f),
            (int)(o.w + 0.5f), (int)(o.h + 0.5f), sx, sy, sw, sh);
@@ -1553,7 +1571,7 @@ void player_abrir(int indiceCatalogo, const char *url) {
   // pipeline novo assim que o silencio vencesse.
   scrubbing = 0; scrubPassos = 0; scrubTocava = 0; scrubDir = 0; scrubToque = 0; scrubInicio = 0.0;
   posVis = 0.0f; posVisV = 0.0f; posVisSolto = 0;
-  encolhe = 1.0f; encolheAlvo = 0.0f; encolheT = 0.0f; encolheEm = 0;
+  encolhe = planeScale = 1.0f; encolheAlvo = 0.0f; encolheT = 0.0f; encolheEm = 0;
   posplay_fechar();   // titulo novo, painel do anterior nao vale mais
   { const CatItem *ci = cat_item(idx);
     // A COPIA e feita AQUI, no unico instante em que o indice e sabidamente o
@@ -2349,7 +2367,7 @@ int player_retomar_retido(const char *imdb, int t, int e) {
   retido = 0; retidoVoo = 0; quadroCapturado = 0; aberto = 1; saindo = pediuSair = 0;
   desc_episodios_garantir(idxAtual());
   entrada = 1.0f; visivel = 0; anim = 0.0f; soBarra = 0;
-  scrubbing = barraFoco = scrubToque = 0; scrubInicio = 0.0; encolhe = 1.0f; encolheT = encolheAlvo = 0.0f;
+  scrubbing = barraFoco = scrubToque = 0; scrubInicio = 0.0; encolhe = planeScale = 1.0f; encolheT = encolheAlvo = 0.0f;
   ultimoInput = agora; retomadaAplicada = 1; tocando = 1;
   medirAbertura = 0;   // a medida desta volta e a "retomada pronta" abaixo
   relogio_zerar(&relLeg);
@@ -3288,23 +3306,22 @@ void player_atualizar(float dt, Uint32 agora) {
     if (lw != ultLarg || lh != ultAlt) { ultLarg = lw; ultAlt = lh; aplicarAspecto(); }
   }
 
-  // RECUO DO VIDEO: alvo pelo painel de creditos, e o caminho ate ele em poucos
-  // degraus espacados. `encolheEm` e o proximo instante permitido — sem ele
-  // isto viraria uma chamada ao pipeline por quadro.
+  // The video steps back for the credits panel. The hole moves every frame; the
+  // pipeline only hears about it every PLR_ENC_MS (`encolheEm`).
   encolheAlvo = (posplay_visivel() && !posplay_sobre_video() && comVideo) ? 1.0f : 0.0f;   // agora e o T
-  if (encolheT != encolheAlvo && agora >= encolheEm) {
-    float passo = 1.0f / (float)PLR_ENC_PASSOS;
-    if (encolheT < encolheAlvo) {
-      encolheT += passo;
-      if (encolheT > encolheAlvo) encolheT = encolheAlvo;
-    } else {
-      encolheT -= passo;
-      if (encolheT < encolheAlvo) encolheT = encolheAlvo;
-    }
-    encolhe = 1.0f - (1.0f - PLR_ENC_ALVO) * suaveEnc(encolheT);
-    encolheEm = agora + PLR_ENC_MS;
-    aplicarAspecto();
+  if (encolheT != encolheAlvo) {
+    float step = fminf(dt, 0.05f) / PLR_ENC_DUR_S;
+    encolheT = encolheT < encolheAlvo ? fminf(encolheT + step, encolheAlvo)
+                                      : fmaxf(encolheT - step, encolheAlvo);
+    encolhe = shrinkAt(encolheT);
   }
+  { float want = encolheAlvo > 0.5f ? encolhe
+               : shrinkAt(encolheT - PLR_ENC_LEAD_S / PLR_ENC_DUR_S);
+    if (want != planeScale && (agora >= encolheEm || encolheT == encolheAlvo)) {
+      planeScale = want;
+      encolheEm = agora + PLR_ENC_MS;
+      aplicarAspecto();
+    } }
 
   // Fim do avanco por inatividade: o controle nao manda KEYUP confiavel, entao
   // quem decide que a pessoa soltou e o silencio.
@@ -3986,12 +4003,12 @@ static PlrRect areaVideoLegenda(void) {
   PlrRect r = { 0.0f, 0.0f, NV_TELA_W, NV_TELA_H }, d, o;
   if (video_largura() < 2 || video_altura() < 2) return r;
   r = aspectoRect(aspecto);
-  if (encolhe > 0.999f) return r;
+  if (planeScale > 0.999f) return r;
   d = aspectoVisivel(aspecto);
-  o = destinoComRecuo(d);
-  r.x = o.x + (r.x - d.x) * encolhe;
-  r.y = o.y + (r.y - d.y) * encolhe;
-  r.w *= encolhe; r.h *= encolhe;
+  o = destinoComRecuo(d, planeScale);
+  r.x = o.x + (r.x - d.x) * planeScale;
+  r.y = o.y + (r.y - d.y) * planeScale;
+  r.w *= planeScale; r.h *= planeScale;
   return r;
 }
 
@@ -4595,14 +4612,26 @@ void player_fundo_fora_do_furo(GfxRect furo, int recuado, const CatItem *c) {
   if (!recuado) { gfx_cor(tela, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f); return; }
   { const char *arte = (c && c->backdrop[0]) ? artehero_url(c) : NULL;
     GLuint tb = arte ? tex_obter_larg(arte, 480) : 0;
+    float in = 24.0f;   // under the rounded corners of the video
+    float x0 = furo.x + in, x1 = furo.x + furo.w - in, y0 = furo.y + in, y1 = furo.y + furo.h - in;
+    GfxRect side[4] = { { 0, 0, NV_TELA_W, y0 }, { 0, y1, NV_TELA_W, NV_TELA_H - y1 },
+                        { 0, y0 - 3, x0, y1 - y0 + 6 }, { x1, y0 - 3, NV_TELA_W - x1, y1 - y0 + 6 } };
+    int i;
     if (tb) tb = gfx_desfocado(tb, arte);   // a copia 96x54 desfocada (#133)
-    gfx_cor(tela, 0.0f, 0.043f, 0.047f, 0.055f, 1.0f);
-    if (tb) {
-      gfx_tex_aspect_atual = tex_aspecto(arte);
-      gfx_rect(tela, tb, GFX_CARD, 0, 0, 0, 0.0f, 0, 0, 0, 1.0f);
-      gfx_tex_aspect_atual = 0.0f;
-      gfx_cor(tela, 0.0f, 0, 0, 0, 0.58f);
+    // The video covers most of the screen while it moves: only the frame
+    // around it is painted. The strips overlap by 3 so that rounding leaves no
+    // seam; each starts from black, so painting twice changes nothing. Art at 0.42 over black = the old 0.58 dark layer.
+    for (i = 0; i < 4; i++) {
+      if (side[i].w <= 0.0f || side[i].h <= 0.0f) continue;
+      gfx_recorte(side[i].x, side[i].y, side[i].w, side[i].h);
+      if (tb) {
+        gfx_cor(tela, 0.0f, 0, 0, 0, 1.0f);
+        gfx_tex_aspect_atual = tex_aspecto(arte);
+        gfx_rect(tela, tb, GFX_CARD, 0, 0, 0, 0.0f, 0, 0, 0, 0.42f);
+        gfx_tex_aspect_atual = 0.0f;
+      } else gfx_cor(tela, 0.0f, 0.043f, 0.047f, 0.055f, 1.0f);
     }
+    gfx_sem_recorte();
     gfx_rect((GfxRect){ furo.x - 40.0f, furo.y - 10.0f, furo.w + 80.0f, furo.h + 90.0f }, 0, GFX_SOMBRA,
              1.0f, 0, 0, 0.5f, 0, 0, 0, 0.5f); }
 }
@@ -4814,7 +4843,7 @@ void player_desenhar(Uint32 agora) {
     // na tela. Furar sempre a tela inteira, como antes, deixava faixa preta nos
     // modos que nao ocupam tudo ("Original" num 2.39:1 entregue como 2.39:1):
     // o furo mostrava o nada atras do plano em vez de mostrar o plano.
-    PlrRect r = destinoComRecuo(aspectoVisivel(aspecto));
+    PlrRect r = shrinkHole(aspectoVisivel(aspecto));
     GfxRect furo;
     // OS MESMOS PIXELS INTEIROS QUE FORAM AO PLANO (video_janela arredonda com
     // +0,5). Furo fracionario e plano inteiro discordam em ate 1 px, e esse px
