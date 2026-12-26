@@ -240,7 +240,14 @@ static int montarBiblioteca(Fileira *f) {
       const CatItem *it = cat_item(i);
       int j = 0;
       if (it && it->naLista && (sv || (it->listaFontes & (1u << fonte)))) {
-        while (j < f->n && strcmp(cat_item(f->itens[j])->imdb, it->imdb)) j++;
+        // The account copy of a series in progress is "tt123:1:2" and the saved one "tt123"; an add-on may also
+        // give the same title another id, with the same TMDB number.
+        while (j < f->n) {
+          const CatItem *ja = cat_item(f->itens[j]);
+          if (salvos_mesmo_titulo(ja->imdb, it->imdb) ||
+              (it->tmdb > 0 && ja->tmdb == it->tmdb && !strcmp(ja->tipo, it->tipo))) break;
+          j++;
+        }
         if (j == f->n) f->itens[f->n++] = i;
       }
       if (sv) break;
