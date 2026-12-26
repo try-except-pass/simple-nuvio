@@ -203,3 +203,34 @@ int prox_indice_anterior(const CatEp *eps, int n, int t, int e) {
   }
   return melhor;
 }
+
+int prox_page_start(const CatItem *ci, const CatEp *eps, int n, long long nowMs,
+                    int (*watched)(const char *imdb, int season, int episode)) {
+  int i, k, t = -1, e = 0;
+  if (!ci || !eps || n < 1 || !watched) return -1;
+  if (ci->episodio > 0 && ci->temporada >= 0) {
+    t = ci->temporada; e = ci->episodio;
+    if (ci->progresso <= 0 && watched(ci->imdb, t, e) != 1)
+      for (i = 0; i < n; i++)
+        if (eps[i].temporada == t && eps[i].episodio == e) {
+          long long when = prox_episodio_data_ms(&eps[i]);
+          return when != PROX_SEM_DATA && when > nowMs ? -1 : i;
+        }
+  } else {
+    for (i = 0; i < n; i++) {
+      if (!valido(&eps[i]) || watched(ci->imdb, eps[i].temporada, eps[i].episodio) != 1) continue;
+      if (eps[i].temporada > t || (eps[i].temporada == t && eps[i].episodio > e)) { t = eps[i].temporada; e = eps[i].episodio; }
+    }
+    if (e < 1) return -1;
+  }
+  for (k = 0; k < n; k++) {
+    long long when;
+    i = prox_indice_seguinte(eps, n, t, e);
+    if (i < 0) return -1;
+    when = prox_episodio_data_ms(&eps[i]);
+    if (when != PROX_SEM_DATA && when > nowMs) return -1;   // not out yet
+    t = eps[i].temporada; e = eps[i].episodio;
+    if (watched(ci->imdb, t, e) != 1) return i;
+  }
+  return -1;
+}

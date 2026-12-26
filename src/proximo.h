@@ -155,4 +155,13 @@ int prox_indice_seguinte(const CatEp *eps, int n, int temporada, int episodio);
 // Predecessor estrito, pela mesma ordem e politica de especiais do seguinte.
 // Nao depende de a ancora estar na lista, de contiguidade ou de numeros sem buracos.
 int prox_indice_anterior(const CatEp *eps, int n, int temporada, int episodio);
+
+// THE EPISODE A SERIES PAGE STARTS ON when the item is not in the middle of one: where the person stopped, the same
+// one the Continue watching card announces. Never the first episode while there is one to go on to.
+//   - the item points at an episode not started yet ("Up next" of the account): that one;
+//   - the item's episode is finished: the next unwatched one that is out;
+//   - no episode in the item: the next unwatched one after the last one watched, by `watched`.
+// Index in `eps`, or -1 (nothing watched, or nothing left to watch).
+int prox_page_start(const CatItem *ci, const CatEp *eps, int n, long long nowMs,
+                    int (*watched)(const char *imdb, int season, int episode));
 #endif

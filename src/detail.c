@@ -49,6 +49,7 @@ static TituloTempo detalheTempo;
 #include "trailerfonte.h"
 #include "player.h"
 #include "vistoep.h"
+#include "proximo.h"
 #include "pessoa.h"
 #include "streams.h"
 #include "descoberta.h"
@@ -76,6 +77,7 @@ static TituloTempo detalheTempo;
 #include "qrtex.h"
 #include <stdio.h>
 #include <string.h>
+#include <time.h>
 #include <strings.h>
 #include <math.h>
 #include "ponteiro.h"
@@ -1847,7 +1849,18 @@ static int episodioPadrao(int *temp, int *epis, int *origem) {
     if (origem) *origem = 2;
     return 1;
   }
-  // Local history.
+  // Where the person stopped: the episode the Continue watching card announces.
+  { int k = prox_page_start(ci, cat_episodio(idx, 0), cat_n_episodios(idx),
+                            (long long)time(NULL) * 1000LL, vistoep_estado);
+    ep = k >= 0 ? cat_episodio(idx, k) : NULL;
+    if (ep) {
+      if (temp) *temp = ep->temporada;
+      if (epis) *epis = ep->episodio;
+      if (origem) *origem = 3;
+      return 1;
+    }
+  }
+  // Local history: an episode marked as not watched.
   { int t, e;
     if (ci && vistoep_primeiro_nao_visto(ci->imdb, &t, &e)) {
       if (temp) *temp = t;
