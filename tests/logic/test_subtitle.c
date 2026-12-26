@@ -263,6 +263,10 @@ static void server_error_notice_is_not_a_subtitle(void) {
   const char *forced = "1\n00:10:01,000 --> 00:10:04,000\nMoscow, 1986\n";
   CHECK_EQ(sub_is_notice(notice, (long)strlen(notice)), 1);
   CHECK_EQ(sub_is_notice(forced, (long)strlen(forced)), 0);   // a short but real one
+  forced = "1\n00:10:01,000 --> 00:10:04,000\nMISSION FAILED\n\n2\n00:11:01,000 --> 00:11:04,000\nTRY AGAIN\n";
+  CHECK_EQ(sub_is_notice(forced, (long)strlen(forced)), 0);
+  notice = "{\"error\":\"file not found\"}";
+  CHECK_EQ(sub_is_notice(notice, (long)strlen(notice)), 1);
   CHECK_EQ(sub_is_notice(NULL, 0), 0);
 }
 

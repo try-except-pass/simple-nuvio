@@ -32,7 +32,7 @@ static Pedido pedido;
 
 static int baixarPadrao(const char *url, long maxBytes, unsigned prazoMs,
                         int (*parar)(void *), void *u, char **corpo, long *n) {
-  *corpo = sub_fetch(url, (int)((prazoMs + 999u) / 1000u), 1, parar, u, n);
+  *corpo = sub_fetch(url, (int)((prazoMs + 999u) / 1000u), SUB_URGENT | SUB_SECURE, parar, u, n);
   if (*corpo && *n > maxBytes) { free(*corpo); *corpo = NULL; }
   if (!*corpo) { printf("[legenda2] download failed\n"); fflush(stdout); return -1; }
   return 0;

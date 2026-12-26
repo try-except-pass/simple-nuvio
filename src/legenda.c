@@ -706,7 +706,7 @@ static int unwanted(void *u) {
 static void *preBaixar(void *u) {
   PreDownload *p = u;
   double t0 = msAgora(); long nb = 0;
-  char *bruto = sub_fetch(p->url, 20, 1, unwanted, p, &nb);
+  char *bruto = sub_fetch(p->url, 20, SUB_URGENT, unwanted, p, &nb);
   char host[128]; if (!vazao_host_publico(p->url, host, sizeof host)) snprintf(host, sizeof host, "-");   // the path and query carry the add-on's key
   printf("[legenda] download: host=%s %ld bytes em %.0f ms%s\n",
          host, bruto ? nb : 0L, msAgora() - t0, bruto ? "" : " (falhou)");
@@ -761,7 +761,7 @@ static void *baixar(void *u) {
     if (bruto) { memcpy(bruto, p->pre->bruto, (size_t)nb); bruto[nb] = 0; }
     preLiberar(p->pre); p->pre = NULL;
     pthread_mutex_unlock(&trava);
-  } else bruto = sub_fetch(p->url, 20, 1, NULL, NULL, &nb);
+  } else bruto = sub_fetch(p->url, 20, SUB_URGENT, NULL, NULL, &nb);
   if (!reaproveitado) {
     printf("[legenda] download: host=%s %ld bytes em %.0f ms%s\n",host,bruto?nb:0L,msAgora()-t0,bruto?"":" (falhou)");
     fflush(stdout);

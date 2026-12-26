@@ -38,17 +38,21 @@ static double now(void) {
   return (double)t.tv_sec * 1000.0 + (double)t.tv_nsec / 1e6;
 }
 
+// Something a server says and a film does not is enough; the common words count only where there is no subtitle at all
+// (a forced one of two lines may well read "MISSION FAILED").
 int sub_is_notice(const char *body, long size) {
-  static const char *const WORDS[] = { "error", "sub id", "rate limit", "too many", "failed", "try again" };
+  static const char *const SURE[] = { "error getting sub", "sub id:", "rate limit", "too many requests" };
+  static const char *const WORDS[] = { "error", "too many", "failed", "try again", "not found" };
   char text[700];
-  int arrows = 0, words = 0;
+  int arrows = 0, words = 0, sure = 0;
   size_t n = 0;
   if (!body || size <= 0 || size >= (long)sizeof text) return 0;
   for (long i = 0; i < size; i++) if (body[i]) text[n++] = body[i] >= 'A' && body[i] <= 'Z' ? (char)(body[i] + 32) : body[i];
   text[n] = 0;
   for (const char *p = text; (p = strstr(p, "-->")) != NULL; p += 3) arrows++;
   for (size_t i = 0; i < sizeof WORDS / sizeof *WORDS; i++) if (strstr(text, WORDS[i])) words++;
-  return arrows <= 2 && words > 0;
+  for (size_t i = 0; i < sizeof SURE / sizeof *SURE; i++) if (strstr(text, SURE[i])) sure++;
+  return (arrows <= 2 && sure > 0) || (!arrows && words > 0);
 }
 
 static char *copyOf(const char *b, long n) {
@@ -131,9 +135,22 @@ static int takeTurn(Host *h, int urgent, int (*stop)(void *), void *user) {
   return ok;
 }
 
+// Asked while a request runs: the caller's own reason to stop, or a pick of the person waiting behind a background one.
+typedef struct { Host *host; int urgent, yielded; int (*stop)(void *); void *user; } Run;
+static int stopNow(void *u) {
+  Run *r = u;
+  if (r->stop && r->stop(r->user)) return 1;
+  if (r->urgent) return 0;
+  pthread_mutex_lock(&lock);
+  if (r->host->urgentWaiting) r->yielded = 1;
+  pthread_mutex_unlock(&lock);
+  return r->yielded;
+}
+
 // One request; it ends at once when told to stop. The older request (its own rules for certificates and addresses) is
-// the second chance when the server was not reached at all.
-static char *request(const char *url, int seconds, int (*stop)(void *), void *user, long *size, int *status, int *wait) {
+// the second chance when the server was not reached at all. It cannot be told to stop, so its time is short.
+#define SUB_SECOND_CHANCE_S 10
+static char *request(const char *url, int seconds, int secure, int (*stop)(void *), void *user, long *size, int *status, int *wait) {
   RedePedido p;
   RedeResposta r;
   char *body = NULL;
@@ -147,22 +164,25 @@ static char *request(const char *url, int seconds, int (*stop)(void *), void *us
     rede_resposta_limpar(&r);
     return body;
   }
-  { int again = (r.erro == REDE_TRANSPORTE || r.erro == REDE_ENTRADA || r.erro == REDE_INDISPONIVEL) && !(stop && stop(user));
+  { int again = (r.erro == REDE_TRANSPORTE || r.erro == REDE_ENTRADA || r.erro == REDE_INDISPONIVEL) && !secure && !stop(user);
     rede_resposta_limpar(&r);
     if (again) {
       RedeMedida m;
       memset(&m, 0, sizeof m);
-      body = rede_baixar_bin_medido_controle(url, seconds, NULL, NULL, size, &m);
+      body = rede_baixar_bin_medido_controle(url, seconds < SUB_SECOND_CHANCE_S ? seconds : SUB_SECOND_CHANCE_S, NULL, NULL, size, &m);
       *status = m.status;
+      if (body && (m.status < 200 || m.status > 299)) { free(body); body = NULL; *size = 0; }   // the server's error page
     } }
   return body;
 }
 
-char *sub_fetch(const char *url, int seconds, int urgent, int (*stop)(void *), void *user, long *size) {
+char *sub_fetch(const char *url, int seconds, int flags, int (*stop)(void *), void *user, long *size) {
+  const int urgent = flags & SUB_URGENT ? 1 : 0;
   if (size) *size = 0;
   if (!url || !*url) return NULL;
   for (int attempt = 0; attempt < SUB_TRIES; attempt++) {
     Host *h;
+    Run run = { NULL, urgent, 0, stop, user };
     char *body;
     long n = 0;
     int status, wait, refused, notice;
@@ -180,17 +200,20 @@ char *sub_fetch(const char *url, int seconds, int urgent, int (*stop)(void *), v
       return body;
     }
     pthread_mutex_unlock(&lock);
-    body = request(url, seconds, stop, user, &n, &status, &wait);
+    run.host = h;
+    body = request(url, seconds, flags & SUB_SECURE, stopNow, &run, &n, &status, &wait);
     refused = !body && (status == 429 || status == 503);
     notice = body && sub_is_notice(body, n);
     pause = refused ? SUB_RETRY_MS * (double)(1 << (attempt < 2 ? attempt : 2)) : notice ? SUB_NOTICE_MS : SUB_GAP_MS;
     if (refused && wait > 0 && wait * 1000.0 > pause) pause = wait > 10 ? 10000.0 : wait * 1000.0;
+    if (run.yielded && !body) pause = 0;
     pthread_mutex_lock(&lock);
     h->busy = 0;
     if (now() + pause > h->nextAt) h->nextAt = now() + pause;
     if (body && !notice) keep(url, body, n);
     pthread_cond_broadcast(&freed);
     pthread_mutex_unlock(&lock);
+    if (run.yielded && !body) { attempt--; continue; }   // it queues again, behind the pick
     if (!refused && !notice) { if (size) *size = n; return body; }
     printf("[subtitle] the server %s: try %d of %d\n", refused ? "refused (too many requests)" : "sent an error notice instead of the subtitle",
            attempt + 1, SUB_TRIES);
