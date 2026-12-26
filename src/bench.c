@@ -164,6 +164,8 @@ typedef struct { double ms, draw, cpu, gl, out, swap, fin, txtMs, txtPrep, lock,
 // the one that caused it).
 typedef struct { float ms, cpu, gl, swap, upl, upd, txt, fill, full; unsigned char strips, copies; } Brief;
 static Brief brief[MAXF];
+// What each frame filled, by drawing mode (gfx.h GfxModo), in screens: names what a frame heavy for the GPU was drawing.
+static float modeFill[MAXF][GFX_NMODOS];
 typedef struct {
   double ms[MAXF], swapv[MAXF], cpuv[MAXF], glv[MAXF], finv[MAXF], draw, drawCpu, swap, fill, gl, txtMs;
   long upl, txt, rects, progs, binds, copies, bakes;
@@ -355,6 +357,21 @@ static void report(const char *suffix) {
       }
       if (o) out("[bench] %s %s%s before %.1f:%s", PASSES[B.pass].name, sc->name, suffix, s->worst[i].ms, w);
     }
+    // The three frames the GPU needed longest for (gpu-probe), else the three that filled most: screens per mode.
+    { int seen[3] = { -1, -1, -1 }, k, m;
+      for (i = 0; i < 3; i++) {
+        double top = 0.0;
+        for (k = 0; k < s->n; k++) {
+          double v = PASSES[B.pass].probe ? s->finv[k] : brief[k].fill;
+          if (v > top && k != seen[0] && k != seen[1]) { top = v; seen[i] = k; }
+        }
+        if (seen[i] < 0) break;
+        k = seen[i];
+        for (o = 0, m = 0; m < GFX_NMODOS && o < sizeof w - 24; m++)
+          if (modeFill[k][m] >= 0.02f) o += (size_t)snprintf(w + o, sizeof w - o, " %d=%.2f", m, modeFill[k][m]);
+        if (o) out("[bench] %s %s%s modes frame %d fin %.1f fill %.2f:%s", PASSES[B.pass].name, sc->name, suffix, k, s->finv[k],
+                   brief[k].fill, w);
+      } }
   }
 }
 
@@ -640,6 +657,7 @@ int bench_frame(double frameMs, double drawMs, double drawCpuMs, double swapMs, 
     brief[s->n] = (Brief){ (float)frameMs, (float)drawCpuMs, (float)D.gl, (float)swapMs, (float)D.bomb, (float)D.upd, (float)D.txtMs,
                            (float)fill, (float)gfx_art_uncached,
                            (unsigned char)gfx_bake_strips, (unsigned char)gfx_assar_copias };
+    for (int m = 0; m < GFX_NMODOS; m++) modeFill[s->n][m] = (float)gfx_fill_modo[m];
     s->upl += uploads; s->txt += textLines; s->rects += rects; s->progs += progs; s->binds += binds;
     s->copies += gfx_assar_copias; s->bakes += gfx_assar_assados;
     s->n++;
