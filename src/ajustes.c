@@ -2861,7 +2861,10 @@ static int saidaLimitada;
 void ajustes_ui_saida(int w, int h) { saidaLimitada = w > 0 && h > 0 && (w < 3840 || h < 2160); }
 int ajustes_ampliar_app(void) {
   // Automatic keeps the existing panel check and GPU gate in gpun_ampliar_app.
-  return painel4k() && (valor[AJ_AMPLIAR_UI] == 1 || valor[AJ_AMPLIAR_UI] == 2) && !SEGURO;
+  int panel = painel4k();   // always asked: it logs the panel size
+  // 720p is the choice for speed: the TV enlarges it for free, while the app would paint a 4K screen on every frame.
+  if (ajustes_720p()) return 0;
+  return panel && (valor[AJ_AMPLIAR_UI] == 1 || valor[AJ_AMPLIAR_UI] == 2) && !SEGURO;
 }
 // #205: a escolha so tem efeito com a resolucao em 1080p/720p (main.c
 // uiMenor4k). Na Automatica e na 4K quem amplia e a TV. O valor gravado NAO
