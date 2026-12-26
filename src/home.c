@@ -3990,7 +3990,7 @@ static void home_atualizar_(float dt, Uint32 agora) {
     if (fabsf(padK - alvoPad) < 0.002f) padK = alvoPad; }
   { float alvoCanto = heroNoCanto() ? 1.0f : 0.0f;
     // Down to the rows the art shrinks; back up it does not grow again, it fades in at full size.
-    if (alvoCanto == 0.0f && heroCantoK > 0.001f && focoHero && !motionReduzido) { heroCantoK = 0.0f; heroVolta = 0.0f; heroVoltaWait = 0; heroTxtVoltaMs = 0.0f; }
+    if (alvoCanto == 0.0f && heroCantoK > 0.001f && focoHero && !motionReduzido) { heroCantoK = 0.0f; heroVolta = 0.0f; heroVoltaWait = 0; heroTxtVoltaMs = 0.0f; heroSai = 0.0f; }   // it fades in alone: a slide change half way ends here
     if (heroTxtVoltaMs < 1e8f) heroTxtVoltaMs += dt * 1000.0f;
     heroVolta = motionReduzido ? 1.0f : fminf(1.0f, heroVolta + dt * 1000.0f / 450.0f);
     heroCantoK = motionReduzido ? alvoCanto : anim_mola(heroCantoK, alvoCanto, dt, NV_MOLA_PAGINA);
@@ -5326,6 +5326,11 @@ static void desenhaHero(Uint32 agora, float saida) {
       fflush(stdout);
     }
   }
+  // Another screen covered this one: the time spent there is not time waited for the picture.
+  static unsigned heroFrame;
+  const int heroCovered = gfx_quadro_n - heroFrame > 1u;
+  heroFrame = gfx_quadro_n;
+  if (heroCovered && heroDesejado >= 0) { heroDesejadoEm = SDL_GetTicks(); heroEstourou = 0; }
   if (heroDesejado >= 0 && heroDesejado != heroAtual && heroDesliza >= 1.0f) {
     const char *arteD = arte_por_identidade(heroDesejado, 2);
     // Ausencia de arte tambem e um estado pronto: o placeholder pertence ao
@@ -5350,21 +5355,28 @@ static void desenhaHero(Uint32 agora, float saida) {
       artePronta = 1;
       heroEstourou = 1;
     }
-    // THE CHANGE STARTS WITH THE NEW SLIDE'S COPY READY: a few frames, the time of its bake. Without it the first
-    // frames of every change drew both slides with the full shader, 25 ms of GPU each on the TV. Not while the
-    // hero itself changes size (nothing to save then), nor past HERO_COPY_MAX frames.
-    { enum { HERO_COPY_MAX = 12 };
+    // THE CHANGE STARTS WITH BOTH SLIDES' COPIES READY: a few frames, the time of their bakes. Without them the first
+    // frames of every change drew both slides with the full shader, 25 ms of GPU each on the TV. While the hero
+    // itself changes size nothing can be saved: the change waits for it to end. Never past HERO_COPY_MAX frames
+    // standing still, nor HERO_SIZE_MAX changing size.
+    { enum { HERO_COPY_MAX = 16, HERO_SIZE_MAX = 45, HERO_MOVE_MAX = 24 };
       static GfxRect lastR;
-      static int waited, waitedFor = -1;
+      static int waited, sizing, moved, waitedFor = -1;
       int still = !memcmp(&lastR, &r, sizeof r);
       lastR = r;
       if (lay == HOME_LAYOUT_MODERNA && focoHero && heroVolta < 1.0f && !heroEstourou) artePronta = 0;   // the fade back from the rows ends first
-      if (waitedFor != heroDesejado) { waitedFor = heroDesejado; waited = 0; }
+      if (waitedFor != heroDesejado || heroCovered) { waitedFor = heroDesejado; waited = sizing = moved = 0; }
+      if (artePronta && !heroEstourou && !motionReduzido) {
+        if (resizing) { if (sizing < HERO_SIZE_MAX) { sizing++; artePronta = 0; } }
+        else if (!still && moved < HERO_MOVE_MAX) { moved++; artePronta = 0; }   // still growing to meet the rows, or just back
+      }
       if (artePronta && !heroEstourou && arteD && still && !motionReduzido && waited < HERO_COPY_MAX &&
-          !(heroDirDesejado != 0 && ajustes_hero_deslizar()) && (modoHero == GFX_HERO || modoHero == GFX_HERO_CHEIO) &&
-          heroSaved(r, modoHero, cat_item_exato(heroDesejado), arteD, tex_obter_hero(arteD), 0.5f) == 0) {
-        waited++;
-        artePronta = 0;
+          !(heroDirDesejado != 0 && ajustes_hero_deslizar()) &&
+          (modoHero == GFX_HERO || modoHero == GFX_HERO_CHEIO)) {
+        const char *artNow = arte_por_identidade(heroAtual, 2);
+        const int next = heroSaved(r, modoHero, cat_item_exato(heroDesejado), arteD, tex_obter_hero(arteD), 0.5f);
+        const int shown = artNow ? heroSaved(r, modoHero, cat_item_exato(heroAtual), artNow, tex_obter_hero(artNow), 0.5f) : 1;
+        if (next == 0 || (shown == 0 && next == 1)) { waited++; artePronta = 0; }
       }
       if (artePronta) waitedFor = -1;
     }
