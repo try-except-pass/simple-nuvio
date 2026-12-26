@@ -18,6 +18,9 @@
 #include "salvospainel.h"
 #include "home.h"
 #include "cwretido.h"
+#include "cwordem.h"
+#include "descoberta.h"
+#include "proximo.h"
 #include "salvos.h"
 #include "salvosorg.h"
 #include "teclado.h"
@@ -198,6 +201,7 @@ typedef struct {
   int   serie;
   int   nota;
   int   progresso, temporada, episodio, restanteMin;
+  int   aSeguir;          // the series' next episode, not started: no bar, "Up next"
   long long quandoS;      // 0 = veio do Trakt/conta, nao sabemos quando entrou
   // As duas legendas da barra de retomada, montadas na reconstrucao e nao a
   // cada quadro: dependem so do progresso, que so muda com o catalogo (e ai
@@ -205,6 +209,7 @@ typedef struct {
   // da C9 dizia "texto 0.0ms em 0 linhas" com o painel aberto —; isto poupa
   // os snprintf e as buscas de i18n de cada linha visivel.
   char  txtRestante[96], txtVisto[96];
+  char  txtFalta[96];     // txtRestante without the episode: the list style writes that beside the title
   // ORGANIZACAO (salvosorg.h). `fundo` e a arte 16:9 do catalogo, para o
   // estilo paisagem; vazio cai no cartaz. `tipoG` e o grupo de tipo (SPT_*),
   // `cat` a categoria da pessoa (0 = nenhuma), `orig` a posicao na ordem de
@@ -329,9 +334,12 @@ static unsigned marcaRevCat, marcaRevSalvos, marcaRevOrg, marcaRevRet;
 static int reconstrucoes, fundosPintados, marcaFonte = -1;
 int spainel_n_reconstrucoes(void) { return reconstrucoes; }
 int spainel_n_fundos(void) { return fundosPintados; }
+// Finished series wait for their episode list to know the next one (keepOrAdvance): the list is rebuilt when one arrives.
+static int epsUsados, marcaPct;
+static unsigned marcaEps;
 static int listaVelha(void) {
   sorg_carregar();   // troca de perfil sobe a revisao da organizacao
-  return marcaFonte != ajustes_fonte_biblioteca() || marcaCatN < 0 || sorg_revisao() != marcaRevOrg || cat_revisao_itens() != marcaRevCat ||
+  return (epsUsados && marcaEps != cat_versao_episodios()) || marcaPct != ajustes_cw_concluido() || marcaFonte != ajustes_fonte_biblioteca() || marcaCatN < 0 || sorg_revisao() != marcaRevOrg || cat_revisao_itens() != marcaRevCat ||
          salvos_revisao() != marcaRevSalvos || cat_n() != marcaCatN ||
          cw_retido_rev() != marcaRevRet;
 }
@@ -365,8 +373,14 @@ static void organizar(void);
 // lista: titulo novo vira linha com a barra e o tempo; titulo ja listado sem
 // progresso ganha o da fileira. So itens com progresso: o "proximo episodio"
 // sem nada visto e assunto da home, nao de "Continuar".
+// The account already moved this series on to an episode that has aired and was not started.
+static int upNext(const CatItem *c) {
+  return c->progresso <= 0 && c->temporada >= 0 && c->episodio > 0 &&
+         cwo_conta_a_seguir(c->imdb) && !cwo_e_futuro(c->imdb);
+}
 static void preencherDoCat(SPLinha *l, const CatItem *c) {
   l->progresso = c->progresso;
+  l->aSeguir = upNext(c);
   l->temporada = c->temporada;
   l->episodio  = c->episodio;
   l->restanteMin = c->restanteMin;
@@ -386,7 +400,7 @@ static void vistosAgora(void) {
       const CatItem *c = cat_item(k);
       int j, achou = -1;
       SPLinha *l;
-      if (!c || !c->imdb[0] || c->progresso <= 0) continue;
+      if (!c || !c->imdb[0] || (c->progresso <= 0 && !upNext(c))) continue;
       // UM LUGAR SO (cwretido.h): o que o cartao da ilha / a faixa "Retomar
       // agora" segura so vira linha daqui quando sair de la.
       if (cw_retido_exclui(c->imdb)) continue;
@@ -395,7 +409,8 @@ static void vistosAgora(void) {
       if (achou >= 0) {
         // Ja listado: so completa a barra de quem nao tinha (os acrescentados
         // aqui ja vieram com a copia mais recente da fileira).
-        if (achou < base && linhas[achou].progresso <= 0) preencherDoCat(&linhas[achou], c);
+        if (achou < base && !linhas[achou].aSeguir &&
+            (linhas[achou].progresso <= 0 || linhas[achou].progresso >= ajustes_cw_concluido())) preencherDoCat(&linhas[achou], c);
         continue;
       }
       if (nLinhas >= SP_MAX || !garantirLinhas(nLinhas + 1)) return;
@@ -412,6 +427,50 @@ static void vistosAgora(void) {
   }
 }
 
+// Past the "Watched percentage" setting, the one Continue watching uses, a title is finished: a film leaves the panel
+// and a series goes on to its next episode, or leaves when there is none out yet. While the episode list is not
+// here the series stays as "Up next" with no number. Returns 0 when the row goes.
+static int keepOrAdvance(SPLinha *l) {
+  static CatItem ci;   // too big for the stack
+  ProxSugestao prox;
+  int idx;
+  if (l->aSeguir) return 1;
+  if (l->progresso <= 0) return 0;
+  if (l->progresso < ajustes_cw_concluido()) return 1;
+  if (!l->serie || l->episodio <= 0) return 0;
+  epsUsados = 1;
+  idx = cat_indice_titulo(l->id, cat_indice_por_imdb(l->id));
+  if (idx < 0 || !cat_copiar_item(idx, &ci)) return 0;
+  if (cat_n_episodios(idx) > 0) {
+    snprintf(ci.tipo, sizeof ci.tipo, "series");
+    ci.progresso = l->progresso; ci.temporada = l->temporada; ci.episodio = l->episodio;
+    if (!prox_seguinte(&ci, cat_episodio(idx, 0), cat_n_episodios(idx), ajustes_cw_concluido(),
+                       (long long)time(NULL) * 1000LL, &prox)) return 0;
+    l->temporada = prox.temporada; l->episodio = prox.episodio;
+  } else l->temporada = l->episodio = 0;
+  l->progresso = l->restanteMin = 0;
+  l->aSeguir = 1;
+  return 1;
+}
+// One request at a time, and never over another title's (desc_episodios_precarregar).
+static void askMissingEpisodes(Uint32 agora) {
+  static Uint32 ultimo;
+  static int vez;
+  int k;
+  if (ultimo && agora - ultimo < 2000) return;
+  ultimo = agora ? agora : 1;
+  if (!epsUsados) return;
+  for (k = 0; k < nLinhas; k++) {
+    int i = (vez + k) % nLinhas, idx;
+    if (!linhas[i].aSeguir || linhas[i].episodio > 0) continue;
+    idx = cat_indice_titulo(linhas[i].id, cat_indice_por_imdb(linhas[i].id));
+    if (idx < 0 || cat_n_episodios(idx) > 0) continue;
+    if (desc_episodios_precarregar(idx) < 0) return;   // busy: same one again in 2 s
+    vez = i + 1;   // the next one gets its turn even if this one never answers
+    return;
+  }
+}
+
 static void reconstruir(void) {
   static SalvosEntrada *uniao;
   static int capUniao;
@@ -422,7 +481,9 @@ static void reconstruir(void) {
   // mudanca.
   unsigned revCat = cat_revisao_itens(), revSalvos = salvos_revisao();
   int catN = cat_n();
+  unsigned revEps = cat_versao_episodios();
   reconstrucoes++;
+  epsUsados = 0;
   nLinhas = 0;
   n = salvos_n() + cat_n();
   if (n > SP_MAX) n = SP_MAX;
@@ -463,15 +524,15 @@ static void reconstruir(void) {
     l->cat = sorg_categoria_de(l->id);
   }
   vistosAgora();
-  for (i = 0; i < nLinhas; i++) { legendasDaBarra(&linhas[i]); linhas[i].orig = i; }
   // A ORDEM DE SEMPRE era: a uniao na ordem acima e, por cima, quem tem
   // progresso subindo para "Continuar". Agora a ordem e o agrupamento sao da
   // pessoa (salvosorg.h) — e o padrao dos dois reproduz exatamente aquilo.
   // Continue-watching only (owner, 2026-12-22): rows without progress (the
   // "not started" section) are dropped, so the panel holds resumable titles.
   for (i = 0; i < nLinhas; i++)
-    if (linhas[i].progresso > 0) {
+    if (keepOrAdvance(&linhas[i])) {
       if (escrita != i) linhas[escrita] = linhas[i];
+      legendasDaBarra(&linhas[escrita]);
       linhas[escrita].orig = escrita;
       escrita++;
     }
@@ -484,6 +545,8 @@ static void reconstruir(void) {
   marcaRevSalvos = revSalvos;
   marcaFonte = ajustes_fonte_biblioteca();
   marcaRevRet = cw_retido_rev();
+  marcaEps = revEps;
+  marcaPct = ajustes_cw_concluido();
   // O FOCO DAS ABAS (-1) NAO E UM FOCO FORA DA FAIXA. Sem esta guarda, uma
   // reconstrucao com a lista vazia jogaria o foco de volta para a linha 0, que
   // nao existe, e a linha de abas perderia o anel debaixo do dedo.
@@ -574,7 +637,7 @@ static int anoDe(const char *meta) {
 
 // Em que secao a linha cai, no agrupamento atual. Numero menor = mais acima.
 static int grupoDe(const SPLinha *l, int g) {
-  if (g == SORG_GRUPO_PROGRESSO) return l->progresso > 0 ? 0 : 1;
+  if (g == SORG_GRUPO_PROGRESSO) return l->progresso > 0 || l->aSeguir ? 0 : 1;
   if (g == SORG_GRUPO_TIPO) return l->tipoG;
   if (g == SORG_GRUPO_CATEGORIA) {
     int k = l->cat ? sorg_categoria_indice(l->cat) : -1;
@@ -1503,6 +1566,7 @@ void spainel_atualizar(float dt, Uint32 agora) {
   // reconstruir, a lista continuaria a do instante da abertura. Ver listaVelha:
   // a pergunta por quadro sao duas revisoes, e nao um retrato do catalogo.
   if (aberto && listaVelha()) reconstruir();
+  if (aberto) askMissingEpisodes(agora);
   // O teclado de nome de categoria e o que ele devolveu.
   if (tecladoPara) { teclado_atualizar(dt, agora); tecladoResultado(); }
   // "Mover para categoria" no menu do cartaz: a escolha abre aqui, por cima
@@ -1622,7 +1686,17 @@ static void restanteTexto(char *dst, size_t tam, const SPLinha *l) {
 
 static void legendasDaBarra(SPLinha *l) {
   int vistoMin;
-  l->txtRestante[0] = l->txtVisto[0] = 0;
+  l->txtRestante[0] = l->txtVisto[0] = l->txtFalta[0] = 0;
+  if (l->restanteMin > 0) snprintf(l->txtFalta, sizeof l->txtFalta, i18n("%d min restantes"), l->restanteMin);
+  else if (l->aSeguir || l->progresso > 0) snprintf(l->txtFalta, sizeof l->txtFalta, "%s", i18n(l->aSeguir ? "A seguir" : "Retomar"));
+  if (l->aSeguir) {
+    if (l->episodio > 0) {
+      char ep[24];
+      snprintf(ep, sizeof ep, i18n("T%dE%d"), l->temporada, l->episodio);
+      snprintf(l->txtRestante, sizeof l->txtRestante, "%s \xc2\xb7 %s", ep, i18n("A seguir"));
+    } else snprintf(l->txtRestante, sizeof l->txtRestante, "%s", i18n("A seguir"));
+    return;
+  }
   if (l->progresso <= 0) return;
   restanteTexto(l->txtRestante, sizeof l->txtRestante, l);
   vistoMin = minutosAssistidosAprox(l);
@@ -1864,11 +1938,8 @@ static void desenhaLinhaAberta(int i, float dx, float y, float a) {
   superficieItem(row, SP_LINHA_RAIO / row.h, 1.0f, a);
   // O titulo e o apoio da linha comum somem logo; a capa vira a faixa.
   if (e < 0.5f) {
-    char meta[256];
     TxtLinha t = txtIlha(TXT_ILHA_SUB, l->titulo, SP_INTERNO - SP_POSTER_W - 40.0f);
-    meta[0] = 0;
     txt_desenhar_alpha(t, SP_X + dx + SP_TEXTO_X, y + SP_LINHA_PADY + 8.0f, a * (1.0f - e * 2.0f));
-    (void)meta;
   }
   capaArte(r, l->fundo[0] && e > 0.4f ? l->fundo : l->poster, 10.0f + 12.0f * e, a);
   if (e > 0.3f) gfx_veu_base(r, (10.0f + 12.0f * e) / r.h, 0.62f, 0.7f * a * e);
@@ -1914,7 +1985,7 @@ static void desenhaCelulaPaisagem(int i, float dx, float y, float a) {
   }
   arteCelula(img, l->fundo[0] ? l->fundo : l->poster, 0.07f, a);
   barraSobreArte(img, l->progresso, a);
-  if (l->progresso > 0 && l->txtRestante[0]) snprintf(apoio, sizeof apoio, "%s", l->txtRestante);
+  if (l->txtRestante[0]) snprintf(apoio, sizeof apoio, "%s", l->txtRestante);
   else if (l->ano > 0) snprintf(apoio, sizeof apoio, "%s · %d", i18n(tipoRotulo(l)), l->ano);
   else snprintf(apoio, sizeof apoio, "%s", i18n(tipoRotulo(l)));
   // Os dois andares de cima da linha da ilha: o titulo (24 semibold) e o
