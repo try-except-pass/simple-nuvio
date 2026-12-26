@@ -2591,6 +2591,48 @@ static void spainel_desenharCorpo_(Uint32 agora) {
   if (tecladoPara) teclado_desenhar(agora);
 }
 
+#define SP_WARM_ROWS  8
+#define SP_WARM_STEPS (SP_WARM_ROWS + 3)   // the rows, the title with the tabs, the buttons, the headings
+void spainel_warm(Uint32 now) {
+  static Uint32 rebuiltAt, nextAt;
+  static int step;
+  float group = gfx_opacidade_grupo;
+  int style;
+  if (aberto || entrada > 0.0f || ctx_aberto() || (Sint32)(now - nextAt) < 0) return;
+  if (listaVelha()) {   // the catalogue can change many times in a row
+    if (rebuiltAt && now - rebuiltAt < 2000u) return;
+    rebuiltAt = now ? now : 1;
+    abasCarregar();
+    reconstruir();
+    step = 0;
+    return;
+  }
+  // Once round quickly, then slowly, so the lines stay in the text cache.
+  nextAt = now + (step < SP_WARM_STEPS ? 50u : 500u);
+  gfx_opacidade_grupo = 0.0f;   // asks for everything, draws nothing
+  { ELEM_INI(SIZE_SAVED);
+    int k = step++ % SP_WARM_STEPS;
+    if (step >= 2 * SP_WARM_STEPS) step = SP_WARM_STEPS;
+    spPont = 0;
+    style = sorg_estilo();
+    if (k >= SP_WARM_ROWS) {
+      int part = k - SP_WARM_ROWS;
+      if (part == 0) {
+        TxtLinha t = txt_linha_corta(TXT_ILHA_TITULO, i18n(rotuloAba(SP_ABA_SALVOS)), SPI_FG_R, SPI_FG_G, SPI_FG_B, 255,
+                                     SP_W - SP_ABAS_X - SP_PAD - abasLargura(0) - 28.0f);
+        if (temAbas()) desenhaAbas(0, 1.0f, SP_W - SP_ABAS_X - SP_PAD - (float)t.w - 28.0f);
+      } else if (part == 1) {
+        if (temBarra()) desenhaBarra(0, 1.0f);
+      } else for (k = 0; k < nSecoes && k < 4; k++) desenhaSecao(0, 0, secoes[k].rot, 1.0f, k == 0);
+    } else if (k < nLinhas) {
+      if (style == SORG_ESTILO_GRADE) desenhaCelulaGrade(k, 0, 0, 1.0f);
+      else if (style == SORG_ESTILO_PAISAGEM) desenhaCelulaPaisagem(k, 0, 0, 1.0f);
+      else desenhaLinha(k, 0, 0, 1.0f);
+    }
+    ELEM_FIM(); }
+  gfx_opacidade_grupo = group;
+}
+
 // PONTEIRO (#99) NA LISTA DE TITULOS. O titulo sob o cursor ganha o foco
 // pela mesma variavel das setas; o OK do clique segue o caminho de sempre
 // (abrir; segurado, o menu do cartaz).

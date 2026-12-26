@@ -38,6 +38,9 @@ int  spainel_visivel(void);
 void spainel_evento(const SDL_Event *e);
 void spainel_atualizar(float dt, Uint32 agora);
 void spainel_desenhar(Uint32 agora);
+// Home is still and the panel closed: get one more row of it ready (its list,
+// text and posters), so that its first frame does not prepare them all at once.
+void spainel_warm(Uint32 now);
 
 // O que fica ATRAS do painel. Chame no lugar de desenhar o fundo direto:
 // com o painel inteiro na tela e `podeParar`, `fundo` e pintado uma vez num

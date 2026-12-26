@@ -6,6 +6,7 @@
 #include "home.h"
 #include "artemetahub.h"
 #include "salvos.h"
+#include "salvospainel.h"
 #include "memlog.h"
 #include "perfis.h"
 #include "botoes.h"
@@ -8344,7 +8345,8 @@ static void home_desenhar_(Uint32 agora) {
         { TXT_G18M, NULL }, { TXT_TITULO3, NULL }, { TXT_HERO_META, NULL },
         { TXT_ROW_TITULO, NULL }, { TXT_ILHA_TITULO, NULL }, { TXT_MINI, NULL },
         { TXT_TITULO2, NULL }, { TXT_TITULO1, NULL } };
-      txt_aquecer(letras, (int)(sizeof letras / sizeof letras[0]), 3.0); }
+      txt_aquecer(letras, (int)(sizeof letras / sizeof letras[0]), 3.0);
+      spainel_warm(SDL_GetTicks()); }
   }
 }
 
