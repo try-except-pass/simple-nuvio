@@ -338,6 +338,10 @@ void txt_desenhar_rect(TxtLinha l, GfxRect r, float alpha);
 // Multiplica so o RGB da linha (0..1); preserva o alpha e o encaixe no pixel.
 void txt_desenhar_tom(TxtLinha l, float x, float y, float cr, float cg, float cb, float alpha);
 
+// From the top of a line of this style to the top of its capital letters (0 with no font): a caller that lines text up
+// with a picture subtracts it, so the letters touch the edge and not the empty space above them.
+float txt_cap_topo(TxtEstilo estilo);
+
 // Desenha com ESPACAMENTO entre letras (tracking) e devolve a largura total.
 // SDL_ttf nao tem tracking, e o titulo da pagina do tvOS depende dele: sem o
 // espacamento largo o mesmo texto em maiusculas fica com cara de grito, nao de

@@ -2031,6 +2031,13 @@ TxtLinha txt_linha_familia(TxtEstilo estilo, const char *s, int r, int g,
   return linhaFamilia(estilo, i18n(s), r, g, b, a, familia, 0);
 }
 
+float txt_cap_topo(TxtEstilo estilo) {
+  TTF_Font *f = TTF_WasInit() ? fonteDe(fonteInterface, estilo, "H") : NULL;
+  int topo = 0;
+  if (!f || TTF_FontHeight(f) <= 0 || TTF_GlyphMetrics(f, 'H', NULL, NULL, NULL, &topo, NULL)) return 0.0f;
+  return (float)txt_linha(estilo, "H", 255, 255, 255, 255).h * (float)(TTF_FontAscent(f) - topo) / (float)TTF_FontHeight(f);
+}
+
 void txt_desenhar(TxtLinha l, float x, float y) { txt_desenhar_alpha(l, x, y, 1.0f); }
 
 // ENCAIXE NO PIXEL DA TELA.

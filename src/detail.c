@@ -6513,9 +6513,10 @@ static void desenhaPessoa(float a) {
     const int foc = pesCred(), tempo = ajustes_ator_linha() && n > 0;
     const char *ft = (foc >= 0 && foc < n && pessoa_credito_titulo(foc)[0]) ? pessoa_credito_titulo(foc) : "Filmografia";
     TxtLinha lt = txt_linha_corta(TXT_TITULO2, ft, 245, 248, 255, 255, NV_TELA_W - x0 - 96.0f);
-    if (piece_on(PIECE_ACTOR_TITLE)) txt_desenhar_alpha(lt, x0, 48.0f, a);
+    const float ltY = PES_TOPO_Y - txt_cap_topo(TXT_TITULO2);   // the capitals' top on the photo's top edge
+    if (piece_on(PIECE_ACTOR_TITLE)) txt_desenhar_alpha(lt, x0, ltY, a);
     // Without the focused title the posters start on the photo's top line.
-    float topo = PES_TOPO_Y + (piece_on(PIECE_ACTOR_TITLE) ? ltH + PES_TITULO_VAO : 0.0f);
+    float topo = piece_on(PIECE_ACTOR_TITLE) ? ltY + ltH + PES_TITULO_VAO : PES_TOPO_Y;
     pesAnoH = ajustes_ator_ano() ? (float)txt_linha(TXT_HERO_META, "2000", 219, 210, 195, 255).h + 8.0f : 0.0f;
     if (n > 0) {
       pessoaVis = pes_linhas_visiveis(NV_TELA_H, topo, PES_CARD_H + pesAnoH, PES_LINHA_VAO);
