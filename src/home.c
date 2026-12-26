@@ -2935,13 +2935,14 @@ static void sincronizarFileiras(void) {
   // direto (cat_revisao); cat_revisao e bumpado em cat_definir_tudo,
   // cat_trocar_continuar E cat_republicar_fileiras, cobrindo todo caminho
   // que troca fils[].
+  static int lastTab = -1;   // the rows are the other tab's: they cannot wait
   static unsigned ultCatRev, ultFilRev, ultColRev, ultFilLim, ultCwoRev, ultOrdemRev, ultRetRev, ultItensRev, ultCurRev;
   unsigned catRev = cat_revisao(), filRev = fil_revisao();
   unsigned itensRev = ajustes_ocultar_filmes_vistos() || ajustes_bib_home() || homeVista ? cat_state_revision() : 0;
   // Building the rows again takes 10 to 14 ms on the TV. A change in the items' state alone moves no index: while
   // something moves on screen the rows wait for it to stop, 3 s at most.
   { static Uint32 waitingSince;
-    if (itensRev == ultItensRev) waitingSince = 0;
+    if (itensRev == ultItensRev || lastTab != homeVista) waitingSince = 0;
     else if (ultCatRev && gfx_still_frames < 8) {
       Uint32 now = SDL_GetTicks();
       if (!waitingSince) waitingSince = now ? now : 1;
@@ -2957,7 +2958,7 @@ static void sincronizarFileiras(void) {
   // cwo_revisao tambem: o conjunto de futuros pode mudar sem o catalogo mudar
   // (a mesma lista publicada, so a divisao outra), e o hash abaixo ja o pesa.
   unsigned cwoRev = cwo_revisao();
-  if (nCat == filsAplicadas && assin == prefsAplicadas &&
+  if (nCat == filsAplicadas && assin == prefsAplicadas && lastTab == homeVista &&
       catRev == ultCatRev && filRev == ultFilRev && itensRev == ultItensRev &&
       colRev == ultColRev && ordemRev == ultOrdemRev &&
       filLim == ultFilLim && cwoRev == ultCwoRev &&
@@ -2974,7 +2975,7 @@ static void sincronizarFileiras(void) {
     colfileiras_sincronizar();
   filRev = fil_revisao(); colRev = col_revisao();
   ultCatRev = catRev; ultFilRev = filRev; ultColRev = colRev; ultFilLim = (unsigned)filLim;
-  ultItensRev = itensRev;
+  ultItensRev = itensRev; lastTab = homeVista;
   ultCwoRev = cwoRev;
   ultOrdemRev = ordemRev;
   ultRetRev = cw_retido_rev();
