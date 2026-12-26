@@ -5533,6 +5533,24 @@ static void desenhaHero(Uint32 agora, float saida) {
                            arteA != NULL && arteA[0] != 0);
   }
   }
+  // THE NEXT SLIDE'S COPIES, BEFORE THE CHANGE. The carousel knows what comes
+  // next (heroPreItem) while this slide is still: asking the backdrop cache for
+  // both at a fading alpha has them saved, one per frame, so the crossfade
+  // starts as two copies instead of two or three frames of the full shader.
+  if (heroPreItem >= 0 && heroPreItem != indiceAtual && !deslizando && heroSai <= 0.0f && tAtu &&
+      aArte > 0.999f && aTrailer <= 0.0f) {
+    const CatItem *next = cat_item_exato(heroPreItem);
+    const char *art = arte_por_identidade(heroPreItem, 2);
+    GLuint tex = art ? tex_obter_hero(art) : 0;
+    float asp = 0.0f, aspNow = 0.0f;
+    if (tex && heroArtePlana(next, art, &asp) && heroArtePlana(ci, arteA, &aspNow)) {
+      gfx_tex_aspect_atual = asp;
+      (void)gfx_assar_conferir(r, tex, modoHero, 0.5f);
+      gfx_tex_aspect_atual = aspNow;
+      (void)gfx_assar_conferir(r, tAtu, modoHero, 0.5f);
+      gfx_tex_aspect_atual = 0.0f;
+    }
+  }
   // RAMPAS SOBRE O TRAILER (#290, dono 06/10: "vamos colocar o gradiente
   // mesmo, vamos fazer ficar bonito"). Sem elas o video era um retangulo de
   // borda dura ao lado do painel do texto. Aqui so as RAMPAS do proprio hero
