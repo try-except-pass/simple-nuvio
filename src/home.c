@@ -4115,6 +4115,8 @@ static void home_atualizar_(float dt, Uint32 agora) {
     heroCresceAlvo = fmaxf(0.0f, repouso - topoFileiras());
     heroCrescePx = anim_mola2_reduzida(&velCresce, heroCrescePx, heroCresceAlvo, dt, NV_MOLA2_SCROLL, motionReduzido);
   }
+    // Its last thousandths of a pixel took half a second, the art's height changing in every frame.
+    if (fabsf(heroCrescePx - heroCresceAlvo) < 0.6f && fabsf(velCresce) < 12.0f) { heroCrescePx = heroCresceAlvo; velCresce = 0.0f; }
   for (int r = 0; r < nFileiras && r < MAX_FIL; r++)
     (void)anim_borda_passo(&bordaFil[r], dt, motionReduzido);
   (void)anim_borda_passo(&bordaPag, dt, motionReduzido);
@@ -5124,7 +5126,10 @@ static void desenhaHero(Uint32 agora, float saida) {
   float kCanto = lay == HOME_LAYOUT_MODERNA ? heroCantoK : (cheio ? 0.0f : 1.0f);
   if (lay == HOME_LAYOUT_MODERNA && !homeRetratoTelefone() && kCanto > 0.001f && kCanto < 0.999f) {
     GfxRect a = heroArtworkRect(lay, 1), b = heroArtworkRect(lay, 0);
-    float e = anim_suave(kCanto);
+    // The spring's last pixels take more than half a second, and a picture whose size changes every frame, by however
+    // little, is drawn with the full shader instead of copied: the art arrives at 92% of it.
+    float e = anim_suave(kCanto / 0.92f);
+    resizing = e > 0.0f && e < 1.0f;
     r = (GfxRect){ a.x + (b.x - a.x) * e, a.y + (b.y - a.y) * e, a.w + (b.w - a.w) * e, a.h + (b.h - a.h) * e };
     modoHero = e < 0.5f ? GFX_HERO_CHEIO : GFX_HERO;
   }
