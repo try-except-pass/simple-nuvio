@@ -134,10 +134,8 @@ static SDL_Surface *carregarDeFILE(FILE *f, int largMax,
   // desde a 1.1 — a .so.62 da TV e 1.5.
   cinfo.out_color_space = JCS_EXT_RGBA;
   // Mais barato onde nao se ve: o DCT rapido e o upsampling simples custam
-  // menos e a diferenca some numa arte que ainda vai ser reduzida. Em escala
-  // 1:1 (o heroi de 1920) fica o decode de sempre, pixel por pixel.
-  // The same when the caller still has to reduce what comes out (1920 for a 1280 spotlight).
-  if (cinfo.scale_denom > 1 || (int)cinfo.image_width > largMax) { cinfo.dct_method = JDCT_IFAST; cinfo.do_fancy_upsampling = FALSE; }
+  // menos e a diferenca some numa arte que ainda vai ser reduzida. What is shown at its own size keeps the exact decode.
+  if ((int)cinfo.image_width > largMax) { cinfo.dct_method = JDCT_IFAST; cinfo.do_fancy_upsampling = FALSE; }
   lib.calc(&cinfo);
 
   s = nv_superficie(0, (int)cinfo.output_width, (int)cinfo.output_height, 32,
