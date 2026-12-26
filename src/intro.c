@@ -69,7 +69,7 @@ int intro_extrair(const char *j,IntroTrecho *out,int max){
       if(a<0)a=0;
       if(b<0)b=-1000.0;             // marcador de "sem fim", tratado abaixo
       if(b>=0&&b<=a)continue;       // trecho invertido ou vazio: descarta
-      out[n++]=(IntroTrecho){a/1000.0,(b<0)?0.0:b/1000.0,CHAVES[k].tipo,0};
+      out[n++]=(IntroTrecho){a/1000.0,(b<0)?0.0:b/1000.0,CHAVES[k].tipo,0,1};
     }
   }
   return n;
@@ -111,7 +111,7 @@ int intro_extrair_aniskip(const char *j,double dur,IntroTrecho *out,int max){
       if(melhorIdx[k]<0||dif<melhorDif[k]){
         melhorIdx[k]=1;melhorDif[k]=dif;
         // fim no fim da midia (ED ate o ultimo segundo): "ate o fim".
-        cand[k]=(IntroTrecho){a,(len>1.0&&b>=len-0.5)?0.0:b,T[k].tipo,1};
+        cand[k]=(IntroTrecho){a,(len>1.0&&b>=len-0.5)?0.0:b,T[k].tipo,1,!(dur>1.0&&len>1.0)};
       }
       break;
     }
@@ -406,7 +406,7 @@ static int trechoBackup(const char *j,const char *chave,int tipo,IntroTrecho *v)
   if(!js_tem(obj,NULL,"start_sec")||!isfinite(a))a=js_num(obj,NULL,"start_ms",NAN)/1000.0;
   if(!js_tem(obj,NULL,"end_sec")||!isfinite(b))b=js_num(obj,NULL,"end_ms",NAN)/1000.0;
   if(!isfinite(a)||!isfinite(b)||a<0||b<=a)return 0;
-  *v=(IntroTrecho){a,b,tipo,0};return 1;
+  *v=(IntroTrecho){a,b,tipo,0,1};return 1;
 }
 int intro_extrair_backup(const char *j,const char *id,int t,int e,IntroTrecho *out,int max){
   char eco[24]="",tipo[16]="",filme[8]="";int n=0;
@@ -544,6 +544,18 @@ int intro_completar(IntroTrecho *dst,int n,const IntroTrecho *src,int ns,int max
   return n;
 }
 
+static int skippable(const IntroTrecho *t){return t->tipo==INTRO_ABERTURA||t->tipo==INTRO_RESUMO;}
+void intro_confirm(IntroTrecho *v,int n,const IntroTrecho *other,int no){
+  for(int i=0;i<n;i++)if(v[i].unsure&&skippable(&v[i]))
+    for(int k=0;k<no;k++)
+      if(other[k].tipo==v[i].tipo&&fabs(other[k].inicio-v[i].inicio)<=INTRO_AGREE_S&&
+         fabs(other[k].fim-v[i].fim)<=INTRO_AGREE_S)v[i].unsure=0;
+}
+static int needsConfirming(const IntroTrecho *v,int n){
+  for(int i=0;i<n;i++)if(v[i].unsure&&skippable(&v[i]))return 1;
+  return 0;
+}
+
 static void *baixar(void *u){
   Pedido*p=u;char*j=NULL;IntroTrecho v[8],limitados[8];
   int caps=0,total=0,falhaAni=0,n=pedirAniskip(p,v,8,&falhaAni),r=R_VAZIO,temCred=0,vale,deAni=n>0;
@@ -555,6 +567,7 @@ static void *baixar(void *u){
     int rj=pedirEp(p,p->t,p->e,p->dur,&j);
     nw=j?intro_extrair(j,w,8):0;
     nl=j&&!temCred?creditosjson_extrair(j,limitados,8):0;
+    intro_confirm(v,n<0?0:n,w,nw);
     n=intro_completar(v,n<0?0:n,w,nw,8);
     r=rj==R_FALHA?R_FALHA:n>0?R_OK:rj;
   }
@@ -565,7 +578,7 @@ static void *baixar(void *u){
     for(int i=0;i<n&&nl<8;i++)
       if(v[i].ani&&v[i].tipo==INTRO_CREDITOS&&v[i].fim>v[i].inicio)limitados[nl++]=v[i];
   free(j);
-  if(geracaoVale(p->g)&&imdbValido(p->id)&&faltaBackup(v,n,p->imdbE>0)){
+  if(geracaoVale(p->g)&&imdbValido(p->id)&&(faltaBackup(v,n,p->imdbE>0)||needsConfirming(v,n))){
     // Publica o que ja chegou antes de esperar ate 6 s pelo complemento.
     pthread_mutex_lock(&trava);
     if(p->g==geracao&&n>0){
@@ -575,6 +588,7 @@ static void *baixar(void *u){
     }
     pthread_mutex_unlock(&trava);
     IntroTrecho w[3];int falhaBackup=0,n0=n,nw=pedirBackup(p,w,&falhaBackup);
+    intro_confirm(v,n,w,nw);
     n=intro_completar(v,n,w,nw,8);deBackup=n-n0;
     for(int i=n0;i<n&&nl<8;i++)if(v[i].tipo==INTRO_CREDITOS)limitados[nl++]=v[i];
     if(falhaBackup)r=R_FALHA;else if(n>0&&r!=R_FALHA)r=R_OK;
@@ -765,6 +779,9 @@ int intro_resposta_confere(const char *j,int t,int e){
 static signed char veredito[8];   // 0 nao avaliado, 1 aceito, -1 recusado (por geracao)
 static char mostrado[8];          // o botao deste trecho ja apareceu sozinho
 
+// Offered neither as a button nor on the progress bar. Credits keep their own rules (intro_janela_ok).
+static int hidden(const IntroTrecho *t){return t->unsure&&skippable(t);}
+
 static int valido(int i){
   const char *m;int ok;
   if(verGer!=geracao){memset(veredito,0,sizeof veredito);memset(mostrado,0,sizeof mostrado);verGer=geracao;botaoIdx=-1;botaoVis=0;}
@@ -772,8 +789,8 @@ static int valido(int i){
   // Loga uma vez por veredito (muda se a duracao real chegar depois).
   if(veredito[i]!=(ok?1:-1)){
     veredito[i]=(signed char)(ok?1:-1);
-    printf("[marcador] janela %s tipo=%d ini=%.0fs fim=%.0fs dur=%.0fs (%s)\n",ok?"aceita":"recusada",
-           trechos[i].tipo,trechos[i].inicio,trechos[i].fim,durMidia,m);
+    printf("[marcador] janela %s tipo=%d ini=%.0fs fim=%.0fs dur=%.0fs (%s)%s\n",ok?"aceita":"recusada",
+           trechos[i].tipo,trechos[i].inicio,trechos[i].fim,durMidia,m,hidden(&trechos[i])?" unconfirmed, no button":"");
     fflush(stdout);
   }
   return ok;
@@ -799,7 +816,7 @@ static int ativoInterno(double pos,double*fim,int*tipo,int automatico){
     int dentro=trechos[i].fim>0.0
                ? (pos>=trechos[i].inicio&&pos<trechos[i].fim)
                : (pos>=trechos[i].inicio);
-    if(trechos[i].tipo==INTRO_PREVIA)continue;   // sem botao proprio (CHAVES)
+    if(trechos[i].tipo==INTRO_PREVIA||hidden(&trechos[i]))continue;   // sem botao proprio (CHAVES)
     if(dentro&&valido(i)){
       double f=fimEmendado(i);
       if(automatico&&trechos[i].tipo==INTRO_CREDITOS){
@@ -837,7 +854,7 @@ int intro_botao(double pos,double agora,int osd,int focado,double*fim,int*tipo){
   pthread_mutex_lock(&trava);
   for(i=0;i<nTrechos;i++){
     int dentro=trechos[i].fim>0.0?(pos>=trechos[i].inicio&&pos<trechos[i].fim):(pos>=trechos[i].inicio);
-    if(trechos[i].tipo==INTRO_PREVIA)continue;
+    if(trechos[i].tipo==INTRO_PREVIA||hidden(&trechos[i]))continue;
     if(dentro&&valido(i)){idx=i;break;}
   }
   if(idx<0){botaoIdx=-1;botaoVis=0;pthread_mutex_unlock(&trava);return 0;}
@@ -894,8 +911,8 @@ double intro_creditos_seg(void){
 // (os cortes discretos do mockup do Glass UI). Copia sob a trava.
 int intro_trechos(IntroTrecho *saida,int max){
   int n;pthread_mutex_lock(&trava);
-  n=nTrechos<max?nTrechos:max;
-  if(n>0)memcpy(saida,trechos,(size_t)n*sizeof *saida);
+  n=0;
+  for(int i=0;i<nTrechos&&n<max;i++)if(!hidden(&trechos[i]))saida[n++]=trechos[i];
   pthread_mutex_unlock(&trava);return n;
 }
 // So limites numericos explicitos da resposta DESTE titulo. Marcadores abertos,
