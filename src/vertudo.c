@@ -2182,9 +2182,18 @@ void vertudo_atualizar(float dt, Uint32 agora) {
     if (alvo > teto) alvo = teto; }
   maxY = VT_TOPO + celFim + VT_GAP_Y - NV_TELA_H + 120.0f;
   if (maxY < 0.0f) maxY = 0.0f;
+  // The poster grid stops only on whole rows: the focused one right under the header, so the bottom of the row above
+  // never shows. The end of the list too: it stops on the first row that lets the last one in whole.
+  if ((lay == VT_LAY_GRADE || lay == VT_LAY_RANKING) && !tabFocus && n && foco >= 0 && foco < celN) {
+    alvo = tetoScrollFoco(celY[foco], celH[foco]);
+    if (alvo > maxY)
+      for (int i = 0; i < celN; i++) {
+        float linha = tetoScrollFoco(celY[i], celH[i]);
+        if (linha >= maxY) { if (linha < alvo) alvo = linha; break; }
+      }
+  } else if (alvo > maxY) alvo = maxY;
   if (alvo < 0.0f) alvo = 0.0f;
-  if (alvo > maxY) alvo = maxY;
-    scrollY = anim_mola2(&velY, scrollY, alvo, dt, NV_MOLA2_SCROLL);
+  scrollY = anim_mola2(&velY, scrollY, alvo, dt, NV_MOLA2_SCROLL);
 }
 
 // PAINEL DA DIREITA: o que a grade sozinha nao diz — sinopse, generos, nota.
