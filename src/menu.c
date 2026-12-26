@@ -1587,15 +1587,17 @@ static void topoDesenhar(void) {
   // Closed, it takes the opacity the screen asked for (0 outside Home); opening, it comes in with the veil's ramp,
   // and closing goes back to it.
   a = fmaxf(tvPilAlfa, anim_suave(desliza));
+  // The veil comes down from the top: DARK light centred above the bar, dying out mid-screen. Closed, it is only
+  // saved, so that the menu opens with a copy of it.
+  if (desliza <= 0.002f) gfx_look_only(1);
+  gfx_luz_canto((GfxRect){ 0, 0, NV_TELA_W, 760.0f }, 0.0f, g.x + g.w * 0.5f, -700.0f, 1400.0f,
+                0, 0, 0, NV_MENU_VEU * (desliza > 0.002f ? desliza : 1.0f));
+  gfx_look_only(0);
   if (a <= 0.01f) {
     // Hidden: a strip on the top edge opens it on hover, like the collapsed rail.
     if (ponteiro_ativo()) ponteiro_alvo(0, 0, NV_TELA_W, MK(20.0f), ponteiroLinha, NULL, destino, 0);
     return;
   }
-  // The veil comes down from the top: DARK light centred above the bar, dying out mid-screen.
-  if (desliza > 0.002f)
-    gfx_luz_canto((GfxRect){ 0, 0, NV_TELA_W, 760.0f }, 0.0f, g.x + g.w * 0.5f, -700.0f, 1400.0f,
-                  0, 0, 0, NV_MENU_VEU * desliza);
   if (aberto) {
     ponteiro_alvo(0, 0, NV_TELA_W, NV_TELA_H, NULL, ponteiroFora, 0, 0);
     ponteiro_alvo(g.x, g.y, g.w, g.h, NULL, NULL, 0, 0);

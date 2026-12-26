@@ -642,15 +642,20 @@ void gfx_sombra_vazada(GfxRect s, float foco, float parx, float raio, float cr, 
 // `raioPx` pixels: vazada quando o painel e opaco (>= 0,98), inteira senao.
 void gfx_sombra_sob(GfxRect s, float foco, float parx, float raio, float cr, float cg, float cb,
                     float ca, GfxRect painel, float raioPx, float alfaPainel);
-// Whether gfx_rect(r, tex, modo, 0, 0, 0, 0, 0, 0, 0, ca) would be drawn as a copy from the backdrop cache right
+// Whether gfx_rect(r, tex, modo, foco, 0, 0, 0, 0, 0, 0, ca) would be drawn as a copy from the backdrop cache right
 // now, without drawing anything. It counts as a sighting, like the draw would: a picture asked about two frames
 // running gets baked. The hero crossfade uses it to pick its two cached layers over the one-pass shader.
-int gfx_assar_conferir(GfxRect r, GLuint tex, GfxModo modo, float ca);
+int gfx_assar_conferir(GfxRect r, GLuint tex, GfxModo modo, float foco, float ca);
+// While on, gfx_rect draws nothing: every big layer it is given is only asked for, to be saved before it appears.
+void gfx_look_only(int on);
+// Set around the drawing of a big picture that is changing size (it cannot be copied): it goes without the grain that
+// hides colour steps, about a third of its cost, which does not show on a picture in motion.
+extern int gfx_art_moving;
 // Get the bake of a layer that is about to appear ready, wherever it is now (also off the screen): called every
 // frame while the screen is still. 1 = it is ready.
 // The window of GFX_JANELA while it grows or shrinks: a blend of the two ends (`open` 0 = card, 1 = page), both
 // full-screen bakes, instead of the full shader over the whole window. gfx_window_ready asks for the two bakes
-// (call it before the movement); gfx_window_blend returns 0, drawing nothing, while they are not there.
+// (call it before the movement; veilPage < 0 = only the card's, enough for the opening); gfx_window_blend returns 0, drawing nothing, while they are not there.
 void gfx_window_ready(GLuint tex, float veilCard, float veilPage);
 int gfx_window_blend(GfxRect r, GLuint tex, float veilCard, float veilPage, float scrolled, float open, float raio,
                      float ca);

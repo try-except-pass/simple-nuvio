@@ -6625,6 +6625,21 @@ static void carWindowReady(GLuint tex, float page, int lit) {
   gfx_window_ready(tex, CAR_VEU, page);
   nv_ambiente_forca = amb;
 }
+void detail_ready(int item, int card) {
+  const char *art = aberto || detalheRetrato() ? NULL : arteDe(item);
+  GLuint tex = art && !arteDetalheEhPoster(item) ? tex_obter_hero_quente(art) : 0;
+  int lit = fundo_modo() == FUNDO_FROST || fundo_modo() == FUNDO_BORRADA;
+  float amb = nv_ambiente_forca;
+  if (!tex) return;
+  gfx_tex_aspect_atual = tex_aspecto(art);
+  if (card && ajustes_previa_titulo()) gfx_window_ready(tex, CAR_VEU, -1.0f);
+  else {
+    if (lit) nv_ambiente_forca = 1.0f;
+    (void)gfx_assar_conferir((GfxRect){ 0, 0, NV_TELA_W, NV_TELA_H }, tex, GFX_DETALHE, lit ? 1.0f : ajustes_detalhe_veu(), 0.5f);
+    nv_ambiente_forca = amb;
+  }
+  gfx_tex_aspect_atual = 0.0f;
+}
 static void carFundo(void) {
   float s = suave(t), raio, passo, veuPag, veu, a;
   GfxRect h = carBuraco(&raio), tela = { 0, 0, NV_TELA_W, NV_TELA_H };
@@ -6661,6 +6676,7 @@ static void carFundo(void) {
   veu = veuPag + (CAR_VEU - veuPag) * cartao;
   gfx_janela_atual[0] = h.x / NV_TELA_W; gfx_janela_atual[1] = h.y / NV_TELA_H;
   gfx_janela_atual[2] = h.w / NV_TELA_W; gfx_janela_atual[3] = h.h / NV_TELA_H;
+  gfx_art_moving = s < 0.9999f || (cartao > 0.0005f && cartao < 0.9995f) || fabsf(carOff - (float)carPos) > 0.0005f;
   for (k = 0; k < carN; k++) {
     GfxRect r = { h.x + ((float)k - carOff) * passo, h.y, h.w, h.h };
     const char *arte;
@@ -6715,11 +6731,18 @@ static void carFundo(void) {
         if (k == carAplicado && k == carPos) {
           if (s < 0.9999f || cartao < 0.9995f) {
             if (gfx_window_blend(r, tex, CAR_VEU, page, especial ? pg : 0.85f * pg, expandida, raio / r.h, ak)) continue;
-          } else carWindowReady(tex, page, especial);
+          } else {
+            carWindowReady(tex, page, especial);
+            // Just settled, its exact copy is not there yet: the blend goes on until it is.
+            if (cartao > 0.9995f && fabsf(carOff - (float)carPos) < 0.0005f &&
+                !gfx_bake_ahead(r, tex, GFX_JANELA, veu, 0.0f, 0.0f, raio / r.h) &&
+                gfx_window_blend(r, tex, CAR_VEU, page, 0.0f, 0.0f, raio / r.h, ak)) continue;
+          }
         } }
       gfx_rect(r, tex, GFX_JANELA, veu, (especial ? pg : 0.85f * pg), expandida,
                raio / r.h, 1, 1, 1, ak * (especial ? 1.0f - 0.002f * expandida : 1.0f)); }
   }
+  gfx_art_moving = 0;
   // THE NEIGHBOURS' COPIES, WHILE THE ROW IS STILL: the next key press then slides pictures that are ready,
   // instead of making them in the middle of the movement.
   if (s >= 0.9999f && cartao > 0.9995f && pg <= 0.0f && !saindo && carAplicado == carPos &&
@@ -6857,8 +6880,13 @@ static void detalheFundo(float s) {
     // ~30 fps, clr 22 ms + swap 21 ms). O teto de 0,998 que havia aqui
     // obrigava o caminho misturado; sem fundo intacto o caminho continua o
     // misturado (o "vazar"), com alfa 1 em vez de 0,998.
-    if (aEntrada * (1.0f - anim_suave(pg)) >= 0.003f)   // scrolled to the cast: the art is gone, no draw call
-      gfx_rect(alvo, tex, GFX_DETALHE, 1.0f, 0, 0, 0.0f, 0, 0, 0, aEntrada * (1.0f - anim_suave(pg)));
+    { float a = aEntrada * (1.0f - anim_suave(pg));
+      if (a >= 0.003f &&   // scrolled to the cast: the art is gone, no draw call
+          // Grown from the card, its last picture (the page end of the window, the same art and vignette) goes on until
+          // the page's own copy is ready.
+          !(carro && !gfx_assar_conferir(alvo, tex, GFX_DETALHE, 1.0f, a) && !gfx_assar_conferir(alvo, tex, GFX_DETALHE, 1.0f, 0.5f) &&
+            gfx_window_blend(alvo, tex, CAR_VEU, 1.0f, 0.0f, 1.0f, 0.0f, a)))
+        gfx_rect(alvo, tex, GFX_DETALHE, 1.0f, 0, 0, 0.0f, 0, 0, 0, a); }
     gfx_tex_aspect_atual = 0.0f;
     nv_ambiente_forca = salva;
   }
@@ -6883,34 +6911,6 @@ static void detail_desenhar_topo(float s, Uint32 agora) {
   if (sinopse_aberta()) sinopse_desenhar();
 }
 
-static void detail_desenhar_(Uint32 agora) {
-  if (!aberto) return;
-  // COR VIVA: a pagina do titulo manda na cor, acima da home que pode estar
-  // desenhada por baixo (a prioridade resolve o mesmo quadro). A chave e a
-  // MESMA arte que o fundo pede em tela cheia logo abaixo.
-  { const char *cv = arteDe(idx), *lg = logoDe(idx);
-    if (cv) corviva_definir(cv, CORVIVA_DETALHE);
-    if (lg) corviva_definir_logo(lg, CORVIVA_DETALHE); }
-  float s = suave(t), a2 = fase2();
-
-  // TRAILER EM TELA CHEIA: a tela inteira e furo, nada da pagina por cima.
-  // No .tpk, ate o recorte do zoom assentar (trailer_mostra_video, #178),
-  // preto opaco no lugar do furo: o plano ja pode ter o quadro inteiro com
-  // tarja, e ele e que nao deve aparecer. Na LG e no .wgt, o furo de sempre.
-  if (trailer_cheia()) {
-    GfxRect tela = { 0, 0, NV_TELA_W, NV_TELA_H };
-    gfx_sem_recorte();
-    if (trailer_mostra_video()) gfx_furo(tela);
-    else gfx_cor(tela, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f);
-    { const CatItem *ct = cat_item(idx);
-      trailer_osd_desenhar(ct ? ct->titulo : "", 1.0f); }
-    return;
-  }
-  // THE ACTOR PAGE AND THE COLLECTION LIST COVER THE SCREEN with an opaque
-  // floor. Settled, nothing of the title page shows, so none of it is drawn:
-  // it was the larger part of the actor page's draw calls (1.0.7 TV test).
-  if ((pessoaAberta || colListaAberta) && s >= 0.999f && gfx_opacidade_grupo >= 0.999f) {
-    const char *art = arteDe(idx);
 // THE SECTIONS' TEXT, BEFORE THEY ARE SCROLLED TO. A line of text is made the first time it is drawn, within a few
 // milliseconds a frame: going down from the top, the cast, the details and the rest came in gaps (1.0.11 TV test: some
 // 45 lines short in each of 44 frames of the scroll), on the busiest frames of the page. While nothing moves, one
@@ -6945,11 +6945,40 @@ static void sectionsReady(Uint32 now) {
   if (ponteiro_ativo()) ponteiro_camada();   // its hidden cards cannot be pointed at
   if (txt_pendentes == before && ++next >= N_SECOES) doneAt = now;
 }
+static void detail_desenhar_(Uint32 agora) {
+  if (!aberto) return;
+  // COR VIVA: a pagina do titulo manda na cor, acima da home que pode estar
+  // desenhada por baixo (a prioridade resolve o mesmo quadro). A chave e a
+  // MESMA arte que o fundo pede em tela cheia logo abaixo.
+  { const char *cv = arteDe(idx), *lg = logoDe(idx);
+    if (cv) corviva_definir(cv, CORVIVA_DETALHE);
+    if (lg) corviva_definir_logo(lg, CORVIVA_DETALHE); }
+  float s = suave(t), a2 = fase2();
+
+  // TRAILER EM TELA CHEIA: a tela inteira e furo, nada da pagina por cima.
+  // No .tpk, ate o recorte do zoom assentar (trailer_mostra_video, #178),
+  // preto opaco no lugar do furo: o plano ja pode ter o quadro inteiro com
+  // tarja, e ele e que nao deve aparecer. Na LG e no .wgt, o furo de sempre.
+  if (trailer_cheia()) {
+    GfxRect tela = { 0, 0, NV_TELA_W, NV_TELA_H };
+    gfx_sem_recorte();
+    if (trailer_mostra_video()) gfx_furo(tela);
+    else gfx_cor(tela, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f);
+    { const CatItem *ct = cat_item(idx);
+      trailer_osd_desenhar(ct ? ct->titulo : "", 1.0f); }
+    return;
+  }
+  // THE ACTOR PAGE AND THE COLLECTION LIST COVER THE SCREEN with an opaque
+  // floor. Settled, nothing of the title page shows, so none of it is drawn:
+  // it was the larger part of the actor page's draw calls (1.0.7 TV test).
+  if ((pessoaAberta || colListaAberta) && s >= 0.999f && gfx_opacidade_grupo >= 0.999f) {
+    const char *art = arteDe(idx);
     if (art) (void)tex_obter_hero(art);   // stays in memory for the way back
     gfx_sem_recorte();
     detail_desenhar_topo(s, agora);
     return;
   }
+  sectionsReady(agora);
   // TITULO <-> EPISODIOS NO FROST (#205, C9/TCL lentas nos dois sentidos): a
   // arte apaga e o veu sobe por baixo do vidro que rola, e cada quadro
   // recapturava e redesfocava o fundo. Um quarto de pg por captura, e uma so
@@ -6978,7 +7007,6 @@ static void sectionsReady(Uint32 now) {
       float k = 1.0f - c;
       if (gh > 0.0f) {
         float f = textogate_passo(&gateHero, 0, SDL_GetTicks());
-  sectionsReady(agora);
         float aCar = 1.0f, dyCar = 0.0f;
         if (carro) {
           // O texto e do titulo MONTADO e anda com o cartao dele na tira:

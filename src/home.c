@@ -549,6 +549,7 @@ static float heroEntra = 1.0f;
 // focus on the rows). A spring goes from one to the other: the art shrinks and moves instead of appearing/vanishing.
 static float heroCantoK = 0.0f;
 static float padK = 0.0f;   // Default layout, full-page banner: 0 full page (hero focus) .. 1 banner (rows focus)
+static int heroVoltaWait;          // frames that fade has waited for the art's copy (gfx.c)
 static float heroVolta = 1.0f;   // 0..1: back on the banner the full-page art fades in instead of growing back
 static float heroTxtVoltaMs = 1e9f;   // ms since focus came back to the banner (Moderna): the details wait, then fade in
 static int heroNoCanto(void);   // the spring's target, further down
@@ -1419,7 +1420,7 @@ static int heroSaved(GfxRect r, GfxModo mode, const CatItem *item, const char *a
   if (alpha <= 0.004f) return 1;
   if (!tex || !heroArtePlana(item, art, &asp)) return -1;
   gfx_tex_aspect_atual = asp;
-  saved = gfx_assar_conferir(r, tex, mode, alpha);
+  saved = gfx_assar_conferir(r, tex, mode, 0.0f, alpha);
   gfx_tex_aspect_atual = 0.0f;
   return saved;
 }
@@ -3989,7 +3990,7 @@ static void home_atualizar_(float dt, Uint32 agora) {
     if (fabsf(padK - alvoPad) < 0.002f) padK = alvoPad; }
   { float alvoCanto = heroNoCanto() ? 1.0f : 0.0f;
     // Down to the rows the art shrinks; back up it does not grow again, it fades in at full size.
-    if (alvoCanto == 0.0f && heroCantoK > 0.001f && focoHero && !motionReduzido) { heroCantoK = 0.0f; heroVolta = 0.0f; heroTxtVoltaMs = 0.0f; }
+    if (alvoCanto == 0.0f && heroCantoK > 0.001f && focoHero && !motionReduzido) { heroCantoK = 0.0f; heroVolta = 0.0f; heroVoltaWait = 0; heroTxtVoltaMs = 0.0f; }
     if (heroTxtVoltaMs < 1e8f) heroTxtVoltaMs += dt * 1000.0f;
     heroVolta = motionReduzido ? 1.0f : fminf(1.0f, heroVolta + dt * 1000.0f / 450.0f);
     heroCantoK = motionReduzido ? alvoCanto : anim_mola(heroCantoK, alvoCanto, dt, NV_MOLA_PAGINA);
@@ -4114,9 +4115,9 @@ static void home_atualizar_(float dt, Uint32 agora) {
     for (int i = 0; i < f; i++) repouso += NV_LEGACY_ROW_HEAD_H + alturaTotalFil(i) + fileiraGap();
     heroCresceAlvo = fmaxf(0.0f, repouso - topoFileiras());
     heroCrescePx = anim_mola2_reduzida(&velCresce, heroCrescePx, heroCresceAlvo, dt, NV_MOLA2_SCROLL, motionReduzido);
-  }
     // Its last thousandths of a pixel took half a second, the art's height changing in every frame.
     if (fabsf(heroCrescePx - heroCresceAlvo) < 0.6f && fabsf(velCresce) < 12.0f) { heroCrescePx = heroCresceAlvo; velCresce = 0.0f; }
+  }
   for (int r = 0; r < nFileiras && r < MAX_FIL; r++)
     (void)anim_borda_passo(&bordaFil[r], dt, motionReduzido);
   (void)anim_borda_passo(&bordaPag, dt, motionReduzido);
@@ -5124,6 +5125,7 @@ static void desenhaHero(Uint32 agora, float saida) {
   GfxRect r = heroArtworkRect(lay, cheio);
   // A MOLA DO CANTO: no meio do caminho o retangulo e a mistura dos dois e o modo (a rampa de borda) troca na metade.
   float kCanto = lay == HOME_LAYOUT_MODERNA ? heroCantoK : (cheio ? 0.0f : 1.0f);
+  int resizing = 0;
   if (lay == HOME_LAYOUT_MODERNA && !homeRetratoTelefone() && kCanto > 0.001f && kCanto < 0.999f) {
     GfxRect a = heroArtworkRect(lay, 1), b = heroArtworkRect(lay, 0);
     // The spring's last pixels take more than half a second, and a picture whose size changes every frame, by however
@@ -5356,6 +5358,7 @@ static void desenhaHero(Uint32 agora, float saida) {
       static int waited, waitedFor = -1;
       int still = !memcmp(&lastR, &r, sizeof r);
       lastR = r;
+      if (lay == HOME_LAYOUT_MODERNA && focoHero && heroVolta < 1.0f && !heroEstourou) artePronta = 0;   // the fade back from the rows ends first
       if (waitedFor != heroDesejado) { waitedFor = heroDesejado; waited = 0; }
       if (artePronta && !heroEstourou && arteD && still && !motionReduzido && waited < HERO_COPY_MAX &&
           !(heroDirDesejado != 0 && ajustes_hero_deslizar()) && (modoHero == GFX_HERO || modoHero == GFX_HERO_CHEIO) &&
@@ -5529,6 +5532,12 @@ static void desenhaHero(Uint32 agora, float saida) {
   // Cai no caminho de sempre quando uma das artes e poster ou o modo nao e
   // o do destaque.
   int camadas = 0;
+  gfx_art_moving = resizing;
+  // Back from the rows the art fades in at full size: the fade starts with its copy ready.
+  if (lay == HOME_LAYOUT_MODERNA && focoHero && heroVolta < 0.2f && heroVoltaWait < 12 && tAtu && heroSai <= 0.0f &&
+      heroSaved(r, modoHero, ci, arteA, tAtu, 0.5f) == 0) {
+    heroVoltaWait++; heroVolta = 0.0f; aArte = 0.0f;
+  }
   if (tAnt && tAtu && heroSai > 0.004f && heroEntra > 0.0f && aArte > 0.004f) {
     float aspA = 0.0f, aspB = 0.0f;
     if (heroArtePlana(ci, arteA, &aspA) && heroArtePlana(cAnt, arteB, &aspB)) {
@@ -5564,6 +5573,9 @@ static void desenhaHero(Uint32 agora, float saida) {
                            arteA != NULL && arteA[0] != 0);
   }
   }
+  gfx_art_moving = 0;
+  // The title page that OK would open from here.
+  if (!deslizando && !resizing && heroSai <= 0.0f && heroDesejado < 0 && aTrailer <= 0.0f) detail_ready(indiceAtual, !focoHero);
   // THE NEXT SLIDES' COPIES, BEFORE THE CHANGE: while this slide is still, the one the carousel shows next
   // (heroPreItem) and the two a press of left or right would show, when their pictures are already here. Asking the
   // backdrop cache has them saved, a band a frame.

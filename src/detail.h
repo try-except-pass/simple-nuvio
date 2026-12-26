@@ -12,6 +12,9 @@
 #include "home.h"
 
 void detail_abrir(const HomeItem *item);
+// The Home at rest on this title: has the first picture of its page saved, so that opening it starts smoothly.
+// card: it would open as the preview card (from a row); otherwise as the full page.
+void detail_ready(int item, int card);
 // Abre a FILMOGRAFIA de uma pessoa por cima da pagina ja aberta (o mesmo painel
 // do OK num rosto do elenco). Para o Spotlight: a pessoa achada no elenco de um
 // titulo abre a pagina dele e o painel dela na mesma tecla. Sem pagina aberta

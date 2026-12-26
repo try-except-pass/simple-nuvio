@@ -2584,7 +2584,8 @@ typedef struct {
   int whole;   // baked in one frame: its shader is on the screen meanwhile, or it reads a background that changes
   AssarLugar lugar;
 } AssarPedido;
-#define ASSAR_N 7
+#define ASSAR_N 9        // at 720p, 3.7 MB each; with a bigger screen only the first ASSAR_N_BIG are used
+#define ASSAR_N_BIG 7
 #define ASSAR_STILL 12   // frames a layer rests before its moving bake is replaced by the exact one
 static struct {
   AssarChave chave, pedidoChave;
@@ -2611,6 +2612,8 @@ int gfx_assar_copias, gfx_assar_assados, gfx_bake_strips;   // per frame, for th
 static int assarAhead;     // gfx_bake_ahead: ask for the whole layer wherever it is, draw nothing
 static int assarFound;     // ... and the slot that holds it
 static int assarSoOlhar;   // gfx_assar_conferir: look the picture up (and count the sighting), draw nothing
+static int assarLeak;      // the second try of an opaque backdrop: its translucent copy, if there is one
+int gfx_art_moving;        // see gfx.h
 static void gfxRect_(GfxRect r, GLuint tex, GfxModo modo, float foco, float parx, float pary, float raio,
                      float cr, float cg, float cb, float ca);
 static void assarComecar(GfxMini *m, int px0, int py0, int inteiro, int row, int rows);
@@ -2651,15 +2654,15 @@ static int assarDobroCabe(void) {
   return 2 * telaW <= dims[0] && 2 * telaH <= dims[1];
 }
 // 1 = drawn from the cache; 0 = the caller draws normally.
-static int assarTentar(GfxRect r, GLuint tex, GfxModo modo, float foco, float parx, float pary, float raio,
+static int assarTry(GfxRect r, GLuint tex, GfxModo modo, float foco, float parx, float pary, float raio,
                        float cr, float cg, float cb, float ca) {
   AssarChave k;
-  int i, hit = -1, seen = -1, opaco = assarOpaco(modo), comAmb, vx0, vy0, vx1, vy1;
+  int i, j, hit = -1, seen = -1, opaco = assarOpaco(modo), comAmb, vx0, vy0, vx1, vy1;
   float grupo = gfx_opacidade_grupo, aspecto = gfx_tex_aspect_atual, janela[4], sub[4], esc = escAtiva;
   const float sx = (float)telaW / NV_TELA_W, sy = (float)telaH / NV_TELA_H;
   const unsigned agora = (unsigned)gfx_quadro_n;
   GfxRect d;
-  int vaza = 0;
+  int vaza = 0, small;
   if (gfx_assar_desligado || (!opaco && !assarTranslucido(modo))) return 0;
   // THE LEAKING BACKDROP, FADING: over the ambient light or a deferred background that gfx_rect cannot read through
   // uAmb (alpha under 1: the title page's art fading as the page scrolls, over the Frost; or the background already
@@ -2668,7 +2671,7 @@ static int assarTentar(GfxRect r, GLuint tex, GfxModo modo, float foco, float pa
   // copied with GFX_MINI at the draw's alpha. The 1.0.7 TV test drew it with the full shader on every frame of the
   // scroll (title-scroll 41% of frames slow, the same with the cache off).
   if (opaco && nv_ambiente_forca > 0.001f && progs[modo].vaza >= 0 &&
-      !(ambIntacta && ambFonte && !efeitosMinimos && progs[modo].ambOn >= 0 && ca * gfx_opacidade_grupo >= 0.999f)) {
+      (assarLeak || !(ambIntacta && ambFonte && !efeitosMinimos && progs[modo].ambOn >= 0 && ca * gfx_opacidade_grupo >= 0.999f))) {
     vaza = 1;
     opaco = 0;
   }
@@ -2713,7 +2716,10 @@ static int assarTentar(GfxRect r, GLuint tex, GfxModo modo, float foco, float pa
   }
   vx0 = (int)ceilf(fmaxf(d.x, 0.0f) * sx - 0.5f); vx1 = (int)ceilf(fminf(d.x + d.w, NV_TELA_W) * sx - 0.5f);
   vy0 = (int)ceilf(fmaxf(d.y, 0.0f) * sy - 0.5f); vy1 = (int)ceilf(fminf(d.y + d.h, NV_TELA_H) * sy - 0.5f);
-  if (!assarAhead && (float)(vx1 - vx0) * (float)(vy1 - vy0) < 0.25f * (float)telaW * (float)telaH) return 0;
+  // A big layer with only a strip of it on the screen (a card sliding in or out) still copies what is saved; it asks
+  // for nothing.
+  small = !assarAhead && (float)(vx1 - vx0) * (float)(vy1 - vy0) < 0.25f * (float)telaW * (float)telaH;
+  if (small && (modo == GFX_LUZ || r.w * r.h < 0.25f * NV_TELA_W * NV_TELA_H)) return 0;
   memset(&k, 0, sizeof k);
   k.modo = (int)modo; k.tex = tex; k.w = r.w; k.h = r.h; k.foco = foco; k.parx = parx; k.pary = pary;
   k.raio = raio; k.cr = cr; k.cg = cg; k.cb = cb; memcpy(k.jan, gfx_janela_atual, sizeof k.jan);
@@ -2730,6 +2736,7 @@ static int assarTentar(GfxRect r, GLuint tex, GfxModo modo, float foco, float pa
     if (assar[i].pronto && !memcmp(&k, &assar[i].chave, sizeof k)) hit = i;
   if (hit < 0) {
     int melhor = -1;
+    if (small || assarLeak) return 0;
     for (i = 0; i < ASSAR_N; i++)
       if (assar[i].pendente && !memcmp(&k, &assar[i].pedidoChave, sizeof k)) { assar[i].usado = agora; return 0; }
     if (snapAtivo) return 0;   // the frozen screen copies what is there and asks for nothing
@@ -2742,7 +2749,7 @@ static int assarTentar(GfxRect r, GLuint tex, GfxModo modo, float foco, float pa
     }
     assarSeen[seen].at = agora ? agora : 1u;
     // A slot nobody used this frame or the last: one not holding a bake first, then the longest unused.
-    for (i = 0; i < ASSAR_N; i++) {
+    for (i = 0; i < ((long)telaW * telaH > 1280L * 720L ? ASSAR_N_BIG : ASSAR_N); i++) {
       if (assar[i].pendente || (assar[i].usado + 1u >= agora && assar[i].usado != 0u)) continue;
       if (melhor < 0 || (assar[melhor].pronto && !assar[i].pronto) ||
           (assar[melhor].pronto == assar[i].pronto && assar[i].usado < assar[melhor].usado))
@@ -2758,8 +2765,11 @@ static int assarTentar(GfxRect r, GLuint tex, GfxModo modo, float foco, float pa
     const AssarLugar *L = &assar[i].lugar;
     // Moved since the bake by (dx, dy) pixels: what is on the screen now must have been on it then.
     float dx = hit >= 0 ? (r.x - L->bx) * sx : 0.0f, dy = hit >= 0 ? (r.y - L->by) * sy : 0.0f;
-    int dentro = hit >= 0 && (float)vx0 - dx >= (float)L->x0 - 0.5f && (float)vx1 - dx <= (float)(L->x0 + L->pw) + 0.5f &&
-                 (float)vy0 - dy >= (float)L->y0 - 0.5f && (float)vy1 - dy <= (float)(L->y0 + L->ph) + 0.5f;
+    // Moved, both ends of the comparison are rounded to pixels, each its own way: a whole pixel of slack. With half
+    // a pixel, a sliding card that was saved whole went back to its shader on one frame in three.
+    float slack = fabsf(dx) > 1.0f / 64.0f || fabsf(dy) > 1.0f / 64.0f ? 1.01f : 0.5f;
+    int dentro = hit >= 0 && (float)vx0 - dx >= (float)L->x0 - slack && (float)vx1 - dx <= (float)(L->x0 + L->pw) + slack &&
+                 (float)vy0 - dy >= (float)L->y0 - slack && (float)vy1 - dy <= (float)(L->y0 + L->ph) + slack;
     // Eased motion creeps by fractions of a pixel long after it looks still: under 1/20 px a frame is still.
     int parado = fabsf(r.x - assar[i].ultX) * sx < 0.05f && fabsf(r.y - assar[i].ultY) * sy < 0.05f;
     // The bake request: when the picture came twice in a row, and when the rect stopped where the bake does not
@@ -2807,7 +2817,10 @@ static int assarTentar(GfxRect r, GLuint tex, GfxModo modo, float foco, float pa
       memcpy(q->heroiVeu, gfx_card_heroi_veu_atual, sizeof q->heroiVeu);
       q->borda = gfx_borda_foco_atual; q->varre = gfx_varre_atual;
       memcpy(q->veuCard, gfx_veu_card_atual, sizeof q->veuCard); q->veuNaArte = gfx_veu_na_arte;
-      q->whole = comAmb || (hit < 0 && !assarAhead && !assarSoOlhar);
+      q->whole = hit < 0 && !assarAhead && !assarSoOlhar;
+      if (comAmb && q->whole)   // drawn from its translucent copy meanwhile (assarTentar): no hurry
+        for (j = 0; j < ASSAR_N; j++)
+          if (assar[j].pronto && assar[j].chave.vaza && assar[j].chave.tex == tex && assar[j].chave.modo == (int)modo) q->whole = 0;
       assar[i].pedidoChave = k; assar[i].pendente = 1;
     }
     if (hit < 0 || !dentro) return 0;
@@ -2831,6 +2844,19 @@ static int assarTentar(GfxRect r, GLuint tex, GfxModo modo, float foco, float pa
   }
   return 1;
 }
+// THE TWO COPIES OF THE TITLE PAGE'S PICTURE. While it fades it is a translucent copy over the background; settled, an
+// opaque one that already holds the background. Right after the fade the second is not there yet: until it is, the
+// first goes on being used, instead of the full shader.
+static int assarTentar(GfxRect r, GLuint tex, GfxModo modo, float foco, float parx, float pary, float raio,
+                       float cr, float cg, float cb, float ca) {
+  int found = assarTry(r, tex, modo, foco, parx, pary, raio, cr, cg, cb, ca);
+  if (found || !assarOpaco(modo) || assarAhead || assarSoOlhar || nv_ambiente_forca <= 0.001f || ca * gfx_opacidade_grupo < 0.999f)
+    return found;
+  assarLeak = 1;
+  found = assarTry(r, tex, modo, foco, parx, pary, raio, cr, cg, cb, ca);
+  assarLeak = 0;
+  return found;
+}
 // The bakes asked for, before anything of this frame reaches the screen (main.c, before the clear): one band of one
 // bake a frame (`bake`). A slot nobody copied from for ten seconds gives its texture back.
 void gfx_assar_preparar(void) {
@@ -2843,7 +2869,7 @@ void gfx_assar_preparar(void) {
       gfx_mini_liberar(&assar[i].alvo);
       assar[i].pronto = 0;
     }
-  if (bake.on && (gfx_assar_desligado || k->telaW != telaW || k->telaH != telaH ||
+  if (bake.on && (gfx_assar_desligado || (k->amb && k->ambGer != ambGeracao) || k->telaW != telaW || k->telaH != telaH ||
                   agora - assar[bake.slot].usado > ASSAR_DROP)) {
     assar[bake.slot].pendente = 0;
     bake.on = 0;
@@ -2971,13 +2997,14 @@ void gfx_rect(GfxRect r, GLuint tex, GfxModo modo, float foco,
     if (ca <= 0.0005f) return;
   }
   if (textHold && modo == GFX_TEXTO && textKeep(r, tex, foco, parx, pary, raio, cr, cg, cb, ca)) return;
-  if (assarTentar(r, tex, modo, foco, parx, pary, raio, cr, cg, cb, ca)) return;
+  if (assarTentar(r, tex, modo, foco, parx, pary, raio, cr, cg, cb, ca) || assarSoOlhar) return;
   gfxRect_(r, tex, modo, foco, parx, pary, raio, cr, cg, cb, ca);
 }
-int gfx_assar_conferir(GfxRect r, GLuint tex, GfxModo modo, float ca) {
+void gfx_look_only(int on) { assarSoOlhar = on; }
+int gfx_assar_conferir(GfxRect r, GLuint tex, GfxModo modo, float foco, float ca) {
   int achou;
   assarSoOlhar = 1;
-  achou = assarTentar(r, tex, modo, 0, 0, 0, 0, 0, 0, 0, ca);
+  achou = assarTentar(r, tex, modo, foco, 0, 0, 0, 0, 0, 0, ca);
   assarSoOlhar = 0;
   return achou;
 }
@@ -2996,7 +3023,7 @@ static int windowEnds(GLuint tex, float veilCard, float veilPage, int *card, int
   memcpy(jan, gfx_janela_atual, sizeof jan);
   gfx_janela_atual[0] = gfx_janela_atual[1] = 0.0f; gfx_janela_atual[2] = gfx_janela_atual[3] = 1.0f;
   *card = gfx_bake_ahead(full, tex, GFX_JANELA, veilCard, 0.0f, 0.0f, 0.0f) ? assarFound : -1;
-  *page = gfx_bake_ahead(full, tex, GFX_JANELA, veilPage, 0.0f, 1.0f, 0.0f) ? assarFound : -1;
+  *page = veilPage >= 0.0f && gfx_bake_ahead(full, tex, GFX_JANELA, veilPage, 0.0f, 1.0f, 0.0f) ? assarFound : -1;
   memcpy(gfx_janela_atual, jan, sizeof jan);
   return *card >= 0 && *page >= 0;
 }
@@ -3363,7 +3390,7 @@ static void gfxRect_(GfxRect r, GLuint tex, GfxModo modo, float foco,
     memcpy(P->subAtual, subAtual, sizeof subAtual);
   }
   if (P->dither >= 0) {
-    float amplitude = ajustes_suavizar_degrades();
+    float amplitude = gfx_art_moving && !miniAtiva ? 0.0f : ajustes_suavizar_degrades();
     if (P->ditherAtual != amplitude) {
       P->ditherAtual = amplitude;
       glUniform1f(P->dither, amplitude);
