@@ -199,6 +199,9 @@ void txt_aliviar(void) { limparCacheTexto(); }
 #define TXT_POR_QUADRO 1
 static int rastNesteQuadro;
 static unsigned long quadroTxt = 1;
+static int fontOpens;          // fonts opened so far: each one can cost a frame (txt_slow)
+static TTF_Font *openFont(const char *path, int size) { fontOpens++; return TTF_OpenFont(path, size); }
+static TTF_Font *openFontRW(SDL_RWops *rw, int owns, int size) { fontOpens++; return TTF_OpenFontRW(rw, owns, size); }
 // Goes up when a font is closed: the letters txt_aquecer loaded went with it.
 static unsigned geracaoFontes;
 static Uint64 iniQuadroCont;   // start of the frame's drawing (txt_novo_quadro)
@@ -673,7 +676,7 @@ static TTF_Font *reservaDe(Escrita e, TxtEstilo estilo, const char *s) {
     TTF_Font *f = reservas[e][c][estilo];
     int falta;
     if (!f && !reservaFalhou[e][c][estilo]) {
-      f = reservas[e][c][estilo] = TTF_OpenFont(caminhoReserva[e][c],
+      f = reservas[e][c][estilo] = openFont(caminhoReserva[e][c],
                                                 (int)(corpoAtual(estilo) * ESC_R + 0.5f));
       if (!f) reservaFalhou[e][c][estilo] = 1;
     }
@@ -776,7 +779,7 @@ static TTF_Font *importadaDe(TxtFamilia familia, TxtEstilo estilo) {
       const char *caminho = legfontes_caminho(slot);
       if (!caminho) return NULL;
       if (interfaceImportada[camada][estilo].face) TTF_CloseFont(interfaceImportada[camada][estilo].face);
-      TTF_Font *f = TTF_OpenFont(caminho, corpo);
+      TTF_Font *f = openFont(caminho, corpo);
       if (f && ESTILOS[estilo].peso == PESO_BOLD) TTF_SetFontStyle(f, TTF_STYLE_BOLD);
       interfaceImportada[camada][estilo].face = f;
       interfaceImportada[camada][estilo].corpo = corpo;
@@ -788,7 +791,7 @@ static TTF_Font *importadaDe(TxtFamilia familia, TxtEstilo estilo) {
   if (!caminho) return NULL;
   if (corpo != importadas[camada][slot].corpo) {
     if (importadas[camada][slot].face) TTF_CloseFont(importadas[camada][slot].face);
-    importadas[camada][slot].face = TTF_OpenFont(caminho, corpo);
+    importadas[camada][slot].face = openFont(caminho, corpo);
     importadas[camada][slot].corpo = corpo;
     arabeBoldFechar(); fdEsquecer();
   }
@@ -1021,7 +1024,7 @@ static TTF_Font *fonteLegendaDe(TxtEstilo estilo, const char *s,
     int i = estilo - TXT_LEG_50;
     if (!fontesLegendaLG[i] && !tentouLegendaLG[i]) {
       tentouLegendaLG[i] = 1;
-      fontesLegendaLG[i] = TTF_OpenFont("/usr/share/fonts/LG_Display-Regular.ttf",
+      fontesLegendaLG[i] = openFont("/usr/share/fonts/LG_Display-Regular.ttf",
           (int)(corpoAtual(estilo) * ESC_R + 0.5f));
       if (!fontesLegendaLG[i] && !avisoFallback[TXT_FAMILIA_LG]) {
         printf("fonte de legenda LG Display indisponivel; usando fallback\n");
@@ -1088,12 +1091,12 @@ static TTF_Font *fonteNegritoReal(TxtFamilia familia, TxtEstilo estilo, TTF_Font
     tentouNegCam[camada][familia][i] = 1;
     if (rw) {
       int corpo = (int)(corpoAtual(estilo) * ESC_R + 0.5f);
-      TTF_Font *bold = TTF_OpenFontRW(rw, 0, corpo);
+      TTF_Font *bold = openFontRW(rw, 0, corpo);
       int ajustado = bold ? corpoNegrito(fonte, bold, corpo, 0) : corpo;
       if (bold && ajustado != corpo && ajustado >= 4) {
         TTF_CloseFont(bold);
         SDL_RWseek(rw, 0, RW_SEEK_SET);
-        bold = TTF_OpenFontRW(rw, 0, ajustado);
+        bold = openFontRW(rw, 0, ajustado);
       }
       fontesNegCam[camada][familia][i] = bold;
       if (fontesNegCam[camada][familia][i]) {
@@ -1194,7 +1197,7 @@ static int carregarFamilia(TxtFamilia familia) {
     } else { buf = bytesPeso[familia][peso]; tam = tamPeso[familia][peso]; }
     rw = SDL_RWFromConstMem(buf, (int)tam);
     fontes[familia][i] = rw
-      ? TTF_OpenFontRW(rw, 0, (int)(corpoAtual(i) * ESC_R + 0.5f))
+      ? openFontRW(rw, 0, (int)(corpoAtual(i) * ESC_R + 0.5f))
       : NULL;
     rwFonte[familia][i] = rw;
     if (!fontes[familia][i]) {
@@ -1234,7 +1237,7 @@ static void abrirEstiloCamada(TxtFamilia familia, int i) {
   if (!buf) return;
   rw = SDL_RWFromConstMem(buf, (int)tam);
   if (!rw) return;
-  fontes[familia][i] = TTF_OpenFontRW(rw, 0, (int)(corpoAtual(i) * ESC_R + 0.5f));
+  fontes[familia][i] = openFontRW(rw, 0, (int)(corpoAtual(i) * ESC_R + 0.5f));
   if (!fontes[familia][i]) { SDL_FreeRW(rw); return; }
   rwFonte[familia][i] = rw;
   if ((familia == TXT_FAMILIA_LG || familia == TXT_FAMILIA_DROID) && peso == PESO_BOLD)
@@ -1523,12 +1526,12 @@ static TTF_Font *arabeBoldFace(TTF_Font *regular) {
     if (!arabeBoldCache[camada][i].corpo) {
       arabeBoldCache[camada][i].corpo = arabeCorpo;   // tentou: f NULL = arquivo ausente
       arabeBoldCache[camada][i].regular = regular;
-      arabeBoldCache[camada][i].f = TTF_OpenFont(path, arabeCorpo);
+      arabeBoldCache[camada][i].f = openFont(path, arabeCorpo);
       int corpo = arabeBoldCache[camada][i].f ?
           corpoNegrito(regular, arabeBoldCache[camada][i].f, arabeCorpo, 0xFEE1) : arabeCorpo;
       if (arabeBoldCache[camada][i].f && corpo != arabeCorpo && corpo >= 4) {
         TTF_CloseFont(arabeBoldCache[camada][i].f);
-        arabeBoldCache[camada][i].f = TTF_OpenFont(path, corpo);
+        arabeBoldCache[camada][i].f = openFont(path, corpo);
       }
       if (arabeBoldCache[camada][i].f)
         printf("[leg] negrito arabe: face Bold real, %d px\n", corpo);
@@ -1692,17 +1695,20 @@ static TxtLinha comCor(TxtLinha l, int r, int g, int b) {
 // Text time outside the rasterizing of lines: fonts opened for a new size or layer, the glyph checks. Counted
 // in txt_ms (the frame's text budget) when it is worth a clock read, and on its own for the smoothness test.
 double txt_prep_ms = 0.0;
+TxtSlow txt_slow;
 static double txtDesde(Uint64 t0) {
   return (double)(SDL_GetPerformanceCounter() - t0) * 1000.0 / (double)SDL_GetPerformanceFrequency();
 }
 static void txtPrep(Uint64 t0) {
   double ms = txtDesde(t0);
   if (ms > 0.2) { txt_ms += ms; txt_prep_ms += ms; }
+  if (ms > txt_slow.ms) txt_slow = (TxtSlow){ .ms = ms, .font = ms, .style = -1, .layer = camada };   // no line made
 }
 static TxtLinha linhaCache(TxtEstilo estilo, const char *s, int r, int g, int b,
                            int a, TxtFamilia familia, int enfase,
                            const float *trk, float *larg) {
   TxtLinha vazia = { 0 };
+  const int opensBefore = fontOpens;
   const Uint64 tIni = SDL_GetPerformanceCounter();   // font opening and cleanup count as text time too
   char limpo[1024], pre[16] = "";
   if (larg) *larg = 0.0f;
@@ -1712,6 +1718,7 @@ static TxtLinha linhaCache(TxtEstilo estilo, const char *s, int r, int g, int b,
     familia = TXT_FAMILIA_INTER;
   if (!s || !*s || estilo < 0 || estilo >= TXT_NFONTES ||
       !fonteDe(familia, estilo, s)) return vazia;
+  const double msFont = txtDesde(tIni);
 
   // BEFORE the cache KEY, so the cleaned line is the stored one: two entries that differ only by an emoji nobody
   // draws become the same, which also relieves the table on the sources screen.
@@ -1726,6 +1733,7 @@ static TxtLinha linhaCache(TxtEstilo estilo, const char *s, int r, int g, int b,
     if (!*s) return vazia;
   } else snprintf(pre, sizeof pre, "T%d|", (int)(*trk * 100.0f + (*trk < 0 ? -0.5f : 0.5f)));
 
+  const double msClean = txtDesde(tIni);
   char chave[288];
   if (camada)
     snprintf(chave, sizeof chave, "%sE%dF%dK%d:%d:%d:%d|%.222s", pre, (int)(escCam * 100.0f + 0.5f), pisoCam[camada], (int)(kCam[camada] * 100.0f + 0.5f),
@@ -1789,7 +1797,8 @@ static TxtLinha linhaCache(TxtEstilo estilo, const char *s, int r, int g, int b,
     glDeleteTextures(1, &cache[slot].linha.tex);
   }
 
-  { double prep = txtDesde(tIni); if (prep > 0.2) txt_prep_ms += prep; }
+  const double msPrep = txtDesde(tIni);
+  if (msPrep > 0.2) txt_prep_ms += msPrep;
   Uint64 t0 = tIni;
   SDL_Color cor = { 255, 255, 255, (Uint8)a };
   float w = 0.0f;
@@ -1819,7 +1828,11 @@ static TxtLinha linhaCache(TxtEstilo estilo, const char *s, int r, int g, int b,
   cache[slot].linha.ph = camada ? cv->h : 0;
   cache[slot].larg = w;
   txt_rasterizadas++;
-  txt_ms += (double)(SDL_GetPerformanceCounter() - t0) * 1000.0 / (double)SDL_GetPerformanceFrequency();
+  { double ms = txtDesde(t0);
+    txt_ms += ms;
+    if (ms > txt_slow.ms)
+      txt_slow = (TxtSlow){ ms, msFont, msClean - msFont, msPrep - msClean, ms - msPrep, (int)estilo, (int)familia, camada,
+                            fontOpens - opensBefore, (int)strlen(s) }; }
   cache[slot].uso = ++relogio;
   cache[slot].quadroUso = quadroTxt;
   SDL_FreeSurface(cv);

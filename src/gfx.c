@@ -2351,7 +2351,7 @@ void gfx_novo_quadro(void) {
   gfx_quadro_n++;
   gfx_n_rect = gfx_n_prog = gfx_n_bind = gfx_n_outros = 0;
   gfx_ms_rect = gfx_ms_outros = gfx_ms_gl = 0.0;
-  gfx_assar_copias = gfx_assar_assados = gfx_bake_strips = 0;
+  gfx_assar_copias = gfx_assar_assados = gfx_bake_strips = 0; gfx_art_uncached = 0.0;
   gfx_fill = 0.0; gfx_fill_vis = 0.0; gfx_n_cheio = 0; gfx_n_cheio_mistura = 0;
   gfx_fill_gpu_ult = gfx_fill_gpu; gfx_fill_gpu_mist_ult = gfx_fill_gpu_mist;
   gfx_fill_gpu = 0.0; gfx_fill_gpu_mist = 0.0;
@@ -3291,10 +3291,6 @@ static void gfxRect_(GfxRect r, GLuint tex, GfxModo modo, float foco,
   }
   if (!miniAtiva) {
     double ag = fillGpuArea(r, subAtual);
-    gfx_fill_gpu += ag;
-    if (blendLigado && !comAmb && !opaco) gfx_fill_gpu_mist += ag;
-  }
-  Programa *P = &progs[modo];
     { const float v[6] = { r.x, r.y, r.w, r.h, foco, ca };   // what this frame draws, for gfx_still_frames
       unsigned b[6]; int k;
       memcpy(b, v, sizeof b);
@@ -3303,6 +3299,10 @@ static void gfxRect_(GfxRect r, GLuint tex, GfxModo modo, float foco,
     if (!snapAtivo && ((1ull << (unsigned)modo) & (1ull << GFX_HERO | 1ull << GFX_HERO_CHEIO | 1ull << GFX_DETALHE |
                        1ull << GFX_JANELA | 1ull << GFX_LUZ | 1ull << GFX_HERO_CAM | 1ull << GFX_HERO_CHEIO_CAM)))
       gfx_art_uncached += ag;
+    gfx_fill_gpu += ag;
+    if (blendLigado && !comAmb && !opaco) gfx_fill_gpu_mist += ag;
+  }
+  Programa *P = &progs[modo];
   const Uint64 tGl = gfx_medir_gl ? SDL_GetPerformanceCounter() : 0;
   if (progAtual != (int)modo) { glUseProgram(P->prog); progAtual = (int)modo; gfx_n_prog++; }
   // Each per-draw uniform goes through the UNIFORM CACHE (u1..u4 above): a location of -1 (the mode's shader does

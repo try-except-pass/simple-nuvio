@@ -276,6 +276,10 @@ extern int    txt_camadas_fechadas_total;   // the same, never reset (smoothness
 extern double txt_ms;
 // The part of txt_ms outside rasterizing lines (fonts opened, glyph checks); reset with it, per frame.
 extern double txt_prep_ms;
+// The slowest line made since the smoothness test last cleared it, taken apart (ms): choosing its font (opening it, when
+// `opened` > 0), cleaning the text, making room for it, drawing its letters.
+typedef struct { double ms, font, clean, evict, draw; int style, family, layer, opened, chars; } TxtSlow;
+extern TxtSlow txt_slow;
 // Linhas recusadas por falta de orcamento de rasterizacao (voltaram vazias).
 // Leia a diferenca antes/depois de desenhar um bloco: zero = o bloco esta
 // inteiro na tela; diferente de zero = ainda faltam linhas (proximo quadro).

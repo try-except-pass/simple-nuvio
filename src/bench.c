@@ -1,5 +1,6 @@
 // Smoothness test. See bench.h.
 #include "bench.h"
+#include "benchprof.h"
 #include <SDL2/SDL.h>
 #include <math.h>
 #include <stdarg.h>
@@ -141,15 +142,15 @@ static const Scene SCENES[] = {
 
 // THE PASSES (owner, 2026-12-23: 720p with the glass off, and 60 fps everywhere). All run at the person's resolution
 // with the glass off: the whole route timing each draw's GL calls (`gl`); the whole route again with the GPU probe
-// (glFinish before every swap, `fin`: how long the GPU still needed after the CPU was done); then the backdrop
-// screens probed with the backdrop cache off (gfx.c, gfx_rect), what the same frames cost the GPU without it. The
+// (glFinish before every swap, `fin`: how long the GPU still needed after the CPU was done); then the whole route once
+// more without the sampler (benchprof.h), which the first pass runs: late frames in both are the app's own. The
 // probe takes the CPU/GPU overlap away, so its frame times are not the person's; only its `fin` numbers are read.
 // -1 = the person's setting. route: 0 = every scene, else the scenes whose `core` has that bit.
-typedef struct { const char *name; int glass, frost, effects, route, probe, cache; } Pass;
+typedef struct { const char *name; int glass, frost, effects, route, probe, cache, sampler; } Pass;
 static const Pass PASSES[] = {
-  { "glass-off", 0, -1, -1, 0, 0, 1 },
-  { "gpu-probe", 0, -1, -1, 0, 1, 1 },
-  { "gpu-no-cache", 0, -1, -1, 2, 1, 0 },
+  { "glass-off", 0, -1, -1, 0, 0, 1, 1 },
+  { "gpu-probe", 0, -1, -1, 0, 1, 1, 0 },
+  { "no-sampler", 0, -1, -1, 0, 0, 1, 0 },
 };
 #define NPASSES N(PASSES)
 
@@ -158,7 +159,11 @@ static const Pass PASSES[] = {
 #define RESULTS_FILE "bench-resultados.txt"
 #define RESUME_FILE "bench-retomar.txt"
 #define NWORST 5
-typedef struct { double ms, draw, cpu, gl, out, swap, fin, txtMs, txtPrep, lock, ev, bomb, upd, clr, post; int upl, txt, rects, progs, bakes; } Worst;
+typedef struct { double ms, draw, cpu, gl, out, swap, fin, txtMs, txtPrep, lock, ev, bomb, upd, clr, post; int upl, txt, rects, progs, bakes, at, notes; BenchNote note[BENCHPROF_KEEP]; } Worst;
+// Every frame, short: what the frames before a late one were doing (the TV shows a late frame up to two frames after
+// the one that caused it).
+typedef struct { float ms, cpu, gl, swap, upl, upd, txt, fill, full; unsigned char strips, copies; } Brief;
+static Brief brief[MAXF];
 typedef struct {
   double ms[MAXF], swapv[MAXF], cpuv[MAXF], glv[MAXF], finv[MAXF], draw, drawCpu, swap, fill, gl, txtMs;
   long upl, txt, rects, progs, binds, copies, bakes;
@@ -275,7 +280,9 @@ static void applyPass(void) {
   gfx_assar_desligado = !p->cache;
 }
 
+static int reported;   // the results were just written
 static void report(const char *suffix) {
+  reported = 1;
   const Scene *sc = &SCENES[B.scene];
   Sample *s = &B.s;
   int i, miss = 0;
@@ -300,6 +307,17 @@ static void report(const char *suffix) {
     out("[bench] %s %s%s split: cpu95=%.1f gl=%.1f gl95=%.1f app=%.1f txt-ms=%.2f", PASSES[B.pass].name, sc->name,
         suffix, pct(s->cpuv, s->n, 95), s->gl / s->n, pct(s->glv, s->n, 95), (s->drawCpu - s->gl) / s->n,
         s->txtMs / s->n);
+  // Late frames against the TV's own rhythm (it may run at 50 Hz): longer than the usual frame by over a quarter.
+  { double period = pct(s->ms, s->n, 50);
+    int late = 0;
+    if (period < 17.5) period = 16.7;
+    if (txt_slow.ms > 0.0)
+      out("[bench] %s %s%s slowest text: %.1f (font %.1f clean %.1f evict %.1f draw %.1f) style %d font %d layer %d opened %d chars %d", PASSES[B.pass].name,
+          sc->name, suffix, txt_slow.ms, txt_slow.font, txt_slow.clean, txt_slow.evict, txt_slow.draw, txt_slow.style, txt_slow.family,
+          txt_slow.layer, txt_slow.opened, txt_slow.chars);
+    memset(&txt_slow, 0, sizeof txt_slow);
+    for (i = 0; i < s->n; i++) if (brief[i].ms > period * 1.25) late++;
+    out("[bench] %s %s%s late=%d/%d period=%.1f", PASSES[B.pass].name, sc->name, suffix, late, s->n, period); }
   { char w[1000];
     size_t o = 0;
     for (i = 0; i < NWORST && s->worst[i].ms > 0.0 && o < sizeof w - 120; i++) {
@@ -320,6 +338,23 @@ static void report(const char *suffix) {
                             x->ms, x->ev, x->bomb, x->upd, x->clr, x->post, x->bakes, x->txtPrep, x->lock);
     }
     if (o) out("[bench] %s %s%s worst-other:%s", PASSES[B.pass].name, sc->name, suffix, w);
+    // The three frames before each: art = big pictures drawn with their full shader (in screens), strips = background
+    // saving, copies = saved pictures used.
+    for (i = 0; i < 3 && s->worst[i].ms > 0.0; i++) {
+      int k;
+      o = 0;
+      for (k = s->worst[i].at - 3; k < s->worst[i].at; k++) if (k >= 0) {
+        const Brief *b = &brief[k];
+        o += (size_t)snprintf(w + o, sizeof w - o, " %.1f(cpu %.1f gl %.1f swap %.1f upl %.1f upd %.1f txt %.1f fill %.2f art %.2f strips %d copies %d)",
+                              b->ms, b->cpu, b->gl, b->swap, b->upl, b->upd, b->txt, b->fill, b->full, b->strips, b->copies);
+      }
+      if (s->worst[i].ms > pct(s->ms, s->n, 50) * 1.1) {
+        char where[1100];
+        benchprof_text(s->worst[i].note, s->worst[i].notes, where, sizeof where);
+        if (where[0]) out("[bench] %s %s%s where %.1f:%s", PASSES[B.pass].name, sc->name, suffix, s->worst[i].ms, where);
+      }
+      if (o) out("[bench] %s %s%s before %.1f:%s", PASSES[B.pass].name, sc->name, suffix, s->worst[i].ms, w);
+    }
   }
 }
 
@@ -497,7 +532,12 @@ int bench_frame(double frameMs, double drawMs, double drawCpuMs, double swapMs, 
   const Scene *sc;
   const Step *p;
   Uint32 now = SDL_GetTicks();
-  int key = 0;
+  int key = 0, noteFrom;
+  static int noteAt;
+  const int afterReport = reported;   // this frame paid for writing the results: it is not the app's
+  reported = 0;
+  noteFrom = noteAt; noteAt = benchprof_mark();
+  if (B.active && PASSES[B.pass].sampler) benchprof_start(); else benchprof_stop();
   if (B.exitAt && now >= B.exitAt) { B.exitAt = 0; home_bench_sair(); return 0; }
   if (!B.active) {
     if (!B.checkedResume && app_home_recebe_teclas()) {
@@ -578,7 +618,7 @@ int bench_frame(double frameMs, double drawMs, double drawCpuMs, double swapMs, 
     if (now - B.stepAt >= 500u && now >= B.nextKeyAt && B.backTries < 10) { B.nextKeyAt = now + 750u; B.backTries++; return backKey(); }
     if (B.backTries < 10 || now - B.stepAt < 8000u) return 0;
   }
-  if (p->measure && B.s.n < MAXF) {
+  if (p->measure && B.s.n < MAXF && !afterReport) {
     Sample *s = &B.s;
     int pend = 0;
     if (s->n == 0) { s->closed0 = txt_camadas_fechadas_total; s->pend0 = s->pendLast = txt_pendentes; }
@@ -591,11 +631,15 @@ int bench_frame(double frameMs, double drawMs, double drawCpuMs, double swapMs, 
     { int k = NWORST - 1, j;
       if (frameMs > s->worst[k].ms) {
         Worst x = { frameMs, drawMs, drawCpuMs, D.gl, D.outMs, swapMs, D.fin, D.txtMs, txt_prep_ms, tex_espera_ms, D.ev, D.bomb, D.upd, D.clr, D.post,
-                    D.upl, textLines, rects, progs, D.bakes };
+                    D.upl, textLines, rects, progs, D.bakes, s->n, 0, { { { 0 } } } };
+        x.notes = benchprof_copy(noteFrom, noteAt, x.note);   // named later, in report()
         while (k > 0 && frameMs > s->worst[k - 1].ms) k--;
         for (j = NWORST - 1; j > k; j--) s->worst[j] = s->worst[j - 1];
         s->worst[k] = x;
       } }
+    brief[s->n] = (Brief){ (float)frameMs, (float)drawCpuMs, (float)D.gl, (float)swapMs, (float)D.bomb, (float)D.upd, (float)D.txtMs,
+                           (float)fill, (float)gfx_art_uncached,
+                           (unsigned char)gfx_bake_strips, (unsigned char)gfx_assar_copias };
     s->upl += uploads; s->txt += textLines; s->rects += rects; s->progs += progs; s->binds += binds;
     s->copies += gfx_assar_copias; s->bakes += gfx_assar_assados;
     s->n++;
