@@ -6469,17 +6469,22 @@ static void desenhaEsqueletoElenco(float a) {
 // o mesmo raio dos outros.
 
 // The year rail of the actor page's timeline, in the look of the Collections one (vertudo.c timelineCard):
-// a line, a dot on it and the year to its left; lit up to the row in focus.
-static void pessoaTrilho(float rx, float y, const char *ano, int comAno, int emFoco, int passou, float a) {
+// a line, a dot on it and the year to its left; lit up to the row in focus. `text`: only the year, else all but it.
+static void pessoaTrilho(float rx, float y, const char *ano, int comAno, int emFoco, int passou, int text, float a) {
   float ar, ag, ab, d = emFoco ? 26.0f : 16.0f, pc = y + 30.0f;
+  if (text) {
+    TxtLinha l;
+    if (!comAno) return;
+    l = txt_linha(emFoco ? TXT_CALLOUT : TXT_HERO_META, ano[0] ? ano : "\xe2\x80\x94", 219, 210, 195, 255);
+    txt_desenhar_alpha(l, rx - 22.0f - (float)l.w, pc - (float)l.h * 0.5f, emFoco ? a : a * 0.55f);
+    return;
+  }
   ajustes_acento(&ar, &ag, &ab);
   gfx_cor((GfxRect){ rx, y - PES_LINHA_VAO * 0.5f, 2.0f, PES_CARD_H + pesAnoH + PES_LINHA_VAO }, 0, 0.48f, 0.47f, 0.46f, a * 0.45f);
   if (passou) gfx_cor((GfxRect){ rx - 1.0f, y - PES_LINHA_VAO * 0.5f, 4.0f, emFoco ? 30.0f + PES_LINHA_VAO * 0.5f : PES_CARD_H + pesAnoH + PES_LINHA_VAO }, 0, ar, ag, ab, a * 0.95f);
   if (!comAno) return;
   gfx_cor((GfxRect){ rx + 1.0f - d * 0.5f, pc - d * 0.5f, d, d }, 0.5f, emFoco ? 0.95f : passou ? ar : 0.30f,
           emFoco ? 0.95f : passou ? ag : 0.30f, emFoco ? 0.97f : passou ? ab : 0.32f, a);
-  { TxtLinha l = txt_linha(emFoco ? TXT_CALLOUT : TXT_HERO_META, ano[0] ? ano : "\xe2\x80\x94", 219, 210, 195, 255);
-    txt_desenhar_alpha(l, rx - 22.0f - (float)l.w, pc - (float)l.h * 0.5f, emFoco ? a : a * 0.55f); }
 }
 
 static void desenhaPessoa(float a) {
@@ -6525,7 +6530,11 @@ static void desenhaPessoa(float a) {
       pessoaLinha = tempo ? pes_primeira_linha(pesLin[pessoaFoco < n ? pessoaFoco : 0], 1, pessoaLinha, pesLinhas, pessoaVis)
                           : pes_primeira_linha(pessoaFoco, pessoaColunas(), pessoaLinha, n, pessoaVis);
     }
-    // From the first visible row; rows above are never drawn.
+    // From the first visible row; rows above are never drawn. FOUR PASSES, one
+    // per shader program: the rail's lines and dots, the posters, the focused
+    // one on top, then all the years. Card by card, every poster changed the
+    // program three or four times, and on the TV that is what this page costs.
+    for (int pass = 0; pass < 4; pass++)
     for (i = tempo ? 0 : pessoaLinha * pessoaColunas(); i < n; i++) {
       int col = tempo ? pesCol[i] : i % pessoaColunas(), lin = tempo ? pesLin[i] : i / pessoaColunas();
       const int cr = tempo ? pesOrdem[i] : i;
@@ -6534,10 +6543,20 @@ static void desenhaPessoa(float a) {
       float y = topo + (lin - pessoaLinha) * (PES_CARD_H + pesAnoH + PES_LINHA_VAO);
       if (y > NV_TELA_H - 40.0f) break;   // past the visible rows (the next row may peek in from the bottom)
       GfxRect r = { x, y, PES_CARD_W, PES_CARD_H };
-      if (tempo && col == 0)   // one rail piece per row: it reaches half way into the gaps, so they join
+      if (tempo && col == 0 && (pass == 0 || pass == 3))   // one rail piece per row: it reaches half way into the gaps, so they join
         pessoaTrilho(x0 - 30.0f, y, pessoa_credito_ano(cr),
                      lin == pessoaLinha || pesLin[i - 1] != lin - 1 || strcmp(pessoa_credito_ano(pesOrdem[i - 1]), pessoa_credito_ano(cr)),
-                     lin == pesLin[pessoaFoco], lin <= pesLin[pessoaFoco], a);
+                     lin == pesLin[pessoaFoco], lin <= pesLin[pessoaFoco], pass == 3, a);
+      if (pass == 0) continue;
+      if (pass == 3) {
+        if (pesAnoH > 0.0f) {
+          const char *ano = pessoa_credito_ano(cr);
+          TxtLinha l = txt_linha(TXT_HERO_META, ano[0] ? ano : "\xe2\x80\x94", 219, 210, 195, 255);
+          txt_desenhar_alpha(l, x + (PES_CARD_W - (float)l.w) * 0.5f, y + PES_CARD_H + 8.0f, a);
+        }
+        continue;
+      }
+      if ((i == pessoaFoco) != (pass == 2)) continue;
       // dono (2026-10-26): o cartaz do addon do catalogo quando o titulo esta nele; senao o de sempre.
       int ic = pessoa_credito_imdb(cr)[0] ? cat_indice_por_imdb(pessoa_credito_imdb(cr)) : -1;
       const CatItem *cc = ic >= 0 ? cat_item(ic) : NULL;
@@ -6557,11 +6576,6 @@ static void desenhaPessoa(float a) {
         gfx_tex_aspect_atual = 0.0f;
       } else {
         gfx_cor(r, raioCartaz(PES_CARD_W, PES_CARD_H), 0.13f, 0.13f, 0.13f, a);
-      }
-      if (pesAnoH > 0.0f) {
-        const char *ano = pessoa_credito_ano(cr);
-        TxtLinha l = txt_linha(TXT_HERO_META, ano[0] ? ano : "\xe2\x80\x94", 219, 210, 195, 255);
-        txt_desenhar_alpha(l, x + (PES_CARD_W - (float)l.w) * 0.5f, y + PES_CARD_H + 8.0f, a);
       }
     }
   }
@@ -6800,6 +6814,18 @@ static void maisDesenhar(void) {
   detmais_desenhar(maisAncora, 1.0f);
 }
 
+// Everything that goes over the title page: the actor page, the collection
+// list (other screens, not sections of this one) and the menus. The pointer
+// (#99) does not reach the page below them; the watched menu opens last.
+static void detail_desenhar_topo(float s, Uint32 agora) {
+  if (pessoaAberta) { ponteiro_camada(); desenhaPessoa(s); }
+  if (colListaAberta) { ponteiro_camada(); desenhaListaColecao(s); }
+  if (episodios_menu_aberto()) ponteiro_camada();
+  menuDeVisto(agora);
+  maisDesenhar();
+  if (sinopse_aberta()) sinopse_desenhar();
+}
+
 static void detail_desenhar_(Uint32 agora) {
   if (!aberto) return;
   // COR VIVA: a pagina do titulo manda na cor, acima da home que pode estar
@@ -6821,6 +6847,16 @@ static void detail_desenhar_(Uint32 agora) {
     else gfx_cor(tela, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f);
     { const CatItem *ct = cat_item(idx);
       trailer_osd_desenhar(ct ? ct->titulo : "", 1.0f); }
+    return;
+  }
+  // THE ACTOR PAGE AND THE COLLECTION LIST COVER THE SCREEN with an opaque
+  // floor. Settled, nothing of the title page shows, so none of it is drawn:
+  // it was the larger part of the actor page's draw calls (1.0.7 TV test).
+  if ((pessoaAberta || colListaAberta) && s >= 0.999f && gfx_opacidade_grupo >= 0.999f) {
+    const char *art = arteDe(idx);
+    if (art) (void)tex_obter_hero(art);   // stays in memory for the way back
+    gfx_sem_recorte();
+    detail_desenhar_topo(s, agora);
     return;
   }
   // TITULO <-> EPISODIOS NO FROST (#205, C9/TCL lentas nos dois sentidos): a
@@ -6896,15 +6932,7 @@ static void detail_desenhar_(Uint32 agora) {
     desenhaSecao(r, (ehSerie() && (r == SEC_TEMPORADAS || r == SEC_EPISODIOS))
                     ? epLinhaAlfa() : corpoAlpha(a2), agora);
   if (size_margin(SIZE_TITLE_RIGHT) > 0.0f) gfx_sem_recorte();
-  // POR CIMA de tudo: a ficha e outra tela, nao uma secao desta.
-  // O ponteiro (#99) nao alcanca a pagina por baixo de nenhuma das duas.
-  if (pessoaAberta) { ponteiro_camada(); desenhaPessoa(s); }
-  if (colListaAberta) { ponteiro_camada(); desenhaListaColecao(s); }
-  // E o menu de visto por cima da ficha tambem: ele e o ultimo a abrir.
-  if (episodios_menu_aberto()) ponteiro_camada();
-  menuDeVisto(agora);
-  maisDesenhar();
-  if (sinopse_aberta()) sinopse_desenhar();
+  detail_desenhar_topo(s, agora);
 }
 
 int detail_indice(void) { return idx; }
