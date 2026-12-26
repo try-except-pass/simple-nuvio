@@ -662,6 +662,11 @@ int gfx_assar_conferir(GfxRect r, GLuint tex, GfxModo modo, float ca);
 void gfx_window_ready(GLuint tex, float veilCard, float veilPage);
 int gfx_window_blend(GfxRect r, GLuint tex, float veilCard, float veilPage, float scrolled, float open, float raio,
                      float ca);
+// LABELS AFTER THE PICTURES. While `on`, text is kept in a list instead of drawn; gfx_text_flush draws it. A row of
+// posters with their names changed program at every poster and every name; the names together change it once. The
+// caller flushes before drawing anything that may cover a kept label. A change of the clip flushes too.
+void gfx_text_hold(int on);
+void gfx_text_flush(void);
 int gfx_bake_ahead(GfxRect r, GLuint tex, GfxModo modo, float foco, float parx, float pary, float raio);
 // Destaque em camadas numa passada so (o crossfade): devolve 0 sem desenhar
 // se nao puder garantir o mesmo pixel do caminho em duas passadas.

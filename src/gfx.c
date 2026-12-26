@@ -1970,6 +1970,7 @@ static GLuint texAtual = 0;
 static void desfEsquecerFonte(GLuint tex);
 static void vidroEsquecerFonte(GLuint tex);
 static void assarEsquecer(GLuint tex);   // the backdrop cache (gfx_rect)
+static void textForget(GLuint tex);
 void gfx_tex_esquecer(GLuint tex) {
   if (tex == 0 || texAtual == tex) texAtual = 0;
   // Textura de arte que vai ser destruida: a copia desfocada dela deixa de
@@ -1980,6 +1981,7 @@ void gfx_tex_esquecer(GLuint tex) {
   // no alvo interno do gpunivel — nao muda conteudo.)
   if (tex) vidroEsquecerFonte(tex);
   if (tex) assarEsquecer(tex);
+  if (tex) textForget(tex);
 }
 
 int    gfx_n_rect = 0, gfx_n_prog = 0, gfx_n_bind = 0, gfx_n_outros = 0;
@@ -2878,6 +2880,45 @@ void gfx_assar_preparar(void) {
   }
   gfx_n_rect = nRect;   // the bakes are not screen draws
 }
+#define TEXT_HELD_MAX 64
+static struct {
+  GfxRect r;
+  GLuint tex;
+  float foco, parx, pary, raio, c[4], sub[4], group, asp, scale;
+} textHeld[TEXT_HELD_MAX];
+static int textHeldN, textHold;
+void gfx_text_hold(int on) { textHold = on; }
+static void textForget(GLuint tex) {
+  int i;
+  for (i = 0; i < textHeldN; i++) if (textHeld[i].tex == tex) textHeld[i].tex = 0;
+}
+void gfx_text_flush(void) {
+  float sub[4], group = gfx_opacidade_grupo, asp = gfx_tex_aspect_atual, scale = escAtiva;
+  int i, n = textHeldN;
+  if (!n) return;
+  textHeldN = 0;
+  memcpy(sub, subAtual, sizeof sub);
+  for (i = 0; i < n; i++) {
+    if (!textHeld[i].tex) continue;
+    memcpy(subAtual, textHeld[i].sub, sizeof sub);
+    gfx_opacidade_grupo = textHeld[i].group; gfx_tex_aspect_atual = textHeld[i].asp; escAtiva = textHeld[i].scale;
+    gfxRect_(textHeld[i].r, textHeld[i].tex, GFX_TEXTO, textHeld[i].foco, textHeld[i].parx, textHeld[i].pary,
+             textHeld[i].raio, textHeld[i].c[0], textHeld[i].c[1], textHeld[i].c[2], textHeld[i].c[3]);
+  }
+  memcpy(subAtual, sub, sizeof sub);
+  gfx_opacidade_grupo = group; gfx_tex_aspect_atual = asp; escAtiva = scale;
+}
+static int textKeep(GfxRect r, GLuint tex, float foco, float parx, float pary, float raio, float cr, float cg,
+                    float cb, float ca) {
+  int i = textHeldN;
+  if (giroOn || miniAtiva || snapAtivo || gfxTr.on || i >= TEXT_HELD_MAX) return 0;
+  textHeld[i].r = r; textHeld[i].tex = tex; textHeld[i].foco = foco; textHeld[i].parx = parx; textHeld[i].pary = pary;
+  textHeld[i].raio = raio; textHeld[i].c[0] = cr; textHeld[i].c[1] = cg; textHeld[i].c[2] = cb; textHeld[i].c[3] = ca;
+  memcpy(textHeld[i].sub, subAtual, sizeof textHeld[i].sub);
+  textHeld[i].group = gfx_opacidade_grupo; textHeld[i].asp = gfx_tex_aspect_atual; textHeld[i].scale = escAtiva;
+  textHeldN++;
+  return 1;
+}
 void gfx_rect(GfxRect r, GLuint tex, GfxModo modo, float foco,
               float parx, float pary, float raio,
               float cr, float cg, float cb, float ca) {
@@ -2891,6 +2932,7 @@ void gfx_rect(GfxRect r, GLuint tex, GfxModo modo, float foco,
     parx = 0.0f;
     if (ca <= 0.0005f) return;
   }
+  if (textHold && modo == GFX_TEXTO && textKeep(r, tex, foco, parx, pary, raio, cr, cg, cb, ca)) return;
   if (assarTentar(r, tex, modo, foco, parx, pary, raio, cr, cg, cb, ca)) return;
   gfxRect_(r, tex, modo, foco, parx, pary, raio, cr, cg, cb, ca);
 }
@@ -5247,6 +5289,7 @@ void gfx_icone(GfxRect r, const char *nome, float cr, float cg, float cb, float 
 }
 
 void gfx_recorte(float x, float y, float w, float h) {
+  gfx_text_flush();
   GFX_OUTRO_INI();
   if (w <= 0.0f || h <= 0.0f) { glEnable(GL_SCISSOR_TEST); glScissor(0, 0, 0, 0);
                                 recorteAtivo = 1; memset(recorteBox, 0, sizeof recorteBox);
@@ -5275,7 +5318,7 @@ void gfx_recorte(float x, float y, float w, float h) {
   recorteBox[2] = (int)(w * ex); recorteBox[3] = (int)(h * ey);
   GFX_OUTRO_FIM();
 }
-void gfx_sem_recorte(void) { glDisable(GL_SCISSOR_TEST); recorteAtivo = 0; }
+void gfx_sem_recorte(void) { gfx_text_flush(); glDisable(GL_SCISSOR_TEST); recorteAtivo = 0; }
 
 static int criaAlvo(int i, int w, int h) {
   glGenTextures(1, &borTex[i]);

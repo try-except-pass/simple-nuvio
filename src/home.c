@@ -7393,6 +7393,7 @@ static void desenhaDividido(int r, float cardY) {
   }
 }
 
+static int labelsLast;   // the row is drawing a card at rest: its label waits for the row's posters (gfx_text_hold)
 static void pintarCartao(const CartaoFoco *k, float raio) {
   const int r = k->r, c = k->c; const TipoFileira tipo = k->tipo; const CatItem *cItem = k->cItem;
   const char *caminho = k->caminho; const GLuint t = k->t; const float aArte = k->aArte;
@@ -7502,7 +7503,9 @@ static void pintarCartao(const CartaoFoco *k, float raio) {
           // Apple TV nao deixa cartao sem nome), com o rotulo ligado ou nao.
           forcaRotulo = cwPoster(r);   // the poster of Continue watching always carries its name
           rotuloFil = r;   // only the rows' own labels size the rows (not the focus preview's)
+          gfx_text_hold(labelsLast);
           desenhaRotuloCard(cItem, tipo, deitado, rotuloFora, px, py, w, h, raio);
+          gfx_text_hold(0);
           rotuloFil = -1;
           forcaRotulo = 0;
 
@@ -8192,7 +8195,11 @@ static void home_desenhar_(Uint32 agora) {
           CartaoFoco ck = { r, c, tipo, cItem, caminho, t, aArte, deitado, rotuloFora, abre, esc, f,
                             px, py, w, h, (!focoHero && focus_indice(&foco, r, c)) ? varreFoco : 0.0f,
                             trailerCard };
+          // A card in focus or opening may reach over its neighbours' labels: those first, and its own at once.
+          labelsLast = f <= 0.004f && abre <= 0.0f;
+          if (!labelsLast) gfx_text_flush();
           pintarCartao(&ck, raio);
+          labelsLast = 0;
           // MARCADOR "PRIMEIRA FILEIRA PINTADA" (#7 do handoff de desempenho,
           // 05/10). "primeira fileira da rede pronta" e "catalogo da rede
           // publicado" (descoberta.c) medem quando o DADO esta pronto; nada
@@ -8231,6 +8238,7 @@ static void home_desenhar_(Uint32 agora) {
           }
         }
       }
+      gfx_text_flush();
       if (tipo == FILEIRA_HEROI_DIVIDIDO)
         gfx_recorte(0.0f, corte, homeCorteW(), NV_TELA_H - corte);
       tex_pedido_fora(0);
