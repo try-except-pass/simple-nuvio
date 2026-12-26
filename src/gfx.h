@@ -550,7 +550,7 @@ void gfx_bench_custos(char *out, size_t n);
 // THE BACKDROP CACHE (gfx.c, gfx_rect): this frame's copies from it and bakes into it; gfx_assar_desligado = 1
 // draws every backdrop with its own shader again (the smoothness test's comparison pass). gfx_assar_preparar
 // makes the bakes the previous frame asked for: once per frame, before the clear (main.c).
-extern int    gfx_assar_copias, gfx_assar_assados, gfx_assar_desligado;
+extern int    gfx_assar_copias, gfx_assar_assados, gfx_bake_strips, gfx_assar_desligado;
 void gfx_assar_preparar(void);
 extern int    gfx_n_outros;  // chamadas de recorte/FBO/desfoque
 extern double gfx_ms_outros; // ms de CPU nesses pontos de GL

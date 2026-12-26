@@ -2347,7 +2347,7 @@ void gfx_novo_quadro(void) {
   gfx_quadro_n++;
   gfx_n_rect = gfx_n_prog = gfx_n_bind = gfx_n_outros = 0;
   gfx_ms_rect = gfx_ms_outros = gfx_ms_gl = 0.0;
-  gfx_assar_copias = gfx_assar_assados = 0;
+  gfx_assar_copias = gfx_assar_assados = gfx_bake_strips = 0;
   gfx_fill = 0.0; gfx_fill_vis = 0.0; gfx_n_cheio = 0; gfx_n_cheio_mistura = 0;
   gfx_fill_gpu_ult = gfx_fill_gpu; gfx_fill_gpu_mist_ult = gfx_fill_gpu_mist;
   gfx_fill_gpu = 0.0; gfx_fill_gpu_mist = 0.0;
@@ -2581,33 +2581,47 @@ typedef struct {
   GfxRect r;   // screen layout units, at the screen position it is baked at
   float cover, veuTela, heroiVeu[4], borda, varre, veuCard[4];
   int veuNaArte;
+  int whole;   // baked in one frame: its shader is on the screen meanwhile, or it reads a background that changes
   AssarLugar lugar;
 } AssarPedido;
 #define ASSAR_N 7
 #define ASSAR_STILL 12   // frames a layer rests before its moving bake is replaced by the exact one
 static struct {
-  AssarChave chave, visto, pedidoChave;
+  AssarChave chave, pedidoChave;
   AssarPedido pedido;
   AssarLugar lugar;
   GfxMini alvo;
-  int pronto, vistoOk, pendente;
+  int pronto, pendente;
   float ultX, ultY;   // where the rect was on the previous call
   int still;          // frames it has not moved
   unsigned usado;     // the last frame that copied from this slot or looked at it
 } assar[ASSAR_N];
+// PICTURES SEEN ONCE, apart from the slots: a layer that changes every frame used to take a slot per frame to be
+// remembered in, and pushed out the bakes that the next movement was about to use.
+#define ASSAR_SEEN 12
+static struct { AssarChave k; float x, y; unsigned at; } assarSeen[ASSAR_SEEN];
+// THE BAKE IN PROGRESS. A whole one is a full-screen shader (13 to 25 ms of GPU on the TV) on top of the frame's own
+// drawing: a late frame every time. It is painted in ASSAR_STRIPS bands, one a frame, into a spare target that takes
+// the slot's place when complete, so the slot's current picture stays good until then.
+#define ASSAR_STRIPS 5
+#define ASSAR_DROP   30   // frames without anybody asking for it
+static struct { int on, slot, row; AssarChave k; AssarPedido q; GfxMini alvo; } bake;
 int gfx_assar_desligado = 0;   // the smoothness test's comparison pass
-int gfx_assar_copias, gfx_assar_assados;   // per frame, for the smoothness test (reset in gfx_novo_quadro)
+int gfx_assar_copias, gfx_assar_assados, gfx_bake_strips;   // per frame, for the smoothness test (reset in gfx_novo_quadro)
 static int assarAhead;     // gfx_bake_ahead: ask for the whole layer wherever it is, draw nothing
 static int assarFound;     // ... and the slot that holds it
 static int assarSoOlhar;   // gfx_assar_conferir: look the picture up (and count the sighting), draw nothing
 static void gfxRect_(GfxRect r, GLuint tex, GfxModo modo, float foco, float parx, float pary, float raio,
                      float cr, float cg, float cb, float ca);
-static void assarComecar(GfxMini *m, int px0, int py0, int inteiro);
+static void assarComecar(GfxMini *m, int px0, int py0, int inteiro, int row, int rows);
 static void assarEsquecer(GLuint tex) {
   int i;
-  for (i = 0; i < ASSAR_N; i++)
-    if (!tex || assar[i].chave.tex == tex || assar[i].visto.tex == tex || assar[i].pedidoChave.tex == tex)
-      assar[i].pronto = assar[i].vistoOk = assar[i].pendente = 0;
+  for (i = 0; i < ASSAR_N; i++) {
+    if (!tex || assar[i].chave.tex == tex) assar[i].pronto = 0;
+    if (!tex || assar[i].pedidoChave.tex == tex) assar[i].pendente = 0;
+  }
+  for (i = 0; i < ASSAR_SEEN; i++) if (!tex || assarSeen[i].k.tex == tex) assarSeen[i].at = 0;
+  if (!tex || bake.k.tex == tex) bake.on = 0;
 }
 // The same values gfxRect_ uploads below, for the uniforms this program actually has. A key that missed one of
 // them would keep copying a stale picture after it changed (a vivid-colour gradient in motion, the accent colour).
@@ -2640,7 +2654,7 @@ static int assarDobroCabe(void) {
 static int assarTentar(GfxRect r, GLuint tex, GfxModo modo, float foco, float parx, float pary, float raio,
                        float cr, float cg, float cb, float ca) {
   AssarChave k;
-  int i, hit = -1, visto = -1, opaco = assarOpaco(modo), comAmb, vx0, vy0, vx1, vy1;
+  int i, hit = -1, seen = -1, opaco = assarOpaco(modo), comAmb, vx0, vy0, vx1, vy1;
   float grupo = gfx_opacidade_grupo, aspecto = gfx_tex_aspect_atual, janela[4], sub[4], esc = escAtiva;
   const float sx = (float)telaW / NV_TELA_W, sy = (float)telaH / NV_TELA_H;
   const unsigned agora = (unsigned)gfx_quadro_n;
@@ -2677,7 +2691,7 @@ static int assarTentar(GfxRect r, GLuint tex, GfxModo modo, float foco, float pa
   // The closed preview card (GFX_JANELA, uPar.y = 0) does not read the light at all.
   comAmb = !vaza && modo != GFX_JANELA && nv_ambiente_forca > 0.001f;
   if (comAmb && !(opaco && ambIntacta && ambFonte && !efeitosMinimos && progs[modo].ambOn >= 0)) return 0;
-  if (gfx_desliza_atual != 0.0f || miniAtiva || snapAtivo || giroOn || gfxTr.on ||
+  if (gfx_desliza_atual != 0.0f || miniAtiva || giroOn || gfxTr.on ||
       gfx_hdr_ui < 0.999f || ((gfx_modos_desligados >> (unsigned)modo) & 1ull) || dinPendente ||
       fabsf(sx - sy) > 1e-4f || (long)telaW * telaH > 2560L * 1440L)   // a 4K target: 33 MB a slot, not cached
     return 0;
@@ -2712,25 +2726,33 @@ static int assarTentar(GfxRect r, GLuint tex, GfxModo modo, float foco, float pa
   k.dither = ajustes_suavizar_degrades(); k.leve = efeitosLeves; k.telaW = telaW; k.telaH = telaH; k.vaza = vaza > 0;
   assarExtra(&progs[modo], k.extra);
   if (comAmb) { k.amb = ambFonte; k.ambGer = ambGeracao; k.px = r.x; k.py = r.y; }
-  for (i = 0; i < ASSAR_N && hit < 0; i++) {
+  for (i = 0; i < ASSAR_N && hit < 0; i++)
     if (assar[i].pronto && !memcmp(&k, &assar[i].chave, sizeof k)) hit = i;
-    else if (visto < 0 && assar[i].vistoOk && !memcmp(&k, &assar[i].visto, sizeof k)) visto = i;
-  }
-  if (hit < 0 && visto < 0) {
-    // A picture not seen last frame: remember it in a slot nobody used this frame or the last (one not holding a
-    // bake first, then the longest unused). An animating layer only ever takes free slots.
+  if (hit < 0) {
     int melhor = -1;
+    for (i = 0; i < ASSAR_N; i++)
+      if (assar[i].pendente && !memcmp(&k, &assar[i].pedidoChave, sizeof k)) { assar[i].usado = agora; return 0; }
+    if (snapAtivo) return 0;   // the frozen screen copies what is there and asks for nothing
+    for (i = 0; i < ASSAR_SEEN && seen < 0; i++)
+      if (assarSeen[i].at && !memcmp(&k, &assarSeen[i].k, sizeof k)) seen = i;
+    if (seen < 0) {   // never seen: remembered, asked for if it comes again
+      for (i = 0; i < ASSAR_SEEN; i++) if (seen < 0 || assarSeen[i].at < assarSeen[seen].at) seen = i;
+      assarSeen[seen].k = k; assarSeen[seen].x = r.x; assarSeen[seen].y = r.y; assarSeen[seen].at = agora ? agora : 1u;
+      return 0;
+    }
+    assarSeen[seen].at = agora ? agora : 1u;
+    // A slot nobody used this frame or the last: one not holding a bake first, then the longest unused.
     for (i = 0; i < ASSAR_N; i++) {
-      if (assar[i].usado + 1u >= agora && assar[i].usado != 0u) continue;
+      if (assar[i].pendente || (assar[i].usado + 1u >= agora && assar[i].usado != 0u)) continue;
       if (melhor < 0 || (assar[melhor].pronto && !assar[i].pronto) ||
           (assar[melhor].pronto == assar[i].pronto && assar[i].usado < assar[melhor].usado))
         melhor = i;
     }
     if (melhor < 0) return 0;
-    assar[melhor].visto = k; assar[melhor].vistoOk = 1; assar[melhor].usado = agora;
-    return 0;
-  }
-  i = hit >= 0 ? hit : visto;
+    assar[melhor].ultX = assarSeen[seen].x; assar[melhor].ultY = assarSeen[seen].y;
+    assarSeen[seen].x = r.x; assarSeen[seen].y = r.y;
+    i = melhor;
+  } else i = hit;
   assar[i].usado = agora;
   {
     const AssarLugar *L = &assar[i].lugar;
@@ -2765,7 +2787,7 @@ static int assarTentar(GfxRect r, GLuint tex, GfxModo modo, float foco, float pa
             (inteiro && !dentro && !L->inteiro);
     if (assarAhead && !inteiro && off) pedir = 0;   // too big to bake whole
     assar[i].ultX = r.x; assar[i].ultY = r.y;
-    if (pedir && !assar[i].pendente) {
+    if (pedir && !assar[i].pendente && !snapAtivo) {
       AssarPedido *q = &assar[i].pedido;
       AssarLugar *n = &q->lugar;
       // THE 2x2 QUADS: the GPU picks a texture's mip level per 2x2 block of pixels, counted from the bottom-left
@@ -2785,6 +2807,7 @@ static int assarTentar(GfxRect r, GLuint tex, GfxModo modo, float foco, float pa
       memcpy(q->heroiVeu, gfx_card_heroi_veu_atual, sizeof q->heroiVeu);
       q->borda = gfx_borda_foco_atual; q->varre = gfx_varre_atual;
       memcpy(q->veuCard, gfx_veu_card_atual, sizeof q->veuCard); q->veuNaArte = gfx_veu_na_arte;
+      q->whole = comAmb || (hit < 0 && !assarAhead && !assarSoOlhar);
       assar[i].pedidoChave = k; assar[i].pendente = 1;
     }
     if (hit < 0 || !dentro) return 0;
@@ -2808,27 +2831,43 @@ static int assarTentar(GfxRect r, GLuint tex, GfxModo modo, float foco, float pa
   }
   return 1;
 }
-// The bakes the previous frame asked for, before anything of this frame reaches the screen (main.c, before the
-// clear). A slot nobody copied from for ten seconds gives its texture back.
+// The bakes asked for, before anything of this frame reaches the screen (main.c, before the clear): one band of one
+// bake a frame (`bake`). A slot nobody copied from for ten seconds gives its texture back.
 void gfx_assar_preparar(void) {
-  int i, j, feito = 0, nRect = gfx_n_rect;
+  int i, j, nRect = gfx_n_rect, band, y0, last;
   const unsigned agora = (unsigned)gfx_quadro_n;
-  // ONE BAKE A FRAME: a bake is a full shader draw of a big layer (a slide change asked for both slides at once:
-  // two full-screen draws before the frame's own). The others stay asked for, the next frame takes them, in turns.
-  for (j = 0; j < ASSAR_N; j++) {
-    i = (int)((agora + (unsigned)j) % ASSAR_N);
-    const AssarChave *k = &assar[i].pedidoChave;
-    const AssarPedido *q = &assar[i].pedido;
+  const AssarChave *k = &bake.k;
+  const AssarPedido *q = &bake.q;
+  for (i = 0; i < ASSAR_N; i++)
     if (assar[i].alvo.tex && !assar[i].pendente && agora - assar[i].usado > 600u) {
       gfx_mini_liberar(&assar[i].alvo);
-      assar[i].pronto = assar[i].vistoOk = 0;
+      assar[i].pronto = 0;
     }
-    if (!assar[i].pendente) continue;
-    if (feito) continue;   // stays asked for (pendente)
-    assar[i].pendente = 0;
+  if (bake.on && (gfx_assar_desligado || k->telaW != telaW || k->telaH != telaH ||
+                  agora - assar[bake.slot].usado > ASSAR_DROP)) {
+    assar[bake.slot].pendente = 0;
+    bake.on = 0;
+  }
+  for (j = 0; j < ASSAR_N && !bake.on; j++) {   // the next one, in turns; what is on the screen uncached goes first
+    int s = -1;
+    for (i = 0; i < ASSAR_N; i++) {
+      int c = (int)((agora + (unsigned)i) % ASSAR_N);
+      if (assar[c].pendente && (s < 0 || (assar[c].pedido.whole && !assar[s].pedido.whole))) s = c;
+    }
+    if (s < 0) break;
+    bake.k = assar[s].pedidoChave; bake.q = assar[s].pedido; bake.slot = s; bake.row = 0;
     if (gfx_assar_desligado || miniAtiva || snapAtivo || k->telaW != telaW || k->telaH != telaH ||
-        (k->amb && k->ambGer != ambGeracao) || !gfx_mini_alvo(&assar[i].alvo, q->lugar.tw, q->lugar.th))
+        (k->amb && k->ambGer != ambGeracao) || !gfx_mini_alvo(&bake.alvo, q->lugar.tw, q->lugar.th)) {
+      assar[s].pendente = 0;
       continue;
+    }
+    bake.on = 1;
+  }
+  if (!bake.on || miniAtiva || snapAtivo) return;
+  // Bands of the same number of pixels whatever the layer's width, on whole tiles of the GPU.
+  band = q->whole ? q->lugar.th : ((int)((long)telaW * telaH / ASSAR_STRIPS / q->lugar.tw) + 15) & ~15;
+  y0 = bake.row; last = y0 + band >= q->lugar.th;
+  if (last) band = q->lugar.th - y0;
     {
       float janela[4], sub[4], heroiVeu[4], veuCard[4];
       float aspecto = gfx_tex_aspect_atual, sombra = gfx_hero_sombra, grupo = gfx_opacidade_grupo;
@@ -2850,12 +2889,13 @@ void gfx_assar_preparar(void) {
         // Moved by whole pixels so the layer starts at the target's corner (assarComecar, doubled viewport).
         GfxRect rr = q->r;
         rr.x -= (float)q->lugar.x0 * NV_TELA_W / (float)telaW; rr.y -= (float)q->lugar.y0 * NV_TELA_H / (float)telaH;
-        assarComecar(&assar[i].alvo, 0, 0, 1);
+        assarComecar(&bake.alvo, 0, 0, 1, y0, band);
         gfxRect_(rr, k->tex, (GfxModo)k->modo, k->foco, k->parx, k->pary, k->raio, k->cr, k->cg, k->cb, 1.0f);
       } else {
-        assarComecar(&assar[i].alvo, q->lugar.x0 - q->lugar.ox, q->lugar.y0, 0);
+        assarComecar(&bake.alvo, q->lugar.x0 - q->lugar.ox, q->lugar.y0, 0, y0, band);
         gfxRect_(q->r, k->tex, (GfxModo)k->modo, k->foco, k->parx, k->pary, k->raio, k->cr, k->cg, k->cb, 1.0f);
       }
+      glDisable(GL_SCISSOR_TEST);
       gfx_mini_terminar();
       memcpy(gfx_janela_atual, janela, sizeof janela); memcpy(subAtual, sub, sizeof sub);
       gfx_tex_aspect_atual = aspecto; gfx_hero_sombra = sombra; gfx_opacidade_grupo = grupo;
@@ -2866,9 +2906,15 @@ void gfx_assar_preparar(void) {
       gfx_borda_foco_atual = borda; gfx_varre_atual = varre;
       memcpy(gfx_veu_card_atual, veuCard, sizeof veuCard); gfx_veu_na_arte = veuNaArte;
     }
-    assar[i].chave = *k; assar[i].lugar = q->lugar; assar[i].pronto = 1;
+  bake.row += band;
+  gfx_bake_strips++;
+  if (last) {
+    GfxMini old = assar[bake.slot].alvo;
+    assar[bake.slot].alvo = bake.alvo; bake.alvo = old;
+    assar[bake.slot].chave = *k; assar[bake.slot].lugar = q->lugar;
+    assar[bake.slot].pronto = 1; assar[bake.slot].pendente = 0;
+    bake.on = 0;
     gfx_assar_assados++;
-    feito = 1;
   }
   gfx_n_rect = nRect;   // the bakes are not screen draws
 }
@@ -5579,7 +5625,8 @@ int gfx_mini_alvo(GfxMini *m, int w, int h) {
 // out with the art's sharp edges a little different.)
 // inteiro: the viewport is twice the screen in each direction, with the coordinates scaled to match (same pixels
 // per layout unit), so a layer moved to the target's corner fits whole, its off-screen part included.
-static void assarComecar(GfxMini *m, int px0, int py0, int inteiro) {
+// row, rows: only this band of the target's rows is painted; the first one clears it all.
+static void assarComecar(GfxMini *m, int px0, int py0, int inteiro, int row, int rows) {
   if (!m->fbo || miniAtiva) return;
   gfx_ambiente_descarregar();
   GFX_OUTRO_INI();
@@ -5590,7 +5637,8 @@ static void assarComecar(GfxMini *m, int px0, int py0, int inteiro) {
   glDisable(GL_SCISSOR_TEST);
   recorteAtivo = 0;
   glClearColor(0, 0, 0, 0);
-  glClear(GL_COLOR_BUFFER_BIT);
+  if (row == 0) glClear(GL_COLOR_BUFFER_BIT);
+  if (rows < m->h) { glEnable(GL_SCISSOR_TEST); glScissor(0, row, m->w, rows); }
   miniEscAnt = escAtiva; escAtiva = 1.0f;
   miniTrAnt = gfxTr; gfxTr.on = 0;
   miniAtiva = 1; miniPxW = m->w; miniPxH = m->h;
