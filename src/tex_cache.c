@@ -2485,6 +2485,21 @@ static SDL_Surface *decodeArteArquivo(const char *caminho, int limite,
   return s;
 }
 
+// THE BIG PICTURE IS KEPT ON DISK AT THE SIZE THAT IS DRAWN. metahub's backgrounds are progressive JPEGs of 1920x1080 and
+// about 1 MB: 345 ms to read plus 97 to reduce on the TV (33 of them in one session), every time the title came back.
+// After the first time the file is the 1280 result as a plain JPEG. Only at the spotlight's own width: nothing on this
+// TV asks for more (tetoDoHeroi).
+static void keepReduced(const char *url, unsigned char *px, int w, int h) {
+  char dst[600];
+  size_t n = 0;
+  unsigned char *b = jpeg_save_mem(px, w, h, w * 4, &n);
+  free(px);
+  if (!b) return;
+  nomeDeCache(url, dst, sizeof dst);
+  enfileirarGravacao(dst, b, (long)n);   // after the original, if that one is still waiting to be written
+  free(b);
+}
+
 static int threadDecode(void *arg) {
   (void)arg;
   // PRIORIDADE BAIXA, e isto nao e detalhe.
@@ -2809,6 +2824,16 @@ static int threadDecode(void *arg) {
         for (int c = 0; c < 4; c++) cores[(y*16+x)*4+c] = sum[c] / 16;
       }
 
+    // Copied now: once published, the pixels belong to the drawing thread.
+    unsigned char *kept = NULL;
+    int keptW = 0, keptH = 0;
+    if (conv && !localDireto && !card && opaca && limTam <= 0 && srcW > limite && limite == tetoDoHeroi() && conv->w == limite &&
+        magDec[0] != 0x89 && !strncmp(urlOrig, "http", 4) && (kept = malloc((size_t)conv->w * conv->h * 4)) != NULL) {
+      keptW = conv->w; keptH = conv->h;
+      for (int y = 0; y < keptH; y++)
+        memcpy(kept + (size_t)y * keptW * 4, (unsigned char *)conv->pixels + (size_t)y * conv->pitch, (size_t)keptW * 4);
+    }
+
     int falhou = 0;
     SDL_LockMutex(mtx);
     decodeReservado -= reserva;
@@ -2822,6 +2847,7 @@ static int threadDecode(void *arg) {
     // (mesmoPedido): nao sendo o mesmo caminho, a superficie vai para o lixo.
     if (strcmp(itens[idx].caminho, urlOrig)) {
       liberarSupFora(conv);
+      free(kept);
       { char lb[160]; printf("[tex] decode descartado: o slot virou outro pedido (%s)\n", urlLog(urlOrig, lb, sizeof lb)); }
       fflush(stdout);
       SDL_UnlockMutex(mtx);
@@ -2888,6 +2914,7 @@ static int threadDecode(void *arg) {
     // So agora o item pode ser reenfileirado por um pedido de quadro seguinte.
     itens[idx].naFilaDec = 0;
     SDL_UnlockMutex(mtx);
+    if (kept) keepReduced(urlOrig, kept, keptW, keptH);
 
     if (falhou) {
       // O TAMANHO E OS PRIMEIROS BYTES, e nao so a mensagem do SDL_image.

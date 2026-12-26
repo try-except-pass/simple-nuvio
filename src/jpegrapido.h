@@ -36,4 +36,7 @@ SDL_Surface *jpeg_rapido_carregar(const char *caminho, int largMax,
 #include <stddef.h>
 SDL_Surface *jpeg_rapido_carregar_mem(const unsigned char *dados, size_t n, int largMax,
                                       int *larguraOriginal, int *alturaOriginal);
+
+// Pixels R,G,B,A to a plain (not progressive) JPEG in memory, to be freed by the caller; NULL without the library.
+unsigned char *jpeg_save_mem(const unsigned char *rgba, int w, int h, int pitch, size_t *size);
 #endif

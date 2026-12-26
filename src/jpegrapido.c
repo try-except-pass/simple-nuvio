@@ -2,6 +2,7 @@
 #include "sdlcompat.h"
 #include <stdio.h>
 #include <string.h>
+#include <stdlib.h>
 
 
 #include <dlfcn.h>
@@ -24,12 +25,19 @@ typedef JDIMENSION (*FnScanlines)(j_decompress_ptr, JSAMPARRAY, JDIMENSION);
 typedef boolean (*FnFinish)(j_decompress_ptr);
 typedef void (*FnDestroy)(j_decompress_ptr);
 typedef void (*FnCalc)(j_decompress_ptr);
+typedef void (*FnCreateC)(j_compress_ptr, int, size_t);
+typedef void (*FnC)(j_compress_ptr);
+typedef void (*FnQuality)(j_compress_ptr, int, boolean);
+typedef void (*FnStartC)(j_compress_ptr, boolean);
+typedef JDIMENSION (*FnWrite)(j_compress_ptr, JSAMPARRAY, JDIMENSION);
 
 static struct {
   void *h;
   FnStdError stdError; FnCreate create; FnStdioSrc stdioSrc; FnReadHeader readHeader;
   FnStart start; FnScanlines scanlines; FnFinish finish; FnDestroy destroy; FnCalc calc;
-  int tentado, ok;
+  FnCreateC createC; FnC setDefaults; FnQuality setQuality; FnStartC startC;
+  FnWrite write; FnC finishC, destroyC;
+  int tentado, ok, okSave;
 } lib;
 static pthread_mutex_t trava = PTHREAD_MUTEX_INITIALIZER;
 
@@ -56,6 +64,15 @@ static int abrir(void) {
       lib.calc       = (FnCalc)sym("jpeg_calc_output_dimensions");
       lib.ok = lib.stdError && lib.create && lib.stdioSrc && lib.readHeader &&
                lib.start && lib.scanlines && lib.finish && lib.destroy && lib.calc;
+      lib.createC     = (FnCreateC)sym("jpeg_CreateCompress");
+      lib.setDefaults = (FnC)sym("jpeg_set_defaults");
+      lib.setQuality  = (FnQuality)sym("jpeg_set_quality");
+      lib.startC      = (FnStartC)sym("jpeg_start_compress");
+      lib.write       = (FnWrite)sym("jpeg_write_scanlines");
+      lib.finishC     = (FnC)sym("jpeg_finish_compress");
+      lib.destroyC    = (FnC)sym("jpeg_destroy_compress");
+      lib.okSave = lib.ok && lib.createC && lib.setDefaults && lib.setQuality && lib.startC &&
+                   lib.write && lib.finishC && lib.destroyC;
     }
     printf("[jpeg] decode escalado: %s\n", lib.ok ? "libjpeg do sistema aberta" : "sem libjpeg, fica o IMG_Load");
     fflush(stdout);
@@ -119,7 +136,8 @@ static SDL_Surface *carregarDeFILE(FILE *f, int largMax,
   // Mais barato onde nao se ve: o DCT rapido e o upsampling simples custam
   // menos e a diferenca some numa arte que ainda vai ser reduzida. Em escala
   // 1:1 (o heroi de 1920) fica o decode de sempre, pixel por pixel.
-  if (cinfo.scale_denom > 1) { cinfo.dct_method = JDCT_IFAST; cinfo.do_fancy_upsampling = FALSE; }
+  // The same when the caller still has to reduce what comes out (1920 for a 1280 spotlight).
+  if (cinfo.scale_denom > 1 || (int)cinfo.image_width > largMax) { cinfo.dct_method = JDCT_IFAST; cinfo.do_fancy_upsampling = FALSE; }
   lib.calc(&cinfo);
 
   s = nv_superficie(0, (int)cinfo.output_width, (int)cinfo.output_height, 32,
@@ -167,4 +185,56 @@ SDL_Surface *jpeg_rapido_carregar_mem(const unsigned char *dados, size_t n, int 
   f = fmemopen((void *)dados, n, "rb");
   if (!f) return NULL;
   return carregarDeFILE(f, largMax, larguraOriginal, alturaOriginal);
+}
+
+// The library's output, into memory that grows (jpeg_mem_dest is not sure to exist in the TV's version).
+typedef struct { struct jpeg_destination_mgr pub; unsigned char *b; size_t cap, n; } MemDest;
+static void destInit(j_compress_ptr c) { (void)c; }
+static boolean destFull(j_compress_ptr c) {
+  MemDest *d = (MemDest *)c->dest;
+  unsigned char *b = realloc(d->b, d->cap * 2);
+  if (!b) { (*c->err->error_exit)((j_common_ptr)c); return FALSE; }
+  d->b = b;
+  d->pub.next_output_byte = b + d->cap; d->pub.free_in_buffer = d->cap;
+  d->cap *= 2;
+  return TRUE;
+}
+static void destEnd(j_compress_ptr c) { MemDest *d = (MemDest *)c->dest; d->n = d->cap - d->pub.free_in_buffer; }
+
+unsigned char *jpeg_save_mem(const unsigned char *rgba, int w, int h, int pitch, size_t *size) {
+  struct jpeg_compress_struct cinfo;
+  ErroSalto erro;
+  MemDest dest;
+  if (size) *size = 0;
+  if (!rgba || w < 1 || h < 1 || !size || !abrir() || !lib.okSave) return NULL;
+  memset(&dest, 0, sizeof dest);
+  dest.cap = 256 * 1024;
+  if (!(dest.b = malloc(dest.cap))) return NULL;
+  dest.pub.init_destination = destInit; dest.pub.empty_output_buffer = destFull; dest.pub.term_destination = destEnd;
+  dest.pub.next_output_byte = dest.b; dest.pub.free_in_buffer = dest.cap;
+  memset(&cinfo, 0, sizeof cinfo);
+  cinfo.err = lib.stdError(&erro.pub);
+  erro.pub.error_exit = erroSai;
+  erro.pub.output_message = semSaida;
+  if (setjmp(erro.salto)) {
+    lib.destroyC(&cinfo);
+    free(dest.b);
+    return NULL;
+  }
+  lib.createC(&cinfo, JPEG_LIB_VERSION, sizeof(struct jpeg_compress_struct));
+  cinfo.dest = &dest.pub;
+  cinfo.image_width = (JDIMENSION)w; cinfo.image_height = (JDIMENSION)h;
+  cinfo.input_components = 4; cinfo.in_color_space = JCS_EXT_RGBA;
+  lib.setDefaults(&cinfo);
+  lib.setQuality(&cinfo, 92, TRUE);
+  cinfo.comp_info[0].h_samp_factor = cinfo.comp_info[0].v_samp_factor = 1;   // colour at full size: titles in red do not smear
+  lib.startC(&cinfo, TRUE);
+  while (cinfo.next_scanline < cinfo.image_height) {
+    JSAMPROW row = (JSAMPROW)(rgba + (size_t)cinfo.next_scanline * (size_t)pitch);
+    lib.write(&cinfo, &row, 1);
+  }
+  lib.finishC(&cinfo);
+  lib.destroyC(&cinfo);
+  *size = dest.n;
+  return dest.b;
 }
