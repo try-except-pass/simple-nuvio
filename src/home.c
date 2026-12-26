@@ -7393,6 +7393,48 @@ static void desenhaDividido(int r, float cardY) {
   }
 }
 
+// THE NAMES OF THE ROWS ABOUT TO COME IN. A row used to rasterize all its names (about 20 lines) in the frame it
+// appeared. The rows next to the visible ones get theirs ready here, one card a frame, also while the page moves.
+static void labelsAhead(float fy, Uint32 now) {
+  static struct { int item, n, col; Uint32 at; } ready[MAX_FIL];
+  float group = gfx_opacidade_grupo;
+  int r, first = -1, last = -1, k;
+  for (r = 0; r < nFileiras; r++) {
+    if (fy < NV_TELA_H && fy + NV_LEGACY_ROW_HEAD_H + alturaFil(r) > 0.0f) { if (first < 0) first = r; last = r; }
+    fy += NV_LEGACY_ROW_HEAD_H + alturaTotalFil(r) + fileiraGap();
+  }
+  if (first < 0) return;
+  for (k = 0; k < 4; k++) {   // the last visible row too: its names may still be below the screen
+    TipoFileira type;
+    float w, h;
+    int c, landscape;
+    r = k < 3 ? last + k : first - 1;
+    if (r < 0 || r >= nFileiras || r >= MAX_FIL || fileiras[r].n <= 0) continue;
+    type = fileiras[r].tipo;
+    if (editorial(type) || type == FILEIRA_CATALOGOS || type == FILEIRA_HEROI || type == FILEIRA_TOP10 ||
+        type == FILEIRA_CONTINUE || type == FILEIRA_RETORNO) continue;
+    // Again when the row changed, and once in a while so that the lines stay in the text cache.
+    if (ready[r].item != fileiraItemIndice(&fileiras[r], 0) || ready[r].n != fileiras[r].n ||
+        (ready[r].col >= fileiras[r].n && now - ready[r].at > 15000u)) {
+      ready[r].item = fileiraItemIndice(&fileiras[r], 0); ready[r].n = fileiras[r].n; ready[r].col = 0;
+    }
+    if (ready[r].col >= fileiras[r].n) continue;
+    w = larguraFil(r); h = alturaFil(r);
+    landscape = type == FILEIRA_LARGA || (type != FILEIRA_TOP10_NUM && type != FILEIRA_POSTER_GRANDE &&
+                type != FILEIRA_HEROI_DIVIDIDO && ajustes_posteres_deitados());
+    for (c = ready[r].col; c < fileiras[r].n; c++) {
+      float x = homeFileiraX(r, c);
+      if (x > -w && x < NV_TELA_W) break;   // only the cards that will show
+    }
+    ready[r].col = c + 1;
+    if (c >= fileiras[r].n) { ready[r].at = now; continue; }
+    gfx_opacidade_grupo = 0.0f;   // prepares the text, draws nothing
+    desenhaRotuloCard(cat_item_exato(fileiraItemIndice(&fileiras[r], c)), type, landscape, temRotulo(type) || cwPoster(r),
+                      0.0f, 0.0f, w, h, raioDe(w, h));
+    gfx_opacidade_grupo = group;
+    return;
+  }
+}
 static int labelsLast;   // the row is drawing a card at rest: its label waits for the row's posters (gfx_text_hold)
 static void pintarCartao(const CartaoFoco *k, float raio) {
   const int r = k->r, c = k->c; const TipoFileira tipo = k->tipo; const CatItem *cItem = k->cItem;
@@ -8320,6 +8362,7 @@ static void home_desenhar_(Uint32 agora) {
   gfx_borda_foco_atual = 1.0f;
   gfx_sem_recorte();
 
+  labelsAhead(topoFil - scrollY + bordaPag.x, agora);
   static TexLookahead adiante;
   static int quietos;   // quadros seguidos com a home parada
   int parado = tex_lookahead_parado(&adiante, scrollY);
