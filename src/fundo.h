@@ -30,6 +30,9 @@ int  fundo_modo(void);
 // os cantos (0 na tela cheia); fora da tela cheia a Borrada estica a copia
 // desfocada no retangulo, sem o assado, que e de tela inteira.
 void fundo_desenhar_modo(int modo, GfxRect area, float raioPx, const char *arteUrl, float a);
+// The same on the whole screen, with a flat scrim (r, g, b, alpha) over it and, when what is already drawn there is one
+// opaque colour, that colour (else NULL): both go in the background's own pass where it has one.
+void fundo_desenhar_entre(int modo, GfxRect screen, const char *arteUrl, float a, const float *under, const float *scrim);
 
 
 // O veu escuro da Borrada de tela cheia nos proximos desenhos (0..1; < 0 volta

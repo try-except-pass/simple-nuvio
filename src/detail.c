@@ -6654,10 +6654,10 @@ static void carFundo(void) {
   // volta): e quando ela fica opaca que a home deixa de ser desenhada, e home +
   // folha misturada + cartoes no mesmo quadro passava de 40 ms na C9 (medido,
   // 01/10). O video da Apple faz o mesmo: a home some em dois quadros.
-  gfx_cor(tela, 0.0f,
-          CAR_FOLHA_R + (NV_COR_FUNDO_R - CAR_FOLHA_R) * expandida,
-          CAR_FOLHA_G + (NV_COR_FUNDO_G - CAR_FOLHA_G) * expandida,
-          CAR_FOLHA_B + (NV_COR_FUNDO_B - CAR_FOLHA_B) * expandida, carFolha());
+  const float sheet[3] = { CAR_FOLHA_R + (NV_COR_FUNDO_R - CAR_FOLHA_R) * expandida,
+                           CAR_FOLHA_G + (NV_COR_FUNDO_G - CAR_FOLHA_G) * expandida,
+                           CAR_FOLHA_B + (NV_COR_FUNDO_B - CAR_FOLHA_B) * expandida };
+  gfx_cor(tela, 0.0f, sheet[0], sheet[1], sheet[2], carFolha());
   passo = h.w + CAR_VAO;
   a = anim_clamp(s * 3.0f, 0.0f, 1.0f);
   // A folha cinza vira a base da pagina enquanto o cartao cresce. Assim o
@@ -6666,9 +6666,9 @@ static void carFundo(void) {
   if (expandida > 0.0f) {
     if (especial) {
       fundo_borrada_veu(DET_VEU_BORRADA);
-      fundo_desenhar_modo(modo, tela, 0.0f, arteAtual, expandida * a);
+      { const float scrim[4] = { 0.043f, 0.047f, 0.055f, pg > 0.005f ? 0.55f * pg * expandida * a : 0.0f };   // vidro-ok: full-screen scrim
+        fundo_desenhar_entre(modo, tela, arteAtual, expandida * a, carFolha() >= 0.999f ? sheet : NULL, scrim); }
       fundo_borrada_veu(-1.0f);
-      if (pg > 0.005f) gfx_cor(tela, 0.0f, 0.043f, 0.047f, 0.055f, 0.55f * pg * expandida * a); // vidro-ok: full-screen scrim
       nv_ambiente_forca = 1.0f;
     } else gfx_ambiente(expandida * a);
   }
@@ -6859,10 +6859,10 @@ static void detalheFundo(float s) {
   }
   { GfxRect tela = { 0, 0, NV_TELA_W, NV_TELA_H };
     fundo_borrada_veu(DET_VEU_BORRADA);
-    fundo_desenhar_modo(modo, tela, 0.0f, arte, aEntrada);
-    fundo_borrada_veu(-1.0f);
-    // Ao rolar: o veu do .dt-cobre do imersivo (50-60%) por cima das cores.
-    if (pg > 0.005f) gfx_cor(tela, 0.0f, 0.043f, 0.047f, 0.055f, 0.55f * pg * aEntrada); } // vidro-ok: full-screen scrim
+    // Scrolled: the .dt-cobre veil of the immersive theme (50-60%) over the colours.
+    { const float scrim[4] = { 0.043f, 0.047f, 0.055f, pg > 0.005f ? 0.55f * pg * aEntrada : 0.0f };   // vidro-ok: full-screen scrim
+      fundo_desenhar_entre(modo, tela, arte, aEntrada, NULL, scrim); }
+    fundo_borrada_veu(-1.0f); }
   // A arte nitida do topo, vazando nas bordas (o GFX_DETALHE com o caminho
   // "vazar": alfa = 1 - vinheta, em vez de misturar no #0d0d0d).
   if (tex && aEntrada > 0.005f) {

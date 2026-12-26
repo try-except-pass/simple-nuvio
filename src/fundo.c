@@ -271,6 +271,31 @@ static void depoisDaBorrada(GLuint t, const Borrada *b, float a) {
   fflush(stdout);
   if (despejar_) despejar(k, t);
 }
+// THE FLAT LAYERS AROUND A BACKGROUND, IN ITS OWN PASS (fundo_desenhar_entre): the opaque colour already on the screen
+// below it, and the scrim that goes over it. A title page scrolled while it was still growing drew a whole blended
+// screen for each, on its heaviest frames (1.0.12 TV test: 20 ms of GPU). Merged ones are cleared here.
+static const float *layerFloor, *layerScrim;
+static int layersFree(int k, GLuint t, float a) {   // the one-off pixel checks read the background without them
+  return !podeConferir(k, t, a) && !despejoDevido(k, a) && gfx_opacidade_grupo >= 0.999f;
+}
+static void drawBaked(int k, GLuint t, float a, const float *veil) {
+  float f, c[3], v[4], al = a;   // the result: f * texture + c, premultiplied, with alpha al
+  int j;
+  if ((!layerFloor && !layerScrim) || !layersFree(k, t, a)) { gfx_luz_canal_desenhar(t, a, veil, 1); return; }
+  f = a * (veil ? 1.0f - veil[3] : 1.0f);
+  for (j = 0; j < 3; j++) c[j] = veil ? veil[j] * veil[3] * a : 0.0f;
+  if (layerFloor) { for (j = 0; j < 3; j++) c[j] += layerFloor[j] * (1.0f - al); al = 1.0f; }
+  if (layerScrim) {
+    float s = layerScrim[3];
+    f *= 1.0f - s;
+    for (j = 0; j < 3; j++) c[j] = c[j] * (1.0f - s) + layerScrim[j] * s;
+    al = al * (1.0f - s) + s;
+  }
+  for (j = 0; j < 3; j++) v[j] = al - f > 0.0005f ? c[j] / (al - f) : 0.0f;
+  v[3] = 1.0f - f / al;
+  gfx_luz_canal_desenhar(t, al, v, 1);
+  layerFloor = layerScrim = NULL;
+}
 // A copia desfocada da arte `c`, ou 0 (sem textura ainda, ou o limite de copias
 // por quadro). Pede a arte na largura da tela, como a arte nitida.
 static GLuint borradaCopia(GfxRect r, const char *c, float *asp) {
@@ -301,7 +326,7 @@ static int borrada(GfxRect r, float raioPx, const char *c, float a) {
       // lento da arte desfocada sai em faixas de 8 bits no OLED (dono, 11/10,
       // fotos1014/gradiente-banding.jpg).
       if (ultimo && ultimoH == h && glIsTexture(ultimo)) {
-        gfx_luz_canal_desenhar(ultimo, a, VEU_BORRADA, 1);
+        drawBaked(K_BORRADA, ultimo, a, VEU_BORRADA);
         return 1;
       }
       avisoBorrada(&avisoSemCopia, "sem a copia desfocada da arte ainda (arte nao decodificada?): fundo liso");
@@ -324,7 +349,7 @@ static int borrada(GfxRect r, float raioPx, const char *c, float a) {
       // arte desfocada quantizava em faixas largas no OLED — o mesmo caminho
       // do Frost (pontilhar 1) e do Cinema (dfae93b2). Ruido +-1/255, parado,
       // ~6 ALU: barato no GLES2 de webOS/Tizen/Android.
-      gfx_luz_canal_desenhar(t, a, VEU_BORRADA, 1);
+      drawBaked(K_BORRADA, t, a, VEU_BORRADA);
       ultimo = t; ultimoH = h;
     } else {
       // DESENHO DIRETO: a copia em cover na tela e o veu por cima (uma tela
@@ -418,7 +443,7 @@ static void frostTela(GfxRect r, float raioPx, float a) {
   if (t && a >= 0.999f && !podeConferir(K_FROST, t, a) && !despejoDevido(K_FROST, a) &&
       gfx_luz_canal_adiar(t, 1))
     return;
-  if (t) gfx_luz_canal_desenhar(t, a, NULL, 1);
+  if (t) drawBaked(K_FROST, t, a, NULL);
   else {
     frost(r, raioPx, a);
     if (nv_ambiente_forca > 0.0f) {
@@ -444,4 +469,10 @@ void fundo_desenhar_modo(int modo, GfxRect r, float raioPx, const char *c, float
   // tela cheia misturada a menos por quadro, o mesmo pixel.
   gfx_veu_css_base((GfxRect){ r.x, r.y, r.w * 0.5f, r.h }, 2, 1.0f, 1.0f, 0.367f * a, 0.40f * a);
   gfx_veu_css_base((GfxRect){ r.x + r.w * 0.5f, r.y, r.w * 0.5f, r.h }, 3, 1.0f, 1.0f, 0.167f * a, 0.40f * a);
+}
+void fundo_desenhar_entre(int modo, GfxRect r, const char *c, float a, const float *under, const float *scrim) {
+  layerFloor = under; layerScrim = scrim && scrim[3] > 0.0f ? scrim : NULL;
+  fundo_desenhar_modo(modo, r, 0.0f, c, a);
+  if (layerScrim) gfx_cor(r, 0.0f, layerScrim[0], layerScrim[1], layerScrim[2], layerScrim[3]);   // not merged
+  layerFloor = layerScrim = NULL;
 }
