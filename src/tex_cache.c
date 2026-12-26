@@ -918,10 +918,16 @@ static int pressaoAtiva(void) {
 static int pressaoSevera(void) {
   return pressaoAtiva() && (pressaoPct <= 25 || pressaoLivrePct <= 25);
 }
+#define NV_TEX_SCREEN_BYTES (24L * 1048576)
+#define NV_TEX_VISIBLE_EXTRA (8L * 1048576)
 static long limiteBytes(void) {
   (void)pressaoAtiva(); // Expire timed trims before combining the caps.
   int pct = pressaoPct < pressaoLivrePct ? pressaoPct : pressaoLivrePct;
   long lim = pct < 100 ? orcamento / 100 * pct : orcamento;
+  // With no video open the cut never goes below one full screen: three big pictures (3.7 MB each) and its posters. The
+  // owner's TV (1 GB) stays "short of memory" for minutes, and at 25% (16 MB) one screen alone filled the cap.
+  if (pressaoPlay == 100 && lim < NV_TEX_SCREEN_BYTES)
+    lim = orcamento < NV_TEX_SCREEN_BYTES ? orcamento : NV_TEX_SCREEN_BYTES;
   if (pressaoPlay < 100 && orcamento / 100 * pressaoPlay < lim)
     lim = orcamento / 100 * pressaoPlay;
   // Pressure must never make the current screen exceed its own cap.
@@ -988,6 +994,10 @@ void tex_pressao_memoria(int nivel) {
 static void soltarCpu(int falhas) {
   for (int i = 0; i < nMax; i++) {
     if (!falhas && quente(&itens[i])) continue;
+    // With no video open, only what nobody took for a second goes: dropping a picture the moment it was ready, or in
+    // the middle of its download, made the app pay for the same one again and again.
+    if (!falhas && pressaoPlay == 100 &&
+        !(itens[i].estado == DECODIFICADO && itens[i].filaUploadEm && SDL_GetTicks() - itens[i].filaUploadEm > 1000u)) continue;
     if (itens[i].estado == DECODIFICADO && itens[i].sup) {
       if (uplSup == itens[i].sup) uplSup = NULL;   // envio em curso revalida pelo idx
       liberarSup(itens[i].sup);
@@ -1032,7 +1042,9 @@ void tex_memoria_livre(long livreMb) {
   long folga = 60 * ram / 1965;
   int pct = livreMb < duro ? 25 : livreMb < baixo ? 50 : 100;
   // Stay in each band until available memory clears its recovery margin.
-  if (pressaoLivrePct == 25 && livreMb < duro + folga) pct = 25;
+  // Half the margin out of the hardest band: with the whole one the TV entered it once and stayed until the end of the
+  // session, 90 to 115 MB free where 116 was asked for.
+  if (pressaoLivrePct == 25 && livreMb < duro + folga / 2) pct = 25;
   else if (pressaoLivrePct < 100 && pct == 100 && livreMb < baixo + folga) pct = 50;
   if (pct != pressaoLivrePct) {
     pressaoLivrePct = pct;
@@ -4020,10 +4032,13 @@ int tex_bombear(int max_por_quadro) {
     char uploadPath[512] = "";
     // Defer queued work if a network/decode worker holds the cache lock.
     if (SDL_TryLockMutex(mtx) != 0) break;
-    for (int i = 0; i < nMax; i++)
-      if (!blocked[i] && itens[i].estado == DECODIFICADO && itens[i].sup && itens[i].urgente > nivel) {
-        alvo = i; nivel = itens[i].urgente;
-        if (nivel >= 2) break;
+    // On screen before loaded ahead, then the level.
+    for (int i = 0, best = -1; i < nMax; i++)
+      if (!blocked[i] && itens[i].estado == DECODIFICADO && itens[i].sup) {
+        int rank = quente(&itens[i]) * 3 + itens[i].urgente;
+        if (rank <= best) continue;
+        alvo = i; best = rank; nivel = itens[i].urgente;
+        if (best >= 5) break;
       }
     if (alvo >= 0) {
       SDL_Surface *s = itens[alvo].sup;
@@ -4047,7 +4062,11 @@ int tex_bombear(int max_por_quadro) {
       long lim = limiteBytes();
       while (bytesUsados + extra > lim)
         if (despejar(0) < 0) break;
-      if (bytesUsados + extra > lim) {
+      // What the person is looking at always gets in, a little over the cut (never over the full budget): a logo of 0.2 MB
+      // waited 4.9 s on the TV because the pictures already on screen filled the cap.
+      long top = lim + NV_TEX_VISIBLE_EXTRA < orcamento ? lim + NV_TEX_VISIBLE_EXTRA : orcamento;
+      if (bytesUsados + extra > lim &&
+          !(pressaoPlay == 100 && quente(&itens[alvo]) && bytesUsados + extra <= top)) {
         blocked[alvo] = 1;  // Retry next frame; smaller uploads may still fit.
         SDL_UnlockMutex(mtx);
         continue;
