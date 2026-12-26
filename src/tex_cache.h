@@ -146,9 +146,6 @@ int tex_falhou(const char *caminho);
 //
 // Responde 0 enquanto a textura nao carregou: nao tingir e o padrao seguro.
 int  tex_marca_escura(const char *caminho);
-// 1 = no good as a title's logo: the file failed, or it is lettering on a solid grey, black or white box instead of
-// a cut-out. The caller goes to the next source, or writes the name. Remembered after the picture leaves the cache.
-int  tex_logo_unusable(const char *path);
 
 // O logo e de UM TOM SO (marca de uma cor, sem nada dentro)? 1 sim, 0 nao
 // (varios tons: azulejo claro com a marca escura, logo colorido com

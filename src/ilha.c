@@ -1454,7 +1454,7 @@ static void desenharModal(GfxRect m, float a) {
   if (a < 0.01f) return;
   // Titulo, episodio e estado centrados na vertical da coluna da direita (dono, 2026-10-26).
   if (!modalAtividade) {
-    GLuint lt0 = c->logo[0] ? tex_obter_larg_qualquer(c->logo, MD_LOGO_W) : 0;
+    GLuint lt0 = c->logo[0] ? tex_obter_logo_larg_qualquer(c->logo, MD_LOGO_W) : 0;
     float asp0 = lt0 ? tex_aspecto(c->logo) : 0.0f;
     float total = (lt0 && asp0 > 0.0f ? MD_LOGO_H : (float)txt_linha(TXT_TITULO3, "Ag", 255, 255, 255, 255).h) + 14.0f +
                   (c->serie && c->t > 0 && c->e > 0 ? (float)txt_linha(TXT_CALLOUT, "Ag", 255, 255, 255, 255).h + 10.0f : 0.0f) +
@@ -1554,7 +1554,7 @@ static void desenharModal(GfxRect m, float a) {
       gfx_tex_aspect_atual = 0.0f;
     } else gfx_cor(ra, 18.0f / MD_ARTE_H, NV_COR_ESQUELETO_R, NV_COR_ESQUELETO_G, NV_COR_ESQUELETO_B, a); }
   // Logo do titulo (como a pagina do titulo), ou o nome.
-  { GLuint lt = c->logo[0] && !tex_logo_unusable(c->logo) ? tex_obter_larg_qualquer(c->logo, MD_LOGO_W) : 0;
+  { GLuint lt = c->logo[0] ? tex_obter_logo_larg_qualquer(c->logo, MD_LOGO_W) : 0;
     float asp = lt ? tex_aspecto(c->logo) : 0.0f;
     if (lt && asp > 0.0f) {
       float h = MD_LOGO_H, w = h * asp;
