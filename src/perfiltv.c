@@ -178,12 +178,14 @@ int ptv_tex_teto_mb(PtvPlataforma p, long mem) {
 
 int ptv_fios_rede_max(PtvPlataforma p) { return p == PTV_TIZEN ? 2 : 4; }
 
-// Fios que a RAM aceita: a LG abaixo de 1,2 GB fica nos 2 da tabela em
+// Fios que a RAM aceita: a LG abaixo de 1 GB fica nos 2 da tabela em
 // QUALQUER perfil — padrao, candidato de Qualidade ou perfil salvo. Antes so
 // o padrao respeitava isso; o candidato de Qualidade pedia ptv_fios_rede_max
 // (4), e LGs de 658 MB aprovaram 64 MB com 4 fios (diagnostico de campo,
 // pessoas 80cd1a98 e f9f204be) — os 4 corpos em voo que a tabela evita.
 static int fiosTeto(PtvPlataforma p, long mem) {
+  // The LG of 1 GB (1091 MB): 3. With 2, one server that did not answer held half of the loading for 8 s.
+  if (p == PTV_LG && mem >= 1000 && mem < 1200) return 3;
   if ((p == PTV_LG || p == PTV_ANDROID || p == PTV_TPK) && mem && mem < 1200) return 2;
   return ptv_fios_rede_max(p);
 }

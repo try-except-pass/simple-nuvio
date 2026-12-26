@@ -459,12 +459,22 @@ static SDL_cond *condLivre;
 // mesmo e perderia a ordem de chegada dos demais, que e o que faz a fileira
 // aparecer da esquerda para a direita em vez de embaralhada.
 static int quente(const Item *it);
+static int ehHero(const Item *it);
+// Big pictures being decoded for later (a neighbour of the spotlight). One at a time: with both threads on them, the
+// posters of a row coming into view waited half a second. Under the lock.
+static int bigAhead;
+static int isBigAhead(const Item *it) { return ehHero(it) && !it->urgente && !quente(it); }
+static int onlyBigAhead(const int *f, int ini, int fim) {
+  for (; ini != fim; ini = (ini + 1) % MAX_FILA) if (!isBigAhead(&itens[f[ini]])) return 0;
+  return 1;
+}
 static int tirarFila(int *f, int *ini, int fim) {
   int p = *ini, achou = -1, idx, nivel = -1;
   // NIVEL 2 = LOGO DE TITULO, 1 = tela cheia, 0 = o resto. O primeiro de maior
   // nivel vence; empate fica na ordem de chegada.
   while (p != fim) {
-    int prioridade = quente(&itens[f[p]]) * 3 + itens[f[p]].urgente;
+    // On the same level a poster (decoded in ~20 ms) goes before a big picture (~450 ms).
+    int prioridade = (quente(&itens[f[p]]) * 3 + itens[f[p]].urgente) * 2 + !ehHero(&itens[f[p]]);
     if (prioridade > nivel) { achou = p; nivel = prioridade; }
     p = (p + 1) % MAX_FILA;
   }
@@ -1631,6 +1641,36 @@ __attribute__((unused)) static void negPor(const char *url, int segundos, int fi
 }
 int tex_negativas_poupadas(void) { return negAcertos; }
 
+// A server that just let a request run out: for a minute its other pictures get 3 s, not 8. One dead server held a
+// download thread for 8 s per picture while the posters of the working ones waited (4 s on the TV).
+static char deadHost[96];
+static Uint32 deadUntil;
+static size_t hostOf(const char *url, char *out, size_t cap) {
+  const char *h = strstr(url, "://");
+  size_t len = h ? strcspn(h += 3, "/?#") : 0;
+  if (len >= cap) len = 0;
+  if (len) memcpy(out, h, len);
+  out[len] = 0;
+  return len;
+}
+__attribute__((unused)) static int imageTimeout(const char *url) {
+  char host[sizeof deadHost];
+  int slow;
+  if (!hostOf(url, host, sizeof host)) return 8;
+  pthread_mutex_lock(&negMtx);
+  slow = !strcmp(host, deadHost) && (Sint32)(deadUntil - SDL_GetTicks()) > 0;
+  pthread_mutex_unlock(&negMtx);
+  return slow ? 3 : 8;
+}
+__attribute__((unused)) static void hostTimedOut(const char *url) {
+  char host[sizeof deadHost];
+  if (!hostOf(url, host, sizeof host)) return;
+  pthread_mutex_lock(&negMtx);
+  snprintf(deadHost, sizeof deadHost, "%s", host);
+  deadUntil = SDL_GetTicks() + 60000u;
+  pthread_mutex_unlock(&negMtx);
+}
+
 static char *baixarImagem(const char *url, long *n, TexFetchTrace *trace) {
   char urlLogBuf[160];
   char *corpo;
@@ -1666,7 +1706,8 @@ static char *baixarImagem(const char *url, long *n, TexFetchTrace *trace) {
       // separa o 404 do titulo sem arte (24 h) da rede que falhou (2 min).
       RedeMedida md;
       memset(&md, 0, sizeof md);
-      corpo = rede_baixar_bin_medido_controle(url, 8, NULL, NULL, n, &md);
+      const int limitS = imageTimeout(url);
+      corpo = rede_baixar_bin_medido_controle(url, limitS, NULL, NULL, n, &md);
       if (corpo && (md.status < 200 || md.status >= 300)) {
         char seg[120];
         printf("[rede] HTTP %d em %s\n", md.status, rede_url_publica(url, seg, sizeof seg));
@@ -1676,7 +1717,7 @@ static char *baixarImagem(const char *url, long *n, TexFetchTrace *trace) {
       // Prazo estourado (sem resposta, quase o prazo inteiro): o host esta
       // morto AGORA. 30 s, e nao mais: o recuo do item (2/10/60 s) ainda
       // ganha a tentativa de 60 s se a rede voltar.
-      else if (!corpo && md.status == 0 && md.ms >= 6000) negPor(url, NV_NEG_FALHA_S, 0);
+      else if (!corpo && md.status == 0 && md.ms >= limitS * 750) { negPor(url, NV_NEG_FALHA_S, 0); hostTimedOut(url); }
       // "SUCESSO" SEM CORPO (2xx com 0 B): o servidor respondeu, mas o que
       // veio nao e arte — corpo abortado/conexao cortada que a transferencia
       // conta como ok. Sem recuo, a mesma URL voltava a cada item para sempre.
@@ -2446,7 +2487,7 @@ static int threadDecode(void *arg) {
   threadYieldToDrawing();
   for (;;) {
     SDL_LockMutex(mtx);
-    while (rodando && (decIni == decFim || !decodeCabe()))
+    while (rodando && (decIni == decFim || !decodeCabe() || (bigAhead && onlyBigAhead(filaDec, decIni, decFim))))
       SDL_CondWaitTimeout(condDec, mtx, 20);
     if (!rodando) { SDL_UnlockMutex(mtx); return 0; }
     int idx = tirarFila(filaDec, &decIni, decFim);
@@ -2462,6 +2503,8 @@ static int threadDecode(void *arg) {
     }
     long reserva = (long)cachePerfil().reservaDecodeMb * 1048576;
     decodeReservado += reserva;
+    const int ahead = isBigAhead(&itens[idx]);
+    bigAhead += ahead;
     char caminho[NV_TEX_URL_MAX];
     int limite, card;
     Uint32 filaEm = 0, filaWait = 0;
@@ -2748,6 +2791,7 @@ static int threadDecode(void *arg) {
     int falhou = 0;
     SDL_LockMutex(mtx);
     decodeReservado -= reserva;
+    bigAhead -= ahead;
     // O SLOT AINDA E DESTE PEDIDO? (23/09/2026, cards com a arte de OUTRO
     // titulo.) O decode roda sem a trava; se o slot foi despejado e
     // reaproveitado por outro caminho nesse meio tempo, ele esta PENDENTE de
@@ -3537,8 +3581,10 @@ int tex_lookahead_pedir(const char *caminho, float largura) {
   // a demanda existe sempre — as filas nunca esvaziam — entao o criterio e
   // so nao saturar os slots nem a memoria; a arte pedida sera demanda a
   // seguir, e ja entra com a largura certa.
-  int pode = i < 0 && livre > 0 && adiante < 30 &&
-             !pressaoAtiva() && bytesUsados < orcamento * 3 / 4 &&
+  // Short of memory it still loads ahead, less, and only into room that is free under the cut: the owner's TV is always
+  // short of memory, and with this off no poster was ever asked for before it was on screen.
+  int pode = i < 0 && livre > 0 && adiante < (pressaoSevera() ? 12 : 30) && pressaoPlay == 100 &&
+             bytesUsados < limiteBytes() * 3 / 4 &&
              (gradeMovendo ? emVoo() < nMax / 3 - 2
                            : (!emVoo() && filaIni == filaFim && decIni == decFim));
   SDL_UnlockMutex(mtx);
