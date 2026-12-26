@@ -1916,11 +1916,20 @@ static int baixarParaItem(int idx, const char *url, char *dst, size_t tam, int *
   return garantirLocal(url, dst, tam, foiRede, trace);
 }
 
+// The picture threads give way to the drawing one when the cores are busy: a third of its weight, not the 1.5% of LOW
+// (see threadDecode). In the TV's log frames of 28 to 58 ms had used 5 to 18 ms of processor: the rest was waiting.
+static void threadYieldToDrawing(void) {
+#ifdef __linux__
+  setpriority(PRIO_PROCESS, (id_t)syscall(SYS_gettid), 5);
+#endif
+}
+
 // FIO DE REDE: tira da fila, garante o arquivo no cache de disco e passa para a
 // decodificacao. Nao toca em pixel nenhum, entao pode rodar em prioridade
 // normal e em varios — o que ele faz e ESPERAR.
 static int threadRede(void *arg) {
   int meu = (int)(intptr_t)arg;
+  threadYieldToDrawing();
   for (;;) {
     int idx;
     char caminho[NV_TEX_URL_MAX], local[600];
@@ -2422,6 +2431,7 @@ static int threadDecode(void *arg) {
   // decode escalado e a bilinear o trabalho por arte caiu 5x, e a TV tem
   // quatro nucleos. Se o pior quadro voltar a 40 ms com pend>0, volta o LOW.
   SDL_SetThreadPriority(SDL_THREAD_PRIORITY_NORMAL);
+  threadYieldToDrawing();
   for (;;) {
     SDL_LockMutex(mtx);
     while (rodando && (decIni == decFim || !decodeCabe()))
