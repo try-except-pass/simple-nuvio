@@ -1382,7 +1382,7 @@ static const Opcao OPCOES[AJ_N] = {
   ACAO("Catálogos"),                  // fil_hero_fonte
   ESC("Fundo da escolha de perfil", V_PS_FUNDO, 5), // local: ver psfundo.c
   ESC("Local do Descobrir",         V_DESCOBRIR, 3), // discoverLocation
-  ESC("Rótulos nos pôsteres",       V_LIGA, 2),   // posterLabelsEnabled
+  ESC("Nomes nos pôsteres",         V_LIGA, 2),   // posterLabelsEnabled
   ESC("Nome do addon no catálogo",  V_LIGA, 2),   // catalogAddonNameEnabled
   ESC("Tipo de conteúdo",           V_LIGA, 2),   // catalogTypeSuffixEnabled
   ESC("Ocultar não lançados",       V_LIGA, 2),   // hideUnreleasedContent
