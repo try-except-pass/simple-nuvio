@@ -879,7 +879,12 @@ static float dinHeroY(void) {
 // its anchor (few or short rows: the page cannot scroll that far), and the rows above it fade out, so the band would be empty.
 // heroCrescePx chases the target (set in home_atualizar from where the focused row will rest) on the rows' own spring, so the
 // art and the row coming into view move in step.
-#define ROW_FOOT 40.0f   // under the last row: the focused card grows, and its second line of name ended at the edge of the screen
+#define ROW_FOOT 64.0f   // under the last row: the focused card grows, and its name needs air before the edge of the screen
+// Focus on the hero: how far the first row was raised above its usual place so that a tenth of its cards shows (taller
+// posters, more). The hero's text and button rise with it, or the row's title ends up touching the button.
+static float heroLift, velLift;
+#define MODERN_BUTTON_AIR 30.0f   // Modern: button to the title of the row below, the same distance as in the other layouts
+static int heroLiftSet;
 static float heroCrescePx, heroCresceAlvo, velCresce;
 static float heroCresce(void) { return heroLigado() && !homeRetratoTelefone() ? heroCrescePx : 0.0f; }
 static GfxRect padBannerRect(void) {
@@ -4115,6 +4120,12 @@ static void home_atualizar_(float dt, Uint32 agora) {
       float limite = NV_TELA_H - 0.10f * alturaFil(0);
       float sobe = topoCartao - alvoY - limite;   // topo efetivo dos cartoes = topoCartao - alvoY
       if (sobe > 0.0f) alvoY += sobe;
+      {
+        float lift = fmaxf(0.0f, empurraHero() + alvoY);
+        if (!heroLiftSet) { heroLift = lift; velLift = 0.0f; heroLiftSet = 1; }
+        else heroLift = anim_mola2_reduzida(&velLift, heroLift, lift, dt, NV_MOLA2_SCROLL, motionReduzido);
+        if (fabsf(heroLift - lift) < 0.6f && fabsf(velLift) < 12.0f) { heroLift = lift; velLift = 0.0f; }
+      }
     }
   } else {
     int r = foco.fileira;
@@ -5688,8 +5699,8 @@ static void desenhaHero(Uint32 agora, float saida) {
   if (lay == HOME_LAYOUT_MODERNA) aBotao = anim_clamp(1.0f - heroCantoK * 3.0f, 0.0f, 1.0f);
   (void)empurraMax;
   // The text rides with the hero's own state, not the rows' scroll: rows can rest anywhere when there are few of them.
-  float empurraTxt = lay == HOME_LAYOUT_PADRAO ? empurraHero() * (1.0f - padK)
-                   : lay == HOME_LAYOUT_MODERNA ? empurraHero() * (1.0f - heroCantoK) : empurra;
+  float empurraTxt = lay == HOME_LAYOUT_PADRAO ? (empurraHero() - heroLift) * (1.0f - padK)
+                   : lay == HOME_LAYOUT_MODERNA ? (empurraHero() - heroLift - (homeRetratoTelefone() ? 0.0f : ANC(MODERN_BUTTON_AIR))) * (1.0f - heroCantoK) : empurra;
   float base = heroBaseCopia(lay, r, empurraTxt, descidaCopy);
   // Padrao e Dinamica ancoram o bloco na BASE DO PROPRIO DESTAQUE (e o botao
   // sempre existe, com o foco ou sem ele): o texto anda com a arte, e nao com
