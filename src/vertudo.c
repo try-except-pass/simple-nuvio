@@ -1371,7 +1371,7 @@ static void vitFocoInicial(void) {
 static void vitLembrarFoco(void) { guardarChave(&vitFocoChave, vitItem(vitFR, vitFC)); }
 static void vitProjetar(void) {
   int ocultar = ajustes_ocultar_filmes_vistos();
-  unsigned revisao = cat_revisao_itens();
+  unsigned revisao = cat_state_revision();
   if (!vitProjetoSujo && ocultar == vitOcultar && (!ocultar || revisao == vitRevisao)) return;
   int linha = vitFR, coluna = vitFC;
   int noTudo = vitTemVerTudo(linha) && coluna == vitLin[linha].n;

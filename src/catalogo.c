@@ -544,6 +544,7 @@ int cat_carregar(const char *dirArte) {
   while (n < CAT_MAX && garantirEspaco(n + 1) && fgets(linha, sizeof linha, f)) {
     if (linha[0] == '\n' || linha[0] == '#') continue;
     CatItem *it = &itens[n];
+    memset(it, 0, sizeof *it);   // spare room is not cleared when it is made
     char rel[512];
     const char *p = linha;
     p = campo(p, rel, sizeof rel);
@@ -2074,7 +2075,7 @@ int cat_elenco_tmdb(int i, const char *imdb, const char *tipo,
       !strcmp(itens[i].imdb, imdb) && !strcmp(itens[i].tipo, tipo)) {
     for (int k = 0; k < itens[i].nElenco; k++) {
       if (strcmp(itens[i].elenco[k].nome, nome)) continue;
-      if (!itens[i].elenco[k].tmdb) { itens[i].elenco[k].tmdb = tmdb; mudou(); }
+      if (!itens[i].elenco[k].tmdb) { itens[i].elenco[k].tmdb = tmdb; textChanged(); }
       ok = itens[i].elenco[k].tmdb == tmdb;
       break;
     }
@@ -2174,7 +2175,7 @@ int cat_completar_basico(int i, const CatItem *c) {
       itens[i].nElenco = c->nElenco;
       memcpy(itens[i].elenco, c->elenco, sizeof itens[i].elenco); ok = 1;
     }
-    if (ok) mudou();
+    if (ok) textChanged();
   }
   pthread_mutex_unlock(&pubTrava);
   return ok;
@@ -2234,11 +2235,12 @@ static void pedirIdiomas(const CatItem *v, int qtd) {
 // and the old copy stayed for a frame more on a TV short of memory. The spare room is not touched until it is used, so
 // it costs no memory. With room, nothing moves: readers see the new items when `n` goes up, after they are written.
 #define CAT_SPARE 64
+static int withSpare(int count) { return count + CAT_SPARE > CAT_MAX ? CAT_MAX : count + CAT_SPARE; }
 static int growEnd(int extra) {
   CatItem *bigger;
   int room = n + extra;
   if (itens && room <= nAlocado) return 1;
-  room = room + CAT_SPARE > CAT_MAX ? CAT_MAX : room + CAT_SPARE;
+  room = withSpare(room);
   if (!(bigger = malloc(sizeof(CatItem) * (size_t)room))) return 0;
   memcpy(bigger, itens, sizeof(CatItem) * (size_t)n);
   aposentar(itens);
@@ -2264,7 +2266,7 @@ int cat_acrescentar_lote(const CatItem *v, int qtd, int *saidaIdx) {
   novoN = n + qtd;
   if (!growEnd(qtd)) { pthread_mutex_unlock(&pubTrava); return 0; }
   memcpy(&itens[n], v, sizeof(CatItem) * (size_t)qtd);
-  { int k; for (k = 0; k < qtd; k++) {
+  { for (k = 0; k < qtd; k++) {
       if (v[k].poster[0])   arte_reserva_registrar(v[k].poster,   v[k].imdb, 1);
       if (v[k].backdrop[0]) arte_reserva_registrar(v[k].backdrop, v[k].imdb, 0); } }
   if (saidaIdx) for (k = 0; k < qtd; k++) saidaIdx[k] = n + k;
@@ -2284,7 +2286,7 @@ int cat_acrescentar_lote(const CatItem *v, int qtd, int *saidaIdx) {
 // trocando o bloco ao mesmo tempo.
 int cat_mesclar_listas(const CatItem *v, int qtd) {
   CatItem *novo;
-  int m, k, i, marcados = 0, novos = 0;
+  int m, k, i, marcados = 0, novos = 0, room;
   if (!v || qtd < 1) return 0;
   catTravar();
   // NADA MUDA, NADA SE COPIA. E o caso comum da volta silenciosa (a mesma
@@ -2302,7 +2304,8 @@ int cat_mesclar_listas(const CatItem *v, int qtd) {
       if (!achou) falta = 1;
     }
     if (!falta) { pthread_mutex_unlock(&pubTrava); return 0; } }
-  novo = malloc(sizeof(CatItem) * (size_t)(n + qtd > 0 ? n + qtd : 1));
+  room = withSpare(n + qtd);
+  novo = malloc(sizeof(CatItem) * (size_t)room);
   if (!novo) { pthread_mutex_unlock(&pubTrava); return 0; }
   if (n > 0) memcpy(novo, itens, sizeof(CatItem) * (size_t)n);
   m = n;
@@ -2325,7 +2328,7 @@ int cat_mesclar_listas(const CatItem *v, int qtd) {
   }
   aposentar(itens);
   __atomic_store_n(&itens, novo, __ATOMIC_RELEASE);
-  nAlocado = m;
+  nAlocado = room;
   pthread_mutex_lock(&epTrava);
   garantirFaixas(nAlocado);
   pthread_mutex_unlock(&epTrava);
@@ -2338,25 +2341,8 @@ int cat_mesclar_listas(const CatItem *v, int qtd) {
 }
 
 int cat_acrescentar(const CatItem *item) {
-  int novoN;
-  if (!item) return -1;
-  pedirIdiomas(item, 1);
-  // Mesma regra de cat_acrescentar_lote: `n` so com a trava.
-  CAT_TESTE_ANTES_TRAVA();
-  catTravar();
-  if (n < 1 || n >= CAT_MAX) { pthread_mutex_unlock(&pubTrava); return -1; }
-  novoN = n + 1;
-  if (!growEnd(1)) { pthread_mutex_unlock(&pubTrava); return -1; }
-  memcpy(&itens[n], item, sizeof(CatItem));
-  pthread_mutex_lock(&epTrava);
-  garantirFaixas(nAlocado);
-  pthread_mutex_unlock(&epTrava);
-  __atomic_store_n(&n, novoN, __ATOMIC_RELEASE);
-  mudou();
-  if (item->poster[0]) arte_reserva_registrar(item->poster, item->imdb, 1);
-  if (item->backdrop[0]) arte_reserva_registrar(item->backdrop, item->imdb, 0);
-  pthread_mutex_unlock(&pubTrava);
-  return novoN - 1;
+  int at;
+  return item && cat_acrescentar_lote(item, 1, &at) == 1 ? at : -1;
 }
 
 #define CAT_RESERVA_FOLGA 200   // slots left for on-demand titles and account lists
@@ -2366,14 +2352,15 @@ unsigned cat_revisao_reserva(void) { return __atomic_load_n(&reservaRev, __ATOMI
 int cat_definir_reserva(CatItem *lista, int qtd) {
   CatItem *novo;
   ProgRegistro *regs;
-  int i, k, q, m = 0, ini, moveu = 0, entrou = 0;
+  int i, k, q, m = 0, ini, moveu = 0, entrou = 0, room;
   if (qtd < 0 || (qtd > 0 && !lista)) return 0;   // qtd 0 = drop the picks (every source is gone)
   // No idiomaorig lookup here: up to 300 picks would each cost a request; the one on screen asks for itself (home.c).
   regs = lerProgresso(&k);
   aplicarProgressoEm(lista, qtd, regs, k);
   free(regs);
   catTravar();
-  if (n < 1 || !(novo = malloc(sizeof *novo * (size_t)(n + qtd)))) {
+  room = withSpare(n + qtd);
+  if (n < 1 || !(novo = malloc(sizeof *novo * (size_t)room))) {
     pthread_mutex_unlock(&pubTrava);
     return 0;
   }
@@ -2396,7 +2383,7 @@ int cat_definir_reserva(CatItem *lista, int qtd) {
   __atomic_store_n(&n, 0, __ATOMIC_RELEASE);
   aposentar(itens);
   __atomic_store_n(&itens, novo, __ATOMIC_RELEASE);
-  nAlocado = m;
+  nAlocado = room;
   pthread_mutex_lock(&epTrava);
   if (moveu) zerarFaixas(nAlocado); else garantirFaixas(nAlocado);
   pthread_mutex_unlock(&epTrava);
@@ -2501,7 +2488,8 @@ void cat_definir_tudo(const CatItem *lista, int qtd,
   // aposentar, no topo).
   {
     int novoN = qtd > CAT_MAX ? CAT_MAX : qtd;
-    CatItem *novo = malloc(sizeof(CatItem) * (size_t)(novoN > 0 ? novoN : 1));
+    int room = withSpare(novoN);
+    CatItem *novo = malloc(sizeof(CatItem) * (size_t)room);
     if (!novo) return;
     if (novoN > 0) memcpy(novo, lista, sizeof(CatItem) * (size_t)novoN);
     // Historico de ORDEM por fileira (tendencia.h), ANTES da troca e sobre os
@@ -2543,8 +2531,8 @@ void cat_definir_tudo(const CatItem *lista, int qtd,
       for (i = ini; i < n; i++) if (itens[i].heroPool) k++;
       if (k > CAT_MAX - CAT_RESERVA_FOLGA - novoN) k = CAT_MAX - CAT_RESERVA_FOLGA - novoN;   // keep the free slots
       if (k < 0) k = 0;
-      if (k > 0 && (maior = realloc(novo, sizeof *novo * (size_t)(novoN + k)))) {
-        novo = maior;
+      if (k > 0 && (maior = realloc(novo, sizeof *novo * (size_t)withSpare(novoN + k)))) {
+        novo = maior; room = withSpare(novoN + k);
         for (i = ini; i < n && k > 0; i++)
           if (itens[i].heroPool) { novo[novoN++] = itens[i]; k--; }
       }
@@ -2553,7 +2541,7 @@ void cat_definir_tudo(const CatItem *lista, int qtd,
     nFils = 0;
     aposentar(itens);
     __atomic_store_n(&itens, novo, __ATOMIC_RELEASE);
-    nAlocado = novoN;
+    nAlocado = room;
     // Episodios do catalogo anterior nao valem para o novo: os indices mudaram.
     // Zerados com `n` em 0, ANTES de o `n` novo subir — nenhum leitor ve item
     // novo com faixa velha. Era feito depois de soltar pubTrava (#203).
@@ -2608,20 +2596,22 @@ void cat_definir_tudo(const CatItem *lista, int qtd,
 //
 // THE COPY IS MADE WITHOUT THE LOCK. The block is 9 MB: copied under pubTrava, every 10 minutes and after every video, it
 // held the drawing thread for up to 44 ms (28 ms with the row empty and nothing to change). The new block is built from
-// a pinned one and published only if nobody wrote to the catalogue meanwhile; the third try keeps the lock. A result
+// a pinned one and published only if nobody wrote to the catalogue meanwhile; the third try keeps the lock, and so does
+// the drawing thread from the first (leaving the player): there is nobody to keep free, and a retry would copy again. A result
 // equal to what is published is thrown away, and the Home does not rebuild its rows for it.
 void cat_trocar_continuar(const CatItem *lista, int qtd) {
   // static (40 KB): so e usado depois de pubTrava, que serializa as chamadas.
   static CatFileira novas[CAT_FIL_MAX];
   CatItem *novo = NULL;
-  int r, cw = -1, cwIni = 0, cwN = 0, delta = 0, novoN = 0, nv = 0, nRegs, attempt, same = 0;
+  int r, cw = -1, cwIni = 0, cwN = 0, delta = 0, novoN = 0, nv = 0, nRegs, attempt, same = 0, room = 0;
   const int asked = qtd < 0 ? 0 : qtd;
   double tTrava = 0.0, tProg = 0.0;
   // O disco e lido ANTES da trava (#203); a aplicacao e no bloco novo, antes
   // de ele ser publicado. Ver aplicarProgressoEm.
   ProgRegistro *regs = lerProgresso(&nRegs);
+  const int drawing = catFioPrincipalOk && pthread_equal(pthread_self(), catFioPrincipal);
   for (attempt = 0; ; attempt++) {
-    const int locked = attempt >= 2;
+    const int locked = drawing || attempt >= 2;
     const CatItem *base;
     unsigned rev, state;
     int n0;
@@ -2637,8 +2627,10 @@ void cat_trocar_continuar(const CatItem *lista, int qtd) {
     delta = qtd - cwN;
     novoN = n0 + delta;
     if (novoN > CAT_MAX) { qtd -= novoN - CAT_MAX; delta = qtd - cwN; novoN = CAT_MAX; }
-    if (novoN < 0 || !(novo = malloc(sizeof(CatItem) * (size_t)(novoN > 0 ? novoN : 1)))) {
-      pthread_mutex_unlock(&pubTrava); free(regs); return;
+    if (novoN > room) { free(novo); novo = NULL; }   // a second try writes over the same block
+    if (novoN >= 0 && !novo) { room = withSpare(novoN); novo = malloc(sizeof(CatItem) * (size_t)room); }
+    if (novoN < 0 || !novo) {
+      pthread_mutex_unlock(&pubTrava); free(novo); free(regs); return;
     }
     if (!locked) { copying++; pthread_mutex_unlock(&pubTrava); }
     if (cwIni) memcpy(novo, base, sizeof(CatItem) * (size_t)cwIni);
@@ -2656,7 +2648,6 @@ void cat_trocar_continuar(const CatItem *lista, int qtd) {
     if (itens == base && n == n0 && rev == __atomic_load_n(&catRevisao, __ATOMIC_RELAXED) &&
         state == __atomic_load_n(&catMudancas, __ATOMIC_RELAXED)) break;
     pthread_mutex_unlock(&pubTrava);
-    free(novo);
   }
   if (same) {
     if (podarContinuar(removidoVence, NULL)) { revisaoSobe(); mudou(); }
@@ -2686,7 +2677,7 @@ void cat_trocar_continuar(const CatItem *lista, int qtd) {
   nFils = 0;
   aposentar(itens);
   __atomic_store_n(&itens, novo, __ATOMIC_RELEASE);
-  nAlocado = novoN;
+  nAlocado = room;
   // Os indices andaram: nenhuma faixa de episodio vale para o item novo.
   // Com `n` em 0 e sob pubTrava (#203) — antes era depois de solta-la, e o
   // realloc de garantirFaixas corria com o desenho lendo epQtd.
