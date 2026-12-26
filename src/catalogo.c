@@ -139,7 +139,7 @@ static void aposentar(CatItem *bloco) {
 void cat_quadro(void) {
   int k;
   if (!catFioPrincipalOk) { catFioPrincipal = pthread_self(); catFioPrincipalOk = 1; }
-  catTravar();
+  if (pthread_mutex_trylock(&pubTrava)) return;   // another thread is publishing: the old blocks wait for the next frame
   if (nAposentados > 1) {
     for (k = 0; k < nAposentados - 1; k++) free(aposentados[k]);
     aposentados[0] = aposentados[nAposentados - 1];
@@ -2223,8 +2223,25 @@ static void pedirIdiomas(const CatItem *v, int qtd) {
       idiomaorig_pedir(v[i].imdb, v[i].tmdb, !strcmp(v[i].tipo, "series"), chave);
 }
 
+// Room for `extra` more at the END of the block (publisher's lock held). An item is over 15 KB: with a block of the
+// exact size, opening one title copied about 9 MB under the lock, the drawing thread waited for it (63 ms on the TV)
+// and the old copy stayed for a frame more on a TV short of memory. The spare room is not touched until it is used, so
+// it costs no memory. With room, nothing moves: readers see the new items when `n` goes up, after they are written.
+#define CAT_SPARE 64
+static int growEnd(int extra) {
+  CatItem *bigger;
+  int room = n + extra;
+  if (itens && room <= nAlocado) return 1;
+  room = room + CAT_SPARE > CAT_MAX ? CAT_MAX : room + CAT_SPARE;
+  if (!(bigger = malloc(sizeof(CatItem) * (size_t)room))) return 0;
+  memcpy(bigger, itens, sizeof(CatItem) * (size_t)n);
+  aposentar(itens);
+  __atomic_store_n(&itens, bigger, __ATOMIC_RELEASE);
+  nAlocado = room;
+  return 1;
+}
+
 int cat_acrescentar_lote(const CatItem *v, int qtd, int *saidaIdx) {
-  CatItem *novo;
   int novoN, k;
   if (!v || qtd < 1) return 0;
   pedirIdiomas(v, qtd);
@@ -2239,17 +2256,12 @@ int cat_acrescentar_lote(const CatItem *v, int qtd, int *saidaIdx) {
   if (n + qtd > CAT_MAX) qtd = CAT_MAX - n;
   if (qtd < 1) { pthread_mutex_unlock(&pubTrava); return 0; }
   novoN = n + qtd;
-  novo = malloc(sizeof(CatItem) * (size_t)novoN);
-  if (!novo) { pthread_mutex_unlock(&pubTrava); return 0; }
-  memcpy(novo, itens, sizeof(CatItem) * (size_t)n);
-  memcpy(&novo[n], v, sizeof(CatItem) * (size_t)qtd);
+  if (!growEnd(qtd)) { pthread_mutex_unlock(&pubTrava); return 0; }
+  memcpy(&itens[n], v, sizeof(CatItem) * (size_t)qtd);
   { int k; for (k = 0; k < qtd; k++) {
       if (v[k].poster[0])   arte_reserva_registrar(v[k].poster,   v[k].imdb, 1);
       if (v[k].backdrop[0]) arte_reserva_registrar(v[k].backdrop, v[k].imdb, 0); } }
   if (saidaIdx) for (k = 0; k < qtd; k++) saidaIdx[k] = n + k;
-  aposentar(itens);
-  __atomic_store_n(&itens, novo, __ATOMIC_RELEASE);
-  nAlocado = novoN;
   // Faixas ANTES de `n` subir: um leitor que ve o `n` novo acha a faixa dele.
   pthread_mutex_lock(&epTrava);
   garantirFaixas(nAlocado);
@@ -2320,7 +2332,6 @@ int cat_mesclar_listas(const CatItem *v, int qtd) {
 }
 
 int cat_acrescentar(const CatItem *item) {
-  CatItem *novo;
   int novoN;
   if (!item) return -1;
   pedirIdiomas(item, 1);
@@ -2329,20 +2340,15 @@ int cat_acrescentar(const CatItem *item) {
   catTravar();
   if (n < 1 || n >= CAT_MAX) { pthread_mutex_unlock(&pubTrava); return -1; }
   novoN = n + 1;
-  novo = malloc(sizeof(CatItem) * (size_t)novoN);
-  if (!novo) { pthread_mutex_unlock(&pubTrava); return -1; }
-  memcpy(novo, itens, sizeof(CatItem) * (size_t)n);
-  memcpy(&novo[n], item, sizeof(CatItem));
-  aposentar(itens);
-  __atomic_store_n(&itens, novo, __ATOMIC_RELEASE);
-  nAlocado = novoN;
+  if (!growEnd(1)) { pthread_mutex_unlock(&pubTrava); return -1; }
+  memcpy(&itens[n], item, sizeof(CatItem));
   pthread_mutex_lock(&epTrava);
   garantirFaixas(nAlocado);
   pthread_mutex_unlock(&epTrava);
   __atomic_store_n(&n, novoN, __ATOMIC_RELEASE);
   mudou();
-  if (novo[novoN - 1].poster[0]) arte_reserva_registrar(novo[novoN - 1].poster, novo[novoN - 1].imdb, 1);
-  if (novo[novoN - 1].backdrop[0]) arte_reserva_registrar(novo[novoN - 1].backdrop, novo[novoN - 1].imdb, 0);
+  if (item->poster[0]) arte_reserva_registrar(item->poster, item->imdb, 1);
+  if (item->backdrop[0]) arte_reserva_registrar(item->backdrop, item->imdb, 0);
   pthread_mutex_unlock(&pubTrava);
   return novoN - 1;
 }
