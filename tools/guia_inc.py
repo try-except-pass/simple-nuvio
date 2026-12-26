@@ -44,7 +44,7 @@ ALVO = {
     "o-perfis": "AJ_ADDONS",
     "a-vidro": "AJ_VIDRO", "a-cor": "AJ_TEMA",
     "a-logo": "AJ_COR_LOGO", "a-fonte": "AJ_FONTE_UI", "a-cartaz": "AJ_LARGURA_DP",
-    "a-selo": "AJ_SELO_VISTO", "d-diag": "AJ_DIAGNOSTICO",
+    "a-selo": "AJ_SELO_VISTO",
     "d-mem": "AJ_TEX_MB", "d-img": "AJ_QUALIDADE_IMG",
     "d-leve": "AJ_RESOLUCAO",
     # 2.0.3: o guia passa a contar a 2.0 (docs/releases/2.0.x/NOTAS.md).

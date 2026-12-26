@@ -33,7 +33,6 @@ int  ajustes_quer_sair(void);
 // 1 quando a linha "Addons" foi acionada. Lido e zerado na chamada.
 int  ajustes_pediu_addons(void);
 int  ajustes_pediu_dicascontrole(void); // Settings > About and help
-int  ajustes_pediu_diagnostico(void);
 // OK em "Teste de velocidade" (Ajustes › Diagnóstico). Lido e zerado pelo app.c.
 // Itens da barra lateral que a pessoa pode esconder (#162). 1 = aparece.
 int  ajustes_menu_explorar(void);
@@ -296,25 +295,15 @@ void  ajustes_desenhar_addons(int foco);
 // 2.0.3: a lista de addons fechou: Ajustes reabre na categoria dela, com o foco
 // na linha que a abriu.
 void  ajustes_voltar_de_lista(void);
-// KIT DAS ILHAS (Glass UI) para as telas que saem de Ajustes: diagnostico,
-// teste de velocidade. Mesmo material e mesmas pecas
+// KIT DAS ILHAS (Glass UI) para as outras telas. Mesmo material e mesmas pecas
 // da tela de Ajustes (ajustes_ux_ilha.inc).
 void  ajustes_ui_fundo(void);                                  // arte + veu
-void  ajustes_ui_arte(int n);   // amostra atras da tela sem catalogo (capturas)
 void  ajustes_ui_ilha(GfxRect r, float raioPx, int modal);     // miolo, luz, sombra
 // Same island at opacity `a`: a modal that fades has to fade its card too.
 void  ajustes_ui_ilha_a(GfxRect r, float raioPx, int modal, float a);
-void  ajustes_ui_veu(void);                                    // veu dos modais
 float ajustes_ui_kicker(const char *s, float x, float y, float a);
-float ajustes_ui_meta(const char *k, const char *v, float x, float y, float w);
-float ajustes_ui_ef(const char *icone, const char *s, float x, float y, float w);
-float ajustes_ui_botao(const char *rot, const char *icone, float x, float y, int foco);
-float ajustes_ui_dicas(const char *const *teclas, const char *const *rotulos, int n, float x, float y, int desenha);
 void  ajustes_ui_neutro(GfxRect r, float raioPx, float vidA);
 void  ajustes_ui_foco_linha(GfxRect r, float raioPx);
-float ajustes_ui_antes_depois(const char *rot, int a, int b, const char *unid, int max,
-                              float x, float y, float w, int compacto, float cr, float cg, float cb);
-void  ajustes_ui_grafico_memoria(float x, float y, float w, float h);
 // O mesmo grafico com o historico de exemplo (previa das Novidades da 1.8.0).
 int   ajustes_relogio_cabe(void);
 int   ajustes_relogio_navegavel(void);
@@ -396,8 +385,6 @@ int   ajustes_trailer_qualidade(void); // teto em linhas (1080/720/480); 0 = a m
 const char *ajustes_trailer_audio(void);  // "" auto (idioma da UI), "~" original, ou codigo ISO
 int   ajustes_trailer_fonte(void);     // TRF_* de trailerfonte.h; 0 = automatico
 float ajustes_trailer_zoom(void);      // ampliacao do trailer (1.0 = quadro inteiro)
-// Fonte do destaque (ARTEHERO_*) e "Arte diferente nos cartões", gravados na hora.
-void  ajustes_definir_destaque(int fonte, int diferente);
 // homeImdbRatingsVisibility: 0 SHOW_ALL, 1 HIDE_ALL
 int   ajustes_notas_home(void);
 // discoverLocation: 0 in_search, 1 in_sidebar, 2 off

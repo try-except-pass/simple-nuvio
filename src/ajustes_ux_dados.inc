@@ -284,8 +284,6 @@ static const char *uxSinonimos(int op) {
       return "lento lenta lentidao travando desempenho fileira catalogo home memoria ram";
     case AJ_GPU_EFEITOS: return "lento lenta lentidao travando desempenho gpu efeitos brilho blur desfoque";
     case AJ_TEX_MB: case AJ_ESPACO: return "lento lenta lentidao travando memoria ram textura cache imagens";
-    case AJ_DIAGNOSTICO:
-      return "lento lenta lentidao travando trava falha erro desempenho diagnostico rede internet";
     case AJ_VELOCIDADE:
       return "lento lenta lentidao travando fluidez quadros fps animacao teste desempenho smooth frames benchmark";
     case AJ_SEEKR_CHAVE: case AJ_SEEKR_FITA: case AJ_SEEKR_AJUSTE:
@@ -341,7 +339,7 @@ static const char *uxCaminhoAntigo(int op) {
       return "Cartazes e arte";
     case AJ_AMPLIAR_UI: case AJ_AMPLIACAO_ALGO: case AJ_AMPLIACAO_NITIDEZ:
     case AJ_RESOLUCAO: case AJ_QUALIDADE_IMG: case AJ_GPU_EFEITOS: case AJ_NAV_RAPIDA: case AJ_MEDIDOR:
-    case AJ_DIAGNOSTICO: case AJ_VELOCIDADE: case AJ_ESPACO: case AJ_TEX_MB:
+    case AJ_VELOCIDADE: case AJ_ESPACO: case AJ_TEX_MB:
       return "Desempenho desta TV";
     default: return "";
   }

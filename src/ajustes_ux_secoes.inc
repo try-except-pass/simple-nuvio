@@ -249,7 +249,7 @@ static int ajCenaSecao(int op) {
     case AJ_EM_ENTRAR: case AJ_EM_SAIR: case AJ_PX_ENTRAR: case AJ_PX_SERVIDOR: case AJ_PX_SAIR:
       return AJC_CON_SERVIDORES;
 case AJ_AMPLIAR_UI: case AJ_AMPLIACAO_ALGO: case AJ_AMPLIACAO_NITIDEZ: case AJ_HDR_INTERFACE: case AJ_RESOLUCAO: case AJ_QUALIDADE_IMG: case AJ_GPU_EFEITOS: case AJ_NAV_RAPIDA: return AJC_DES_TELA;
-    case AJ_DIAGNOSTICO: case AJ_FPS_UI: return AJC_DES_DIAG;
+    case AJ_FPS_UI: return AJC_DES_DIAG;
     case AJ_GUIA: return AJC_SOB_GUIA;
     case AJ_VERSAO_I: case AJ_ATUALIZAR: return AJC_SOB_APP;
     default: return -1;
@@ -1046,16 +1046,16 @@ static void ajcDesTela(int A) {
                             CICON("aj_zap", 570, 290, 18, 0.9f); }
   ajcFoco(AJ_NAV_RAPIDA, 300, 176, 304, 148, 22);
 }
-// Diagnostico: a Home com o cartao do diagnostico.
+// A Home com o cartao da taxa de quadros.
 static void ajcDesDiag(int A) {
   int i;
   ajPreviaHomeArte(ajc.x, ajc.y, 640 * ajc.s, A);
   gfx_cor(CR(0, 0, 640, 360), 22.0f / 360, 0.031f, 0.031f, 0.039f, 0.45f); // vidro-ok: Ajustes preview mock
   CVID(36, 200, 250, 132, 22);
-  CICON("aj_stethoscope", 56, 216, 24, 0.9f);
-  ajcTxt(rotuloOpcao(AJ_DIAGNOSTICO), 12, 1, 92, 220, 180, 1);
+  CICON("aj_gauge", 56, 216, 24, 0.9f);
+  ajcTxt(rotuloOpcao(AJ_FPS_UI), 12, 1, 92, 220, 180, 1);
   for (i = 0; i < 3; i++) { CICON("aj_check", 56, 258 + i * 22, 16, 0.85f); CBAR(82, 262 + i * 22, 120 - i * 20, 0.5f); }
-  ajcFoco(AJ_DIAGNOSTICO, 36, 200, 250, 132, 22);
+  ajcFoco(AJ_FPS_UI, 36, 200, 250, 132, 22);
 }
 
 // --- SOBRE E AJUDA --------------------------------------------------------------------

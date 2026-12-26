@@ -76,7 +76,7 @@ static const LgGrupo LG[] = {
   { LGP_LIBRARY, LGT_LIBRARY, "Cartazes", { AJ_BIB_ESPACO, P(PIECE_LIB_NAMES), P(PIECE_LIB_COUNT), P(PIECE_LIB_HINT), -1 } },
   { LGP_CATALOGS, LGT_SEARCH, "Busca", { AJ_BUSCA_CATALOGOS, -1 } },
   { LGP_CATALOGS, LGT_BANNER, "Tela de descanso", { AJ_DESCANSO_CATALOGOS, -1 } },
-  { LGP_PERF, LGT_ROWS, "Opções", { AJ_RESOLUCAO, AJ_GPU_EFEITOS, AJ_AMPLIACAO_ALGO, AJ_AMPLIACAO_NITIDEZ, AJ_QUALIDADE_IMG, AJ_NAV_RAPIDA, AJ_TEX_MB, AJ_ESPACO, AJ_FPS_UI, AJ_DIAGNOSTICO, -1 } },
+  { LGP_PERF, LGT_ROWS, "Opções", { AJ_RESOLUCAO, AJ_GPU_EFEITOS, AJ_AMPLIACAO_ALGO, AJ_AMPLIACAO_NITIDEZ, AJ_QUALIDADE_IMG, AJ_NAV_RAPIDA, AJ_TEX_MB, AJ_ESPACO, AJ_FPS_UI, -1 } },
 };
 #define LG_N (int)(sizeof LG / sizeof *LG)
 // The performance page is last and has its own guide (Settings > Guia de desempenho): the layout guide stops before it.
@@ -331,7 +331,7 @@ static void lgAbrirAcao(int op) {
     filAberta = 1; filFoco = 0; filCampo = 0; filPegou = 0; filTopo = 0; filAba = 0; filNaBarra = 0; filAviso[0] = 0;
     fil_normalizar();
     emEdicao = 0;
-  } else if (op == AJ_DIAGNOSTICO) { lgFechar(); pediuDiagnostico = 1; }   // the test screen replaces the guide
+  }
   else if (op == AJ_HERO_CATALOGOS) hcAbrir();
   else if (op == AJ_BUSCA_CATALOGOS) hcAbrirModo(2);
   else if (op == AJ_DESCANSO_CATALOGOS) hcAbrirModo(1);

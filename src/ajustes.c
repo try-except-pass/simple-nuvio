@@ -247,9 +247,7 @@ typedef enum {
   AJ_MDB_LETTER, AJ_MDB_TOMATES, AJ_MDB_AUDIENCIA, AJ_MDB_META, AJ_MDB_MAL,
   // Integracoes — fanart.tv (fonte do destaque, so com chave pessoal)
   AJ_FANART_CHAVE,
-  AJ_DIAGNOSTICO,
-  // Was the network speed test shortcut (retired). Since 2026-12-23 the slot is the smoothness test (bench.h):
-  // the position is kept because ajustes.txt is positional.
+  // The smoothness test (bench.h).
   AJ_VELOCIDADE,
   // ITENS DA BARRA LATERAL QUE SE ESCONDEM (#162: "nao uso Trakt nem TV ao
   // vivo, nao quero Perfil e Stats nem o Guia"). NO FIM do enum de proposito:
@@ -1524,7 +1522,6 @@ static const Opcao OPCOES[AJ_N] = {
   // pacote: a chave de projeto do fanart.tv e por aplicativo e nao pode ser
   // publicada; a pessoal cada um tira em fanart.tv/get-an-api-key.
   ACAO("Chave do fanart.tv"),
-  ACAO("Diagnóstico e otimização"),
   ACAO("Teste de fluidez"),
   ESC("Explorar na barra lateral",       V_LIGA, 2),   // local: menuExplorarLocal
   ESC("Guia TV na barra lateral",        V_LIGA, 2),   // local: menuGuiaLocal
@@ -2009,7 +2006,6 @@ static const char *CHAVE[] = {
   // "-": o VALOR mora em fanart.txt (dados), por aparelho; e credencial, nao
   // entra no ajustes.txt nem no blob da conta.
   "-fanartChave",
-  "-diagnostico",
   "-velocidade",
   // Locais e SEM o "-": sobrevivem ao fechamento, e o web nao tem a escolha.
   "menuExplorarLocal", "menuGuiaLocal", "menuAgendaLocal", "menuPerfilLocal",
@@ -2698,8 +2694,6 @@ static int pediuAddons;
 int ajustes_pediu_addons(void) { int v = pediuAddons; pediuAddons = 0; return v; }
 static int pediuDicasControle;
 int ajustes_pediu_dicascontrole(void) { int v = pediuDicasControle; pediuDicasControle = 0; return v; }
-static int pediuDiagnostico;
-int ajustes_pediu_diagnostico(void) { int v = pediuDiagnostico; pediuDiagnostico = 0; return v; }
 
 // O FOCO E UM ITEM DE TELA[], nao uma opcao: um grupo recolhivel tambem
 // recebe foco. `focoOp` e o derivado que o resto do arquivo le (ajuda, efeito,
@@ -3607,16 +3601,6 @@ static int focoTrailerMigrar(int antigo) {
   if (antigo != 0) return AJ_TRAILER_CARTAZ_DESLIGADO;
   return (lig(AJ_EXPANDIR) || valor[AJ_LANDSCAPE] == 0) ? AJ_TRAILER_CARTAZ_CHEIA
                                                        : AJ_TRAILER_CARTAZ_DESLIGADO;
-}
-// ARTE DO DESTAQUE ESCOLHIDA PELO DIAGNOSTICO, e so depois de a pessoa ver a
-// proposta na tela e apertar OK no botao (diagnostico.c): nunca sozinho. Os
-// dois ajustes sao locais (ver somenteDesteAparelho), entao nao ha blob de conta para
-// avisar. `fonte` e o indice ARTEHERO_* de V_HERO_FONTE; fora da faixa fica.
-void ajustes_definir_destaque(int fonte, int diferente) {
-  if (fonte >= 0 && fonte < (int)(sizeof V_HERO_FONTE / sizeof *V_HERO_FONTE))
-    valor[AJ_HERO_FUNDO] = fonte;
-  valor[AJ_HERO_ARTE_DIF] = diferente ? 0 : 1;
-  AJ_COM_ORIGEM(AJLOG_CENTRAL, gravar());
 }
 int ajustes_notas_home(void)          { return valor[AJ_NOTAS_HOME] == 0; }
 int ajustes_local_descobrir(void)     { return valor[AJ_DESCOBRIR]; }
@@ -6749,7 +6733,6 @@ static const char *ajudaOpcaoBase(int op) {
     case AJ_WEB_AJUSTES: return "Abre uma página na rede de casa para mudar estes ajustes pelo navegador do computador ou do celular, com o efeito vendo-se na TV. As mudanças vão só para o perfil em uso. Ligue, abra o endereço abaixo na mesma rede e desligue quando terminar.";
     case AJ_VELOCIDADE: return "Percorre sozinho o app gravando no registro quanto cada quadro levou: início, fileiras até o fim, Ver tudo, menu, a bolha de Continuar assistindo, o painel Salvos, galeria, página do título e de um ator, com o vidro desligado. Depois repete tudo medindo a GPU, e mais uma vez as telas de fundo cheio sem o cache de fundos. Leva uns 15 minutos; não mexa no controle. No fim os seus ajustes voltam como estavam.";
     case AJ_LOG_REDE: return "Mostra o registro desta TV numa página da sua rede: abra o endereço abaixo no celular ou no computador, na mesma rede. Sem senhas nem chaves; endereços vão cortados no host. Desligue quando terminar.";
-    case AJ_DIAGNOSTICO: return "Testa manifestos, fontes e artes dos addons, mede os tempos e aplica um perfil seguro de Qualidade ou Desempenho. O teste não marca títulos como assistidos.";
     case AJ_MENU_EXPLORAR: case AJ_MENU_GUIA: case AJ_MENU_PERFIL: case AJ_MENU_GALERIA:
       return "Desligado, o item some da barra lateral. Nada é apagado: ligue de novo para ele voltar.";
 
@@ -8394,7 +8377,6 @@ static void eventoTela(const SDL_Event *e) {
       frAbrir(focoOp == AJ_FONTE_PLUGINS_PERM); return;
     }
     if (focoOp == AJ_FONTE_REGEX_PADRAO) { frRegexAbrir(); return; }
-    if (focoOp == AJ_DIAGNOSTICO) { pediuDiagnostico = 1; return; }
     if (focoOp == AJ_LEG1_RESTAURAR || focoOp == AJ_LEG2_RESTAURAR) {
       int ok;
       if (focoOp == AJ_LEG1_RESTAURAR) {
@@ -8971,7 +8953,7 @@ static AjPreview familiaPreviaOpcao(int op) {
     case AJ_SELOS_PACOTE_ADD: case AJ_SELOS_PACOTE_REM:
     case AJ_URL_LISTA: case AJ_URL_M3U_ADD: case AJ_URL_XMLTV_ADD: case AJ_URL_REM:
     case AJ_XTREAM_CONEXOES: case AJ_XTREAM_CONTA: case AJ_GUIA_RECARREGAR: case AJ_M3U_URL: case AJ_M3U_EPG: case AJ_M3U_LIMPAR:
-    case AJ_DIAGNOSTICO: case AJ_VELOCIDADE: case AJ_LIVETV_DIAG:
+    case AJ_VELOCIDADE: case AJ_LIVETV_DIAG:
     case AJ_P2P_URL: case AJ_P2P_TESTAR:
     case AJ_JF_SERVIDOR: case AJ_JF_ENTRAR: case AJ_JF_SAIR:
     case AJ_EM_SERVIDOR: case AJ_EM_ENTRAR: case AJ_EM_SAIR:

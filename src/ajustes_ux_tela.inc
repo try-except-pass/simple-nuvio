@@ -35,7 +35,7 @@ static const Item TELA[] = {
     ROT("Imagem e desempenho"),
       OPC(AJ_RESOLUCAO), OPC(AJ_GPU_EFEITOS), OPC(AJ_AMPLIACAO_ALGO), OPC(AJ_AMPLIACAO_NITIDEZ),
       OPC(AJ_QUALIDADE_IMG), OPC(AJ_NAV_RAPIDA), OPC(AJ_TEX_MB), OPC(AJ_ESPACO),
-      OPC(AJ_FPS_UI), OPC(AJ_DIAGNOSTICO),
+      OPC(AJ_FPS_UI),
   SEC("Salvar preferências de interface", "Para restaurar depois nos guias", "aj_bookmark"),
     OPC(AJ_SALVAR_UI),
 

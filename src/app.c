@@ -85,7 +85,6 @@
 #include "ajustes.h"
 #include "ajustes_ux.h"
 #include "anim.h"
-#include "diagnostico.h"
 #include "player.h"
 #include "dvtela.h"
 #include "legsync.h"
@@ -350,7 +349,7 @@ static int sair = 0;
 const char *app_tela_nome(void) {
   static const char *const NOMES[] = {
     "login", "escolha-perfil", "home", "explorar", "busca", "perfil",
-    "ajustes", "diagnostico", "player", "social", "addons", "agenda", "plugins"
+    "ajustes", "player", "social", "addons", "agenda", "plugins"
   };
   if (stream_folha_aberta()) return "fontes";
   if (episodios_aberto()) return "episodios";
@@ -431,9 +430,6 @@ static void idDoAlvo(const CatItem *ci, char *dst, size_t n) {
     snprintf(dst, n, "%s", ci->imdb);
 }
 
-// A tela de Diagnostico foi aberta pelo cartao da 1.4.2, nao por Ajustes.
-static int diagDaHome;
-
 
 static void trocarTela(Tela nova) {
   if (nova == tela) return;
@@ -453,7 +449,6 @@ static void trocarTela(Tela nova) {
     case TELA_EXPLORAR:   explorar_iniciar();   break;
     case TELA_BUSCA:      busca_iniciar();      break;
     case TELA_AJUSTES:    ajustes_iniciar();    break;
-    case TELA_DIAGNOSTICO: diagnostico_iniciar(); break;
     default: break;
   }
 }
@@ -1333,8 +1328,6 @@ int app_iniciar(const char *dirArte) {
   ajustes_recursos(dirArte);
   arranque_etapa("app_iniciar/login_recursos");
   login_recursos(dirArte);
-  arranque_etapa("app_iniciar/diagnostico_recuperar_checkpoint");
-  diagnostico_recuperar_checkpoint();
   arranque_etapa("app_iniciar/stream_fit_fonte_metadados");
   stream_fit_fonte_metadados(fitRuntimeMeta);
   arranque_etapa("app_iniciar/home_iniciar");
@@ -1795,14 +1788,6 @@ void app_evento(const SDL_Event *e) {
     ilhacart_tecla(SDL_GetTicks());
   if (relogioFocoEvento(e)) return;
 
-  // A explicacao de primeira abertura bloqueia o restante da interface ate
-  // ser reconhecida ou fechada. Ela aparece na Home, mas pertence ao fluxo de
-  // Diagnostico e por isso precisa vir antes de qualquer atalho global.
-  if (diagnostico_intro_aberto()) {
-    diagnostico_intro_evento(e);
-    return;
-  }
-
   // O PAINEL DE LOG VEM ANTES DE TUDO, inclusive do login.
   //
   // Ele e uma ferramenta de diagnostico, e o momento em que mais se precisa
@@ -1960,7 +1945,6 @@ void app_evento(const SDL_Event *e) {
     case TELA_BUSCA:      busca_evento(e);      break;
     case TELA_ADDONS:     addonsui_evento(e);   break;
     case TELA_AJUSTES:    ajustes_evento(e);    break;
-    case TELA_DIAGNOSTICO: diagnostico_evento(e); break;
     default:              home_evento(e);       break;
   }
 
@@ -2162,7 +2146,6 @@ void app_atualizar(float dt, Uint32 agora) {
   // Home na frente. Em outra tela o OK so acordou.
   { int k = descanso_pedido_abrir();
     if (k >= 0 && app_na_home()) abrirPorIndice(k); }
-  diagnostico_intro_atualizar(dt, agora);
   spot_atualizar(dt, agora);
   celb_atualizar(dt);
   if (spot_aberto() && !searchAllowed()) spot_fechar();
@@ -2522,31 +2505,11 @@ void app_atualizar(float dt, Uint32 agora) {
     addonsui_abrir();
     trocarTela(TELA_ADDONS);
   }
-  if (tela == TELA_AJUSTES && ajustes_pediu_diagnostico()) {
-    diagDaHome = 0;
-    trocarTela(TELA_DIAGNOSTICO);
-  }
-  // O diagnóstico nasce em Ajustes; voltar deve devolver a pessoa ao mesmo
-  // ponto do menu para que ela possa conferir ou alterar o restante do perfil.
-  // Aberto pelo cartao da 1.4.2 (diagDaHome), o Voltar devolve a home, de
-  // onde a pessoa veio.
-  if (tela == TELA_DIAGNOSTICO && diagnostico_quer_sair()) {
-    if (diagDaHome) {
-      trocarTela(TELA_HOME);
-      menu_definir_destino(MENU_INICIO);
-    } else {
-      trocarTela(TELA_AJUSTES);
-      menu_definir_destino(MENU_AJUSTES);
-    }
-    diagDaHome = 0;
-  }
-
   // Fora da home, o Back tem para onde voltar: a home. So nela ele fecha o app.
   if (tela != TELA_HOME) {
     int fechar = (tela == TELA_EXPLORAR   && explorar_quer_sair())
               || (tela == TELA_BUSCA      && busca_quer_sair())
-              || (tela == TELA_AJUSTES    && ajustes_quer_sair())
-              || (tela == TELA_DIAGNOSTICO && diagnostico_quer_sair());
+              || (tela == TELA_AJUSTES    && ajustes_quer_sair());
     if (fechar) {
       // ESQUERDA na borda abre a barra SOBRE a tela atual. Voltar continua
       // sendo a saída normal para a Home; assim o foco da tela não é perdido
@@ -3134,7 +3097,6 @@ void app_atualizar(float dt, Uint32 agora) {
     case TELA_EXPLORAR:   explorar_atualizar(dt, agora);   break;
     case TELA_BUSCA:      busca_atualizar(dt, agora);      break;
     case TELA_AJUSTES:    ajustes_atualizar(dt, agora);    break;
-    case TELA_DIAGNOSTICO: diagnostico_atualizar(dt, agora); break;
     default:              home_painel_aberto(spainel_aberto());
                           home_atualizar(dt, agora);       break;
   }
@@ -3185,7 +3147,6 @@ static void desenharAtrasDoPainel(void *ctx) {
       case TELA_BUSCA:      busca_desenhar(agora);      break;
       case TELA_ADDONS:     addonsui_desenhar(agora);   break;
       case TELA_AJUSTES:    ajustes_desenhar(agora);    break;
-      case TELA_DIAGNOSTICO: diagnostico_desenhar(agora); break;
       default:              home_desenhar(agora);       break;
     }
   }
@@ -3347,7 +3308,7 @@ static void desenharTelas(Uint32 agora) {
 // ilha nao passam por aqui — eles aparecem em qualquer tela fora do player.
 static int spotVeuPronto;   // o veu do Spotlight ja esta na copia congelada
 static int relogioCamadaAberta(void) {
-  return diagnostico_intro_aberto() || atualizacao_aberta();
+  return atualizacao_aberta();
 }
 // FPS scenes need the Home to own the D-pad, not merely be underneath a modal.
 int app_home_recebe_teclas(void) {
@@ -3529,8 +3490,6 @@ void app_desenhar(Uint32 agora) {
   if (!registro_aberto()) {
     celb_desenhar();
   }
-  CAMADA_SE(diagnostico_intro_aberto());
-  if (!registro_aberto()) diagnostico_intro_desenhar(agora);
   // O MEDIDOR DE DESEMPENHO (Ajustes > Desempenho desta TV) nao e mais camada
   // propria: e conteudo da ilha do relogio (ilha.c, plrilha.c; desempenho.h).
   CAMADA_SE(registro_aberto());
@@ -3557,7 +3516,7 @@ int app_central_pode(void) {
   if (central_aberta()) return 1;   // o CH+ que fecha passa pelo mesmo caminho
   return tela != TELA_LOGIN && tela != TELA_ESCOLHA_PERFIL && login_concluido() &&
          perfilsel_concluido() && !registro_aberto() && !spot_aberto() &&
-         !teclado_aberto() && !diagnostico_intro_aberto() && !dicascontrole_ocupado();
+         !teclado_aberto() && !dicascontrole_ocupado();
 }
 
 void app_encerrar(void) {
@@ -3584,7 +3543,6 @@ void app_encerrar(void) {
   legsync_destruir();   // F05: join dos fios do AutoSync, depois do player
   video_encerrar();    // solta o nome LS2 antes do processo sumir (deploy mata sem aviso)
   ajustes_encerrar();
-  diagnostico_encerrar();
   explorar_encerrar();
   busca_encerrar();
   home_encerrar();

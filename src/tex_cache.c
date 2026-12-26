@@ -2996,101 +2996,17 @@ void tex_definir_orcamento_mb(int mb) {
   fflush(stdout);
 }
 
-// O AUTOMATICO PASSA A SER O PERFIL APROVADO pelo diagnostico. Nao e o mesmo
-// que escolher em Ajustes: Ajustes "Automatico" volta para ESTE valor, e um
-// numero escolhido em Ajustes (orcFixo 3), cravado na build (1, alto-cache) ou
-// no ambiente (2) continua mandando — o perfil so troca o padrao por baixo.
-void tex_definir_orcamento_auto_mb(int mb) {
-  int teto = tetoPermitidoMB();
-  if (!mtx) return;
-  if (mb <= 0) mb = ptv_tex_auto_mb(ptv_plataforma(), orcMemTotal);
-  if (mb > teto) mb = teto;
-  if (mb < 16) mb = 16;
-  if (orcFixo == 1 || orcFixo == 2) {
-    printf("[tex] perfil automatico de %d MB ignorado: orcamento cravado (%s)\n",
-           mb, orcFixo == 1 ? "NV_TEX_MB_FIXO" : "NUVIO_TEX_MB");
-    return;
-  }
-  orcAuto = mb;
-  if (orcFixo == 0) tex_definir_orcamento_mb(0);
-}
-
-int tex_orcamento_auto_mb(void) { return orcAuto; }
-
-void tex_definir_fios_rede(int n) {
-  if (!mtx) return;
-  SDL_LockMutex(mtx);
-  if (n < 1) n = 1;
-  if (n > NV_TEX_FIOS_REDE) n = NV_TEX_FIOS_REDE;
-  fiosRedeAtivos = n;
-  // Quem estava parado e agora vale acorda e pega a fila que esperava; quem
-  // deixou de valer sai da condicao da fila e vai para a dos parados.
-  SDL_CondBroadcast(cond); SDL_CondBroadcast(condParado);
-  SDL_UnlockMutex(mtx);
-  printf("[tex] fios de rede ativos: %d de %d\n", n, fiosRedeCriados);
-  fflush(stdout);
-}
-
 int tex_fios_rede(void) {
   return fiosRedeAtivos < fiosRedeCriados ? fiosRedeAtivos : fiosRedeCriados;
 }
 
-void tex_definir_teto_heroi(int larg) {
-  // O teto nunca passa do que o build decodifica para tela cheia no Tizen com
-  // Alta (1920) nem desce abaixo do corte de card (640).
-  if (larg > 1920) larg = 1920;
-  tetoHeroiPerfil = larg >= 640 ? larg : 0;
-  printf("[tex] teto do heroi: %d px (perfil %d)\n", tetoDoHeroi(), tetoHeroiPerfil);
-  fflush(stdout);
-}
-
 int tex_teto_heroi(void) { return tetoDoHeroi(); }
-int tex_teto_heroi_perfil(void) { return tetoHeroiPerfil; }
-
-// Esquece UMA arte pronta: textura, bytes e o registro de falha. So da thread
-// de desenho (apaga textura GL). Arte em voo fica: o fio escreveria no slot.
-int tex_esquecer(const char *caminho) {
-  int i, ok = 0;
-  unsigned long h;
-  if (!caminho || !*caminho || !mtx) return 0;
-  h = hashCaminho(caminho);
-  BUSCA_MEDIDA(i, caminho, h);
-  if (i >= 0 && (itens[i].estado == PRONTO || itens[i].estado == FALHOU) &&
-      !itens[i].naFilaDec) {
-    if (itens[i].tex) {
-      gfx_tex_esquecer(itens[i].tex);
-      glDeleteTextures(1, &itens[i].tex);
-      bytesUsados -= bytesTextura(&itens[i]);
-      if (bytesUsados < 0) bytesUsados = 0;
-    }
-    soltarBruto(&itens[i]);
-    memset(&itens[i], 0, sizeof(Item));
-    itens[i].lum = -1;
-    itens[i].corR = -1;
-    ok = 1;
-  }
-  SDL_UnlockMutex(mtx);
-  return ok;
-}
 
 void tex_orcamento_info(int *mb, long *memTotal, int *fixo, int *slots) {
   if (mb) *mb = orcMB;
   if (memTotal) *memTotal = orcMemTotal;
   if (fixo) *fixo = orcFixo;
   if (slots) *slots = nMax;
-}
-
-void tex_threads_info(int *usadas, int *disponiveis) {
-  int u = 0;
-  int i;
-  if (mtx) {
-    SDL_LockMutex(mtx);
-    for (i = 0; i < NV_TEX_FIOS; i++) if (thrs[i]) u++;
-    for (i = 0; i < NV_TEX_FIOS_REDE && i < fiosRedeAtivos; i++) if (thrsRede[i]) u++;
-    SDL_UnlockMutex(mtx);
-  }
-  if (usadas) *usadas = u;
-  if (disponiveis) *disponiveis = NV_TEX_FIOS + NV_TEX_FIOS_REDE;
 }
 
 // HISTORICO DE OCUPACAO, uma amostra por segundo, para o grafico de Ajustes.

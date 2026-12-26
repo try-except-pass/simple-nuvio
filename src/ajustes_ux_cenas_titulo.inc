@@ -581,24 +581,6 @@ static void ajcT_qualImg(void) {
   }
   ajc_icone("aj_memory-stick", 320, 328, 22, 0.6f);
 }
-static void ajcT_diagnostico(void) {
-  static const char *IC[4] = { "aj_file-text", "aj_server", "aj_image", "aj_clock" };
-  static const char *MS[4] = { "40 ms", "210 ms", "95 ms", "18 ms" };
-  int i, n = (int)(ajc_fase(5.0f) * 5.0f);
-  ajc_ladrilho("aj_stethoscope", 90, 90, 72, 1, 1);
-  for (i = 0; i < 4; i++) {
-    float y = 40 + i * 62;
-    int ok = i < n;
-    ajc_neutro(180, y, 330, 50, 12, 1);
-    ajc_icone(IC[i], 210, y + 25, 24, 0.85f);
-    ajc_barra(240, y + 21, 130, ok ? 0.5f : 0.2f);
-    ajcT_txtc(MS[i], 14, 1, 410, y + 16, 243, 242, 239, ok ? 0.9f : 0.25f);
-    ajc_icone(ok ? "aj_circle-check" : "aj_loader", 488, y + 25, 22, ok ? 1.0f : 0.5f);
-    if (i == n) ajc_foco(180, y, 330, 50, 12, 1);
-  }
-  ajc_ladrilho("aj_shield-check", 570, 290, 52, n >= 4, n >= 4 ? 1.0f : 0.5f);
-  ajc_ladrilho("aj_sliders-horizontal", 570, 190, 52, 0, n >= 4 ? 1.0f : 0.6f);
-}
 static void ajcT_memImg(int op) {
   static const int MB[7] = { 0, 96, 160, 240, 300, 400, 512 };
   int v = valor[AJ_TEX_MB] >= 0 && valor[AJ_TEX_MB] < 7 ? valor[AJ_TEX_MB] : 0;
@@ -725,7 +707,6 @@ static int ajcNovaTitulo(int sec, int op) {
     case AJ_LEG_CONTORNO_COR:
       ajcT_leg2(op); return 1;
     case AJ_QUALIDADE_IMG: ajcT_qualImg(); return 1;
-    case AJ_DIAGNOSTICO: ajcT_diagnostico(); return 1;
     case AJ_ESPACO: case AJ_TEX_MB: ajcT_memImg(op); return 1;
     case AJ_GUIA: ajcT_guia(); return 1;
     case AJ_VERSAO_I: ajcT_versao(); return 1;
