@@ -652,6 +652,9 @@ void gfx_sombra_sob(GfxRect s, float foco, float parx, float raio, float cr, flo
 // now, without drawing anything. It counts as a sighting, like the draw would: a picture asked about two frames
 // running gets baked. The hero crossfade uses it to pick its two cached layers over the one-pass shader.
 int gfx_assar_conferir(GfxRect r, GLuint tex, GfxModo modo, float ca);
+// Get the bake of a layer that is about to appear ready, wherever it is now (also off the screen): called every
+// frame while the screen is still. 1 = it is ready.
+int gfx_bake_ahead(GfxRect r, GLuint tex, GfxModo modo, float foco, float parx, float pary, float raio);
 // Destaque em camadas numa passada so (o crossfade): devolve 0 sem desenhar
 // se nao puder garantir o mesmo pixel do caminho em duas passadas.
 int gfx_hero_camadas(GfxRect r, GfxModo modo, GLuint texA, float aspA, float alfaA,

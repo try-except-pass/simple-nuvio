@@ -2576,7 +2576,8 @@ typedef struct {
   int veuNaArte;
   AssarLugar lugar;
 } AssarPedido;
-#define ASSAR_N 4
+#define ASSAR_N 7
+#define ASSAR_STILL 12   // frames a layer rests before its moving bake is replaced by the exact one
 static struct {
   AssarChave chave, visto, pedidoChave;
   AssarPedido pedido;
@@ -2584,10 +2585,13 @@ static struct {
   GfxMini alvo;
   int pronto, vistoOk, pendente;
   float ultX, ultY;   // where the rect was on the previous call
+  int still;          // frames it has not moved
   unsigned usado;     // the last frame that copied from this slot or looked at it
 } assar[ASSAR_N];
 int gfx_assar_desligado = 0;   // the smoothness test's comparison pass
 int gfx_assar_copias, gfx_assar_assados;   // per frame, for the smoothness test (reset in gfx_novo_quadro)
+static int assarAhead;     // gfx_bake_ahead: ask for the whole layer wherever it is, draw nothing
+static int assarFound;     // ... and the slot that holds it
 static int assarSoOlhar;   // gfx_assar_conferir: look the picture up (and count the sighting), draw nothing
 static void gfxRect_(GfxRect r, GLuint tex, GfxModo modo, float foco, float parx, float pary, float raio,
                      float cr, float cg, float cb, float ca);
@@ -2685,7 +2689,7 @@ static int assarTentar(GfxRect r, GLuint tex, GfxModo modo, float foco, float pa
   }
   vx0 = (int)ceilf(fmaxf(d.x, 0.0f) * sx - 0.5f); vx1 = (int)ceilf(fminf(d.x + d.w, NV_TELA_W) * sx - 0.5f);
   vy0 = (int)ceilf(fmaxf(d.y, 0.0f) * sy - 0.5f); vy1 = (int)ceilf(fminf(d.y + d.h, NV_TELA_H) * sy - 0.5f);
-  if ((float)(vx1 - vx0) * (float)(vy1 - vy0) < 0.25f * (float)telaW * (float)telaH) return 0;
+  if (!assarAhead && (float)(vx1 - vx0) * (float)(vy1 - vy0) < 0.25f * (float)telaW * (float)telaH) return 0;
   memset(&k, 0, sizeof k);
   k.modo = (int)modo; k.tex = tex; k.w = r.w; k.h = r.h; k.foco = foco; k.parx = parx; k.pary = pary;
   k.raio = raio; k.cr = cr; k.cg = cg; k.cb = cb; memcpy(k.jan, gfx_janela_atual, sizeof k.jan);
@@ -2738,10 +2742,18 @@ static int assarTentar(GfxRect r, GLuint tex, GfxModo modo, float foco, float pa
     // whole bake's own position (moved to the target's corner, its dither and 2x2 quads are not the screen's).
     int wx0 = (int)ceilf(d.x * sx - 0.5f), wx1 = (int)ceilf((d.x + d.w) * sx - 0.5f);
     int wy0 = (int)ceilf(d.y * sy - 0.5f), wy1 = (int)ceilf((d.y + d.h) * sy - 0.5f);
-    int inteiro = !parado && !comAmb && assarDobroCabe() && wx1 - wx0 <= 2 * telaW && wy1 - wy0 <= 2 * telaH &&
+    int off = wx0 < 0 || wy0 < 0 || wx1 > telaW || wy1 > telaH;
+    int inteiro = (assarAhead ? off : !parado) && !comAmb && assarDobroCabe() && wx1 - wx0 <= 2 * telaW && wy1 - wy0 <= 2 * telaH &&
                   (float)(wx1 - wx0) * (float)(wy1 - wy0) <= 1.6f * (float)telaW * (float)telaH;
-    int pedir = hit < 0 || (parado && (!dentro || L->inteiro || fabsf(dx) > 1.0f / 64.0f || fabsf(dy) > 1.0f / 64.0f)) ||
-                (inteiro && !dentro && !L->inteiro);
+    int pedir;
+    assar[i].still = parado ? assar[i].still + 1 : 0;
+    // The exact bake waits until the layer has rested: right at the stop, the text and the neighbours still move.
+    pedir = hit < 0 ||
+            (!assarAhead && parado &&
+             (!dentro || (assar[i].still >= ASSAR_STILL &&
+                          (L->inteiro || fabsf(dx) > 1.0f / 64.0f || fabsf(dy) > 1.0f / 64.0f)))) ||
+            (inteiro && !dentro && !L->inteiro);
+    if (assarAhead && !inteiro && off) pedir = 0;   // too big to bake whole
     assar[i].ultX = r.x; assar[i].ultY = r.y;
     if (pedir && !assar[i].pendente) {
       AssarPedido *q = &assar[i].pedido;
@@ -2766,6 +2778,7 @@ static int assarTentar(GfxRect r, GLuint tex, GfxModo modo, float foco, float pa
       assar[i].pedidoChave = k; assar[i].pendente = 1;
     }
     if (hit < 0 || !dentro) return 0;
+    if (assarAhead) { assarFound = i; return 1; }
     if (assarSoOlhar) return 1;   // gfx_assar_conferir: the answer, no copy
     gfx_assar_copias++;
     // The copy: the texture where it was baked, moved by (dx, dy), showing only what is on the screen now.
@@ -2871,6 +2884,14 @@ int gfx_assar_conferir(GfxRect r, GLuint tex, GfxModo modo, float ca) {
   achou = assarTentar(r, tex, modo, 0, 0, 0, 0, 0, 0, 0, ca);
   assarSoOlhar = 0;
   return achou;
+}
+int gfx_bake_ahead(GfxRect r, GLuint tex, GfxModo modo, float foco, float parx, float pary, float raio) {
+  int found;
+  if ((long)telaW * telaH > 1920L * 1080L) return 0;   // memory: 8 MB a layer already at 1080p
+  assarAhead = 1;
+  found = assarTentar(r, tex, modo, foco, parx, pary, raio, 1, 1, 1, 1);
+  assarAhead = 0;
+  return found;
 }
 // 1 = this GFX_CARD draw takes none of the shader's optional paths, so the
 // short GFX_CARD_REST gives the same pixels. Most posters on any screen.

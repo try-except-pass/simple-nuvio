@@ -6682,6 +6682,18 @@ static void carFundo(void) {
       gfx_rect(r, tex, GFX_JANELA, veu, (especial ? pg : 0.85f * pg), expandida,
                raio / r.h, 1, 1, 1, ak * (especial ? 1.0f - 0.002f * expandida : 1.0f)); }
   }
+  // THE NEIGHBOURS' COPIES, WHILE THE ROW IS STILL: the next key press then slides pictures that are ready,
+  // instead of making them in the middle of the movement.
+  if (s >= 0.9999f && cartao > 0.9995f && pg <= 0.0f && !saindo && carAplicado == carPos &&
+      fabsf(carOff - (float)carPos) < 0.05f)
+    for (k = carPos - 1; k <= carPos + 1; k += 2) {
+      const char *art = k >= 0 && k < carN ? arteDe(carIdx[k]) : NULL;
+      GLuint tex = art ? tex_obter_hero_quente(art) : 0;
+      if (!tex) continue;
+      gfx_tex_aspect_atual = tex_aspecto(art);
+      gfx_bake_ahead((GfxRect){ h.x + ((float)k - carOff) * passo, h.y, h.w, h.h }, tex, GFX_JANELA, veu, 0.0f,
+                     expandida, raio / h.h);
+    }
   nv_ambiente_forca = salvaAmb;
   gfx_tex_aspect_atual = 0.0f;
   gfx_janela_atual[0] = gfx_janela_atual[1] = 0.0f;
