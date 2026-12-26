@@ -4710,7 +4710,7 @@ static void desenharCinema(Uint32 agora, const CatItem *c, int furou) {
   gfx_tex_aspect_atual = 0.0f;
 
   // O LOGO: a mesma textura do detalhe, so o quad anda e escala ate o centro.
-  lg = marca ? tex_obter_larg_qualquer(marca, 640) : 0;
+  lg = marca ? tex_obter_logo_larg_qualquer(marca, 640) : 0;
   if (lg) {
     float ar = tex_aspecto(marca), lw = 560.0f * sc, lh = ar > 0.0f ? lw / ar : 172.0f * sc;
     GfxRect r;
@@ -5389,7 +5389,7 @@ static void desenharOsdCorpo(Uint32 agora, float a, float ac, const CatItem *c) 
   // a meta do catalogo com pontos entre os campos.
   { float yBase = yBarra - 36.0f;
     const char *marca = c ? artehero_logo_sessao(c) : NULL;
-    GLuint logo = marca ? tex_obter_larg_qualquer(marca, 480) : 0;
+    GLuint logo = marca ? tex_obter_logo_larg_qualquer(marca, 480) : 0;
     if (!piece_on(PIECE_PLR_EPLINE)) {
     } else if (linhaEp[0]) {
       const char *sep = strstr(linhaEp, " \xc2\xb7 ");

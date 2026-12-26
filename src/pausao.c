@@ -224,7 +224,7 @@ static void pausao_desenharCorpo_(Uint32 agora, const PausaoCena *cena) {
   if (ajustes_pausa_notas() && (epEp <= 0 || cat_em_amostra()))   // the guides' sample is an episode and shows the rating
     notaImdb = imdbnota_obter(c->imdb, c->nota, !strcmp(c->tipo, "series"));
   marca = artehero_logo_sessao(c);
-  logo = marca ? tex_obter_larg_qualquer(marca, 420) : 0;
+  logo = marca ? tex_obter_logo_larg_qualquer(marca, 420) : 0;
   if (logo) {
     float ar = tex_aspecto(marca);
     lw = 420.0f; lh = ar > 0.0f ? lw / ar : 120.0f;

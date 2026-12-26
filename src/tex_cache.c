@@ -1,5 +1,6 @@
 #include "logobox.h"
 #include "tex_cache.h"
+#include "vazao.h"
 #include "marco.h"
 #include "gif.h"
 #include <dirent.h>
@@ -160,6 +161,7 @@ typedef struct {
   int desvio1;
   int titleLogo;   // asked for as a title's logo at least once: a flat box behind it is taken out (logobox.h)
   int onBox;       // no cut-out: nearly every pixel is opaque
+  int boxTried;    // what is on screen was already looked at for a box to take out
   // COR DE FUNDO da arte: a media da BORDA quando ela e opaca (logo com
   // fundo proprio), -2 quando a borda e transparente (logo recortado), -1
   // enquanto nao se sabe. Ver tex_cor_fundo.
@@ -1479,6 +1481,11 @@ static int enfileirarGravacao(const char *dst, const unsigned char *b, long n) {
     memcpy(copia, b, (size_t)n);
     snprintf(g->dst, sizeof g->dst, "%s", dst);
     g->b = copia; g->n = n; g->cancelada = 0;
+    // An older version of the same file still waiting is not worth writing.
+    for (int i = 0; i < gravN; i++) {
+      Grav *old = &filaGrav[(gravIni + i) % NV_GRAV_MAX];
+      if (old->b && !strcmp(old->dst, dst)) { gravBytes -= old->n; free(old->b); old->b = NULL; old->n = 0; }
+    }
     gravN++; gravBytes += n; ok = 1;
     pthread_cond_signal(&gravCond);
   } else {
@@ -1646,31 +1653,37 @@ int tex_negativas_poupadas(void) { return negAcertos; }
 
 // A server that just let a request run out: for a minute its other pictures get 3 s, not 8. One dead server held a
 // download thread for 8 s per picture while the posters of the working ones waited (4 s on the TV).
-static char deadHost[96];
-static Uint32 deadUntil;
-static size_t hostOf(const char *url, char *out, size_t cap) {
-  const char *h = strstr(url, "://");
-  size_t len = h ? strcspn(h += 3, "/?#") : 0;
-  if (len >= cap) len = 0;
-  if (len) memcpy(out, h, len);
-  out[len] = 0;
-  return len;
+static struct { char name[96]; Uint32 until; } deadHosts[8];
+static int deadHost(const char *name) {   // under negMtx; -1 = answers
+  for (int i = 0; i < 8; i++)
+    if (!strcmp(deadHosts[i].name, name) && (Sint32)(deadHosts[i].until - SDL_GetTicks()) > 0) return i;
+  return -1;
 }
 __attribute__((unused)) static int imageTimeout(const char *url) {
-  char host[sizeof deadHost];
+  char host[sizeof deadHosts[0].name];
   int slow;
-  if (!hostOf(url, host, sizeof host)) return 8;
+  if (!vazao_host_publico(url, host, sizeof host)) return 8;
   pthread_mutex_lock(&negMtx);
-  slow = !strcmp(host, deadHost) && (Sint32)(deadUntil - SDL_GetTicks()) > 0;
+  slow = deadHost(host) >= 0;
   pthread_mutex_unlock(&negMtx);
   return slow ? 3 : 8;
 }
-__attribute__((unused)) static void hostTimedOut(const char *url) {
-  char host[sizeof deadHost];
-  if (!hostOf(url, host, sizeof host)) return;
+__attribute__((unused)) static void hostAnswered(const char *url, int answered) {
+  char host[sizeof deadHosts[0].name];
+  int at;
+  if (!vazao_host_publico(url, host, sizeof host)) return;
   pthread_mutex_lock(&negMtx);
-  snprintf(deadHost, sizeof deadHost, "%s", host);
-  deadUntil = SDL_GetTicks() + 60000u;
+  at = deadHost(host);
+  if (answered) { if (at >= 0) deadHosts[at].name[0] = 0; }
+  else {
+    if (at < 0)   // a free place, or the one that ends first
+      for (int i = at = 0; i < 8; i++) {
+        if (!deadHosts[i].name[0] || (Sint32)(deadHosts[i].until - SDL_GetTicks()) <= 0) { at = i; break; }
+        if ((Sint32)(deadHosts[i].until - deadHosts[at].until) < 0) at = i;
+      }
+    snprintf(deadHosts[at].name, sizeof deadHosts[at].name, "%s", host);
+    deadHosts[at].until = SDL_GetTicks() + 60000u;
+  }
   pthread_mutex_unlock(&negMtx);
 }
 
@@ -1716,11 +1729,12 @@ static char *baixarImagem(const char *url, long *n, TexFetchTrace *trace) {
         printf("[rede] HTTP %d em %s\n", md.status, rede_url_publica(url, seg, sizeof seg));
         free(corpo); corpo = NULL; *n = 0;
       }
+      if (md.status > 0) hostAnswered(url, 1);
       if (!corpo && (md.status == 404 || md.status == 410)) negPor(url, NV_NEG_404_S, 1);
       // Prazo estourado (sem resposta, quase o prazo inteiro): o host esta
       // morto AGORA. 30 s, e nao mais: o recuo do item (2/10/60 s) ainda
       // ganha a tentativa de 60 s se a rede voltar.
-      else if (!corpo && md.status == 0 && md.ms >= limitS * 750) { negPor(url, NV_NEG_FALHA_S, 0); hostTimedOut(url); }
+      else if (!corpo && md.status == 0 && md.ms >= limitS * 750) { negPor(url, NV_NEG_FALHA_S, 0); hostAnswered(url, 0); }
       // "SUCESSO" SEM CORPO (2xx com 0 B): o servidor respondeu, mas o que
       // veio nao e arte — corpo abortado/conexao cortada que a transferencia
       // conta como ok. Sem recuo, a mesma URL voltava a cada item para sempre.
@@ -2869,6 +2883,7 @@ static int threadDecode(void *arg) {
       itens[idx].croma = cromaMedia;
       itens[idx].desvio1 = desvio1;
       itens[idx].onBox = onBox;
+      itens[idx].boxTried = titleLogo;
       itens[idx].corR = corR; itens[idx].corG = corG; itens[idx].corB = corB;
       itens[idx].sup = conv;
       if (conv) {
@@ -3455,8 +3470,10 @@ static GLuint tex_obter_limite(const char *caminho, int limite, int urgente,
     // duas ou tres vezes (o cinza entre uma versao e outra). Promover so
     // quando o pedido e ao menos um quarto maior: o card (928) que vira hero
     // (1920) continua promovendo; o foco e a animacao, nao.
+    // The same file was first asked for as an ordinary picture: read it again, once, to take its box out.
+    const int unbox = itens[i].estado == PRONTO && itens[i].titleLogo && itens[i].onBox && !itens[i].boxTried;
     if (itens[i].estado == PRONTO &&
-        ((pedidoPalco && itens[i].w > limite) ||
+        (unbox || (pedidoPalco && itens[i].w > limite) ||
          (itens[i].tetoUsado < limite &&
           limite >= itens[i].tetoUsado + itens[i].tetoUsado / 4 &&
           (itens[i].fonteW <= 0 || itens[i].fonteW > itens[i].w)))) {
@@ -3475,6 +3492,7 @@ static GLuint tex_obter_limite(const char *caminho, int limite, int urgente,
           acordarRede();
         }
       }
+      if (unbox && itens[i].estado == PENDENTE) itens[i].boxTried = 1;
       // Fila cheia: nada a fazer aqui. `tetoUsado` continua no valor antigo,
       // entao o pedido do quadro seguinte volta a este mesmo ponto.
     }
@@ -3511,7 +3529,7 @@ static GLuint tex_obter_limite(const char *caminho, int limite, int urgente,
       itens[novo].ultimoPedido = SDL_GetTicks();
       itens[novo].urgente = urgente;
       itens[novo].titleLogo = pedidoLogo;
-      itens[novo].onBox = 0;
+      itens[novo].onBox = itens[novo].boxTried = 0;
       itens[novo].passageiro = passageiro || pedidoFora == 3 ? 1 : 0;
       itens[novo].localDireto = caminhoLocal(caminho);
       if (itens[novo].localDireto) {

@@ -3187,7 +3187,7 @@ static void corpoFolha(float x, float w, float anim, Uint32 agora, int ilha) {
         // Sem logo (ausente ou ainda baixando) fica o nome escrito.
         const CatItem *ci = ajustes_fonte_texto_logo() && itemFolha >= 0 ? cat_item(itemFolha) : NULL;
         const char *lu = ci ? logotitulo_url(ci, FOLHA_LOGO_W) : NULL;
-        GLuint lt = lu ? tex_obter_larg_qualquer(lu, FOLHA_LOGO_W) : 0;
+        GLuint lt = lu ? tex_obter_logo_larg_qualquer(lu, FOLHA_LOGO_W) : 0;
         float la = lt ? tex_aspecto(lu) : 0.0f;
         if (lt && la > .01f) {
           float lh = FOLHA_LOGO_H, lw = lh * la;
