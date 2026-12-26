@@ -1766,6 +1766,7 @@ int main(int argc, char **argv) {
     gfx_sem_recorte();
     fPrep = NV_DT(t0);
     gfx_ambiente_preparar();
+    gfx_bake_hold = fBomb > 2.0;
     gfx_assar_preparar();   // the backdrop cache's bakes, also before anything reaches the screen
     fPrep = NV_DT(t0) - fPrep;
     // Explicit 720p or 4K fallback: the frame

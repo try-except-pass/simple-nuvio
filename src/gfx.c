@@ -2617,7 +2617,8 @@ static int assarAhead;     // gfx_bake_ahead: ask for the whole layer wherever i
 static int assarFound;     // ... and the slot that holds it
 static int assarSoOlhar;   // gfx_assar_conferir: look the picture up (and count the sighting), draw nothing
 static int assarLeak;      // the second try of an opaque backdrop: its translucent copy, if there is one
-int gfx_art_moving;        // see gfx.h
+int gfx_art_moving, gfx_bake_hold;   // see gfx.h
+double gfx_art_uncached;
 static void gfxRect_(GfxRect r, GLuint tex, GfxModo modo, float foco, float parx, float pary, float raio,
                      float cr, float cg, float cb, float ca);
 static void assarComecar(GfxMini *m, int px0, int py0, int inteiro, int row, int rows);
@@ -2894,6 +2895,9 @@ void gfx_assar_preparar(void) {
     bake.on = 1;
   }
   if (!bake.on || miniAtiva || snapAtivo) return;
+  { static int held;   // not on a frame that uploads pictures; three in a row at most, or a long load would stop it
+    if (gfx_bake_hold && !q->whole && held < 3) { held++; return; }
+    held = 0; }
   // Bands of the same number of pixels whatever the layer's width, on whole tiles of the GPU.
   band = q->whole ? q->lugar.th : ((int)((long)telaW * telaH / ASSAR_STRIPS / q->lugar.tw) + 15) & ~15;
   y0 = bake.row; last = y0 + band >= q->lugar.th;
