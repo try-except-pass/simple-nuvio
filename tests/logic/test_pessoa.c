@@ -18,11 +18,13 @@ static void every_credit_is_kept_duplicates_go_and_the_newest_come_first(void) {
     add("%s{\"id\":%d,\"media_type\":\"movie\",\"title\":\"Film %d\",\"popularity\":%d.5,\"release_date\":\"20%02d-01-01\"}",
         i ? "," : "", 1000 + i, i, i, i % 100);
   add(",{\"id\":1005,\"media_type\":\"movie\",\"title\":\"Film 5 again\",\"popularity\":99.9}");   // same title twice
-  add(",{\"id\":1005,\"media_type\":\"tv\",\"name\":\"A show with the same id\",\"popularity\":0.1}");   // other kind: kept
+  add(",{\"id\":1005,\"media_type\":\"tv\",\"name\":\"A show with the same id\",\"popularity\":0.1,\"first_air_date\":\"2150-01-01\"}");   // other kind: kept
+  add(",{\"id\":8,\"media_type\":\"movie\",\"title\":\"Announced\",\"popularity\":99,\"release_date\":\"\"}");   // no date: dropped
+  add(",{\"id\":9,\"media_type\":\"tv\",\"name\":\"Announced too\"}");
   add(",{\"id\":7,\"media_type\":\"movie\",\"popularity\":50}");   // no title: dropped
   add("],\"crew\":[{\"id\":5,\"title\":\"Not an acting credit\"}]}}");
   CHECK_EQ(pessoa_ler_creditos(body), 101);
-  CHECK(!strcmp(pessoa_credito_tipo(0), "tv"));    // the one with no year leads
+  CHECK(!strcmp(pessoa_credito_tipo(0), "tv"));    // the newest leads
   CHECK(!strcmp(pessoa_credito_titulo(1), "Film 99"));
   CHECK(!strcmp(pessoa_credito_ano(1), "2099"));
   CHECK(!strcmp(pessoa_credito_titulo(100), "Film 0"));

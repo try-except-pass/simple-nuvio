@@ -159,12 +159,12 @@ static const char *traduzArea(const char *s) {
   return s;
 }
 
-// `combined_credits.cast` -> `ach`: duplicates out (the same title can be listed twice), newest first; a credit
-// with no year leads (mostly announced work), and within a year the popular one comes first.
+// `combined_credits.cast` -> `ach`: duplicates out (the same title can be listed twice), undated ones out,
+// newest first, and within a year the popular one comes first.
 // The array comes after the key and js_array finds the first "cast": the root has no other one.
 static int comparaAno(const void *a, const void *b) {
   const Credito *x = a, *y = b;
-  int ax = x->y[0] ? atoi(x->y) : 10000, ay = y->y[0] ? atoi(y->y) : 10000;
+  int ax = atoi(x->y), ay = atoi(y->y);
   if (ax != ay) return ay - ax;
   if (x->pop != y->pop) return x->pop < y->pop ? 1 : -1;
   return x->ord - y->ord;
@@ -190,7 +190,8 @@ static int lerCreditos(const char *corpo, Credito *ach, int max) {
     js_texto(p, fim, "media_type", c->tipo, sizeof c->tipo);
     c->pop = js_num(p, fim, "popularity", 0.0);
     for (j = 0; j < k && c->tmdb > 0; j++) if (ach[j].tmdb == c->tmdb && !strcmp(ach[j].tipo, c->tipo)) break;
-    if (c->t[0] && j == k) { c->ord = k; k++; }   // else untitled or already listed: the slot is reused
+    // No date is an announced project with no poster yet: it would show as a blank card.
+    if (c->t[0] && c->y[0] && j == k) { c->ord = k; k++; }   // else undated, untitled or already listed: the slot is reused
     p = js_prox(fim);
   }
   qsort(ach, (size_t)k, sizeof *ach, comparaAno);
