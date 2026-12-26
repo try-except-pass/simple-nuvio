@@ -523,6 +523,10 @@ static Uint32 heroVizTentaEm;
 static int    expFileira = -1, expColuna = -1;
 static Uint32 expDesde = 0;
 static float  expAbre = 0.0f;   // 0 fechado, 1 aberto
+// THE CARD OPENS WITH ITS WIDE PICTURE READY (home_desenhar asks for it once the focus has rested). It was asked for
+// half way through the opening, and the card showed the loading surface for a moment. No wide picture: it stays shut.
+#define EXP_ART_REST_MS 250u
+static int expWideReady;
 
 // MEDIDO na TCL (1920x1080, com.nuvio.tv), capturando 0,8 s e 7,8 s apos a
 // tecla: o card focado vai de 214x320 para 565x320. A ALTURA NAO MUDA e a
@@ -3954,6 +3958,7 @@ static void home_atualizar_(float dt, Uint32 agora) {
       expFileira = foco.fileira; expColuna = foco.coluna;
       expDesde = agora;
       expAbre = 0.0f;            // fecha na hora; abrir e que e gradual
+      expWideReady = 0;
     }
     // MENU DO CARTAZ ABERTO = O CARTAO NAO EXPANDE (dono, 03/10: "se esta com
     // o menu contextual aberto ele nao expande"). O relogio nao anda e a mola
@@ -3969,7 +3974,7 @@ static void home_atualizar_(float dt, Uint32 agora) {
       // O cartao "Ver tudo" nao e cartaz: nao expande (dono, 22/12).
       int noVerTudo = podeExpandir(foco.fileira) && vtOn(&fileiras[foco.fileira]) &&
                       foco.coluna == fileiras[foco.fileira].n;
-      if (pronto && podeExpandir(foco.fileira) && !noVerTudo)
+      if (pronto && podeExpandir(foco.fileira) && !noVerTudo && (expWideReady || expAbre > 0.0f))
         expAbre = motionReduzido ? 1.0f
                    : anim_mola(expAbre, 1.0f, dt, NV_MOLA_TELA); }
   } else {
@@ -6859,6 +6864,7 @@ static void desenhaPilha(const Fileira *f, int coluna, int stackN, float px, flo
 // 1 enquanto o pintarCartao desenha a arte POR CIMA do trailer (No card): o
 // esqueleto opaco de baixo taparia o furo.
 static int arteSobreTrailer;
+static int cardFill;   // the opening card (pintarCartao)
 static void desenhaArteCard(GfxRect card, TipoFileira tipo, const char *caminho, GLuint t,
                             const CatItem *cItem, float f, float raio, float aArte,
                             float varre) {
@@ -6884,7 +6890,7 @@ static void desenhaArteCard(GfxRect card, TipoFileira tipo, const char *caminho,
     // GFX_CARD dispara com a moldura 25% fora da arte, e qualquer arte (fundo
     // 16:9 ou cartaz) ficava no meio do card com faixas cinza dos lados (dono,
     // 03/10: "tem que colocar uma imagem cropada para preencher tudo").
-    gfx_card_forcar_cover_atual = (tipo == FILEIRA_DESTAQUE_QUADRADO ||
+    gfx_card_forcar_cover_atual = (cardFill || tipo == FILEIRA_DESTAQUE_QUADRADO ||
                                    tipo == FILEIRA_RETORNO ||
                                    tipo == FILEIRA_HEROI ||
                                    tipo == FILEIRA_POSTER_GRANDE) ? 1.0f : 0.0f;
@@ -7554,10 +7560,13 @@ static void pintarCartao(const CartaoFoco *k, float raio) {
           // Sem arte e com trailer, o "card sem arte" (superficie solida) nao
           // pode tapar o video: o mesmo desenho, com o alfa que sobra.
           arteSobreTrailer = k->trailer > 0.004f;
+          // Opening, the card is wider than the poster and then narrower than the wide picture: it is filled all the
+          // way. Fitted inside, each had grey bars for some frames, a flash (#56).
+          cardFill = abre > 0.0f;
           if (!arteSobreTrailer || (t && aArteCard > 0.004f))
             desenhaArteCard(card, tipo, caminho, t, cItem, f, raio, aArteCard,
                             varreFoco);
-          arteSobreTrailer = 0;
+          arteSobreTrailer = cardFill = 0;
           if (t) gfx_veu_na_arte = 1; else gfx_veu_card_limpar();
           // SOBRE O TRAILER so ficam o anel e o logo do card aberto (o mesmo
           // principio do modo cinema): selos, rotulo, faixa e o resto apagam
@@ -8216,6 +8225,15 @@ static void home_desenhar_(Uint32 agora) {
             const char *uP = artehero_logo_sessao_larg(cItem, wFim * 0.65f);
             if (uP) (void)tex_obter_logo_larg(uP, wFim * 0.65f);
           }
+          const float wOpen = artH * (1.0f + escalaDe(tipo)) * NV_EXP_ASPECTO;   // the width it opens to, for every request
+          if (cItem && r == expFileira && c == expColuna && abre <= 0.0f && ajustes_expandir_poster() && podeExpandir(r) &&
+              expDesde && agora - expDesde >= EXP_ART_REST_MS) {
+            const char *tall = arte_por_identidade(idxCat, 0), *wide;
+            char tallPath[1024];
+            snprintf(tallPath, sizeof tallPath, "%s", tall ? tall : "");
+            wide = arte_por_identidade(idxCat, 1);
+            expWideReady = wide && strcmp(wide, tallPath) && tex_obter_larg(wide, wOpen) != 0;
+          }
           if (tipo == FILEIRA_FICHA) {
             desenhaFicha(cItem, px, py, w, h, f);
             w = h * 2.0f / 3.0f;   // daqui em diante, o cartaz
@@ -8258,7 +8276,7 @@ static void home_desenhar_(Uint32 agora) {
           // Pede pela largura REAL do card: e esta fileira que multiplica.
           // Com o teto unico de 640 cada poster custava 2,4 MB e o cache
           // estourava com ~40 texturas, despejando o que ainda estava na tela.
-          GLuint t = caminho ? tex_obter_larg(caminho, tipo == FILEIRA_PALCO ? lw : w) : 0;
+          GLuint t = caminho ? tex_obter_larg(caminho, tipo == FILEIRA_PALCO ? lw : abre > 0.5f ? wOpen : abre > 0.0f ? lw * esc : w) : 0;
           // ARTE CHEGANDO: so esvanece quem foi visto esperando (revela.h).
           float aArte = revela_arte(&revArte[r][c], t != 0, agora);
           // ANEL DE FOCO: 4 px de #FFFFFF, POR FORA da arte.
