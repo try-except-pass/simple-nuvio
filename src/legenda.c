@@ -651,13 +651,14 @@ typedef struct PreDownload {
   char url[1400];
   char *bruto;
   long nb;
-  int refs, terminou;
+  int refs, terminou, parado;   // parado: given up because nobody wants it any more; never reused
   unsigned sessao;
   struct PreDownload *next;
 } PreDownload;
 static PreDownload *downloadsSessao;
 static unsigned preGeracao;
 static PreDownload *preDownload;
+static PreDownload *wanted;   // the download of the subtitle picked last
 static int preTentou;
 static pthread_cond_t prePronto = PTHREAD_COND_INITIALIZER;
 
@@ -677,7 +678,7 @@ void legenda_pre_descartar(const char *motivo) {
 }
 void legenda_pre_reiniciar(void) {
   pthread_mutex_lock(&trava);
-  preDescartar("novo play"); preGeracao++; preTentou = 0;
+  preDescartar("novo play"); preGeracao++; preTentou = 0; wanted = NULL;
   while (downloadsSessao) {
     PreDownload *p = downloadsSessao;
     downloadsSessao = p->next;
@@ -707,10 +708,19 @@ static double msAgora(void) {
   return t.tv_sec * 1000.0 + t.tv_nsec / 1e6;
 }
 
+// The person picked another subtitle: this download gives its place to that one.
+static int unwanted(void *u) {
+  PreDownload *p = u;
+  int r;
+  pthread_mutex_lock(&trava);
+  r = p->parado = p->parado || (p != wanted && p != preDownload);
+  pthread_mutex_unlock(&trava);
+  return r;
+}
 static void *preBaixar(void *u) {
   PreDownload *p = u;
   double t0 = msAgora(); long nb = 0;
-  char *bruto = sub_fetch(p->url, 20, 1, NULL, NULL, &nb);
+  char *bruto = sub_fetch(p->url, 20, 1, unwanted, p, &nb);
   char host[128]; hostDoLink(p->url, host, sizeof host);
   printf("[legenda] download: host=%s %ld bytes em %.0f ms%s\n",
          host, bruto ? nb : 0L, msAgora() - t0, bruto ? "" : " (falhou)");
@@ -730,7 +740,7 @@ static void *preBaixar(void *u) {
 static PreDownload *downloadSessao(const char *url) {
   PreDownload *p; pthread_t fio;
   for (p = downloadsSessao; p; p = p->next)
-    if (!strcmp(p->url, url) && (!p->terminou || p->bruto)) { p->refs++; return p; }
+    if (!strcmp(p->url, url) && !p->parado && (!p->terminou || p->bruto)) { p->refs++; return p; }
   p = calloc(1, sizeof *p);
   if (!p) return NULL;
   snprintf(p->url, sizeof p->url, "%s", url);
@@ -747,7 +757,7 @@ void legenda_pre_baixar(const char *url) {
   if (preTentou) { pthread_mutex_unlock(&trava); return; }
   preTentou = 1;
   p = downloadSessao(url);
-  if (p) preDownload = p;
+  if (p) preDownload = p;   // set under the lock the worker's `unwanted` waits for
   pthread_mutex_unlock(&trava);
 }
 
@@ -822,6 +832,7 @@ unsigned legenda_carregar_com(const char *url, LegendaBaixada pronto, void *u) {
     preDescartar("outra escolha");
     p->pre = downloadSessao(url);
   }
+  wanted = p->pre;
   ligada=1;p->g=++geracao;free(cues);cues=NULL;nCues=0;maiorDur=0;
   pthread_mutex_unlock(&trava);
   assrender_geracao(p->g);
@@ -906,6 +917,7 @@ int legenda_atualizar_corpo_se(const char *corpo, unsigned dono) {
 void legenda_desligar(void) {
   pthread_mutex_lock(&trava);
   preDescartar(i18n("legenda desligada"));
+  wanted = NULL;
   ligada=0;geracao++;free(cues);cues=NULL;nCues=0;maiorDur=0;
   pthread_mutex_unlock(&trava);
   assrender_geracao(geracao);

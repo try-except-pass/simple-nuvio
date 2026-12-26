@@ -7,7 +7,6 @@
 #include <string.h>
 #include <strings.h>
 #include <time.h>
-#include <unistd.h>
 
 #define SUB_KEEP 24
 #define SUB_KEEP_BYTES (4L * 1024 * 1024)
@@ -21,11 +20,13 @@
 #define SUB_NOTICE_MS 800     // after a notice: the server failed to get the file once, and the next try usually works
 #endif
 #define SUB_TRIES 4
+#define SUB_MAX_BYTES (8u * 1024u * 1024u)
 
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t freed = PTHREAD_COND_INITIALIZER;
-static int busy, urgentWaiting;
-static double nextAt;         // no request before this moment
+// One queue per server: a slow or refusing add-on does not hold the others'.
+typedef struct { char name[128]; int busy, urgentWaiting, waiting; double nextAt; } Host;
+static Host hosts[12];
 static struct { char *url, *body; long n; unsigned used; } kept[SUB_KEEP];
 static long keptBytes;
 static unsigned tick;
@@ -94,59 +95,117 @@ static void keep(const char *url, const char *body, long n) {
   keptBytes += n;
 }
 
-// Waits for `until`, in short steps so that giving up is quick. 1 = told to stop.
-static int waitUntil(double until, int (*stop)(void *), void *user) {
-  double left;
-  while ((left = until - now()) > 0.0) {
-    if (stop && stop(user)) return 1;
-    usleep((useconds_t)((left < 100.0 ? left : 100.0) * 1000.0));
+static Host *hostOf(const char *url) {   // under `lock`
+  const char *a = strstr(url, "://"), *e, *at;
+  char name[sizeof hosts[0].name];
+  size_t n;
+  Host *free_ = NULL;
+  a = a ? a + 3 : url;
+  e = a + strcspn(a, "/?#");
+  for (at = a; at < e; at++) if (*at == '@') a = at + 1;
+  n = (size_t)(e - a);
+  if (n >= sizeof name) n = sizeof name - 1;
+  memcpy(name, a, n); name[n] = 0;
+  for (size_t i = 0; i < sizeof hosts / sizeof *hosts; i++) {
+    Host *h = &hosts[i];
+    if (h->name[0] && !strcasecmp(h->name, name)) return h;
+    if (!h->busy && !h->waiting && (!free_ || h->nextAt < free_->nextAt)) free_ = h;
   }
-  return stop && stop(user);
+  if (!free_) return &hosts[0];   // twelve servers at once: share one
+  memset(free_, 0, sizeof *free_);
+  snprintf(free_->name, sizeof free_->name, "%s", name);
+  return free_;
+}
+
+// Under `lock`: the turn of this request. Nothing is held while waiting, neither for the one ahead nor for a pause after
+// a refusal, so what the person picked passes in front of the background check. 0 = told to stop.
+static int takeTurn(Host *h, int urgent, int (*stop)(void *), void *user) {
+  int ok = 0;
+  h->waiting++; h->urgentWaiting += urgent;
+  for (;;) {
+    struct timespec t;
+    if (stop) {
+      int stopped;
+      pthread_mutex_unlock(&lock);   // the caller's own lock is taken in there
+      stopped = stop(user);
+      pthread_mutex_lock(&lock);
+      if (stopped) break;
+    }
+    if (!h->busy && now() >= h->nextAt && (urgent || !h->urgentWaiting)) { h->busy = 1; ok = 1; break; }
+    clock_gettime(CLOCK_REALTIME, &t);
+    t.tv_nsec += 50 * 1000000L;
+    if (t.tv_nsec >= 1000000000L) { t.tv_sec++; t.tv_nsec -= 1000000000L; }
+    pthread_cond_timedwait(&freed, &lock, &t);
+  }
+  h->waiting--; h->urgentWaiting -= urgent;
+  return ok;
+}
+
+// One request; it ends at once when told to stop. The older request (its own rules for certificates and addresses) is
+// the second chance when the server was not reached at all.
+static char *request(const char *url, int seconds, int (*stop)(void *), void *user, long *size, int *status, int *wait) {
+  RedePedido p;
+  RedeResposta r;
+  char *body = NULL;
+  memset(&p, 0, sizeof p);
+  p.url = url; p.seguir = 1; p.rebaixar_midia = 1; p.prazo_ms = (unsigned)seconds * 1000u;
+  p.max_bytes = SUB_MAX_BYTES; p.parar = stop; p.parar_usuario = user;
+  *status = *wait = 0; *size = 0;
+  if (rede_pedir(&p, &r)) {
+    *status = r.status; *wait = r.retry_after_s;
+    if (r.status >= 200 && r.status <= 299 && r.corpo && r.n_corpo) { body = r.corpo; *size = (long)r.n_corpo; r.corpo = NULL; }
+    rede_resposta_limpar(&r);
+    return body;
+  }
+  { int again = (r.erro == REDE_TRANSPORTE || r.erro == REDE_ENTRADA || r.erro == REDE_INDISPONIVEL) && !(stop && stop(user));
+    rede_resposta_limpar(&r);
+    if (again) {
+      RedeMedida m;
+      memset(&m, 0, sizeof m);
+      body = rede_baixar_bin_medido_controle(url, seconds, NULL, NULL, size, &m);
+      *status = m.status;
+    } }
+  return body;
 }
 
 char *sub_fetch(const char *url, int seconds, int urgent, int (*stop)(void *), void *user, long *size) {
-  char *body = NULL;
-  long n = 0;
   if (size) *size = 0;
   if (!url || !*url) return NULL;
   for (int attempt = 0; attempt < SUB_TRIES; attempt++) {
-    RedeMedida m;
-    double at;
-    int refused, notice;
+    Host *h;
+    char *body;
+    long n = 0;
+    int status, wait, refused, notice;
+    double pause;
     pthread_mutex_lock(&lock);
-    urgentWaiting += urgent;
-    while (busy || (!urgent && urgentWaiting)) pthread_cond_wait(&freed, &lock);
-    urgentWaiting -= urgent;
-    if ((body = fromKept(url, &n)) != NULL) {   // another thread brought it meanwhile
+    h = hostOf(url);
+    if ((body = fromKept(url, &n)) == NULL) {
+      if (!takeTurn(h, urgent, stop, user)) { pthread_mutex_unlock(&lock); return NULL; }
+      if ((body = fromKept(url, &n)) != NULL) h->busy = 0;   // another thread brought it meanwhile
+    }
+    if (body) {
       pthread_cond_broadcast(&freed);
       pthread_mutex_unlock(&lock);
       if (size) *size = n;
       return body;
     }
-    busy = 1;
-    at = nextAt;
     pthread_mutex_unlock(&lock);
-    if (waitUntil(at, stop, user)) { refused = notice = 0; attempt = SUB_TRIES; }
-    else {
-      memset(&m, 0, sizeof m);
-      n = 0;
-      body = rede_baixar_bin_medido_controle(url, seconds, NULL, NULL, &n, &m);
-      refused = !body && (m.status == 429 || m.status == 503);
-      notice = body && sub_is_notice(body, n);
-    }
+    body = request(url, seconds, stop, user, &n, &status, &wait);
+    refused = !body && (status == 429 || status == 503);
+    notice = body && sub_is_notice(body, n);
+    pause = refused ? SUB_RETRY_MS * (double)(1 << (attempt < 2 ? attempt : 2)) : notice ? SUB_NOTICE_MS : SUB_GAP_MS;
+    if (refused && wait > 0 && wait * 1000.0 > pause) pause = wait > 10 ? 10000.0 : wait * 1000.0;
     pthread_mutex_lock(&lock);
-    busy = 0;
-    nextAt = now() + (refused ? SUB_RETRY_MS * (double)(1 << (attempt < 2 ? attempt : 2)) : notice ? SUB_NOTICE_MS : SUB_GAP_MS);
-    if (body && !notice && n > 0) keep(url, body, n);
+    h->busy = 0;
+    if (now() + pause > h->nextAt) h->nextAt = now() + pause;
+    if (body && !notice) keep(url, body, n);
     pthread_cond_broadcast(&freed);
     pthread_mutex_unlock(&lock);
-    if (!refused && !notice) break;
+    if (!refused && !notice) { if (size) *size = n; return body; }
     printf("[subtitle] the server %s: try %d of %d\n", refused ? "refused (too many requests)" : "sent an error notice instead of the subtitle",
            attempt + 1, SUB_TRIES);
     fflush(stdout);
     free(body);
-    body = NULL;
   }
-  if (body && size) *size = n;
-  return body;
+  return NULL;
 }

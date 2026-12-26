@@ -3,12 +3,13 @@
 // The player, the second subtitle and the check that looks for one in sync each downloaded on their own, the same files
 // more than once and several at a time. OpenSubtitles answered 429 (too many requests), or 200 with a "subtitle" of one
 // line saying "error getting sub ... sub id N", which was shown as the real one: every other line was missing.
-// Here: one request at a time with a pause between them, what already came is not asked for again, and a refusal or an
+// Here: one request at a time to each server with a pause between them, what already came is not asked for again, and a refusal or an
 // error notice waits and tries again.
 #ifndef NV_SUBFETCH_H
 #define NV_SUBFETCH_H
 // Blocks (never call it from the drawing thread). A copy of the body, ended by a zero and freed by the caller, or NULL.
-// `urgent`: what the person is waiting for goes before the background check. `stop` may be NULL.
+// `urgent`: what the person is waiting for goes before the background check. `stop` may be NULL; it is asked while waiting and
+// during the download, without any lock of this file held.
 char *sub_fetch(const char *url, int seconds, int urgent, int (*stop)(void *), void *user, long *size);
 // 1 = the body is a server's error notice made to look like a subtitle.
 int sub_is_notice(const char *body, long size);
