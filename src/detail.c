@@ -6595,6 +6595,21 @@ static void desenhaPessoa(float a) {
 // cheia, que gfx_rect transforma em glClear; cada cartao e UM quad opaco
 // (GFX_JANELA) com os cantos no SDF. Na abertura a folha sobe sobre a home e
 // a janela cresce do cartaz da fileira ate o cartao.
+// The two ends of the card's window (gfx_window_ready), asked for only when nothing has moved for a third of a
+// second: two full-screen bakes must not land in the middle of a slide or a scroll.
+static void carWindowReady(GLuint tex, float page, int lit) {
+  static float last[4];
+  static Uint32 since;
+  float now[4] = { carOff, cartao, pg, scrollY }, amb = nv_ambiente_forca;
+  Uint32 t0 = SDL_GetTicks();
+  int i, moved = 0;
+  for (i = 0; i < 4; i++) { if (fabsf(now[i] - last[i]) > 0.0005f) moved = 1; last[i] = now[i]; }
+  if (moved || !since) since = t0 ? t0 : 1;
+  if (t0 - since < 330u) return;
+  if (lit) nv_ambiente_forca = 1.0f;   // as while it opens: the light shows through the page's veil
+  gfx_window_ready(tex, CAR_VEU, page);
+  nv_ambiente_forca = amb;
+}
 static void carFundo(void) {
   float s = suave(t), raio, passo, veuPag, veu, a;
   GfxRect h = carBuraco(&raio), tela = { 0, 0, NV_TELA_W, NV_TELA_H };
@@ -6679,6 +6694,14 @@ static void carFundo(void) {
                           ak * expandida * (1.0f - (especial ? pg : 0.85f * pg)), pg);
         continue;
       }
+      // While the window changes size: the two baked ends blended through it. Also asked for at rest, so that they
+      // are there when it starts.
+      { const float page = especial ? 1.0f : ajustes_detalhe_veu();
+        if (k == carAplicado && k == carPos) {
+          if (s < 0.9999f || cartao < 0.9995f) {
+            if (gfx_window_blend(r, tex, CAR_VEU, page, especial ? pg : 0.85f * pg, expandida, raio / r.h, ak)) continue;
+          } else carWindowReady(tex, page, especial);
+        } }
       gfx_rect(r, tex, GFX_JANELA, veu, (especial ? pg : 0.85f * pg), expandida,
                raio / r.h, 1, 1, 1, ak * (especial ? 1.0f - 0.002f * expandida : 1.0f)); }
   }
@@ -6782,6 +6805,13 @@ static void detalheFundo(float s) {
   if (pg > 0.01f && !detail_cobre_tela()) {
     GfxRect tela = { 0, 0, NV_TELA_W, NV_TELA_H };
     gfx_cor(tela, 0.0f, NV_COR_FUNDO_R, NV_COR_FUNDO_G, NV_COR_FUNDO_B, pg);
+  }
+  // On the page the two ends stay ready for the way back to the card.
+  if (carro && !comTrailer && tex && !artePoster) {
+    int lit = modo == FUNDO_FROST || modo == FUNDO_BORRADA;
+    gfx_tex_aspect_atual = tex_aspecto(arte);
+    carWindowReady(tex, lit ? 1.0f : ajustes_detalhe_veu(), lit);
+    gfx_tex_aspect_atual = 0.0f;
   }
   // Frost independe da textura; a arte e apenas a camada opcional do topo.
   if (modo == FUNDO_ARTE || comTrailer ||

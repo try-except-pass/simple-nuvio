@@ -295,7 +295,9 @@ typedef enum {
   GFX_HDR_OUTPUT = 53,     // Final SDR UI to HDR conversion; preserves all color accuracy
   // Selected internally for GFX_CARD at rest: no focus, veil or letterbox.
   GFX_CARD_REST = 54,
-  GFX_NMODOS = 55
+  // Two baked pictures of the same art seen through one rounded window (gfx_window_blend).
+  GFX_WINDOW_BLEND = 55,
+  GFX_NMODOS = 56
 } GfxModo;
 
 typedef struct {
@@ -654,6 +656,12 @@ void gfx_sombra_sob(GfxRect s, float foco, float parx, float raio, float cr, flo
 int gfx_assar_conferir(GfxRect r, GLuint tex, GfxModo modo, float ca);
 // Get the bake of a layer that is about to appear ready, wherever it is now (also off the screen): called every
 // frame while the screen is still. 1 = it is ready.
+// The window of GFX_JANELA while it grows or shrinks: a blend of the two ends (`open` 0 = card, 1 = page), both
+// full-screen bakes, instead of the full shader over the whole window. gfx_window_ready asks for the two bakes
+// (call it before the movement); gfx_window_blend returns 0, drawing nothing, while they are not there.
+void gfx_window_ready(GLuint tex, float veilCard, float veilPage);
+int gfx_window_blend(GfxRect r, GLuint tex, float veilCard, float veilPage, float scrolled, float open, float raio,
+                     float ca);
 int gfx_bake_ahead(GfxRect r, GLuint tex, GfxModo modo, float foco, float parx, float pary, float raio);
 // Destaque em camadas numa passada so (o crossfade): devolve 0 sem desenhar
 // se nao puder garantir o mesmo pixel do caminho em duas passadas.

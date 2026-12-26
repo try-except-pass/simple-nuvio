@@ -1736,6 +1736,17 @@ static const char *FS_CORPO[GFX_NMODOS] = {
   "  float m = borda(sdf(vUv, uRaio, uAspect));\n"
   "  gl_FragColor = vec4(texture2D(uTex, clamp(cover(vUv), 0.0, 1.0)).rgb * 0.80, m * uCor.a);\n"
   "}\n",
+  // The two ends of GFX_JANELA, already baked (premultiplied, bottom row first): uTex the card, uTexB the page,
+  // uPar.y how far open, uPar.x how far the page has scrolled.
+  [GFX_WINDOW_BLEND] = "void main(){\n"
+  "  float m = bordaR(vUv, uRaio, uAspect);\n"
+  "  if (m <= 0.001) discard;\n"
+  "  vec2 u = uJan.xy + vUv * uJan.zw;\n"
+  "  u.y = 1.0 - u.y;\n"
+  "  vec4 t = mix(texture2D(uTex, u), texture2D(uTexB, u), uPar.y);\n"
+  "  vec3 c = mix(t.rgb / max(t.a, 0.004), uFundo, uPar.x * (1.0 - uPar.y));\n"
+  "  gl_FragColor = vec4(c, t.a * uCor.a * m * (1.0 - uPar.x * uPar.y));\n"
+  "}\n",
 };
 
 // Cada corpo declara o que usa; montar so o necessario mantem o shader enxuto.
@@ -1781,7 +1792,8 @@ static const struct { int sdf, cover; } PRECISA[GFX_NMODOS] = {
   {0,0},   /* GFX_COPIA_NITIDA */
   {0,0}, {0,0}, {0,0},   /* GFX_COPIA_EASU, GFX_COPIA_LANCZOS, GFX_RCAS */
   {0,0},   /* GFX_HDR_OUTPUT */
-  {1,1}    /* GFX_CARD_REST */
+  {1,1},   /* GFX_CARD_REST */
+  {1,0}    /* GFX_WINDOW_BLEND */
 };
 
 static GLuint compila(GLenum tipo, const char *src) {
@@ -1892,6 +1904,7 @@ int gfx_iniciar(void) {
   }
   // Without it posters at rest just keep the full GFX_CARD.
   if (!progMontar(GFX_CARD_REST)) progs[GFX_CARD_REST].prog = 0;
+  if (!progMontar(GFX_WINDOW_BLEND)) progs[GFX_WINDOW_BLEND].prog = 0;
   glUseProgram(progs[GFX_CARD].prog);
   progAtual = GFX_CARD;
 
@@ -2658,14 +2671,17 @@ static int assarTentar(GfxRect r, GLuint tex, GfxModo modo, float foco, float pa
     vaza = -1;   // not part of the key (the settled bake's), only the checks and the copy below
     opaco = 0;
   }
+  // The preview card opening into the page: the page's veil lets the light under it through (uVaza).
+  if (modo == GFX_JANELA && nv_ambiente_forca > 0.001f && pary > 0.001f) vaza = 1;
   if (opaco ? (!tex || ca * gfx_opacidade_grupo < 0.999f || raio > 0.0f || parx > 0.5f)
-      : vaza ? (!tex || ca * gfx_opacidade_grupo <= 0.001f || raio > 0.0f || parx > 0.5f)
+      : vaza && modo != GFX_JANELA ? (!tex || ca * gfx_opacidade_grupo <= 0.001f || raio > 0.0f || parx > 0.5f)
              : (ca * gfx_opacidade_grupo <= 0.001f || efeitosLeves))
     return 0;
   // Over the immersive light or a deferred background (Frost, Blurred art), the backdrop reads it through uAmb
   // and comes out opaque in one pass (gfx_rect's comAmb): cacheable too, baked and copied at the same position
   // (uAmb is read at the screen position). Any other ambient case blends: the leaking path above, or not cached.
-  comAmb = !vaza && nv_ambiente_forca > 0.001f;
+  // The closed preview card (GFX_JANELA, uPar.y = 0) does not read the light at all.
+  comAmb = !vaza && modo != GFX_JANELA && nv_ambiente_forca > 0.001f;
   if (comAmb && !(opaco && ambIntacta && ambFonte && !efeitosMinimos && progs[modo].ambOn >= 0)) return 0;
   if (gfx_desliza_atual != 0.0f || miniAtiva || snapAtivo || giroOn || gfxTr.on ||
       gfx_hdr_ui < 0.999f || ((gfx_modos_desligados >> (unsigned)modo) & 1ull) || dinPendente ||
@@ -2893,6 +2909,38 @@ int gfx_bake_ahead(GfxRect r, GLuint tex, GfxModo modo, float foco, float parx, 
   assarAhead = 0;
   return found;
 }
+// The two ends as full-screen layers; the slots that hold them, or -1.
+static int windowEnds(GLuint tex, float veilCard, float veilPage, int *card, int *page) {
+  GfxRect full = { 0, 0, NV_TELA_W, NV_TELA_H };
+  float jan[4];
+  memcpy(jan, gfx_janela_atual, sizeof jan);
+  gfx_janela_atual[0] = gfx_janela_atual[1] = 0.0f; gfx_janela_atual[2] = gfx_janela_atual[3] = 1.0f;
+  *card = gfx_bake_ahead(full, tex, GFX_JANELA, veilCard, 0.0f, 0.0f, 0.0f) ? assarFound : -1;
+  *page = gfx_bake_ahead(full, tex, GFX_JANELA, veilPage, 0.0f, 1.0f, 0.0f) ? assarFound : -1;
+  memcpy(gfx_janela_atual, jan, sizeof jan);
+  return *card >= 0 && *page >= 0;
+}
+void gfx_window_ready(GLuint tex, float veilCard, float veilPage) {
+  int card, page;
+  if (tex && progs[GFX_WINDOW_BLEND].prog) (void)windowEnds(tex, veilCard, veilPage, &card, &page);
+}
+int gfx_window_blend(GfxRect r, GLuint tex, float veilCard, float veilPage, float scrolled, float open, float raio,
+                     float ca) {
+  int card, page;
+  if (!tex || !progs[GFX_WINDOW_BLEND].prog || gfx_assar_desligado || miniAtiva || snapAtivo) return 0;
+  open = open < 0.0f ? 0.0f : open > 1.0f ? 1.0f : open;
+  if (!windowEnds(tex, veilCard, veilPage, &card, &page)) {
+    if (card < 0 || open > 0.0f) return 0;
+    page = card;   // opening from the row: only the card shows
+  }
+  gfx_assar_copias++;
+  camTexB = assar[page].alvo.tex;
+  gfxRect_(r, assar[card].alvo.tex, GFX_WINDOW_BLEND, 0, scrolled, open, raio, 1, 1, 1, ca);
+  glActiveTexture(GL_TEXTURE2);
+  glBindTexture(GL_TEXTURE_2D, 0);
+  glActiveTexture(GL_TEXTURE0);
+  return 1;
+}
 // 1 = this GFX_CARD draw takes none of the shader's optional paths, so the
 // short GFX_CARD_REST gives the same pixels. Most posters on any screen.
 static int cardAtRest(GfxRect r, float foco) {
@@ -3066,6 +3114,7 @@ static void gfxRect_(GfxRect r, GLuint tex, GfxModo modo, float foco,
     duplo = 1; opaco = 1;
     comAmb = nv_ambiente_forca > 0.001f;
   }
+  if (modo == GFX_WINDOW_BLEND) duplo = 1;
   if (modo == GFX_VITRINE_DIN) opaco = 1;
   cheia = !giroOn && r.x <= 0.0f && r.y <= 0.0f && r.x + r.w >= NV_TELA_W && r.y + r.h >= NV_TELA_H;
   // COR CHAPADA DE TELA CHEIA, canto vivo e alfa 1 (o fundo opaco que varias
