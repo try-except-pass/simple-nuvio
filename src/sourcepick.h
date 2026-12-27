@@ -4,6 +4,7 @@
 #ifndef NV_SOURCEPICK_H
 #define NV_SOURCEPICK_H
 #include "select.h"
+#include "othertitle.h"
 #include "streams.h"
 #include <stdint.h>
 
@@ -11,9 +12,10 @@
 void sourcepick_map(const Stream *s, SelStream *out);
 
 // Main thread.
-// What is about to play, said before sourcepick_begin: the id sent to the add-ons. The streams left by holding OK are
-// remembered under it while the app is open (R25).
-void sourcepick_about(const char *target);
+// What is about to play, said before sourcepick_begin. The streams left by holding OK are remembered under `target`,
+// the id sent to the add-ons, while the app is open (R25). `want` tells another title's file by its name (R26).
+void sourcepick_about(const char *target, const TitleWanted *want);
+void sourcepick_trust(int i);             // the person picked this very file before: its name is not questioned
 // New playback: forget results, switch, deadline and hand pick. The remembered
 // stream of the title (R23) and the next-episode one (R24), -1 = none.
 void sourcepick_begin(int remembered, int preferred);

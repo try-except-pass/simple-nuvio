@@ -901,6 +901,13 @@ const FontePref *fontepref_do_titulo(const char *id) {
 
 int fontepref_tem(const char *id) { return fontepref_do_titulo(id) != NULL; }
 
+int fontepref_same_file(const char *id, const Stream *s) {
+  const FontePref *p = fontepref_do_titulo(id);
+  char key[FONTEPREF_ARQUIVO];
+  if (!p || !s || !p->arquivo[0]) return 0;
+  fileKey(s->arquivo, key, sizeof key);
+  return !strcmp(key, p->arquivo);
+}
 int fontepref_guardar(const char *id, const Stream *s) {
   char base[24];
   int k;

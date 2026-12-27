@@ -44,7 +44,8 @@ static struct {
   long deadline;
   int switched, picked, chosen;
   int subPicked;            // a subtitle was picked by hand this playback (R5)
-  uint64_t remembered, preferred;   // by identity: the list may be replaced
+  uint64_t remembered, preferred, trusted;   // by identity: the list may be replaced
+  unsigned told;            // list whose other-title files were already logged
   unsigned seen;
   long fired;               // deadline already reported
   int asked;                // the person asked for another stream (sourcepick_next)
@@ -54,6 +55,8 @@ static struct {
 static struct { uint64_t title, stream; } left[LEFT_MAX];
 static int leftAt;
 static uint64_t about;      // hash of the id that is playing
+static TitleWanted wantedTitle;
+static char wantedName[160];
 
 static uint64_t hashStr(const char *s) {
   uint64_t h = 1469598103934665603ull;
@@ -120,7 +123,13 @@ void sourcepick_begin(int remembered, int preferred) {
   play.seen = atomic_load(&serial);
 }
 
-void sourcepick_about(const char *target) { about = hashStr(target); }
+void sourcepick_about(const char *target, const TitleWanted *want) {
+  about = hashStr(target);
+  wantedTitle = *want;
+  snprintf(wantedName, sizeof wantedName, "%s", want->name ? want->name : "");
+  wantedTitle.name = wantedName;
+}
+void sourcepick_trust(int i) { play.trusted = keyAt(i); }
 
 static int leftFind(uint64_t stream) {
   for (int i = 0; stream && i < LEFT_MAX; i++)
@@ -164,7 +173,7 @@ void sourcepick_playing(int i) { note(i, SEL_LINK_OK, 1, 0); }
 void sourcepick_duration(int i, long ms) { note(i, -1, 0, ms); }
 
 void sourcepick_decide(int current, int runtimeSec, SelSourceOut *out) {
-  int n = stream_n(), nSub = 0, i, u;
+  int n = stream_n(), nSub = 0, i, u, nOther = 0;
   SelSourceIn in = { 0 };
   Legenda *leg = malloc(sizeof *leg * LEG_MAX);
   SelStream *st = calloc((size_t)(n > 0 ? n : 1), sizeof *st);
@@ -194,7 +203,15 @@ void sourcepick_decide(int current, int runtimeSec, SelSourceOut *out) {
     // refused earlier: too big for this decoder, or died in a previous playback
     if (!stream_automatico_disponivel(at[i])) st[i].filtered = 1;
     st[i].left = leftFind(keys[i]) >= 0;
+    st[i].otherTitle = keys[i] != play.trusted && othertitle_is(s->arquivo, &wantedTitle);
+    if (st[i].otherTitle && play.told != stream_lista_geracao()) {
+      printf("[fonte] another title by its file name, kept for last: %s\n", s->arquivo);
+      nOther++;
+    }
   }
+
+  play.told = stream_lista_geracao();
+  if (nOther) fflush(stdout);
 
   pthread_mutex_lock(&lock);
   for (i = 0; i < n; i++) {

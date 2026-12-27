@@ -281,6 +281,8 @@ void fontepref_nivel(const Stream *s, char *dst, unsigned tam);
 // Guarda a escolha e GRAVA. `id` pode vir com episodio; e cortado aqui.
 // Devolve 1 quando a tabela mudou. Fonte sem provedor nao entra.
 int fontepref_guardar(const char *id, const Stream *s);
+// 1 = the hand pick saved for this title is a file of this very name.
+int fontepref_same_file(const char *id, const Stream *s);
 
 // A preferencia deste titulo, ou NULL. VENCIDA CONTA COMO INEXISTENTE (ver
 // FONTEPREF_VALIDADE_S): devolve NULL e a linha fica no arquivo, para ser

@@ -470,7 +470,106 @@ static void R25_streams_left_do_not_count_as_broken(void) {
   CHECK_EQ(out.action, SEL_PLAY); CHECK_EQ(out.index, 8);
 }
 
+// ---- R26: a file that belongs to another title
+static int film(const char *file, const char *name, int year) {
+  TitleWanted t = { name, year, 0, 0 };
+  return othertitle_is(file, &t);
+}
+static int episode(const char *file, int s, int e) {
+  TitleWanted t = { "Show", 2020, s, e };
+  return othertitle_is(file, &t);
+}
+
+static void R26_another_film_by_its_year(void) {
+  CHECK(film("Stratosphere.2014.1080p.WEB-DL.x264.mkv", "Stratos", 2024));
+  CHECK(film("Pack/Some Film (1998) [1080p].mkv", "Some Film", 2015));
+  CHECK(!film("Stratos.2024.1080p.WEB-DL.x264.mkv", "Stratos", 2024));
+  CHECK(!film("Stratos.2025.1080p.WEB-DL.mkv", "Stratos", 2024));        // released a year apart
+  CHECK(!film("Le.Fabuleux.Destin.2001.1080p.mkv", "O Fabuloso Destino", 2001));   // another name is no evidence
+  CHECK(!film("Stratos.1080p.WEB-DL.mkv", "Stratos", 2024));             // no year
+  CHECK(!film("Some.Film.1080p.2160x1080.2019.mkv", "Some Film", 2005)); // after the quality words
+  CHECK(!film("", "Some Film", 2005));
+  CHECK(!film("Some.Film.1999.mkv", "Some Film", 0));                    // the film's year is not known
+}
+
+static void R26_numbers_that_are_not_the_release_year(void) {
+  CHECK(!film("Blade.Runner.2049.2017.2160p.mkv", "Blade Runner 2049", 2017));
+  CHECK(!film("Blade.Runner.2049.1080p.mkv", "Blade Runner 2049", 2017));
+  CHECK(!film("1917.1080p.BluRay.mkv", "1917", 2019));
+  CHECK(!film("2012.2009.1080p.mkv", "2012", 2009));
+  CHECK(!film("Alien.1979.Remastered.2019.2160p.mkv", "Alien", 1979));
+  CHECK(!film("Alien.Remastered.2019.2160p.mkv", "Alien", 1979));
+  CHECK(!film("Alien.Collection.1979-1997.1080p.mkv", "Aliens", 1986));
+  CHECK(film("Blade.Runner.2049.2017.2160p.mkv", "Blade Runner", 1982));
+}
+
+static void R26_another_episode_of_the_season(void) {
+  CHECK(episode("Show.S01E02.1080p.mkv", 1, 3));
+  CHECK(episode("Show 1x02 720p.mkv", 1, 3));
+  CHECK(!episode("Show.S01E03.1080p.mkv", 1, 3));
+  CHECK(!episode("show.s01e003.1080p.mkv", 1, 3));
+  CHECK(!episode("Show.S02E03.1080p.mkv", 1, 15));        // seasons are numbered differently
+  CHECK(!episode("Show.S01E02E03.1080p.mkv", 1, 3));
+  CHECK(!episode("Show.S01E02-E03.1080p.mkv", 1, 3));
+  CHECK(!episode("Show.S01E02-03.1080p.mkv", 1, 3));
+  CHECK(!episode("Show.1280x720.x264.mkv", 1, 3));
+  CHECK(!episode("Show - 05.mkv", 1, 3));
+}
+
+static void R26_another_title_is_the_last_resort(void) {
+  setup(3);
+  w.s[0].otherTitle = 1;
+  in.remembered = 0;
+  go();
+  CHECK_EQ(out.action, SEL_PLAY); CHECK_EQ(out.index, 1);
+  ask(2);
+  CHECK_EQ(out.index, 1);
+  setup(2);
+  w.s[0].otherTitle = w.s[1].otherTitle = 1;
+  go();   // nothing else: the rule may be wrong
+  CHECK_EQ(out.action, SEL_PLAY); CHECK_EQ(out.index, 0);
+  setup(3);
+  w.s[0].otherTitle = 1; in.picked = 0; in.current = 0; in.elapsedMs = 200000;
+  checkedSub(&w, 1, "pt-PT", SEL_SUB_SYNCED);
+  go();   // picked by hand
+  CHECK_EQ(out.action, SEL_KEEP);
+}
+
+// The marks through the app's side: kept under the title, dropped by a hand pick.
+static void R25_R26_marks_belong_to_the_title(void) {
+  static Stream s[3];
+  TitleWanted want = { "Some Film", 2015, 0, 0 };
+  memset(s, 0, sizeof s);
+  for (int i = 0; i < 3; i++) {
+    snprintf(s[i].provedor, sizeof s[i].provedor, "AddOn");
+    snprintf(s[i].url, sizeof s[i].url, "http://127.0.0.1/%d.mkv", i);
+    snprintf(s[i].arquivo, sizeof s[i].arquivo, "Some.Film.%d.1080p.GRP%d.mkv", i == 0 ? 1998 : 2015, i);
+    s[i].altura = 1080;
+  }
+  stream_definir_lista(s, 3);
+  sourcepick_about("tt1", &want); sourcepick_begin(-1, -1);
+  sourcepick_decide(-1, 0, &out);
+  CHECK_EQ(out.action, SEL_PLAY); CHECK_EQ(out.index, 1);
+  sourcepick_next(1, 0, &out);
+  CHECK_EQ(out.index, 2);
+  sourcepick_left(1);
+  sourcepick_begin(-1, -1); sourcepick_decide(-1, 0, &out);
+  CHECK_EQ(out.index, 2);
+  sourcepick_about("tt2", &want); sourcepick_begin(-1, -1); sourcepick_decide(-1, 0, &out);
+  CHECK_EQ(out.index, 1);
+  sourcepick_about("tt1", &want); sourcepick_begin(-1, -1); sourcepick_manual(1);
+  sourcepick_begin(-1, -1); sourcepick_decide(-1, 0, &out);
+  CHECK_EQ(out.index, 1);
+  sourcepick_begin(0, -1); sourcepick_trust(0); sourcepick_decide(-1, 0, &out);
+  CHECK_EQ(out.index, 0);
+}
+
 int main(void) {
+  RUN(R26_another_film_by_its_year);
+  RUN(R26_numbers_that_are_not_the_release_year);
+  RUN(R26_another_episode_of_the_season);
+  RUN(R26_another_title_is_the_last_resort);
+  RUN(R25_R26_marks_belong_to_the_title);
   RUN(R25_goes_to_the_next_one_and_round_the_list);
   RUN(R25_prefers_the_one_already_found_with_a_fitting_subtitle);
   RUN(R25_original_audio_first);

@@ -95,6 +95,7 @@
 #include "sizeguide.h"
 #include "layoutguide.h"
 #include "sourcepick.h"
+#include "anos.h"
 #include "streamfitdur.h"
 #include "streamfitpassiva.h"
 #include "vazao.h"
@@ -1076,9 +1077,18 @@ static void selConferir(const SelSourceOut *o) {
 
 static void sourcepickStart(int remembered, int preferred) {
   char target[64];
+  const CatItem *c = cat_item(player_indice());
+  TitleWanted want = { 0 };
   alvoPlayer(target, sizeof target);
-  sourcepick_about(target);
+  if (c) {
+    player_episodio_atual(&want.season, &want.episode);
+    want.name = c->titulo;
+    if (!strcmp(c->tipo, "movie")) { want.episode = 0; want.year = nv_ano_meta(c->meta); }
+  }
+  sourcepick_about(target, &want);
   sourcepick_begin(remembered, preferred);
+  if (remembered >= 0 && !want.episode && c && fontepref_same_file(c->imdb, stream_item(remembered)))
+    sourcepick_trust(remembered);
 }
 
 static void abrirFonteManualDireta(const Stream *s, int i) {
@@ -2898,7 +2908,7 @@ void app_atualizar(float dt, Uint32 agora) {
   if (aguardandoFonte == 2 && fonteEscolhida != -2) {
     const Stream *s = fonteEscolhida >= 0 ? stream_item(fonteEscolhida) : NULL;
     aguardandoFonte = 0;
-    printf("[fonte] selector: %s\n", s ? s->rotulo : "(no stream)");
+    printf("[fonte] selector: %s, file %s\n", s ? s->rotulo : "(no stream)", s && s->arquivo[0] ? s->arquivo : "-");
     marco(s ? "fonte escolhida" : "nenhuma fonte serve");
     // HDR/DV is stated before the video starts: it is what tv.display is told.
     if (s) video_definir_dv(s->dolbyVision);
