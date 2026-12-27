@@ -2429,7 +2429,7 @@ static void corpoNeste(GfxRect r, float a, void *u) {
   nesteLinhas = el.n;
   for (int i = 0; i < el.n; i++, y += NESTE_PASSO) {   // one row each: the actor, the character beside
     TxtLinha n = txt_linha_corta(TXT_ILHA_NOME, el.p[i].nome, 243, 242, 239, 255, w * 0.6f - 16.0f);
-    TxtLinha p = txt_linha_corta(TXT_ILHA_APOIO, el.p[i].personagem, 158, 157, 155, 255, w * 0.4f);
+    TxtLinha p = txt_linha_corta(TXT_ILHA_APOIO, el.p[i].personagem, 243, 242, 239, 255, w * 0.4f);
     txt_desenhar_alpha(n, x, y + (NESTE_PASSO - (float)n.h) * 0.5f, a);
     txt_desenhar_alpha(p, x + w * 0.6f, y + (NESTE_PASSO - (float)p.h) * 0.5f, a);
   }
