@@ -116,6 +116,7 @@ static int telaW = (int)NV_TELA_BASE_W, telaH = (int)NV_TELA_BASE_H;
 // escala do alvo. Fora dela, a tela cheia de sempre.
 static float uTelaW = NV_TELA_BASE_W, uTelaH = NV_TELA_BASE_H;
 static int   miniAtiva, miniPxW, miniPxH;
+static float miniShare = 1.0f;   // the part of the target the scissor lets through: a bake's band, for the fill counts
 static float miniX0, miniY0, miniEsc;
 // O alvo da TELA (o ultimo gfx_tamanho_alvo): a unidade de gfx_fill_gpu. Os
 // alvos pequenos (luz assada, snapshot) mudam telaW por dentro e contam pelo
@@ -3265,8 +3266,8 @@ static void gfxRect_(GfxRect r, GLuint tex, GfxModo modo, float foco,
     if (gfx_rastro_grandes && (area >= 0.12f || (modo == GFX_COR && area >= 0.01f)))
       printf("[qd-rect] modo=%d %.0fx%.0f@%.0f,%.0f a=%.2f raio=%.0f tex=%u\n", (int)modo, r.w, r.h, r.x, r.y,
              ca * gfx_opacidade_grupo, raio, (unsigned)tex);
-    gfx_fill += area;
-    gfx_fill_modo[modo] += area;
+    gfx_fill += area * miniShare;
+    gfx_fill_modo[modo] += area * miniShare;
     { float sx0 = r.x + r.w * subAtual[0], sy0 = r.y + r.h * subAtual[1];
       float sx1 = r.x + r.w * subAtual[2], sy1 = r.y + r.h * subAtual[3];
       float x0 = sx0 < 0.0f ? 0.0f : sx0, y0 = sy0 < 0.0f ? 0.0f : sy0;
@@ -3274,7 +3275,7 @@ static void gfxRect_(GfxRect r, GLuint tex, GfxModo modo, float foco,
       float y1 = sy1 > NV_TELA_H ? NV_TELA_H : sy1;
       if (x1 > x0 && y1 > y0) {
         double vis = (double)((x1 - x0) * (y1 - y0)) / (NV_TELA_W * NV_TELA_H);
-        gfx_fill_vis += vis;
+        gfx_fill_vis += vis * miniShare;
         // "Cheia" = cobre meia tela NA TELA: a parte de um cartao vizinho que
         // sai pela borda nao custa fill, entao nao conta.
         if (vis < 0.5) area = 0.0f;
@@ -5698,6 +5699,7 @@ static void assarComecar(GfxMini *m, int px0, int py0, int inteiro, int row, int
   glClearColor(0, 0, 0, 0);
   if (row == 0) glClear(GL_COLOR_BUFFER_BIT);
   if (rows < m->h) { glEnable(GL_SCISSOR_TEST); glScissor(0, row, m->w, rows); }
+  miniShare = (float)rows / (float)m->h;
   miniEscAnt = escAtiva; escAtiva = 1.0f;
   miniTrAnt = gfxTr; gfxTr.on = 0;
   miniAtiva = 1; miniPxW = m->w; miniPxH = m->h;
@@ -5741,6 +5743,7 @@ void gfx_mini_terminar(void) {
   if (!miniAtiva) return;
   GFX_OUTRO_INI();
   miniAtiva = 0;
+  miniShare = 1.0f;
   escAtiva = miniEscAnt;
   gfxTr = miniTrAnt;
   uTelaW = NV_TELA_W; uTelaH = NV_TELA_H;
