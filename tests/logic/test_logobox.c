@@ -78,6 +78,20 @@ static void light_letters_over_a_block_are_untouched(void) {
   fill(4, 34, 196, 50, 200, 200, 200, 255);
   CHECK_EQ(logobox_inside(px, W, H, W * 4, 1), 0);
 }
+// Two bars, one above the other, and a dark word beside them: both keep their letters.
+static void two_blocks_both_keep_their_letters(void) {
+  fill(0, 0, W, H, 0, 0, 0, 0);
+  for (int b = 0; b < 2; b++) {
+    fill(4, 2 + b * 40, 150, 36 + b * 40, 0, 0, 0, 255);
+    for (int k = 0; k < 4; k++) fill(16 + k * 34, 8 + b * 40, 28 + k * 34, 30 + b * 40, 255, 255, 255, 255);
+  }
+  fill(160, 10, 190, 60, 20, 20, 20, 255);
+  CHECK_EQ(logobox_inside(px, W, H, W * 4, 1), 1);
+  CHECK_EQ(at(8, 5, 0), 0);
+  CHECK_EQ(at(8, 45, 0), 0);
+  CHECK_EQ(at(20, 60, 0), 255);
+  CHECK_EQ(at(170, 30, 0), 255);
+}
 // Dune: a black disc with light letters in it, and light letters beside it.
 static void a_disc_with_light_letters_is_shown_as_it_is(void) {
   fill(0, 0, W, H, 0, 0, 0, 0);
@@ -110,6 +124,7 @@ int main(void) {
   RUN(black_letters_beside_the_disc_still_turn_white);
   RUN(a_few_light_scratches_are_not_lettering);
   RUN(block_with_light_letters_stays_and_the_rest_turns_white);
+  RUN(two_blocks_both_keep_their_letters);
   RUN(block_is_only_marked_when_not_a_title_logo);
   RUN(block_without_light_letters_is_an_ordinary_dark_logo);
   RUN(light_letters_over_a_block_are_untouched);

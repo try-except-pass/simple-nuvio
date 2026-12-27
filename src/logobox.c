@@ -90,15 +90,16 @@ static int darkCutOut(const unsigned char *rgba, int w, int h, int pitch) {
   }
   return n && n * 10 < all * 9 && sum / n < NV_LOGO_LUM_MIN && colour / n < NV_LOGO_CROMA_MAX;
 }
+#define BLOCKS 6   // each is a sixth of the picture at least
 int logobox_inside(unsigned char *rgba, int w, int h, int pitch, int paint) {
-  int *stack, box[4], found = 0;
+  int *stack, box[BLOCKS][4], found = 0;
   long darkAll = 0, darkLit = 0;   // dark pixels, and those in a piece with light lettering of its own
   unsigned char *seen;
   if (!rgba || w < 16 || h < 16 || !darkCutOut(rgba, w, h, pitch)) return 0;
   seen = calloc((size_t)w, (size_t)h);
   stack = malloc(sizeof *stack * (size_t)w * (size_t)h);
-  // Each piece of the logo in turn, until one is a full rectangle, dark with light lettering in it.
-  for (int start = 0; seen && stack && !found && start < w * h; start++) {
+  // Each piece of the logo in turn: the full rectangles, dark with light lettering in them, are its blocks.
+  for (int start = 0; seen && stack && start < w * h; start++) {
     long n = 0, bright = 0, dark = 0, area;
     int top = 0, x0 = w, x1 = 0, y0 = h, y1 = 0;
     if (seen[start] || rgba[(size_t)(start / w) * pitch + (size_t)(start % w) * 4 + 3] < OPAQUE) continue;
@@ -120,17 +121,20 @@ int logobox_inside(unsigned char *rgba, int w, int h, int pitch, int paint) {
     if (bright * 100 >= n * 10 && dark * 100 >= n * 20) darkLit += dark;
     area = (long)(x1 - x0 + 1) * (y1 - y0 + 1);
     // A sixth of the picture at least: the bar of a letter is a full rectangle too, but small and all of one colour.
-    if (n * 10 >= area * 9 && area * 6 >= (long)w * h && bright * 100 >= n * 8 && dark * 100 >= n * 20) {
-      box[0] = x0; box[1] = y0; box[2] = x1; box[3] = y1; found = 1;
+    if (found < BLOCKS && n * 10 >= area * 9 && area * 6 >= (long)w * h && bright * 100 >= n * 8 && dark * 100 >= n * 20) {
+      box[found][0] = x0; box[found][1] = y0; box[found][2] = x1; box[found][3] = y1; found++;
     }
   }
   free(seen); free(stack);
   for (int y = 0; found && paint && y < h; y++) for (int x = 0; x < w; x++) {
     unsigned char *q = rgba + (size_t)y * pitch + (size_t)x * 4;
-    // one pixel round the block is its own soft edge
-    if (x >= box[0] - 1 && x <= box[2] + 1 && y >= box[1] - 1 && y <= box[3] + 1) continue;
+    int inside = 0;
+    // one pixel round a block is its own soft edge
+    for (int k = 0; k < found && !inside; k++)
+      inside = x >= box[k][0] - 1 && x <= box[k][2] + 1 && y >= box[k][1] - 1 && y <= box[k][3] + 1;
+    if (inside) continue;
     q[0] = q[1] = q[2] = 255;
   }
   // Any other shape: only when hardly any dark lettering is left without light of its own, which nobody would see.
-  return found || (darkAll > 0 && darkLit * 100 >= darkAll * 85);
+  return found > 0 || (darkAll > 0 && darkLit * 100 >= darkAll * 85);
 }
