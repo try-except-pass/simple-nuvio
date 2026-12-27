@@ -2589,7 +2589,9 @@ double player_duracao_catalogo(void) { return duracaoCatalogo(); }
 static double duracaoCatalogo(void) {
   if (epE <= 0) {
     const CatItem *c = cat_item(idxAtual());
-    return c && !strcmp(c->tipo, "movie") ? (double)duracaoDeMeta(c->meta) : 0.0;
+    double d = c && !strcmp(c->tipo, "movie") ? (double)duracaoDeMeta(c->meta) : 0.0;
+    // A row's entry may carry only the year; the full record's running time is kept apart (#78).
+    return d > 0.0 || !c || strcmp(c->tipo, "movie") ? d : stream_fit_runtime(c->imdb);
   }
   for (int ix = idxAtual(), i = 0; i < cat_n_episodios(ix); i++) {
     const CatEp *ep = cat_episodio(ix, i);

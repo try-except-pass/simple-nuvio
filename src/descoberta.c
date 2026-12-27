@@ -35,6 +35,8 @@
 #include "descdebounce.h"
 #include "nlanc.h"
 #include "trailerapple.h"
+#include "streams.h"
+#include "streamfitdur.h"
 #include <stdint.h>   /* uintptr_t: a geracao viaja no argumento do fio */
 #include <stdio.h>
 #include <string.h>
@@ -7698,6 +7700,15 @@ static void completarRaso(CatItem *dst, const char *corpo, const char *tipo) {
       if (ehSvg(dst->logo) || !strcmp(dst->logo, dst->poster)) dst->logo[0] = 0;
     }
     if (!dst->meta[0]) js_texto_raiz_em(raiz, NULL, "releaseInfo", dst->meta, sizeof dst->meta);
+    // The row's own entry often has the year and no running time: the source choice needs it to refuse a file that
+    // is another title's (#78).
+    if (tipo && !strcmp(tipo, "movie") && dst->imdb[0]) {
+      char runtime[24] = "";
+      double seconds;
+      js_texto_raiz_em(raiz, NULL, "runtime", runtime, sizeof runtime);
+      seconds = streamfitdur_texto(runtime);
+      if (seconds > 0) stream_fit_duracao(dst->imdb, seconds, SF_DUR_METADATA);
+    }
     if (!dst->nota) {
       double nota = js_num(raiz, NULL, "imdbRating", 0);
       if (nota > 0) {

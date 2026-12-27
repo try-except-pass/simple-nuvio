@@ -288,6 +288,8 @@ void stream_folha_abrir(void);
 // SF_DUR_METADATA and SF_DUR_MEDIA are stored apart; 0 clears only the one
 // named, SF_DUR_DESCONHECIDA clears both. Media beats metadata of the target.
 void stream_fit_duracao(const char *alvo, double segundos, StreamfitDuracao origem);
+// The metadata running time reported for this target, in seconds; 0 unknown.
+double stream_fit_runtime(const char *alvo);
 // Catalog runtime lookup used when the sheet opens and no pushed value
 // exists for the target. Called on the UI thread with the exact target id;
 // must answer 0 unless it can prove the runtime belongs to that id.

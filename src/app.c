@@ -1201,7 +1201,7 @@ static void rememberHeld(void) {
 // Every frame while playing: tell the source selector what happened and do what it says.
 static void vigiarSelecao(void) {
   int atual = stream_atual(), falhou = 0, motivo = 0, parcial = 0;
-  static double vistaDur;
+  static double vistaDur, seenRuntime;
   SelSourceOut o;
   if (!player_aberto() || player_quer_sair()) {
     if (selVigiando) sourcepick_stop();
@@ -1222,12 +1222,15 @@ static void vigiarSelecao(void) {
   falhou = motivo != 0;
   if (!falhou && video_fonte_tocou()) {
     double pos = video_pos(), dur = video_duracao(), esperada = player_duracao_catalogo();
-    if (selVista != atual || vistaDur != dur) {   // once per stream and length (0 = a live stream)
+    // once per stream, length (0 = a live stream) and running time (it can arrive after the video)
+    if (selVista != atual || vistaDur != dur || seenRuntime != esperada) {
       selVista = atual;
       vistaDur = dur;
+      seenRuntime = esperada;
       if (dur > 0.0) sourcepick_duration(atual, (long)(dur * 1000.0));
       parcial = dur > 0.0 && esperada > 0 && dur < esperada / 3;   // R3: partial video
       falhou = parcial;
+      if (parcial) { printf("[fonte] stream %d is %.0f s long, the title %.0f s: not this one\n", atual, dur, esperada); fflush(stdout); }
       if (!parcial) sourcepick_playing(atual);   // a partial video never counted as played
     }
     if (!parcial && pos > 0.0 && dur > 0.0) selPos = pos;

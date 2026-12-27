@@ -83,6 +83,14 @@ static void R3_link_that_had_played_is_retried_once(void) {
   CHECK_EQ(out.action, SEL_PLAY); CHECK_EQ(out.index, 1);
 }
 
+// #78: the running time arrived after the wrong file had started.
+static void R3_a_short_file_that_had_played_is_not_retried(void) {
+  setup(3);
+  in.current = 0; w.s[0].durationMs = 1541000; w.s[0].played = 1;
+  go();
+  CHECK_EQ(out.action, SEL_PLAY); CHECK_EQ(out.index, 1);
+}
+
 static void R4_gives_up_after_6_broken_links(void) {
   int i;
   setup(8);
@@ -242,6 +250,25 @@ static void R14_without_original_switches_to_best_that_has_it(void) {
   checkedSub(&w, 2, "pt-PT", SEL_SUB_UNTESTED);
   go();
   CHECK_EQ(out.action, SEL_SWITCH); CHECK_EQ(out.index, 2);
+}
+
+// #78, the Stratos case: a wrong film was kept for 17 s after the right one was confirmed.
+static void R14_wrong_audio_leaves_for_the_first_confirmed_stream(void) {
+  setup(5);
+  in.current = 1; in.elapsedMs = 8500;
+  w.s[0].filtered = 1;
+  w.s[1].addonAudio = "ja,en"; w.c.originalLang = "el";
+  w.s[2].addonAudio = "ru,el"; w.s[3].addonAudio = w.s[4].addonAudio = "";
+  checkedSub(&w, 1, "fr", SEL_SUB_NOFIT);
+  checkedSub(&w, 2, "fr", SEL_SUB_SYNCED);   // the second language: level 2
+  go();
+  CHECK_EQ(out.action, SEL_SWITCH); CHECK_EQ(out.index, 2);
+  w.s[0].filtered = 0; w.s[0].addonAudio = "";   // one before it is still being checked: wait
+  go();
+  CHECK_EQ(out.action, SEL_KEEP); CHECK(checks(0));
+  w.s[0].filtered = 1; w.subs[2][0].check = SEL_SUB_UNTESTED;   // not confirmed: wait
+  go();
+  CHECK_EQ(out.action, SEL_KEEP);
 }
 
 static void R15_waits_for_checks_before_the_limit(void) {
@@ -600,6 +627,7 @@ int main(void) {
   RUN(R3_broken_link_moves_to_next_at_once);
   RUN(R3_partial_video_under_a_third_of_runtime_moves_on);
   RUN(R3_link_that_had_played_is_retried_once);
+  RUN(R3_a_short_file_that_had_played_is_not_retried);
   RUN(R4_gives_up_after_6_broken_links);
   RUN(R5_hand_pick_starts_there_and_only_goes_down);
   RUN(R5_hand_pick_beats_memory_and_next_episode);
@@ -616,6 +644,7 @@ int main(void) {
   RUN(R14_switches_only_to_a_strictly_better_level_1_to_4);
   RUN(R14_only_one_switch);
   RUN(R14_without_original_switches_to_best_that_has_it);
+  RUN(R14_wrong_audio_leaves_for_the_first_confirmed_stream);
   RUN(R15_waits_for_checks_before_the_limit);
   RUN(R15_at_the_limit_switches_to_the_best_found);
   RUN(R15_allows_another_limit_while_no_original_found);

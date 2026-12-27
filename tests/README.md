@@ -16,7 +16,7 @@ decide, so these tests give them a made-up list of streams and check the answer.
 |---|---|---|
 | R1 | Take the add-on's list in order; skip filtered, notice, uncached and torrent entries | source: `R1_skips_...` |
 | R2 | Play the first stream at once, check while it plays | source: `R2_plays_first_...` (2) |
-| R3 | Broken or partial link: next at once; one that had played is retried once | source: `R3_...` (5) |
+| R3 | Broken or partial link: next at once; one that had played is retried once, unless it is under a third of the running time | source: `R3_...` (6) |
 | R4 | Give up after 6 broken links | source: `R4_gives_up_...` |
 | R5 | A hand-picked stream is kept while it works (only its subtitles are searched); a hand-picked subtitle keeps the stream too. A broken pick moves on from its place downwards | source: `R5_hand_pick_...`, `R5_hand_picked_subtitle_...` |
 | R6 | Audio is the original language; the add-on's word beats the file's tracks | audio: `R6_...` (2); source: `R6_addon_audio_...`; language: `R6_same_spoken_language_...` |
@@ -27,7 +27,7 @@ decide, so these tests give them a made-up list of streams and check the answer.
 | R11 | A subtitle that did not fit is discarded | subtitle: `R11_...` |
 | R12 | Best level wins, then the first in the list; signs-only is not full | source: `R12_...`; subtitle: `R12_...` (2) |
 | R13 | Check the playing stream and the next 3, then 3 more while nothing is level 1-4 | source: `R13_...` (3) |
-| R14 | One switch, only to a strictly better level 1-4, or to original audio | source: `R14_...` (3) |
+| R14 | One switch, only to a strictly better level 1-4, or to original audio; without original audio the first one confirmed in sync is enough once none before it is still being checked | source: `R14_...` (4) |
 | R15 | 90 s limit; keeps going while no original audio is found | source: `R15_...` (3) |
 | R16 | Nothing reaches 1-4: best subtitle with "unconfirmed" | subtitle: `R16_...` |
 | R17 | Best guess shown at once, then corrected | subtitle: `R17_...` |

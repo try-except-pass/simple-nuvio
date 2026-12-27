@@ -166,7 +166,7 @@ static pthread_mutex_t fitMetaTrava = PTHREAD_MUTEX_INITIALIZER;
 // target never inherits another's runtime. Different producers (the detail's
 // TMDB sheet, the player) may report for different targets at once, which is
 // why a single slot would lose data.
-#define FIT_DUR_SLOTS 8
+#define FIT_DUR_SLOTS 32   // the Home spotlight reports its titles too
 typedef struct { char alvo[64]; double metaSeg, midiaSeg; unsigned uso; } FitDur;
 static FitDur fitDur[FIT_DUR_SLOTS];
 static unsigned fitDurUso;
@@ -203,6 +203,15 @@ void stream_fit_duracao(const char *alvo, double seg, StreamfitDuracao origem) {
     if (!d->midiaSeg && !d->metaSeg) d->alvo[0] = 0;
   }
   pthread_mutex_unlock(&fitMetaTrava);
+}
+double stream_fit_runtime(const char *alvo) {
+  double seg = 0;
+  if (!alvo || !*alvo) return 0;
+  pthread_mutex_lock(&fitMetaTrava);
+  for (int i = 0; i < FIT_DUR_SLOTS; i++)
+    if (!strcmp(fitDur[i].alvo, alvo)) { seg = fitDur[i].metaSeg; break; }
+  pthread_mutex_unlock(&fitMetaTrava);
+  return seg;
 }
 void stream_fit_fonte_metadados(double (*fonte)(const char *alvo)) { fitMetaFonte = fonte; }
 

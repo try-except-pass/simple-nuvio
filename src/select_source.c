@@ -42,11 +42,15 @@ static int lastResort(const SelSourceIn *in, int i) {
   return i != in->picked && (in->c.streams[i].left || in->c.streams[i].otherTitle);
 }
 
+// Under a third of the title's running time: a clip, or another title's file (R3).
+static int tooShort(const SelSourceIn *in, int i) {
+  const SelStream *s = &in->c.streams[i];
+  return s->durationMs > 0 && in->runtimeSec > 0 && s->durationMs / 1000 < in->runtimeSec / 3;
+}
 static int broken(const SelSourceIn *in, int i) {
   const SelStream *s = &in->c.streams[i];
   // the playing stream is judged by the player, never by the probe (R3)
-  return s->link == SEL_LINK_BROKEN || (s->link == SEL_LINK_NO_ANSWER && i != in->current) ||
-         (s->durationMs > 0 && in->runtimeSec > 0 && s->durationMs / 1000 < in->runtimeSec / 3);
+  return s->link == SEL_LINK_BROKEN || (s->link == SEL_LINK_NO_ANSWER && i != in->current) || tooShort(in, i);
 }
 
 // A last resort is listed only while no other stream works.
@@ -185,8 +189,8 @@ void sel_source(const SelSourceIn *in, SelSourceOut *out) {
     if (candidate(in, i)) anyOriginal = 1;
   }
 
-  // R3: a link that had played is retried once
-  if (current >= 0 && broken(in, current) && in->c.streams[current].played && !in->c.streams[current].retried) {
+  // R3: a link that had played is retried once; the same short file would come back short
+  if (current >= 0 && broken(in, current) && !tooShort(in, current) && in->c.streams[current].played && !in->c.streams[current].retried) {
     to(out, SEL_RETRY, current, sel_stream_level(&in->c, current, NULL));
     return;
   }
@@ -244,7 +248,10 @@ void sel_source(const SelSourceIn *in, SelSourceOut *out) {
   rankStreams(in, &r, out);
 
   if (curAudio == 0) {   // R14: looking for the original audio; the limit never gives up on it
-    if (r.best >= 0 && (settled(&r) || timeUp)) {
+    // The playing file is wrong for certain: one confirmed in sync, with none before it still being checked, is
+    // enough. Waiting for the ones after it kept the wrong film on screen 17 s longer (#78).
+    int enough = r.level <= SEL_L_SECOND_SYNCED && r.firstPending > r.best;
+    if (r.best >= 0 && (settled(&r) || enough || timeUp)) {
       to(out, SEL_SWITCH, r.best, r.level);
     } else if (timeUp) {   // R15: 2 more minutes, and so on
       while (in->elapsedMs >= out->deadlineMs) out->deadlineMs += limit;
