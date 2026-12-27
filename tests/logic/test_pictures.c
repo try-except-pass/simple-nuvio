@@ -300,6 +300,20 @@ static void a_poster_entering_the_row_is_compressed_too(void) {
   tex_encerrar();
   gpuPacks = onDiskSmooth = 0;
 }
+// Every place taken by small pictures left behind, with memory to spare: the next ones are still loaded ahead.
+static void a_cache_full_of_small_pictures_still_loads_ahead(void) {
+  char u[NV_TEX_URL_MAX];
+  start();
+  for (int i = 0; i < nMax; i++) { name(u, sizeof u, "small", i, 0); onDisk(u, 64, 96); CHECK(waitFor(u, 128, 4000) != 0); }
+  int empty = 0;
+  for (int i = 0; i < nMax; i++) empty += itens[i].estado == VAZIO;
+  CHECK_EQ(empty, 0);
+  for (int i = 0; i < 12; i++) frame();
+  name(u, sizeof u, "ahead", 1, 0); onDisk(u, 64, 96);
+  CHECK(tex_lookahead_pedir(u, 128));
+  CHECK(item(u) != NULL);
+  tex_encerrar();
+}
 
 int main(void) {
   mkdir("build", 0777); mkdir("build/test", 0777);
@@ -316,5 +330,6 @@ int main(void) {
   RUN(a_failed_smaller_copy_is_not_asked_for_every_frame);
   RUN(a_smaller_copy_that_takes_more_is_not_used);
   RUN(a_poster_entering_the_row_is_compressed_too);
+  RUN(a_cache_full_of_small_pictures_still_loads_ahead);
   return T_END("pictures");
 }
