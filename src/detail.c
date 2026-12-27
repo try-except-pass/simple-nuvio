@@ -430,6 +430,11 @@ static GfxRect carOrigem;           // cartaz da fileira (abrir e fechar)
 // The preview card has its own element sizes and switches; they become the page's halfway through the card's expand.
 // Not blended: text is cached per exact scale, so a size that moved every frame would be rasterized every frame.
 static int heroDaPrevia(void) { return carro && carTxt > 0.5f; }
+static float heroFator(SizeId pagina, SizeId previa);
+// The logo at the size the page draws it (`k` = the person's size for it).
+static GLuint titleLogo(const char *url, float k) {
+  return url ? tex_obter_logo_box(url, larguraLogoHero() * k, NV_DETW_LOGO_H * k) : 0;
+}
 static float heroFator(SizeId pagina, SizeId previa) { return size_factor(heroDaPrevia() ? previa : pagina); }
 static int heroPeca(PieceId pagina, PieceId previa) { return piece_on(heroDaPrevia() ? previa : pagina); }
 static float heroDx;                // deslocamento horizontal do bloco do heroi
@@ -1457,7 +1462,7 @@ static void abrirInterno(const HomeItem *it) {
   { const CatItem *ci0 = cat_item(idx);
     artehero_logo_sessao_iniciar(ci0);
     const char *logo = logoDe(idx);
-    GLuint tex = logo ? tex_obter_logo_larg_qualquer(logo, NV_DETW_LOGO_MAXW) : 0;
+    GLuint tex = titleLogo(logo, heroFator(SIZE_TITLE_LOGO, SIZE_PREVIEW_LOGO));
     titulo_tempo_logo(&detalheTempo, "detalhe", logo, tex, 0);
   }
   // Nota do Trakt, comentarios e relacionados. Pedido na ABERTURA e nao no
@@ -3475,7 +3480,7 @@ static void detail_atualizar_(float dt, Uint32 agora) {
     for (k = carPos - 1; k <= carPos + 1; k += 2) {
       const CatItem *ci = (k >= 0 && k < carN) ? cat_item(carIdx[k]) : NULL;
       const char *u = ci && ci->logo[0] ? artehero_url_logo(ci->logo) : NULL;
-      if (u) (void)tex_obter_logo_larg_qualquer(u, larguraLogoHero() * heroFator(SIZE_TITLE_LOGO, SIZE_PREVIEW_LOGO));
+      (void)titleLogo(u, heroFator(SIZE_TITLE_LOGO, SIZE_PREVIEW_LOGO));
     }
     if (carAplicado == carPos && !saindo && !carCheia) carPreBuscar();
     // VOLTA: a fileira recebe o titulo em cena e o cartao encolhe ate o cartaz
@@ -3895,7 +3900,7 @@ static void desenhaPonto(float x, float yCentro, float lum, float a) {
 // trailer toca: metade do tamanho do logo do heroi, base a 96 px do fundo.
 static void logoCinema(float a) {
   const char *arqLogo = logoDe(idx);
-  GLuint texLogo = arqLogo ? tex_obter_logo_larg_qualquer(arqLogo, larguraLogoHero() * size_factor(SIZE_TITLE_LOGO)) : 0;
+  GLuint texLogo = titleLogo(arqLogo, size_factor(SIZE_TITLE_LOGO));
   float baseY = trailercinema_base();
   if (a <= 0.005f || ajustes_esconder_logo_trailer_titulo()) return;
   if (texLogo) {
@@ -4092,7 +4097,7 @@ static void heroWeb(float a, float desloc) {
     hSinInit = 1;
     hSin = hSinVis; }
   const char *arqLogo = logoDe(idx);
-  GLuint texLogo = arqLogo ? tex_obter_logo_larg_qualquer(arqLogo, larguraLogoHero() * heroFator(SIZE_TITLE_LOGO, SIZE_PREVIEW_LOGO)) : 0;
+  GLuint texLogo = titleLogo(arqLogo, heroFator(SIZE_TITLE_LOGO, SIZE_PREVIEW_LOGO));
   // The name is written only when there is no logo or its file failed, as on the Home (desenhaCopiaHero). Passing
   // the url only once the texture existed made every logo still decoding count as "no logo": the name showed and
   // the logo replaced it a moment later (owner, 2026-12-23: "the names of the titles still flash just before the

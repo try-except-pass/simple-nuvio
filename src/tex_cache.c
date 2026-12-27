@@ -3704,6 +3704,14 @@ GLuint tex_obter_logo_larg_qualquer(const char *caminho, float largLayout) {
   return t;
 }
 
+// The logo as wide as it is drawn in a box of maxW x maxH: a tall one is held by the height. Its shape is known once any
+// size of it was loaded (the Home's, usually). Measured on the TV: a 1000x724 logo drawn 173 px high was decoded again at
+// 864x625 and sent, 2 MB, while its page was opening.
+GLuint tex_obter_logo_box(const char *caminho, float maxW, float maxH) {
+  float asp = tex_aspecto(caminho);
+  return tex_obter_logo_larg_qualquer(caminho, asp > 0.0f && asp * maxH < maxW ? asp * maxH : maxW);
+}
+
 GLuint tex_obter_passageira(const char *caminho, float largLayout) {
   int cap = largLayout <= 1.0f ? NV_TEX_LARG_MAX : capDeLargura(largLayout);
   return tex_obter_limite(caminho, cap, 0, 1);

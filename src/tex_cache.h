@@ -85,6 +85,7 @@ GLuint tex_obter_larg_qualquer(const char *caminho, float largLayout);
 // a de decode (ate a frente do fundo de tela cheia). Ver tex_cache.c.
 GLuint tex_obter_logo_larg(const char *caminho, float largLayout);
 GLuint tex_obter_logo_larg_qualquer(const char *caminho, float largLayout);
+GLuint tex_obter_logo_box(const char *caminho, float maxW, float maxH);   // fitted in a box
 
 // Como tex_obter_larg, para arte QUE SO VALE POR UM INSTANTE: o quadro de uma
 // sequencia animada, que a tela mostra por 67 ms e troca. O cache a despeja
