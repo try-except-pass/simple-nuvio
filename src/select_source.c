@@ -136,15 +136,21 @@ static void listOrder(const SelSourceIn *in, SelSourceOut *out) {
 }
 
 // R25: the best stream already found to have the original audio and a subtitle that fits, else the next one in the
-// list, going round. SEL_KEEP = there is no other.
+// list, going round. After them those the probe got no answer from (a slow debrid link does that too, and the person
+// asked), then the last resorts. SEL_KEEP = there is no other.
+static int askedTier(const SelSourceIn *in, int i) {
+  if (!inList(in, i)) return -1;
+  if (broken(in, i) && in->c.streams[i].link != SEL_LINK_NO_ANSWER) return -1;
+  return (in->c.streams[i].link == SEL_LINK_NO_ANSWER) + 2 * lastResort(in, i);
+}
 static void anotherStream(const SelSourceIn *asked, SelSourceOut *out) {
   SelSourceIn in = *asked;
   int k, tier, best = -1, bestLevel = SEL_L_SECOND_PROBABLY + 1;
   in.picked = -1;
-  for (tier = 0; tier < 2 && best < 0; tier++) {   // the last resorts only when nothing else is there
+  for (tier = 0; tier < 4 && best < 0; tier++) {
     for (k = 1; k < in.c.n; k++) {
       int i = (in.current + k) % in.c.n, level;
-      if (!inList(&in, i) || broken(&in, i) || lastResort(&in, i) != tier) continue;
+      if (askedTier(&in, i) != tier) continue;
       if (!in.c.streams[i].checked || sel_stream_audio(&in.c, i) != 1) continue;
       level = sel_stream_level(&in.c, i, NULL);
       if (level < bestLevel) { best = i; bestLevel = level; }
@@ -152,7 +158,7 @@ static void anotherStream(const SelSourceIn *asked, SelSourceOut *out) {
     for (int audio = 1; audio >= 0 && best < 0; audio--)   // without the original audio only if no other has it
       for (k = 1; k < in.c.n && best < 0; k++) {
         int i = (in.current + k) % in.c.n;
-        if (!inList(&in, i) || broken(&in, i) || lastResort(&in, i) != tier) continue;
+        if (askedTier(&in, i) != tier) continue;
         if (!audio || sel_stream_audio(&in.c, i) != 0) best = i;
       }
   }

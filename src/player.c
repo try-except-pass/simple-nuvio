@@ -3253,6 +3253,7 @@ static void introTmdbTardio(Uint32 agora) {
 
 void player_atualizar(float dt, Uint32 agora) {
   if (retido) { player_validar_retido(agora); return; }
+  holdNextStep(agora);
   if (aberto) atualizarIdentidade();
   // O idioma original pode chegar (ou passar do provisorio do TMDB ao final) com o player ja aberto.
   if (aberto) {

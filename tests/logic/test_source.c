@@ -417,6 +417,19 @@ static void R25_goes_to_the_next_one_and_round_the_list(void) {
   CHECK_EQ(out.action, SEL_KEEP);
 }
 
+static void R25_tries_the_silent_ones_after_the_others(void) {
+  setup(4);
+  w.s[1].link = SEL_LINK_NO_ANSWER; w.s[2].left = 1; w.s[3].link = SEL_LINK_NO_ANSWER;
+  ask(0);
+  CHECK_EQ(out.index, 1);
+  w.s[1].link = SEL_LINK_BROKEN;
+  ask(0);
+  CHECK_EQ(out.index, 3);   // still before the one that was left
+  w.s[3].link = SEL_LINK_BROKEN;
+  ask(0);
+  CHECK_EQ(out.action, SEL_PLAY); CHECK_EQ(out.index, 2);
+}
+
 static void R25_prefers_the_one_already_found_with_a_fitting_subtitle(void) {
   setup(5);
   checkedSub(&w, 0, "pt-PT", SEL_SUB_SYNCED);
@@ -571,6 +584,7 @@ int main(void) {
   RUN(R26_another_title_is_the_last_resort);
   RUN(R25_R26_marks_belong_to_the_title);
   RUN(R25_goes_to_the_next_one_and_round_the_list);
+  RUN(R25_tries_the_silent_ones_after_the_others);
   RUN(R25_prefers_the_one_already_found_with_a_fitting_subtitle);
   RUN(R25_original_audio_first);
   RUN(R25_hand_pick_and_memory_do_not_hold_it_back);
