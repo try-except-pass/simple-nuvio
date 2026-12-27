@@ -1906,7 +1906,9 @@ int main(int argc, char **argv) {
       if (player_retido() && memlog_leitura_pouca(&amostra.mem)) player_ciclo_evento(SDL_APP_LOWMEMORY);
       tex_memoria_livre(amostra.mem.livreKb >= 0 ? amostra.mem.livreKb / 1024 : -1);   // #415; Android usa o trim
       NvCacheArteStats cacheArteStats = amostra.arte;
+      int qNet, qDecode, qReady; long qBytes;
       tex_estatisticas(&itens, &pend, &bytes, &quentes, &bytesQ);
+      tex_queues(&qNet, &qDecode, &qReady, &qBytes);
       // `idbfs=N/X.Xms` e a descarga para o IndexedDB: quantas e o custo SINCRONO
       // da pior. Sem estes dois numeros nao ha como distinguir "o pico sumiu" de
       // "o pico mudou de fase" — foi essa descarga que produziu os 100 ms.
@@ -1929,13 +1931,14 @@ int main(int argc, char **argv) {
         if (sN > 0) printf("[swap] periodo=%.2fms med=%.2fms pior=%.1fms n=%d limite-jank=%.1fms\n",
                            swapint_periodo(&swapInt), sMed, sPior, sN, swapint_limite_jank(&swapInt)); }
       printf("FPS=%.1f pior=%.1fms janks=%d | pior-quadro: texto %.1fms em %d linhas"
-             " | gpu-cache=%d %.1fMB tela=%d/%.1fMB fila-tex=%d tex-despejos=%d(q=%d) disco-direto=%d neg-arte=%d"
+             " | gpu-cache=%d %.1fMB tela=%d/%.1fMB fila-tex=%d(net %d decode %d ready %d/%.1fMB) tex-despejos=%d(q=%d) reloads=%d shrunk=%d disco-direto=%d neg-arte=%d"
              " | despejos=%d | cache-arte=%ld/%ldB hit=%ld miss=%ld grav=%ld err=%ld essenciais=%ld/%ld"
              " | fs-backend=%s idbfs=%s sync=%s ok=%d err=%d pend=%d custo=%d/%.1fms recovery=%d"
              " | cache-disco=%.1fMB | rss=%.0fMB%s%s\n",
              quadros * 1000.0 / (double)(agora - ultRelato), pior, janks,
              piorTxtMs, piorTxtN, itens, bytes / 1048576.0,
-             quentes, bytesQ / 1048576.0, pend, tex_despejos, tex_despejos_quentes,
+             quentes, bytesQ / 1048576.0, pend, qNet, qDecode, qReady, qBytes / 1048576.0, tex_despejos, tex_despejos_quentes,
+             tex_reloads, tex_shrunk,
              tex_disco_direto, tex_negativas_poupadas(),
              txt_despejos,
              cacheArteStats.itens, cacheArteStats.bytes,

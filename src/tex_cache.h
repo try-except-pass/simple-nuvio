@@ -240,6 +240,10 @@ extern int tex_despejos;
 extern int tex_despejos_quentes;
 // Pictures read again at the size they are drawn, to make room (whole session).
 extern int tex_shrunk;
+// Pictures asked for again less than 10 s after they were thrown out (whole session).
+extern int tex_reloads;
+// Where the pending ones wait: for a download, for a decode, or decoded and waiting for room on the GPU.
+void tex_queues(int *net, int *decode, int *ready, long *readyBytes);
 // Os mesmos, acumulados desde o arranque (ninguem zera): para a tela de Ajustes.
 extern long tex_despejos_total;
 extern long tex_despejos_quentes_total;

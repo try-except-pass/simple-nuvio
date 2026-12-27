@@ -931,6 +931,25 @@ static int ehHero(const Item *it) {
 }
 static int dePassagem(const Item *it) { return it->passageiro || ehHero(it); }
 
+// THROWN OUT AND ASKED FOR AGAIN within 10 s: work done twice, the cost of a cache that is too small or lets go of the
+// wrong picture (#87). The last ones thrown out, by hash. Under the lock.
+int tex_reloads;
+#define NV_TEX_GONE 256
+static struct { unsigned long hash; Uint32 at; } gone[NV_TEX_GONE];
+static int goneNext;
+static void noteGone(unsigned long hash) {
+  gone[goneNext].hash = hash; gone[goneNext].at = SDL_GetTicks();
+  goneNext = (goneNext + 1) % NV_TEX_GONE;
+}
+static void noteBack(unsigned long hash) {
+  for (int i = 0; i < NV_TEX_GONE; i++)
+    if (gone[i].hash == hash) {
+      if (hash && SDL_GetTicks() - gone[i].at < 10000u) tex_reloads++;
+      gone[i].hash = 0;
+      return;
+    }
+}
+
 static int despejar(int forcar) {
   int melhor = -1; unsigned long menor = ~0UL;
   int frio = 0;
@@ -955,6 +974,7 @@ sai:
   (void)forcar;
   if (!frio) return -1;
   tex_despejos++; tex_despejos_total++;
+  noteGone(itens[melhor].hash);
   if (!frio) { tex_despejos_quentes++; tex_despejos_quentes_total++; }
   if (itens[melhor].tex) { gfx_tex_esquecer(itens[melhor].tex); glDeleteTextures(1, &itens[melhor].tex); }
   bytesUsados -= bytesTextura(&itens[melhor]);
@@ -3600,6 +3620,7 @@ static GLuint tex_obter_limite(const char *caminho, int limite, int urgente,
       // Slot novo nao herda bytes de ninguem (ver desistir): o que estiver
       // em `bruto` e de outro caminho e o decode o preferiria ao arquivo.
       soltarBruto(&itens[novo]);
+      noteBack(h);
       strncpy(itens[novo].caminho, caminho, sizeof itens[novo].caminho - 1);
       itens[novo].hash = h;
       itens[novo].limite = itens[novo].asked = limite;
@@ -4332,6 +4353,19 @@ int tex_bombear(int max_por_quadro) {
     if (classe == 2) break;
   }
   return subiu;
+}
+
+void tex_queues(int *net, int *decode, int *ready, long *readyBytes) {
+  *ready = 0; *readyBytes = 0;
+  SDL_LockMutex(mtx);
+  *net = (filaFim - filaIni + MAX_FILA) % MAX_FILA;
+  *decode = (decFim - decIni + MAX_FILA) % MAX_FILA;
+  for (int i = 0; i < nMax; i++)
+    if (itens[i].estado == DECODIFICADO) {
+      ++*ready;
+      for (SDL_Surface *s = itens[i].sup; s; s = s->userdata) *readyBytes += (long)s->pitch * s->h;
+    }
+  SDL_UnlockMutex(mtx);
 }
 
 void tex_estatisticas(int *nItens, int *nPend, long *bytes,
