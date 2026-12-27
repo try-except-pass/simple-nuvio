@@ -3477,13 +3477,16 @@ static void detail_atualizar_(float dt, Uint32 agora) {
     // seguinte ja encontrar a foto na tira. So o titulo em cena e URGENTE: os
     // vizinhos eram pedidos urgentes tambem, e o hero de quem chegava entrava
     // em FIFO atras deles (a chegada o promove e ele fura a fila).
-    for (k = carPos - 2; k <= carPos + 2; k++) {
+    // Only near the strip: further down the page, or under the actor page, nobody sees them, and five full-screen
+    // pictures (up to 23 of the 32 MB a TV of 1 GB gets) threw out the posters of the page being looked at (#87).
+    const int near = nivel == 0 && !pessoaAberta && !colListaAberta ? 2 : 0;
+    for (k = carPos - near; k <= carPos + near; k++) {
       const char *a = (k >= 0 && k < carN) ? arteDe(carIdx[k]) : NULL;
       if (a) (void)(k == carPos ? tex_obter_hero(a) : tex_obter_hero_quente(a));
     }
     // O LOGO dos dois ao lado tambem, como a home faz: pedido so na chegada, o
     // titulo aparecia em texto ate ele baixar.
-    for (k = carPos - 1; k <= carPos + 1; k += 2) {
+    for (k = carPos - 1; near && k <= carPos + 1; k += 2) {
       const CatItem *ci = (k >= 0 && k < carN) ? cat_item(carIdx[k]) : NULL;
       const char *u = ci && ci->logo[0] ? artehero_url_logo(ci->logo) : NULL;
       (void)titleLogo(u, heroFator(SIZE_TITLE_LOGO, SIZE_PREVIEW_LOGO));
