@@ -2463,6 +2463,17 @@ static void homeAtualizarReferenciasArte(void) {
   cachearte_estatisticas_pedir();
 }
 
+// Up to 24 pictures per row and 300 of the spotlight to mark as "keep on disk": about half the cost of building the
+// rows again, and nothing on screen depends on it. It waits for a still screen, 3 s at most; the old marks stand.
+static Uint32 artRefsSince;
+static int artRefsDone;
+static void homeArtRefsStep(Uint32 now) {
+  if (!artRefsSince || (artRefsDone && gfx_still_frames < 8 && (int)(now - artRefsSince) < 3000)) return;
+  artRefsSince = 0;
+  artRefsDone = 1;
+  homeAtualizarReferenciasArte();
+}
+
 int home_iniciar(const char *dirArte) {
   extras_carregar(dirArte);
   col_carregar(dirArte);
@@ -3043,7 +3054,7 @@ static void sincronizarFileiras(void) {
   // do mesmo tamanho (arranjo). Roda so no fio de desenho.
   static Fileira antigas[MAX_FIL];
   int nAntigas = nFileiras;
-  memcpy(antigas, fileiras, sizeof antigas);
+  memcpy(antigas, fileiras, sizeof(Fileira) * (size_t)nAntigas);
   int temDestaque = 0;
   int destaqueIndice = -1;
   fil_biblioteca(ajustes_bib_home(), i18n("Biblioteca"));   // the setting decides; the list shows the row
@@ -3527,7 +3538,7 @@ static void sincronizarFileiras(void) {
         break;
       }
   expFileira = expColuna = -1; expAbre = 0.0f;
-  homeAtualizarReferenciasArte();
+  if (!artRefsSince) artRefsSince = SDL_GetTicks() | 1u;   // homeArtRefsStep does it
   if (nFileiras < 1) return;
   {
     int cols[MAX_FIL], k;
@@ -3774,6 +3785,7 @@ static void home_atualizar_(float dt, Uint32 agora) {
   step("before-home");
   curadoria_passo();   // a curadoria da fileira Herói, no seu tempo (curadoria.h)
   sincronizarFileiras();
+  homeArtRefsStep(agora);
   step("home-rows");
   if (!homeOculta) homeLocalizarVisiveis(agora);
   // Primeira batida da home viva: ancora o ocio do carrossel no "agora", nao
