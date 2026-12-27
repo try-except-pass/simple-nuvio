@@ -75,7 +75,7 @@ static void a_card_held_at_full_screen_size_makes_room(void) {
     got = 1;
     for (int k = 0; k < N_BIG; k++) if (!tex_obter_larg(u[k], 300)) got = 0;
     frame();
-    if (got && tex_shrunk > 0 && bytesUsados <= limiteBytes()) break;
+    if (got && tex_shrunk > 0 && bytesUsados <= 32L << 20) break;
   }
   CHECK(got);
   CHECK(tex_shrunk > 0);
