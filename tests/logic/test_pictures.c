@@ -285,6 +285,21 @@ static void a_smaller_copy_that_takes_more_is_not_used(void) {
   tex_encerrar();
   gpuPacks = onDiskSmooth = 0;
 }
+// A poster coming in at the side of a moving row is an ordinary poster; only the frames of an animation stay whole.
+static void a_poster_entering_the_row_is_compressed_too(void) {
+  char u[2][NV_TEX_URL_MAX];
+  gpuPacks = onDiskSmooth = 1;
+  start();
+  for (int i = 0; i < 2; i++) { name(u[i], sizeof u[i], "enters", i, 0); onDisk(u[i], 300, 450); }
+  tex_pedido_fora(3);
+  CHECK(waitFor(u[0], 300, 4000) != 0);
+  tex_pedido_fora(0);
+  CHECK(item(u[0])->bytes < 300 * 450 * 4 * 4 / 3 / 7);
+  for (Uint32 t0 = SDL_GetTicks(); !tex_obter_passageira(u[1], 300) && SDL_GetTicks() - t0 < 4000; ) frame();
+  CHECK_EQ(item(u[1])->bytes, bytesTexturaMip(300, 450, 1));
+  tex_encerrar();
+  gpuPacks = onDiskSmooth = 0;
+}
 
 int main(void) {
   mkdir("build", 0777); mkdir("build/test", 0777);
@@ -300,5 +315,6 @@ int main(void) {
   RUN(a_dropped_big_copy_is_read_again_when_needed);
   RUN(a_failed_smaller_copy_is_not_asked_for_every_frame);
   RUN(a_smaller_copy_that_takes_more_is_not_used);
+  RUN(a_poster_entering_the_row_is_compressed_too);
   return T_END("pictures");
 }

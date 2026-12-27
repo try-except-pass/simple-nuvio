@@ -194,6 +194,7 @@ typedef struct {
   // ARTE DE PASSAGEM: quadro de sequencia animada, que vale por 67 ms e nunca
   // mais. Ver tex_obter_passageira e a nota em despejar().
   int passageiro;
+  int animFrame;   // really a frame of an animation: a poster entering a moving row is passageiro too, and is an ordinary picture
   int lookahead; // pedido especulativo limitado; nao expira antes do decode
   int fileiraDistancia;
   unsigned long fileiraQuadro;
@@ -2759,7 +2760,7 @@ static int threadDecode(void *arg) {
     // de fileira passaria por aqui as centenas e empurraria do anel de 256 as
     // artes que importam.
     int heroiPedido = ehHero(&itens[idx]);
-    int logoPedido = itens[idx].urgente == 2, titleLogo = itens[idx].titleLogo, passing = itens[idx].passageiro;
+    int logoPedido = itens[idx].urgente == 2, titleLogo = itens[idx].titleLogo, animFrame = itens[idx].animFrame;
     filaEm = itens[idx].filaDecEm;
     itens[idx].filaDecEm = 0;
     localDireto = itens[idx].localDireto;
@@ -3040,7 +3041,7 @@ static int threadDecode(void *arg) {
     }
 
     // Last: everything above reads the pixels.
-    if (conv && opaca && !localDireto && !passing && !logoPedido && !titleLogo && (long)conv->w * conv->h >= NV_PACK_MIN_PIXELS &&
+    if (conv && opaca && !localDireto && !animFrame && !logoPedido && !titleLogo && (long)conv->w * conv->h >= NV_PACK_MIN_PIXELS &&
         conv->format->format == SDL_PIXELFORMAT_ABGR8888 && __atomic_load_n(&packOn, __ATOMIC_ACQUIRE)) {
       SDL_Surface *p = packPicture(conv);
       if (p) { liberarSup(conv); conv = p; }
@@ -3751,6 +3752,7 @@ static GLuint tex_obter_limite(const char *caminho, int limite, int urgente,
       itens[novo].titleLogo = pedidoLogo;
       itens[novo].onBox = itens[novo].boxTried = 0;
       itens[novo].passageiro = passageiro || pedidoFora == 3 ? 1 : 0;
+      itens[novo].animFrame = passageiro;
       itens[novo].localDireto = caminhoLocal(caminho);
       if (itens[novo].localDireto) {
         // Fila cheia nao transforma caminho local em espera de rede nem trava
