@@ -26,6 +26,12 @@ static inline void nvPerfTexSubImage2D(GLenum target, GLint level, GLint x, GLin
   if (perftv_enabled && pixels) perftv_uploads++;
   glTexSubImage2D(target, level, x, y, w, h, format, type, pixels);
 }
+static inline void nvPerfCompressedTexImage2D(GLenum target, GLint level, GLenum internal,
+    GLsizei w, GLsizei h, GLint border, GLsizei bytes, const void *pixels) {
+  if (perftv_enabled && pixels) perftv_uploads++;
+  glCompressedTexImage2D(target, level, internal, w, h, border, bytes, pixels);
+}
+#define glCompressedTexImage2D nvPerfCompressedTexImage2D
 #define glTexImage2D nvPerfTexImage2D
 #define glTexSubImage2D nvPerfTexSubImage2D
 

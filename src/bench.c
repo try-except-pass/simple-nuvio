@@ -188,7 +188,7 @@ static float modeFill[MAXF][GFX_NMODOS];
 typedef struct {
   double ms[MAXF], swapv[MAXF], cpuv[MAXF], glv[MAXF], finv[MAXF], draw, drawCpu, swap, fill, gl, txtMs;
   long upl, txt, rects, progs, binds, copies, bakes;
-  long gone0, back0, small0;   // pictures thrown out, back within 10 s, made smaller: before the scene
+  long gone0, back0, small0, packed0, packMs0;   // pictures thrown out, back within 10 s, made smaller, compressed: before the scene
   unsigned missing0;           // pictures asked for that were not there yet
   int goneMost; double goneMs; // most thrown out in one frame, and the longest that took
   int n, closed0, pend0, pendLast, pendFrames;   // text lines the budget deferred (txt_pendentes), frames with any
@@ -344,9 +344,9 @@ static void report(const char *suffix) {
       all[kind]++;
       if (brief[i].ms > period * 1.25) late[kind]++;
     }
-    out("[bench] %s %s%s pictures: thrown-out=%ld back=%ld made-smaller=%ld most-at-once=%d/%.1fms missing=%.1f | late after: thrown-out %d of %d, arrived %d of %d, none %d of %d",
+    out("[bench] %s %s%s pictures: thrown-out=%ld back=%ld made-smaller=%ld compressed=%ld/%ldms most-at-once=%d/%.1fms missing=%.1f | late after: thrown-out %d of %d, arrived %d of %d, none %d of %d",
         PASSES[B.pass].name, sc->name, suffix, tex_despejos_total - s->gone0, tex_reloads - s->back0, tex_shrunk - s->small0,
-        s->goneMost, s->goneMs, (double)(tex_n_falta - s->missing0) / s->n,
+        tex_packed - s->packed0, tex_pack_ms - s->packMs0, s->goneMost, s->goneMs, (double)(tex_n_falta - s->missing0) / s->n,
         late[0], all[0], late[1], all[1], late[2], all[2]); }
   if (PASSES[B.pass].probe)
     out("[bench] %s %s%s gpu: fin50=%.1f fin95=%.1f fin99=%.1f", PASSES[B.pass].name, sc->name, suffix,
@@ -696,7 +696,7 @@ int bench_frame(double frameMs, double drawMs, double drawCpuMs, double swapMs, 
     int pend = 0;
     static long gone;
     static double goneMs;
-    if (s->n == 0) { gone = s->gone0 = tex_despejos_total; s->back0 = tex_reloads; s->small0 = tex_shrunk; s->missing0 = tex_n_falta; goneMs = tex_gone_ms; }
+    if (s->n == 0) { gone = s->gone0 = tex_despejos_total; s->back0 = tex_reloads; s->small0 = tex_shrunk; s->packed0 = tex_packed; s->packMs0 = tex_pack_ms; s->missing0 = tex_n_falta; goneMs = tex_gone_ms; }
     if (s->n == 0) { s->closed0 = txt_camadas_fechadas_total; s->pend0 = s->pendLast = txt_pendentes; }
     if (txt_pendentes != s->pendLast) { s->pendFrames++; s->pendLast = txt_pendentes; }
     s->ms[s->n] = frameMs; s->swapv[s->n] = swapMs;

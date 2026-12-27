@@ -8,13 +8,28 @@ static GLuint gpuNext = 1;
 static void gpuGen(int n, GLuint *t) { while (n--) *t++ = gpuNext++; }
 #undef glTexImage2D
 #undef glTexSubImage2D
-#define glGetError() GL_NO_ERROR
+#undef glCompressedTexImage2D
+// What the chip says about compressed pictures: 0 = does not know them, 1 = takes them, 2 = lists them and refuses them.
+static int gpuPacks, gpuPacked, gpuWhole;
+static GLenum gpuErr;
+static GLenum gpuError(void) { GLenum e = gpuErr; gpuErr = GL_NO_ERROR; return e; }
+static void gpuGet(GLenum what, GLint *v) {
+  if (what == 0x86A2) *v = gpuPacks ? 1 : 0;   // GL_NUM_COMPRESSED_TEXTURE_FORMATS
+  else if (what == 0x86A3) *v = 0x9274;        // GL_COMPRESSED_TEXTURE_FORMATS: ETC2 RGB8
+}
+static void gpuPack(int level, long given, int w, int h) {
+  if (gpuPacks != 1 || given != (long)((w + 3) / 4) * ((h + 3) / 4) * 8) gpuErr = GL_INVALID_ENUM;
+  else if (!level) gpuPacked++;
+}
+#define glGetError() gpuError()
+#define glGetIntegerv(a, b) gpuGet(a, b)
+#define glCompressedTexImage2D(a, b, c, d, e, f, g, h) ((void)(h), gpuPack(b, g, d, e))
 #define glGenTextures(n, t) gpuGen(n, t)
 #define glDeleteTextures(n, t) ((void)(t))
 #define glBindTexture(a, b) ((void)(b))
 #define glTexParameteri(a, b, c) ((void)0)
 #define glGenerateMipmap(a) ((void)0)
-#define glTexImage2D(a, b, c, d, e, f, g, h, i) ((void)(i))
+#define glTexImage2D(a, b, c, d, e, f, g, h, i) ((void)(i), gpuWhole += (b) == 0)
 #define glTexSubImage2D(a, b, c, d, e, f, g, h, i) ((void)(i))
 #define glGetString(a) ((const GLubyte *)"test")
 #define gfx_tex_esquecer(t) ((void)(t))
@@ -24,11 +39,13 @@ static void gpuGen(int n, GLuint *t) { while (n--) *t++ = gpuNext++; }
 
 #define DIR_ "build/test/pictures"
 // A picture that is already on disk, as if downloaded before.
+static unsigned onDiskAlpha = 255;
+static int onDiskSmooth;   // like a photograph; otherwise a hard pattern, which compresses badly
 static void onDisk(const char *url, int w, int h) {
   char dst[600];
   SDL_Surface *s = SDL_CreateRGBSurfaceWithFormat(0, w, h, 32, SDL_PIXELFORMAT_ABGR8888);
   for (int y = 0; y < h; y++) for (int x = 0; x < w; x++)
-    ((Uint32 *)((char *)s->pixels + y * s->pitch))[x] = 0xff000000u | (Uint32)((x ^ y) & 255) * 0x010203u;
+    ((Uint32 *)((char *)s->pixels + y * s->pitch))[x] = onDiskAlpha << 24 | (onDiskSmooth ? (Uint32)((x + y) / 12 & 255) * 0x010101u : (Uint32)((x ^ y) & 255) * 0x010203u);
   nomeDeCache(url, dst, sizeof dst);
   IMG_SavePNG(s, dst);
   SDL_FreeSurface(s);
@@ -134,6 +151,82 @@ static void pictures_for_later_do_not_stop_the_one_on_screen(void) {
   CHECK(t != 0);
   tex_encerrar();
 }
+// Compressed, an opaque picture takes an eighth, its smaller copies included; one with transparency or that would lose too
+// much stays as it is.
+static void an_opaque_picture_takes_an_eighth(void) {
+  char u[NV_TEX_URL_MAX], v[NV_TEX_URL_MAX], w[NV_TEX_URL_MAX];
+  name(w, sizeof w, "pattern", 1, 0); onDisk(w, 300, 450);
+  onDiskSmooth = 1;
+  name(u, sizeof u, "opaque", 1, 0); onDisk(u, 300, 450);
+  name(v, sizeof v, "clear", 1, 0); onDiskAlpha = 128; onDisk(v, 300, 450); onDiskAlpha = 255;
+  gpuPacks = 1; gpuPacked = 0;
+  start();
+  CHECK(waitFor(u, 300, 4000) != 0);
+  CHECK_EQ(gpuPacked, 1);
+  CHECK(item(u)->mip);
+  CHECK_EQ(bytesUsados, item(u)->bytes);
+  CHECK(bytesUsados < 300 * 450 * 4 * 4 / 3 / 7);
+  CHECK(waitFor(v, 300, 4000) != 0);
+  CHECK_EQ(gpuPacked, 1);
+  CHECK_EQ(item(v)->bytes, bytesTexturaMip(300, 450, 1));
+  CHECK(waitFor(w, 300, 4000) != 0);   // too much would be lost
+  CHECK_EQ(gpuPacked, 1);
+  tex_encerrar();
+  gpuPacks = onDiskSmooth = 0;
+}
+// A chip that lists the format and refuses the pictures: they still arrive, whole, and at once.
+static void a_chip_that_refuses_them_gets_whole_ones(void) {
+  char u[2][NV_TEX_URL_MAX];
+  gpuPacks = 2; onDiskSmooth = 1;
+  start();
+  CHECK(packOn);
+  for (int i = 0; i < 2; i++) {
+    name(u[i], sizeof u[i], "refused", i, 0); onDisk(u[i], 300, 450);
+    CHECK(waitFor(u[i], 300, 1500) != 0);
+    CHECK_EQ(item(u[i])->bytes, bytesTexturaMip(300, 450, 1));
+  }
+  CHECK(!packOn);
+  tex_encerrar();
+  gpuPacks = onDiskSmooth = 0;
+}
+// A big one is not sent in strips, and a promotion replaces the small one's bytes with its own.
+static void a_big_compressed_picture_goes_whole(void) {
+  char u[NV_TEX_URL_MAX];
+  onDiskSmooth = 1;
+  name(u, sizeof u, "grows", 1, 0); onDisk(u, 1920, 1080);
+  gpuPacks = 1; gpuPacked = gpuWhole = 0;
+  start();
+  CHECK(waitFor(u, 300, 4000) != 0);
+  for (Uint32 t0 = SDL_GetTicks(); item(u)->w < 1280 && SDL_GetTicks() - t0 < 4000; frame()) tex_obter_larg(u, 1920);
+  CHECK(item(u)->w >= 1280);
+  CHECK_EQ(gpuPacked, 2);
+  CHECK_EQ(gpuWhole, 0);
+  CHECK_EQ(bytesUsados, item(u)->bytes);
+  CHECK(bytesUsados < 1L << 21);
+  tex_encerrar();
+  gpuPacks = onDiskSmooth = 0;
+}
+// Read for the whole screen, where the smaller copies are of no use; if it became a wide card before it was sent, it has them.
+static void a_spotlight_picture_that_became_a_card_has_its_copies(void) {
+  char u[2][NV_TEX_URL_MAX];
+  gpuPacks = onDiskSmooth = 1;
+  start();
+  for (int i = 0; i < 2; i++) {
+    name(u[i], sizeof u[i], "spot", i, 0); onDisk(u[i], 1920, 1080);
+    for (Uint32 t0 = SDL_GetTicks(); SDL_GetTicks() - t0 < 4000; SDL_Delay(2)) {   // decoded, not sent yet
+      tex_obter_hero(u[i]);
+      if (item(u[i]) && item(u[i])->estado == DECODIFICADO) break;
+    }
+    CHECK(item(u[i])->sup && isPacked(item(u[i])->sup));
+    if (i) tex_obter_larg(u[i], 300);
+    frame();
+    CHECK(item(u[i])->tex != 0);
+    CHECK_EQ(item(u[i])->mip, i);
+  }
+  CHECK(item(u[1])->bytes > item(u[0])->bytes);
+  tex_encerrar();
+  gpuPacks = onDiskSmooth = 0;
+}
 
 int main(void) {
   mkdir("build", 0777); mkdir("build/test", 0777);
@@ -142,5 +235,9 @@ int main(void) {
   RUN(a_card_held_at_full_screen_size_makes_room);
   RUN(a_title_opened_meanwhile_keeps_its_big_picture);
   RUN(pictures_for_later_do_not_stop_the_one_on_screen);
+  RUN(an_opaque_picture_takes_an_eighth);
+  RUN(a_chip_that_refuses_them_gets_whole_ones);
+  RUN(a_big_compressed_picture_goes_whole);
+  RUN(a_spotlight_picture_that_became_a_card_has_its_copies);
   return T_END("pictures");
 }

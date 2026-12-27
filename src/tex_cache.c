@@ -1,4 +1,5 @@
 #include "logobox.h"
+#include "etc2.h"
 #include "tex_cache.h"
 #include "vazao.h"
 #include "marco.h"
@@ -100,6 +101,7 @@ typedef struct {
   // A piramide da textura ATUAL, decidida no envio: a devolucao dos bytes usa
   // ela, e nao uma decisao refeita depois que `card` mudou.
   int mip;
+  long bytes;   // what the CURRENT texture takes on the GPU, its smaller copies included
   // O teto com que a TEXTURA ATUAL foi de fato decodificada, e a largura da
   // FONTE que a produziu.
   //
@@ -433,8 +435,49 @@ static int temPiramide(int w, int h, int card) {
   return 1;
 }
 
-static long bytesTextura(const Item *it) {
-  return bytesTexturaMip(it->w, it->h, it->mip);
+static long bytesTextura(const Item *it) { return it->bytes; }
+
+// PICTURES COMPRESSED ON THE GPU (#89): 4 bits a pixel in place of 32, so the same memory holds eight times as many and
+// there is an eighth to send. A compressed picture travels as a surface of 4 bits a pixel with the blocks in its pixels;
+// its width and height are the picture's. Only fully opaque ones (etc2.h has no transparency).
+#define NV_PACK_MIN_PIXELS (128L * 128)   // icons and small faces: little to gain
+#define NV_PACK_MAX_ERROR  65.0           // mean squared error a channel (30 dB); flat drawings with hard colours stay whole
+#ifndef GL_COMPRESSED_RGB8_ETC2
+#define GL_COMPRESSED_RGB8_ETC2 0x9274
+#endif
+#ifndef GL_NUM_COMPRESSED_TEXTURE_FORMATS
+#define GL_NUM_COMPRESSED_TEXTURE_FORMATS 0x86A2
+#define GL_COMPRESSED_TEXTURE_FORMATS 0x86A3
+#endif
+static int packOn;   // atomic: decided at the start, turned off for good if the driver refuses one
+int tex_packed; long tex_pack_ms;   // atomic: how many were compressed, and the time it took the picture threads
+static int isPacked(const SDL_Surface *s) { return s->format->BitsPerPixel == 4; }
+// The picture alone, without its smaller copies.
+static long surfaceBytes(const SDL_Surface *s) {
+  return isPacked(s) ? (long)etc2_bytes(s->w, s->h) : (long)s->w * s->h * 4;
+}
+// What it will take on the GPU.
+static long textureBytes(const SDL_Surface *s, int mip) {
+  long total = 0;
+  if (!isPacked(s)) return bytesTexturaMip(s->w, s->h, mip);
+  for (; s; s = mip ? s->userdata : NULL) total += surfaceBytes(s);
+  return total;
+}
+static void packDetect(void) {
+  const char *e = getenv("NUVIO_TEX_PACK");
+  GLint n = 0, on = 0;
+  if (!(e && !strcmp(e, "0"))) {
+    glGetIntegerv(GL_NUM_COMPRESSED_TEXTURE_FORMATS, &n);
+    GLint *f = n > 0 ? calloc((size_t)n, sizeof *f) : NULL;
+    if (f) {
+      glGetIntegerv(GL_COMPRESSED_TEXTURE_FORMATS, f);
+      for (int i = 0; i < n; i++) if (f[i] == GL_COMPRESSED_RGB8_ETC2) on = 1;
+      free(f);
+    }
+  }
+  __atomic_store_n(&packOn, on, __ATOMIC_RELEASE);
+  printf("[tex] pictures on the GPU: %s\n", on ? "compressed (ETC2)" : "not compressed");
+  fflush(stdout);
 }
 
 // DUAS FILAS, e a separacao e o conserto.
@@ -2503,6 +2546,49 @@ int tex_piramide_cpu(SDL_Surface *base) {
 
 void tex_piramide_liberar(SDL_Surface *base) { liberarSup(base); }
 
+// The next smaller copy of an opaque picture. NULL = no memory.
+static SDL_Surface *halfOf(SDL_Surface *s) {
+  int w = s->w > 1 ? s->w / 2 : 1, h = s->h > 1 ? s->h / 2 : 1;
+  if (s->w & 1 || s->h & 1) return tex_reduzir(s, w, h);
+  SDL_Surface *half = nv_superficie(0, w, h, 32, SDL_PIXELFORMAT_ABGR8888);
+  if (half && half->pitch != w * 4) { SDL_FreeSurface(half); return NULL; }
+  if (half) etc2_half(s->pixels, s->w, s->h, s->pitch, half->pixels);
+  return half;
+}
+// `base` (opaque, ABGR8888) compressed. NULL = keep it as it is: no memory, or too much would be lost. `base` still belongs
+// to the caller and is not changed. On a picture thread.
+// Always with the smaller copies: the driver cannot make them later, and a spotlight's picture may have become a wide card
+// by the time it is sent. The upload leaves them out where they are of no use (see temPiramide).
+static SDL_Surface *packPicture(SDL_Surface *base) {
+  Uint64 t0 = SDL_GetPerformanceCounter();
+  SDL_Surface *first = NULL, *last = NULL, *own = NULL;   // own = the copy being read, made here
+  for (SDL_Surface *s = base; s; ) {
+    SDL_Surface *p = nv_superficie(0, s->w, (s->h + 3) & ~3, 4, SDL_PIXELFORMAT_INDEX4LSB);
+    if (!p || (size_t)p->pitch * p->h < etc2_bytes(s->w, s->h)) {
+      if (p) SDL_FreeSurface(p);
+      goto keep;
+    }
+    p->h = s->h;
+    double err = etc2_encode(s->pixels, s->w, s->h, s->pitch, p->pixels);
+    if (last) last->userdata = p; else first = p;
+    last = p;
+    if (s == base && err > NV_PACK_MAX_ERROR * 3 * s->w * s->h) goto keep;
+    if (s->w <= 1 && s->h <= 1) break;
+    SDL_Surface *next = halfOf(s);
+    if (own) SDL_FreeSurface(own);
+    s = own = next;
+    if (!s) goto keep;
+  }
+  __atomic_add_fetch(&tex_packed, 1, __ATOMIC_RELAXED);
+  __atomic_add_fetch(&tex_pack_ms, (long)((SDL_GetPerformanceCounter() - t0) * 1000 / SDL_GetPerformanceFrequency()), __ATOMIC_RELAXED);
+  if (own) SDL_FreeSurface(own);
+  return first;
+keep:
+  if (own) SDL_FreeSurface(own);
+  liberarSup(first);
+  return NULL;
+}
+
 // Sobe os niveis 1..n encadeados em `base` na textura ligada. Devolve quantos
 // bytes subiu (para tex_upl_bytes).
 static long subirNiveis(SDL_Surface *base) {
@@ -2510,9 +2596,12 @@ static long subirNiveis(SDL_Surface *base) {
   int nivel = 1;
   SDL_Surface *s;
   for (s = (SDL_Surface *)base->userdata; s; s = (SDL_Surface *)s->userdata, nivel++) {
-    glTexImage2D(GL_TEXTURE_2D, nivel, GL_RGBA, s->w, s->h, 0, GL_RGBA,
-                 GL_UNSIGNED_BYTE, s->pixels);
-    bytes += (long)s->w * s->h * 4;
+    if (isPacked(s))
+      glCompressedTexImage2D(GL_TEXTURE_2D, nivel, GL_COMPRESSED_RGB8_ETC2, s->w, s->h, 0, (GLsizei)surfaceBytes(s), s->pixels);
+    else
+      glTexImage2D(GL_TEXTURE_2D, nivel, GL_RGBA, s->w, s->h, 0, GL_RGBA,
+                   GL_UNSIGNED_BYTE, s->pixels);
+    bytes += surfaceBytes(s);
   }
   return bytes;
 }
@@ -2657,7 +2746,7 @@ static int threadDecode(void *arg) {
     // de fileira passaria por aqui as centenas e empurraria do anel de 256 as
     // artes que importam.
     int heroiPedido = ehHero(&itens[idx]);
-    int logoPedido = itens[idx].urgente == 2, titleLogo = itens[idx].titleLogo;
+    int logoPedido = itens[idx].urgente == 2, titleLogo = itens[idx].titleLogo, passing = itens[idx].passageiro;
     filaEm = itens[idx].filaDecEm;
     itens[idx].filaDecEm = 0;
     localDireto = itens[idx].localDireto;
@@ -2910,11 +2999,6 @@ static int threadDecode(void *arg) {
     // um laco silencioso: o desenho pede todo quadro, o fio tenta todo quadro,
     // e o unico sintoma e "esse card nao tem arte". Foi assim que o WEBP do
     // metahub passou despercebido.
-    // PIRAMIDE NA CPU, aqui e nao no envio: este fio e de prioridade baixa e
-    // ja tem os pixels. Mesma decisao (temPiramide) da contabilidade de bytes.
-    // Ver tex_piramide_cpu.
-    if (conv && mipCpuAtivo() && temPiramide(conv->w, conv->h, card))
-      tex_piramide_cpu(conv);
 
     // AS AMOSTRAS DE COR (Item.cores) ANTES DA TRAVA: sao 4096 leituras
     // espalhadas por uma imagem inteira, quase todas fora do cache da CPU, e o
@@ -2941,6 +3025,18 @@ static int threadDecode(void *arg) {
       for (int y = 0; y < keptH; y++)
         memcpy(kept + (size_t)y * keptW * 4, (unsigned char *)conv->pixels + (size_t)y * conv->pitch, (size_t)keptW * 4);
     }
+
+    // Last: everything above reads the pixels.
+    if (conv && opaca && !localDireto && !passing && !logoPedido && !titleLogo && (long)conv->w * conv->h >= NV_PACK_MIN_PIXELS &&
+        conv->format->format == SDL_PIXELFORMAT_ABGR8888 && __atomic_load_n(&packOn, __ATOMIC_ACQUIRE)) {
+      SDL_Surface *p = packPicture(conv);
+      if (p) { liberarSup(conv); conv = p; }
+    }
+    // PIRAMIDE NA CPU, aqui e nao no envio: este fio e de prioridade baixa e
+    // ja tem os pixels. Mesma decisao (temPiramide) da contabilidade de bytes.
+    // Ver tex_piramide_cpu.
+    if (conv && !isPacked(conv) && mipCpuAtivo() && temPiramide(conv->w, conv->h, card))
+      tex_piramide_cpu(conv);
 
     int falhou = 0;
     SDL_LockMutex(mtx);
@@ -3267,6 +3363,7 @@ int tex_iniciar(int max_itens) {
   uploadContext = SDL_GL_GetCurrentContext();
   int mb = orcamentoMB();
   mipCpuAtivo();  // decide antes dos fios de decode (NUVIO_TEX_MIP)
+  packDetect();
   int fiosDecode = NV_TEX_FIOS, fiosRede = NV_TEX_FIOS_REDE;
   // Os outros dois padroes do aparelho (fios ativos e teto do heroi) saem da
   // MESMA tabela do orcamento. Ver perfiltv.c.
@@ -4040,6 +4137,8 @@ long   tex_upl_bytes;
 // no item (`sup`) durante o envio, entao tex_novo_quadro nao a trata como
 // pedido velho e nenhum outro caminho mexe num item DECODIFICADO.
 #define NV_TEX_FAIXA_BYTES ((long)cachePerfil().uploadKiB * 1024)
+// A compressed one always goes whole: small, and its blocks cannot be cut at any line.
+static int inStripes(const SDL_Surface *s) { return !isPacked(s) && surfaceBytes(s) > NV_TEX_FAIXA_BYTES; }
 // Rastro do envio em faixas: os mesmos numeros do upload-total.
 static Uint32 uplEm, uplGlMs, uplFila;
 // Whole addresses, like the slot's: a poster of an add-on can pass 512 characters. Cut short, it never matched its slot
@@ -4055,6 +4154,12 @@ static int envioFalhou(int alvo, GLuint t, SDL_Surface *sup) {
   printf("[tex] upload failed hash=%08lx GL=%#x; keeping previous artwork\n",
          hashCaminho(itens[alvo].caminho), (unsigned)erro);
   while (glGetError() != GL_NO_ERROR) { }
+  // A driver that lists the format and then refuses it: no more compressed pictures, and this one is read again whole.
+  const int refused = isPacked(sup) && erro != GL_OUT_OF_MEMORY;
+  if (refused && __atomic_exchange_n(&packOn, 0, __ATOMIC_ACQ_REL)) {
+    printf("[tex] compressed pictures refused by the driver: off until the app is opened again\n");
+    fflush(stdout);
+  }
   gfx_tex_esquecer(t);
   gfx_tex_esquecer(0);  // upload binds bypass gfx_rect, including failed uploads
   glDeleteTextures(1, &t);
@@ -4063,8 +4168,10 @@ static int envioFalhou(int alvo, GLuint t, SDL_Surface *sup) {
   }
   SDL_LockMutex(mtx);
   if (itens[alvo].sup == sup) itens[alvo].sup = NULL;
-  if (itens[alvo].tex) desistir(alvo);
-  else {
+  if (itens[alvo].tex || refused) {
+    desistir(alvo);
+    if (refused) itens[alvo].tetoUsado = itens[alvo].w;   // asked for again at the size it was to have
+  } else {
     itens[alvo].estado = FALHOU;
     itens[alvo].urgente = 0;
     itens[alvo].falhas++;
@@ -4099,7 +4206,7 @@ static int publicarEnvio(int alvo, GLuint t, SDL_Surface *sup, Uint32 uploadEm,
   int comMip = temPiramide(sup->w, sup->h, itens[alvo].card);
   // CPU mip allocation failure must not schedule GPU generation on the
   // render thread. A linear base texture remains complete and usable.
-  if (comMip && mipCpuAtivo() && !sup->userdata) comMip = 0;
+  if (comMip && (mipCpuAtivo() || isPacked(sup)) && !sup->userdata) comMip = 0;
   if (envioFalhou(alvo, t, sup)) return 0;
   Uint32 mipEm = SDL_GetTicks();
   glBindTexture(GL_TEXTURE_2D, t);
@@ -4147,14 +4254,14 @@ static int publicarEnvio(int alvo, GLuint t, SDL_Surface *sup, Uint32 uploadEm,
   }
   int logoPedido = itens[alvo].urgente == 2;
   itens[alvo].tex = t; itens[alvo].w = sup->w; itens[alvo].h = sup->h;
-  itens[alvo].mip = comMip;
+  itens[alvo].mip = comMip; itens[alvo].bytes = textureBytes(sup, comMip);
   itens[alvo].estado = PRONTO;
   itens[alvo].urgente = 0;
   itens[alvo].falhas = 0;
   bytesUsados += bytesTextura(&itens[alvo]);
   podar();
   SDL_UnlockMutex(mtx);
-  { long uploadBytes = (long)sup->w * sup->h * 4;
+  { long uploadBytes = surfaceBytes(sup);
     Uint32 uploadMs = SDL_GetTicks() - uploadEm;
     liberarSupFora(sup);
     if (logoPedido || uploadMs >= NV_TEX_TRACE_UPLOAD_MS || glMs >= NV_TEX_TRACE_UPLOAD_MS)
@@ -4294,8 +4401,7 @@ int tex_bombear(int max_por_quadro) {
       // Pruning cannot free current/last-frame artwork. Reserve room before
       // allocating on the GPU; keep the decoded result queued if only hot
       // textures remain, so drawing never triggers another download/decode.
-      long extra = bytesTexturaMip(s->w, s->h,
-                                  temPiramide(s->w, s->h, itens[alvo].card));
+      long extra = textureBytes(s, temPiramide(s->w, s->h, itens[alvo].card));
       // The previous texture remains live until publication; charge both.
       // Publication releases the old texture only after allocating the new one.
       // Charge both on every platform, including promotions.
@@ -4322,7 +4428,10 @@ int tex_bombear(int max_por_quadro) {
       filaEm = itens[alvo].filaUploadEm; itens[alvo].filaUploadEm = 0;
       snprintf(uploadPath, sizeof uploadPath, "%s", itens[alvo].caminho);
       // Grande: a superficie FICA no item durante o envio em faixas.
-      if ((long)sup->w * sup->h * 4 <= NV_TEX_FAIXA_BYTES) itens[alvo].sup = NULL;
+      if (!inStripes(sup)) itens[alvo].sup = NULL;
+      if (isPacked(sup) && !temPiramide(sup->w, sup->h, itens[alvo].card)) {   // drawn at its own size or larger
+        liberarSup(sup->userdata); sup->userdata = NULL;
+      }
     }
     SDL_UnlockMutex(mtx);
     if (!sup) break;
@@ -4338,7 +4447,7 @@ int tex_bombear(int max_por_quadro) {
     Uint32 uploadEm = SDL_GetTicks();
     while (glGetError() != GL_NO_ERROR) { }
     GLuint t = 0; glGenTextures(1, &t); glBindTexture(GL_TEXTURE_2D, t);
-    if ((long)sup->w * sup->h * 4 > NV_TEX_FAIXA_BYTES) {
+    if (inStripes(sup)) {
       // So reserva; as faixas vem no passo 1 (deste quadro, se sobrar
       // orcamento, ou dos seguintes).
       glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, sup->w, sup->h, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
@@ -4352,8 +4461,11 @@ int tex_bombear(int max_por_quadro) {
       continue;
     }
     tex_upl_n++;
-    tex_upl_bytes += (long)sup->w * sup->h * 4;
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, sup->w, sup->h, 0, GL_RGBA, GL_UNSIGNED_BYTE, sup->pixels);
+    tex_upl_bytes += surfaceBytes(sup);
+    if (isPacked(sup))
+      glCompressedTexImage2D(GL_TEXTURE_2D, 0, GL_COMPRESSED_RGB8_ETC2, sup->w, sup->h, 0, (GLsizei)surfaceBytes(sup), sup->pixels);
+    else
+      glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, sup->w, sup->h, 0, GL_RGBA, GL_UNSIGNED_BYTE, sup->pixels);
     if (sup->userdata) tex_upl_bytes += subirNiveis(sup);
     trabalhou = 1;
     subiu += publicarEnvio(alvo, t, sup, uploadEm, SDL_GetTicks() - uploadEm, filaWait, uploadPath);
