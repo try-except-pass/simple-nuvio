@@ -265,6 +265,7 @@ def contexto(txt, i):
 IGNORAR = {
     "catalogo-*.bin",                # androidcache.c: cache filename pattern, never UI text
     "ltv-fontes.txt", "ltv-fontes-p%d.txt",  # ltv.c: preference filenames, never UI labels
+    "ATENÇÃO",  # subclean.c notName(): compared with the subtitle, never drawn
     "daqui em diante",  # episodios.c nomeModo: so no log [visto] menu, nunca rotulo
     "fechar",  # main.c: nome do evento de janela so no log "[ciclo] janela="
     "ime-sem-osk",  # entrada_texto.c #642: motivo de terminar(), so no log [texto]
