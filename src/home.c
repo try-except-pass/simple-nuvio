@@ -2464,7 +2464,8 @@ static void homeAtualizarReferenciasArte(void) {
 }
 
 // Up to 24 pictures per row and 300 of the spotlight to mark as "keep on disk": about half the cost of building the
-// rows again, and nothing on screen depends on it. It waits for a still screen, 3 s at most; the old marks stand.
+// rows again. The marks only protect files from the disk clean-up, so they wait for a still screen, 3 s at most, and
+// the old ones stand until then.
 static Uint32 artRefsSince;
 static int artRefsDone;
 static void homeArtRefsStep(Uint32 now) {
@@ -3538,7 +3539,8 @@ static void sincronizarFileiras(void) {
         break;
       }
   expFileira = expColuna = -1; expAbre = 0.0f;
-  if (!artRefsSince) artRefsSince = SDL_GetTicks() | 1u;   // homeArtRefsStep does it
+  heroSetGarantir();   // the indexes changed: the spotlight's list and its titles follow in this frame
+  if (!artRefsSince) artRefsSince = SDL_GetTicks() | 1u;   // the marks: homeArtRefsStep
   if (nFileiras < 1) return;
   {
     int cols[MAX_FIL], k;
