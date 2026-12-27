@@ -238,6 +238,8 @@ void tex_estatisticas(int *itens, int *pendentes, long *bytes,
 // cache de TEXTO, e por muito tempo foi lido como se fosse este.
 extern int tex_despejos;
 extern int tex_despejos_quentes;
+// Pictures read again at the size they are drawn, to make room (whole session).
+extern int tex_shrunk;
 // Os mesmos, acumulados desde o arranque (ninguem zera): para a tela de Ajustes.
 extern long tex_despejos_total;
 extern long tex_despejos_quentes_total;

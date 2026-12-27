@@ -89,6 +89,9 @@ typedef struct {
   // hero era decodificado com metade da resolucao e esticado para 1920 na tela,
   // que e o borrao que o dono viu.
   int limite;
+  // The widest it was asked for in the frame of ultimoQuadro, and in the one drawn before it: how big it is on screen.
+  int asked, askedBefore;
+  unsigned long bigAt;   // the last frame that really needed the size it has
   // Ja foi pedido abaixo de NV_TEX_MIP_LARG, isto e, desenhado como CARD. A
   // promocao a heroi refaz a textura a 1280/1920; sem piramide, o card que
   // divide o arquivo com o heroi trocava de cara ao foco (o "pisca nas artes"
@@ -614,7 +617,8 @@ static void desistir(int idx) {
     // (pedido obsoleto, sem slot, sem memoria). Insistir seria decodificar em
     // laco para jogar fora em laco. A versao pequena continua servindo, e o
     // proximo pedido com teto AINDA MAIOR volta a tentar.
-    itens[idx].tetoUsado = itens[idx].limite;
+    // A smaller copy that was given up leaves the big one, with its own size.
+    if (itens[idx].limite > itens[idx].tetoUsado) itens[idx].tetoUsado = itens[idx].limite;
     return;
   }
   itens[idx].estado = VAZIO;
@@ -669,6 +673,51 @@ static void travarDesenho(void) {
   tex_espera_ms += (double)(SDL_GetPerformanceCounter() - t0) * 1000.0 / (double)SDL_GetPerformanceFrequency();
 }
 
+static int discoDireto(int idx);
+static long baseCap(void);
+// A PICTURE HELD FULL-SCREEN AND DRAWN AS A CARD (#86). A poster that filled a title's page or its preview stays at 1280
+// (3.7 to 4.9 MB) while a row draws it 200 px wide, and what is on screen is never thrown out: such pictures filled the
+// cache, the posters beside them never got in and the rows around them were thrown out. The biggest is read again at
+// the size it is drawn, one at a time; the big copy stays on screen until the small one is there. Under the lock.
+#define NV_TEX_BIG_IDLE 30   // frames without needing its size: a card about to open keeps it
+int tex_shrunk;
+static int drawnWidth(const Item *it) { return it->asked > it->askedBefore ? it->asked : it->askedBefore; }
+static int readAgain(int i) {
+  itens[i].estado = PENDENTE;
+  if (itens[i].localDireto) return enfileirarDecodeSemEspera(i);
+  if (discoDireto(i)) return 1;
+  int prox = (filaFim + 1) % MAX_FILA;
+  if (prox == filaIni) return 0;
+  fila[filaFim] = i; filaFim = prox;
+  itens[i].filaRedeEm = SDL_GetTicks();
+  acordarRede();
+  return 1;
+}
+static void readAtDrawnSize(int i) {
+  itens[i].limite = drawnWidth(&itens[i]);
+  tex_shrunk++;
+  if (!readAgain(i)) desistir(i);   // no room in the queues: a later frame tries again
+}
+static void shrinkOne(void) {
+  int best = -1; long most = 0;
+  for (int i = 0; i < nMax; i++) {
+    const Item *it = &itens[i];
+    if (!it->tex || !quente(it)) continue;
+    if ((it->estado == PENDENTE || it->estado == DECODIFICADO) && it->w > it->limite * 2) return;   // one at a time
+    if (it->estado != PRONTO || drawnWidth(it) <= 0 || it->w <= drawnWidth(it) * 2 ||
+        quadroAtual - it->bigAt <= NV_TEX_BIG_IDLE) continue;
+    if (bytesTextura(it) > most) { most = bytesTextura(it); best = i; }
+  }
+  if (best >= 0) readAtDrawnSize(best);
+}
+// What is on screen takes more than the cap: look for room in it. Not while a row moves.
+static void shrinkIfFull(void) {
+  long onScreen = 0;
+  if (gradeMovendo) return;
+  for (int i = 0; i < nMax; i++) if (itens[i].tex && quente(&itens[i])) onScreen += bytesTextura(&itens[i]);
+  if (onScreen > baseCap() * 3 / 4) shrinkOne();
+}
+
 void tex_novo_quadro(void) {
   tex_n_busca = 0;
   tex_ms_busca = 0.0;
@@ -691,6 +740,7 @@ void tex_novo_quadro(void) {
       desistir(i);
     }
   }
+  shrinkIfFull();
   // PRESSAO DE MEMORIA (tex_pressao_memoria): o aviso chega de outro fio, que
   // nao tem contexto GL e nao pode despejar textura. Quem despeja e este quadro.
   // soltarCpu so no patamar DURO (<=25%%, <150 MB livres): na faixa de 50%%
@@ -935,7 +985,8 @@ static int pressaoSevera(void) {
 }
 #define NV_TEX_SCREEN_BYTES (24L * 1048576)
 #define NV_TEX_VISIBLE_EXTRA (8L * 1048576)
-static long limiteBytes(void) {
+// The cap itself, before what is on screen stretches it.
+static long baseCap(void) {
   (void)pressaoAtiva(); // Expire timed trims before combining the caps.
   int pct = pressaoPct < pressaoLivrePct ? pressaoPct : pressaoLivrePct;
   long lim = pct < 100 ? orcamento / 100 * pct : orcamento;
@@ -945,6 +996,10 @@ static long limiteBytes(void) {
     lim = orcamento < NV_TEX_SCREEN_BYTES ? orcamento : NV_TEX_SCREEN_BYTES;
   if (pressaoPlay < 100 && orcamento / 100 * pressaoPlay < lim)
     lim = orcamento / 100 * pressaoPlay;
+  return lim;
+}
+static long limiteBytes(void) {
+  long lim = baseCap();
   // Pressure must never make the current screen exceed its own cap.
   if (lim < orcamento) {
     long tela = 0;
@@ -3412,6 +3467,9 @@ static GLuint tex_obter_limite(const char *caminho, int limite, int urgente,
     return 0;
   }
   if (i >= 0) {
+    if (itens[i].ultimoQuadro != quadroAtual) { itens[i].askedBefore = itens[i].asked; itens[i].asked = 0; }
+    if (limite > itens[i].asked) itens[i].asked = limite;
+    if (limite * 2 >= itens[i].w) itens[i].bigAt = quadroAtual;
     itens[i].ultimoQuadro = quadroAtual;
     itens[i].lookahead = 0;
     itens[i].ultimoPedido = SDL_GetTicks();
@@ -3525,7 +3583,8 @@ static GLuint tex_obter_limite(const char *caminho, int limite, int urgente,
       soltarBruto(&itens[novo]);
       strncpy(itens[novo].caminho, caminho, sizeof itens[novo].caminho - 1);
       itens[novo].hash = h;
-      itens[novo].limite = limite;
+      itens[novo].limite = itens[novo].asked = limite;
+      itens[novo].askedBefore = 0;
       itens[novo].card = limite < NV_TEX_MIP_LARG && !pedidoArquivo;
       itens[novo].limiteTamanho = 0;
       itens[novo].limiteArquivo = pedidoArquivo;
@@ -4165,6 +4224,15 @@ int tex_bombear(int max_por_quadro) {
       }
     if (alvo >= 0) {
       SDL_Surface *s = itens[alvo].sup;
+      // Its title was opened while the small copy was being made: the big one stays.
+      if (itens[alvo].tex && s->w < itens[alvo].w && drawnWidth(&itens[alvo]) > s->w &&
+          itens[alvo].w >= drawnWidth(&itens[alvo])) {
+        liberarSupFora(s); itens[alvo].sup = NULL; itens[alvo].filaUploadEm = 0;
+        itens[alvo].limite = itens[alvo].tetoUsado = itens[alvo].w;
+        desistir(alvo);
+        SDL_UnlockMutex(mtx);
+        continue;
+      }
       classe = (long)s->w * s->h * 4 > 1024L * 1024 ? 2 : nivel == 2 ? 1 : 0;
       double gasto = (SDL_GetPerformanceCounter() - inicio) * 1000.0 / freq;
       // Um passo caro pode exceder o teto SOLO (8 ms), mas nunca trava a fila.
@@ -4183,14 +4251,21 @@ int tex_bombear(int max_por_quadro) {
       // Publication releases the old texture only after allocating the new one.
       // Charge both on every platform, including promotions.
       long lim = limiteBytes();
-      while (bytesUsados + extra > lim)
+      // A smaller copy of what is already there gives room back: nothing has to leave for it.
+      const int smaller = itens[alvo].tex && extra < bytesTextura(&itens[alvo]);
+      while (!smaller && bytesUsados + extra > lim)
         if (despejar(0) < 0) break;
       // What the person is looking at always gets in, a little over the cut (never over the full budget): a logo of 0.2 MB
       // waited 4.9 s on the TV because the pictures already on screen filled the cap.
       long top = lim + NV_TEX_VISIBLE_EXTRA < orcamento ? lim + NV_TEX_VISIBLE_EXTRA : orcamento;
-      if (bytesUsados + extra > lim &&
+      if (!smaller && bytesUsados + extra > lim &&
           !(pressaoPlay == 100 && quente(&itens[alvo]) && bytesUsados + extra <= top)) {
         blocked[alvo] = 1;  // Retry next frame; smaller uploads may still fit.
+        // Itself far bigger than it is drawn: decoded for a page that has closed since.
+        if (quente(&itens[alvo]) && drawnWidth(&itens[alvo]) > 0 && s->w > drawnWidth(&itens[alvo]) * 2) {
+          liberarSupFora(s); itens[alvo].sup = NULL; itens[alvo].filaUploadEm = 0;
+          readAtDrawnSize(alvo);
+        }
         SDL_UnlockMutex(mtx);
         continue;
       }
