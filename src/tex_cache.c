@@ -710,12 +710,9 @@ static void shrinkOne(void) {
   }
   if (best >= 0) readAtDrawnSize(best);
 }
-// What is on screen takes more than the cap: look for room in it. Not while a row moves.
+// The cache is nearly full: look for room in what is on screen before anything else is thrown out. Not while a row moves.
 static void shrinkIfFull(void) {
-  long onScreen = 0;
-  if (gradeMovendo) return;
-  for (int i = 0; i < nMax; i++) if (itens[i].tex && quente(&itens[i])) onScreen += bytesTextura(&itens[i]);
-  if (onScreen > baseCap() * 3 / 4) shrinkOne();
+  if (!gradeMovendo && bytesUsados > baseCap() * 3 / 4) shrinkOne();
 }
 
 // DECODED PICTURES NOBODY LOOKS AT GIVE WAY (#86). They wait for room on the GPU, and while something else fills it they
