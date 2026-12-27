@@ -314,6 +314,24 @@ static void a_cache_full_of_small_pictures_still_loads_ahead(void) {
   CHECK(item(u) != NULL);
   tex_encerrar();
 }
+// The file is 1000 wide, the screen asks for 1280: a small copy on the way does not take its place when the title opens.
+static void a_title_wider_than_its_file_keeps_its_picture(void) {
+  char u[NV_TEX_URL_MAX];
+  int least = 100000;
+  name(u, sizeof u, "narrow", 1, 0); onDisk(u, 1000, 1500);
+  start();
+  bigNow(u);
+  CHECK_EQ(item(u)->w, 1000);
+  bytesUsados += 26L << 20;
+  for (Uint32 t0 = SDL_GetTicks(); item(u)->estado != DECODIFICADO && SDL_GetTicks() - t0 < 3000; SDL_Delay(1)) {
+    tex_obter_larg(u, 300);
+    if (item(u)->estado == PRONTO) frame();
+  }
+  CHECK(item(u)->sup && item(u)->sup->w < 500);
+  for (int i = 0; i < 60; i++) { tex_obter_hero(u); frame(); if (item(u)->w < least) least = item(u)->w; }
+  CHECK_EQ(least, 1000);
+  tex_encerrar();
+}
 
 int main(void) {
   mkdir("build", 0777); mkdir("build/test", 0777);
@@ -331,5 +349,6 @@ int main(void) {
   RUN(a_smaller_copy_that_takes_more_is_not_used);
   RUN(a_poster_entering_the_row_is_compressed_too);
   RUN(a_cache_full_of_small_pictures_still_loads_ahead);
+  RUN(a_title_wider_than_its_file_keeps_its_picture);
   return T_END("pictures");
 }

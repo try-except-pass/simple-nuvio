@@ -4399,11 +4399,10 @@ int tex_bombear(int max_por_quadro) {
     if (alvo >= 0) {
       SDL_Surface *s = itens[alvo].sup;
       // Its title was opened while the small copy was being made: the big one stays.
+      // Also when it is narrower than the screen asks for: its file may have no more.
       if (itens[alvo].tex && s->w < itens[alvo].w && drawnWidth(&itens[alvo]) > s->w &&
-          itens[alvo].w >= drawnWidth(&itens[alvo])) {
-        liberarSupFora(s); itens[alvo].sup = NULL; itens[alvo].filaUploadEm = 0;
-        itens[alvo].limite = itens[alvo].tetoUsado = itens[alvo].w;
-        desistir(alvo);
+          (itens[alvo].shrinking || itens[alvo].w >= drawnWidth(&itens[alvo]))) {
+        dropDecoded(alvo);
         SDL_UnlockMutex(mtx);
         continue;
       }
