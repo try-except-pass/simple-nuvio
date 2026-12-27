@@ -881,7 +881,7 @@ static float dinHeroY(void) {
 // its anchor (few or short rows: the page cannot scroll that far), and the rows above it fade out, so the band would be empty.
 // heroCrescePx chases the target (set in home_atualizar from where the focused row will rest) on the rows' own spring, so the
 // art and the row coming into view move in step.
-#define ROW_FOOT 64.0f   // under the last row: the focused card grows, and its name needs air before the edge of the screen
+#define ROW_FOOT 20.0f   // under the last row, on every layout: the focused card grows into it, and its name needs a little air
 // Focus on the hero: how far the first row was raised above its usual place so that a tenth of its cards shows (taller
 // posters, more). The hero's text and button rise with it, or the row's title ends up touching the button.
 static float heroLift, velLift;
@@ -2098,8 +2098,8 @@ static float homeFileiraX(int r, int c) {
 // rolagem que poe o CENTRO dela (titulo + cartoes) em NV_DIN_CENTRO_FIL, presa
 // nos extremos: nunca abaixo de zero (a primeira fileira nao desce do topo, nao
 // sobra vao em cima) e nunca alem do ponto em que a ultima fica a
-// NV_DIN_FOLGA_BASE da base (nao sobra vao embaixo; a folga e a do aviso de
-// "cabem mais fileiras"). Lista curta que cabe inteira: fica em zero.
+// ROW_FOOT da base (nao sobra vao embaixo).
+// Lista curta que cabe inteira: fica em zero.
 static float dinRolagemCentrada(int r, float off) {
   float total = 0.0f, s, sMax;
   int i;
@@ -2111,7 +2111,7 @@ static float dinRolagemCentrada(int r, float off) {
     total += NV_LEGACY_ROW_HEAD_H + alturaTotalFil(i) + (i ? fileiraGap() : 0.0f);
   s = ANC(NV_DIN_TOPO_FIL) + off + 0.5f * (NV_LEGACY_ROW_HEAD_H + alturaTotalFil(r))
     - ANC(NV_DIN_CENTRO_FIL);
-  sMax = topoFileiras() + total - (NV_TELA_H - ANC(NV_DIN_FOLGA_BASE));   // a lowered top line still shows the last row
+  sMax = topoFileiras() + total - (NV_TELA_H - ROW_FOOT);   // a lowered top line still shows the last row
   if (s > sMax) s = sMax;
   if (s < 0.0f) s = 0.0f;
   return s;

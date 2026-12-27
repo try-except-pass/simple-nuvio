@@ -301,7 +301,7 @@ int layout_modo_mobile(void);
 // fileira em foco fica no MEIO da tela (o centro dela em NV_DIN_CENTRO_FIL) e
 // a lista rola por baixo; as de cima continuam a vista ate sairem pela borda.
 // Nos extremos a rolagem para: a primeira fileira nao desce de
-// NV_DIN_TOPO_FIL e a ultima nao sobe alem de NV_DIN_FOLGA_BASE da base (sem
+// NV_DIN_TOPO_FIL e a ultima nao sobe alem de ROW_FOOT (home.c) da base (sem
 // buraco em cima nem embaixo).
 #define NV_DIN_HERO_H     960.0f   // zona do TEXTO do destaque (a arte e maior)
 #define NV_DIN_TEXTO_BASE  56.0f   // do fim do botao ate o fim da zona do texto
@@ -311,7 +311,6 @@ int layout_modo_mobile(void);
 #define NV_DIN_REPOUSO_FIL 980.0f  // titulo da 1a fileira com o destaque em foco
 #define NV_DIN_TOPO_FIL   150.0f   // titulo da 1a fileira, com o foco nela
 #define NV_DIN_CENTRO_FIL 540.0f   // centro da fileira em foco (titulo + cartoes)
-#define NV_DIN_FOLGA_BASE  96.0f   // da base da ultima fileira a base da tela
 #define NV_DIN_FILEIRA_GAP 32.0f   // vao entre fileiras (mais fileiras na tela)
 #define NV_DIN_LOGO_H     168.0f
 #define NV_DIN_LOGO_MAX_W 520.0f
