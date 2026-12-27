@@ -21,6 +21,7 @@ void detail_ready(int item, int card);
 // nao faz nada; Voltar fecha o painel e deixa a pagina do titulo.
 void detail_mostrar_pessoa(long tmdb, const char *nome, const char *foto);
 int  detail_bench_ator(void);      // smoothness test: open the first cast member's page (0 = no cast id yet)
+int  detail_bench_ator_topo(void); // smoothness test: the focus is on the actor page's first row
 int  detail_pessoa_aberta(void);
 void detail_pessoa_de_fora(void);   // call right after it when the person was picked outside a title page
 int  detail_aberto(void);

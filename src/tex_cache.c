@@ -934,6 +934,7 @@ static int dePassagem(const Item *it) { return it->passageiro || ehHero(it); }
 // THROWN OUT AND ASKED FOR AGAIN within 10 s: work done twice, the cost of a cache that is too small or lets go of the
 // wrong picture (#87). The last ones thrown out, by hash. Under the lock.
 int tex_reloads;
+double tex_gone_ms;
 #define NV_TEX_GONE 256
 static struct { unsigned long hash; Uint32 at; } gone[NV_TEX_GONE];
 static int goneNext;
@@ -976,7 +977,11 @@ sai:
   tex_despejos++; tex_despejos_total++;
   noteGone(itens[melhor].hash);
   if (!frio) { tex_despejos_quentes++; tex_despejos_quentes_total++; }
-  if (itens[melhor].tex) { gfx_tex_esquecer(itens[melhor].tex); glDeleteTextures(1, &itens[melhor].tex); }
+  if (itens[melhor].tex) {
+    Uint64 t0 = SDL_GetPerformanceCounter();
+    gfx_tex_esquecer(itens[melhor].tex); glDeleteTextures(1, &itens[melhor].tex);
+    tex_gone_ms += (double)(SDL_GetPerformanceCounter() - t0) * 1000.0 / (double)SDL_GetPerformanceFrequency();
+  }
   bytesUsados -= bytesTextura(&itens[melhor]);
   if (bytesUsados < 0) bytesUsados = 0;
   soltarBruto(&itens[melhor]);

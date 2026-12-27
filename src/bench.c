@@ -33,13 +33,15 @@
 // consecutive measured steps make one result line. A step with an action that waits (ACT_ACTOR) or a pattern that
 // stops on its own (PAT_TO_END) can end early.
 // ROW_FIXED: the same row in every pass and both resolutions, so the passes compare the same cards. ROW_NEW: a row
-// this run has not walked yet (row-to-end: the posters that were never loaded).
+// this run has not walked yet (row-to-end: the posters that were never loaded). ROW_LATER: the third row, another one
+// in each pass, so that the actor there is not the one actor-open left in memory.
 enum { ACT_NONE, ACT_TOP, ACT_HOME_VIEW, ACT_GALLERY_ON, ACT_GALLERY_OFF, ACT_MENU_TOGGLE, ACT_MENU_CLOSE,
        ACT_BACK_HOME, ACT_ROW_FIXED, ACT_ROW_NEW, ACT_OPEN_TITLE, ACT_SEE_ALL, ACT_ACTOR, ACT_CHPLUS,
-       ACT_CHPLUS_CLOSE, ACT_BACK };
+       ACT_CHPLUS_CLOSE, ACT_BACK, ACT_ROW_LATER };
 // SWING: 3 one way, 3 back. SWING5: 5 and 5. DOWN_UP: 5 down, 5 up. LONG: 12 down, 12 up (a panel to its bottom).
+// BROWSE: three cards along each row, six rows down and the same six up, as a person looks for something to watch.
 // TO_END: right until the focus stops moving (the end of the row: posters that were never loaded).
-enum { PAT_SAME, PAT_SWING, PAT_SWING5, PAT_DOWN_UP, PAT_LONG, PAT_TO_END };
+enum { PAT_SAME, PAT_SWING, PAT_SWING5, PAT_DOWN_UP, PAT_LONG, PAT_BROWSE, PAT_TO_END };
 enum { NEED_ANY, NEED_HOME, NEED_TITLE, NEED_SEEALL, NEED_ACTOR, NEED_BUBBLE };
 typedef struct { int ms, key, every, pattern, measure, action; } Step;
 typedef struct { const char *name; int need; const Step *steps; int n; int core; } Scene;
@@ -115,6 +117,20 @@ static const Step ACTOR_SCROLL[] = {
 static const Step TITLE_CLOSE[] = {
   { 1, 0, 0, 0, 0, ACT_BACK_HOME }, { 2000, 0, 0, 0, 0, 0 },
 };
+// REAL USE (#87: the drops the owner saw and the scenes above missed): many rows of the Gallery, then an actor's whole
+// filmography scrolled while its posters are still arriving, then the same rows of the Gallery again. Last in the
+// route, so that every scene before them measures what it always did.
+static const Step GALLERY_BROWSE[] = {
+  { 1, 0, 0, 0, 0, ACT_GALLERY_ON }, { 2000, 0, 0, 0, 0, 0 }, { 1, 0, 0, 0, 0, ACT_ROW_FIXED },
+  { 14400, SDLK_RIGHT, 300, PAT_BROWSE, 1, 0 },
+};
+static const Step ACTOR_FILMS[] = {
+  { 1, 0, 0, 0, 0, ACT_ROW_LATER }, { 1000, 0, 0, 0, 0, 0 }, { 1, 0, 0, 0, 0, ACT_OPEN_TITLE }, { 2500, 0, 0, 0, 0, 0 },
+  { 12000, 0, 0, 0, 0, ACT_ACTOR }, { 9600, SDLK_DOWN, 400, PAT_LONG, 1, 0 },
+};
+static const Step GALLERY_AGAIN[] = {
+  { 14400, SDLK_RIGHT, 300, PAT_BROWSE, 1, 0 }, { 1, 0, 0, 0, 0, ACT_GALLERY_OFF }, { 2000, 0, 0, 0, 0, 0 },
+};
 // `core`, the shorter routes a scene is also in: 1 = the core route, 2 = the backdrop route (the screens with a
 // full-screen backdrop, for the pass that draws them without the backdrop cache).
 static const Scene SCENES[] = {
@@ -137,6 +153,9 @@ static const Scene SCENES[] = {
   { "actor-open", NEED_TITLE, ACTOR_OPEN, N(ACTOR_OPEN), 0 },
   { "actor-scroll", NEED_ACTOR, ACTOR_SCROLL, N(ACTOR_SCROLL), 0 },
   { "title-close", NEED_ANY, TITLE_CLOSE, N(TITLE_CLOSE), 3 },
+  { "gallery-browse", NEED_HOME, GALLERY_BROWSE, N(GALLERY_BROWSE), 0 },
+  { "actor-films", NEED_HOME, ACTOR_FILMS, N(ACTOR_FILMS), 0 },
+  { "gallery-again", NEED_HOME, GALLERY_AGAIN, N(GALLERY_AGAIN), 0 },
 };
 #define NSCENES N(SCENES)
 
@@ -162,13 +181,16 @@ static const Pass PASSES[] = {
 typedef struct { double ms, draw, cpu, gl, out, swap, fin, txtMs, txtPrep, lock, ev, bomb, upd, clr, post; int upl, txt, rects, progs, bakes, at, notes; BenchNote note[BENCHPROF_KEEP]; } Worst;
 // Every frame, short: what the frames before a late one were doing (the TV shows a late frame up to two frames after
 // the one that caused it).
-typedef struct { float ms, cpu, gl, swap, upl, upd, txt, fill, full; unsigned char strips, copies; } Brief;
+typedef struct { float ms, cpu, gl, swap, upl, upd, txt, fill, full; unsigned char strips, copies, up, gone; } Brief;
 static Brief brief[MAXF];
 // What each frame filled, by drawing mode (gfx.h GfxModo), in screens: names what a frame heavy for the GPU was drawing.
 static float modeFill[MAXF][GFX_NMODOS];
 typedef struct {
   double ms[MAXF], swapv[MAXF], cpuv[MAXF], glv[MAXF], finv[MAXF], draw, drawCpu, swap, fill, gl, txtMs;
   long upl, txt, rects, progs, binds, copies, bakes;
+  long gone0, back0, small0;   // pictures thrown out, back within 10 s, made smaller: before the scene
+  unsigned missing0;           // pictures asked for that were not there yet
+  int goneMost; double goneMs; // most thrown out in one frame, and the longest that took
   int n, closed0, pend0, pendLast, pendFrames;   // text lines the budget deferred (txt_pendentes), frames with any
   Uint32 lastMove, pendZero;   // settle: from the last key that moved something to no texture pending
   Worst worst[NWORST];
@@ -312,6 +334,20 @@ static void report(const char *suffix) {
       (double)s->copies / s->n, s->bakes);
   // Where the CPU time went: `gl` inside the draws' GL calls, `app` the rest of the draw, `txt-ms` rasterizing text
   // (part of app); cpu95/gl95 are the tails. In the probe pass, fin = the GPU's time after the CPU.
+  // A picture thrown out (or arrived) in the late frame or the two before it: the TV shows a late frame up to two after
+  // its cause. "of" is every frame like that, late or not: only a higher share than `none` points at pictures.
+  { double period = refreshOf(pct(s->ms, s->n, 50));
+    int late[3] = { 0 }, all[3] = { 0 };
+    for (i = 0; i < s->n; i++) {
+      int kind = 2;
+      for (int k = i < 2 ? 0 : i - 2; k <= i; k++) { if (brief[k].gone) kind = 0; else if (brief[k].up && kind) kind = 1; }
+      all[kind]++;
+      if (brief[i].ms > period * 1.25) late[kind]++;
+    }
+    out("[bench] %s %s%s pictures: thrown-out=%ld back=%ld made-smaller=%ld most-at-once=%d/%.1fms missing=%.1f | late after: thrown-out %d of %d, arrived %d of %d, none %d of %d",
+        PASSES[B.pass].name, sc->name, suffix, tex_despejos_total - s->gone0, tex_reloads - s->back0, tex_shrunk - s->small0,
+        s->goneMost, s->goneMs, (double)(tex_n_falta - s->missing0) / s->n,
+        late[0], all[0], late[1], all[1], late[2], all[2]); }
   if (PASSES[B.pass].probe)
     out("[bench] %s %s%s gpu: fin50=%.1f fin95=%.1f fin99=%.1f", PASSES[B.pass].name, sc->name, suffix,
         pct(s->finv, s->n, 50), pct(s->finv, s->n, 95), pct(s->finv, s->n, 99));
@@ -508,13 +544,14 @@ static int keyFor(const Step *p, Uint32 now) {
     case PAT_SWING: k = (B.pat / 3) % 2 ? (k == SDLK_RIGHT ? SDLK_LEFT : SDLK_UP) : k; break;
     case PAT_SWING5: k = (B.pat / 5) % 2 ? (k == SDLK_RIGHT ? SDLK_LEFT : SDLK_UP) : k; break;
     case PAT_DOWN_UP: k = (B.pat / 5) % 2 ? SDLK_UP : SDLK_DOWN; break;
+    case PAT_BROWSE: k = B.pat % 4 < 3 ? SDLK_RIGHT : (B.pat / 24) % 2 ? SDLK_UP : SDLK_DOWN; break;
     case PAT_LONG: k = (B.pat / 12) % 2 ? SDLK_UP : SDLK_DOWN; break;
     default: break;
   }
   B.pat++;
   // Up from the top of the Home goes to the top bar, and a Down there opens what it focuses: with fewer rows than
   // the pattern (a row limit) the Downs stop early and the Ups would overshoot.
-  if (k == SDLK_UP && app_home_recebe_teclas() && home_foco_no_topo()) return 0;
+  if (k == SDLK_UP && ((app_home_recebe_teclas() && home_foco_no_topo()) || detail_bench_ator_topo())) return 0;
   return k;
 }
 
@@ -528,6 +565,7 @@ static int runAction(const Step *p) {
     case ACT_GALLERY_OFF: home_definir_vista(0); break;
     case ACT_MENU_CLOSE: if (menu_aberto()) menu_fechar(); break;
     case ACT_ROW_FIXED: if (home_bench_fileira(0) < 0) return 0; break;
+    case ACT_ROW_LATER: if (home_bench_fileira(2 + B.pass) < 0) return 0; break;
     case ACT_ROW_NEW: {
       // Never the fixed row (its posters are cached) while there is another one.
       int t = home_bench_fileiras(), row;
@@ -654,6 +692,9 @@ int bench_frame(double frameMs, double drawMs, double drawCpuMs, double swapMs, 
   if (p->measure && B.s.n < MAXF && !afterReport) {
     Sample *s = &B.s;
     int pend = 0;
+    static long gone;
+    static double goneMs;
+    if (s->n == 0) { gone = s->gone0 = tex_despejos_total; s->back0 = tex_reloads; s->small0 = tex_shrunk; s->missing0 = tex_n_falta; goneMs = tex_gone_ms; }
     if (s->n == 0) { s->closed0 = txt_camadas_fechadas_total; s->pend0 = s->pendLast = txt_pendentes; }
     if (txt_pendentes != s->pendLast) { s->pendFrames++; s->pendLast = txt_pendentes; }
     s->ms[s->n] = frameMs; s->swapv[s->n] = swapMs;
@@ -672,7 +713,11 @@ int bench_frame(double frameMs, double drawMs, double drawCpuMs, double swapMs, 
       } }
     brief[s->n] = (Brief){ (float)frameMs, (float)drawCpuMs, (float)D.gl, (float)swapMs, (float)D.bomb, (float)D.upd, (float)D.txtMs,
                            (float)fill, (float)gfx_art_uncached,
-                           (unsigned char)gfx_bake_strips, (unsigned char)gfx_assar_copias };
+                           (unsigned char)gfx_bake_strips, (unsigned char)gfx_assar_copias,
+                           uploads > 0, tex_despejos_total > gone };
+    if (tex_despejos_total - gone > s->goneMost) s->goneMost = (int)(tex_despejos_total - gone);
+    if (tex_gone_ms - goneMs > s->goneMs) s->goneMs = tex_gone_ms - goneMs;
+    gone = tex_despejos_total; goneMs = tex_gone_ms;
     for (int m = 0; m < GFX_NMODOS; m++) modeFill[s->n][m] = (float)gfx_fill_modo[m];
     s->upl += uploads; s->txt += textLines; s->rects += rects; s->progs += progs; s->binds += binds;
     s->copies += gfx_assar_copias; s->bakes += gfx_assar_assados;
@@ -709,7 +754,7 @@ int bench_frame(double frameMs, double drawMs, double drawCpuMs, double swapMs, 
       int valid = sc->need == NEED_ANY || onScreen(sc->need) || sc->steps == BUBBLE_SCROLL ||
                   (sc->steps == TITLE_OPEN && detail_aberto()) || (sc->steps == SEEALL_OPEN && vertudo_aberta()) ||
                   (sc->steps == BUBBLE_OPEN && (spainel_aberto() || ilha_modal_aberto())) ||
-                  (sc->steps == ACTOR_OPEN && detail_pessoa_aberta());
+                  ((sc->steps == ACTOR_OPEN || sc->steps == ACTOR_FILMS) && detail_pessoa_aberta());
       if (!valid)
         out("[bench] %s %s SKIP: left the expected screen (%s)", PASSES[B.pass].name, sc->name, app_tela_nome());
       else report(B.step > 0 && sc->steps[B.step - 1].pattern == PAT_TO_END ? "-settle" : "");

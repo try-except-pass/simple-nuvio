@@ -1597,6 +1597,12 @@ int detail_bench_ator(void) {
   return 0;
 }
 int detail_pessoa_aberta(void) { return aberto && pessoaAberta; }
+// The focus on the actor page's first row: an Up from there leaves the page for the clock.
+int detail_bench_ator_topo(void) {
+  int n = pessoa_n_creditos(), i = pessoaFoco;
+  if (!detail_pessoa_aberta()) return 0;
+  return i >= n || (ajustes_ator_linha() ? pesLin[i] == 0 : i < pessoaColunas());
+}
 // The removal guide's sample: the actor page open on a made-up actor (on = 0 closes it).
 void detail_amostra_pessoa(int on) {
   if (!aberto || pessoaAberta == !!on) return;

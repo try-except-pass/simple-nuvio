@@ -242,6 +242,8 @@ extern int tex_despejos_quentes;
 extern int tex_shrunk;
 // Pictures asked for again less than 10 s after they were thrown out (whole session).
 extern int tex_reloads;
+// Time spent deleting pictures thrown out, in ms (whole session).
+extern double tex_gone_ms;
 // Where the pending ones wait: for a download, for a decode, or decoded and waiting for room on the GPU.
 void tex_queues(int *net, int *decode, int *ready, long *readyBytes);
 // Os mesmos, acumulados desde o arranque (ninguem zera): para a tela de Ajustes.
