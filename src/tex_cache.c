@@ -3934,7 +3934,10 @@ long   tex_upl_bytes;
 #define NV_TEX_FAIXA_BYTES ((long)cachePerfil().uploadKiB * 1024)
 // Rastro do envio em faixas: os mesmos numeros do upload-total.
 static Uint32 uplEm, uplGlMs, uplFila;
-static char uplPath[512];
+// Whole addresses, like the slot's: a poster of an add-on can pass 512 characters. Cut short, it never matched its slot
+// again, so the same picture was started and dropped until the frame's time ran out, on every frame, and never arrived.
+// A few of those filled the room for decoded pictures and nothing else could be decoded (#86).
+static char uplPath[NV_TEX_URL_MAX];
 
 // A failed allocation/stripe/mipmap is not publishable. Keep the old artwork
 // on promotion; first uploads use the existing failure backoff.
@@ -4105,7 +4108,7 @@ int tex_bombear(int max_por_quadro) {
       ok = itens[alvo].estado == DECODIFICADO && itens[alvo].sup == uplSup &&
            !strcmp(itens[alvo].caminho, uplPath);
       SDL_UnlockMutex(mtx);
-      if (!ok) { uplAbortar(); continue; }
+      if (!ok) { blocked[alvo] = 1; uplAbortar(); continue; }   // the others first: this one again on the next frame
       { SDL_Surface *sup = uplSup;
         int linhas = (int)(NV_TEX_FAIXA_BYTES / ((long)sup->w * 4));
         Uint32 em = SDL_GetTicks();
@@ -4149,7 +4152,7 @@ int tex_bombear(int max_por_quadro) {
     //    nao segura o heroi, que e o que a pessoa esta olhando.
     SDL_Surface *sup = NULL; int alvo = -1, nivel = -1, classe = 0;
     Uint32 filaEm = 0, filaWait = 0;
-    char uploadPath[512] = "";
+    char uploadPath[NV_TEX_URL_MAX] = "";
     // Defer queued work if a network/decode worker holds the cache lock.
     if (SDL_TryLockMutex(mtx) != 0) break;
     // On screen before loaded ahead, then the level.
