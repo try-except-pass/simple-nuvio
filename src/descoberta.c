@@ -5986,6 +5986,7 @@ static int textoDoAddon(const char *tipo, const char *id, char *tit, size_t nt,
 // IDIOMA dos metadados, no mesmo pedido (append_to_response=images). So o do
 // idioma: o sem idioma e o ingles sao o que o Continuar ja tem (metahub).
 // `logoPtSabido`: in pt-PT, the store logo the disk entry already had (not asked again); NULL or "" = ask.
+// Returns 1 = something found, 0 = TMDB has nothing in the language (or is off), -1 = TMDB did not answer.
 static int textoDoTmdb(const char *tipo, const char *id, char *tit, size_t nt,
                        char *sin, size_t ns, char *logo, size_t nl, const char *logoPtSabido) {
   const char *chave = desc_chave_tmdb();
@@ -5998,7 +5999,7 @@ static int textoDoTmdb(const char *tipo, const char *id, char *tit, size_t nt,
   snprintf(url, sizeof url, "%s/find/%s?api_key=%s&external_source=imdb_id",
            TMDB, id, chave);
   c = rede_baixar(url, 8);
-  if (!c) return 0;
+  if (!c) return -1;
   { const char *p = js_array(c, NULL, serie ? "tv_results" : "movie_results");
     if (p) idT = (long)js_num(p, js_fim(p), "id", 0.0); }
   free(c);
@@ -6011,7 +6012,7 @@ static int textoDoTmdb(const char *tipo, const char *id, char *tit, size_t nt,
     snprintf(url, sizeof url, "%s/%s/%ld?api_key=%s&language=%s%s",
              TMDB, serie ? "tv" : "movie", idT, chave, desc_tmdb_idioma(), incImg); }
   c = rede_baixar(url, 8);
-  if (!c) return 0;
+  if (!c) return -1;
   tit[0] = sin[0] = 0;
   if (ajustes_tmdb_basico()) {
     js_texto_raiz(c, serie ? "name" : "title", tit, nt);
@@ -6085,7 +6086,7 @@ static int arteDoAddon(const char *tipo, const char *id, char *logo, size_t nl,
 // pintar, e a rede ainda refaz uma vez por sessao (`doDisco`) para nao congelar.
 #define LOC_N 320   // era 64: uma Home de ~20 fileiras e as buscas se expulsavam do cache
 static struct { char chave[64]; char titulo[160]; char sinopse[900];
-                char logo[512]; char fundo[512]; int ok, doDisco; long quando; }
+                char logo[512]; char fundo[512]; int ok, doDisco, retry; long quando; }   // retry: TMDB did not answer, ask again after 90 s
   locCache[LOC_N];
 static int locProx;
 static pthread_mutex_t locTrava = PTHREAD_MUTEX_INITIALIZER;
@@ -6106,6 +6107,7 @@ static int locLerEx(const char *chave, char *tit, size_t nt, char *sin, size_t n
     if (!locCache[i].chave[0] || strcmp(locCache[i].chave, chave)) continue;
     if (!locCache[i].ok && time(NULL) - locCache[i].quando > 90) break;
     if (locCache[i].doDisco && !disco) break;
+    if (locCache[i].retry && !disco && time(NULL) - locCache[i].quando > 90) break;
     *ok = locCache[i].ok;
     if (*ok) {
       snprintf(tit, nt, "%s", locCache[i].titulo);
@@ -6121,7 +6123,7 @@ static int locLerEx(const char *chave, char *tit, size_t nt, char *sin, size_t n
 }
 
 static void locGuardar(const char *chave, const char *tit, const char *sin,
-                       const char *logo, const char *fundo, int ok) {
+                       const char *logo, const char *fundo, int ok, int retry) {
   int i, vaga = -1;
   pthread_mutex_lock(&locTrava);
   for (i = 0; i < LOC_N; i++)
@@ -6134,6 +6136,7 @@ static void locGuardar(const char *chave, const char *tit, const char *sin,
   snprintf(locCache[vaga].fundo, sizeof locCache[vaga].fundo, "%s", ok && fundo ? fundo : "");
   locCache[vaga].ok = ok;
   locCache[vaga].doDisco = 0;
+  locCache[vaga].retry = retry;
   locCache[vaga].quando = (long)time(NULL);
   pthread_mutex_unlock(&locTrava);
 }
@@ -6295,6 +6298,8 @@ static int localizarTexto(const char *tipo, const char *id, char *tit, size_t nt
                           char *sin, size_t ns, char *logo, size_t nl,
                           char *fundo, size_t nf) {
   char chave[64], logoTmdb[512] = "", logoPtSabido[512] = "";
+  char knownTitle[160] = "", knownText[900] = "", knownLogo[512] = "";
+  int noAnswer = 0;
   int ok = 0, externo = ajustes_meta_externo(), naoIng = idiomaNaoIngles(), lido;
   logo[0] = fundo[0] = 0;
   if (!externo && !naoIng) return 0;
@@ -6303,12 +6308,12 @@ static int localizarTexto(const char *tipo, const char *id, char *tit, size_t nt
   if (locLerEx(chave, tit, nt, sin, ns, logo, nl, fundo, nf, &lido, 0)) return lido;
   // The network pass runs once per session even for titles saved on disk: a store logo found in an earlier session
   // is reused instead of asking the store again for every title on the Home.
-  if (idiomaPtPt()) {
-    char t[4], s[4], f[4];
+  if (naoIng) {
     int o = 0;
-    if (!locLerEx(chave, t, sizeof t, s, sizeof s, logoPtSabido, sizeof logoPtSabido, f, sizeof f, &o, 1) || !o ||
-        !ehLogoApple(logoPtSabido))
-      logoPtSabido[0] = 0;
+    if (!locLerEx(chave, knownTitle, sizeof knownTitle, knownText, sizeof knownText, knownLogo, sizeof knownLogo,
+                  NULL, 0, &o, 1) || !o)
+      knownTitle[0] = knownText[0] = knownLogo[0] = 0;
+    if (idiomaPtPt() && ehLogoApple(knownLogo)) snprintf(logoPtSabido, sizeof logoPtSabido, "%s", knownLogo);
   }
   tit[0] = sin[0] = 0;
   // With the preference the add-on comes first ONLY in English (#209): in another language TMDB translates first, as
@@ -6318,6 +6323,14 @@ static int localizarTexto(const char *tipo, const char *id, char *tit, size_t nt
   } else {
     ok = textoDoTmdb(tipo, id, tit, nt, sin, ns,
                      naoIng ? logoTmdb : NULL, sizeof logoTmdb, logoPtSabido);
+    // One failed request must not turn a saved translation back into the add-on's English (#76).
+    if (ok < 0) {
+      noAnswer = 1;
+      snprintf(tit, nt, "%s", knownTitle);
+      snprintf(sin, ns, "%s", knownText);
+      snprintf(logoTmdb, sizeof logoTmdb, "%s", knownLogo);
+      ok = tit[0] || sin[0];
+    }
     if (!tit[0] && !sin[0]) ok = textoDoAddon(tipo, id, tit, nt, sin, ns, NULL);
   }
   if (arteDoAddon(tipo, id, logo, nl, fundo, nf)) ok = 1;
@@ -6325,7 +6338,7 @@ static int localizarTexto(const char *tipo, const char *id, char *tit, size_t nt
   // add-on's: most add-ons (AIOStreams, Cinemeta, metahub) serve the English logo, and the text was already
   // translated (owner, 2026-12-23: "the logos are never changing, still in default english").
   if (logoTmdb[0] && (naoIng || !logo[0])) { snprintf(logo, nl, "%s", logoTmdb); ok = 1; }
-  DESC_PUBLICAR(locGuardar(chave, tit, sin, logo, fundo, ok));
+  DESC_PUBLICAR(locGuardar(chave, tit, sin, logo, fundo, ok, noAnswer));
   if (!ok) {
     printf("[meta-falta] localizar %s/%s (%s): sem texto nem arte; nova tentativa em 90 s\n",
            tipo, id, desc_tmdb_idioma());
@@ -8452,6 +8465,15 @@ static void *buscarEps(void *u) {
         if (sA[0]) {
           snprintf(edit.sinopse, sizeof edit.sinopse, "%s", sA);
           if (!tmdbPorCima) manter |= DESC_MANTER_SINOPSE;
+        }
+        // The add-on speaks English and TMDB translates below, over the network: a translation already known stays
+        // in the meantime, and for good when that request fails (#76).
+        if (tmdbPorCima) {
+          char tL[160] = "", sL[900] = "";
+          if (locValoresDoItem(&edit, tL, sizeof tL, sL, sizeof sL, NULL, 0, NULL, 0)) {
+            if (tL[0]) snprintf(edit.titulo, sizeof edit.titulo, "%s", tL);
+            if (sL[0]) snprintf(edit.sinopse, sizeof edit.sinopse, "%s", sL);
+          }
         }
         // Generos do mesmo addon (o Cinemeta so tem em ingles).
         for (i3 = 0; i3 < n3 && !cA; i3++) {
