@@ -3932,9 +3932,6 @@ long   tex_upl_bytes;
 // no item (`sup`) durante o envio, entao tex_novo_quadro nao a trata como
 // pedido velho e nenhum outro caminho mexe num item DECODIFICADO.
 #define NV_TEX_FAIXA_BYTES ((long)cachePerfil().uploadKiB * 1024)
-// Each frame sends at most one such portion, in quarters: on the TV one whole portion took 15 to 23 ms on a busy frame
-// (2026-12-26) where 3 to 5 is usual, and a quarter that comes out slow ends the frame's share there.
-#define UPLOAD_PIECES 4
 // Rastro do envio em faixas: os mesmos numeros do upload-total.
 static Uint32 uplEm, uplGlMs, uplFila;
 static char uplPath[512];
@@ -4077,7 +4074,7 @@ int tex_bombear(int max_por_quadro) {
   }
   if (SDL_ThreadID() != uploadThread || !uploadContext ||
       SDL_GL_GetCurrentContext() != uploadContext) return 0;
-  int subiu = 0, trabalhou = 0, pieces = 0, porClasse[3] = {0};
+  int subiu = 0, trabalhou = 0, porClasse[3] = {0};
   unsigned char blocked[MAX_ITENS_ABS] = {0};
   // UMA LINHA POR SESSAO com o caminho da piramide e a GPU: e o que separa,
   // num log de usuario, "lixo com mip=gpu" de "lixo com mip=cpu".
@@ -4101,7 +4098,7 @@ int tex_bombear(int max_por_quadro) {
 
     // 1. Ha um envio em faixas em curso: a proxima faixa.
     if (uplIdx >= 0) {
-      if (trabalhou && !pieces) break;  // residencia ocupa o quadro sozinha
+      if (trabalhou) break;  // residencia ocupa o quadro sozinha
       Uint64 passoEm = SDL_GetPerformanceCounter();
       int ok, alvo = uplIdx;
       if (SDL_TryLockMutex(mtx) != 0) break;
@@ -4110,7 +4107,7 @@ int tex_bombear(int max_por_quadro) {
       SDL_UnlockMutex(mtx);
       if (!ok) { uplAbortar(); continue; }
       { SDL_Surface *sup = uplSup;
-        int linhas = (int)(NV_TEX_FAIXA_BYTES / UPLOAD_PIECES / ((long)sup->w * 4));
+        int linhas = (int)(NV_TEX_FAIXA_BYTES / ((long)sup->w * 4));
         Uint32 em = SDL_GetTicks();
         if (linhas < 16) linhas = 16;
         // Attribute errors to this upload, not the preceding render frame.
@@ -4132,13 +4129,7 @@ int tex_bombear(int max_por_quadro) {
         if (envioFalhou(alvo, uplTex, sup)) { trabalhou = 1; break; }
         uplGlMs += SDL_GetTicks() - em;
         trabalhou = 1;
-        if (uplY < sup->h) {
-          double spent = (SDL_GetPerformanceCounter() - inicio) * 1000.0 / freq,
-                 last = (SDL_GetPerformanceCounter() - passoEm) * 1000.0 / freq;
-          medirEnvio(2, passoEm);
-          if (++pieces >= UPLOAD_PIECES || spent + last > NV_TEX_UPLOAD_BUDGET_MS) break;
-          continue;
-        }
+        if (uplY < sup->h) { medirEnvio(2, passoEm); break; }
         if (sup->userdata && !uplNiveis) { uplNiveis = 1; medirEnvio(2, passoEm); break; }
         // Ultima faixa: a textura esta inteira, publica.
         { GLuint t = uplTex;
