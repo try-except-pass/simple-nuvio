@@ -266,6 +266,25 @@ static void a_failed_smaller_copy_is_not_asked_for_every_frame(void) {
   CHECK(item(u[0])->tex && item(u[1])->tex);
   tex_encerrar();
 }
+// Compressed big, but its small copy cannot be compressed and would take more: the big one stays, for good.
+static void a_smaller_copy_that_takes_more_is_not_used(void) {
+  char u[NV_TEX_URL_MAX];
+  gpuPacks = onDiskSmooth = 1;
+  name(u, sizeof u, "heavier", 1, 0); onDisk(u, 1280, 720);
+  start();
+  bigNow(u);
+  const long bytes = item(u)->bytes; const int w = item(u)->w;
+  CHECK(bytes < 600 * 1024);
+  packOn = 0;
+  bytesUsados += 26L << 20;
+  const int before = tex_shrunk;
+  cardFrames(u, 450, 1500);   // read 576 wide, 1 MB whole
+  CHECK_EQ(tex_shrunk - before, 1);
+  CHECK_EQ(item(u)->w, w);
+  CHECK_EQ(item(u)->bytes, bytes);
+  tex_encerrar();
+  gpuPacks = onDiskSmooth = 0;
+}
 
 int main(void) {
   mkdir("build", 0777); mkdir("build/test", 0777);
@@ -280,5 +299,6 @@ int main(void) {
   RUN(a_spotlight_picture_that_became_a_card_has_its_copies);
   RUN(a_dropped_big_copy_is_read_again_when_needed);
   RUN(a_failed_smaller_copy_is_not_asked_for_every_frame);
+  RUN(a_smaller_copy_that_takes_more_is_not_used);
   return T_END("pictures");
 }

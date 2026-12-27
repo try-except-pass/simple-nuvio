@@ -4416,6 +4416,13 @@ int tex_bombear(int max_por_quadro) {
       // allocating on the GPU; keep the decoded result queued if only hot
       // textures remain, so drawing never triggers another download/decode.
       long extra = textureBytes(s, temPiramide(s->w, s->h, itens[alvo].card));
+      // Compressed big, whole small (too much detail to compress): the small one would take more. The big one stays.
+      if (itens[alvo].shrinking && itens[alvo].tex && s->w < itens[alvo].w && extra >= bytesTextura(&itens[alvo])) {
+        dropDecoded(alvo);
+        itens[alvo].keepBig = 1;
+        SDL_UnlockMutex(mtx);
+        continue;
+      }
       // The previous texture remains live until publication; charge both.
       // Publication releases the old texture only after allocating the new one.
       // Charge both on every platform, including promotions.
