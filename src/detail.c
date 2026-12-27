@@ -4272,6 +4272,7 @@ static void heroWeb(float a, float desloc) {
       maisAcoes = nivel == 0 && botao >= grupo;
     }
     int nb = 0, n = nBotoes();
+    const int onButtons = nivel == 0 && !focoSinopse;   // the synopsis below has the focus: no button is drawn focused (#81)
     // Trocar de titulo com o foco no ultimo circular de um FILME e cair numa
     // serie deixaria `botao` = 3 numa linha de 3 botoes: nenhum apareceria
     // focado e o OK nao acharia acao. Fixa aqui, no desenho, que e por onde
@@ -4279,15 +4280,15 @@ static void heroWeb(float a, float desloc) {
     if (botao >= n) botao = n - 1;
     float bx = xBot;
     GfxRect rp = heroAcaoRect(&bx, &cyBtn, larguraPrimario(rot), NV_DETW2_BTN_H);
-    desenhaBotao(rp, rot, 0, nivel == 0 && botao == nb, a);
+    desenhaBotao(rp, rot, 0, onButtons && botao == nb, a);
     player_morph_de(morphLogo, (GfxRect){ rp.x * kBot, rp.y * kBot, rp.w * kBot, rp.h * kBot });   // A3: o morph da abertura parte daqui
     primarioPct = -1;   // os outros botoes nao tem trilho
     if (a > 0.3f) ponteiro_alvo(rp.x, rp.y, rp.w, rp.h, ponteiroDetalhe, NULL, -1, nb);
-    bx += det_avanco(rp.w, nivel == 0 && botao == nb, NV_DETW2_FOCO_SX, NV_DETW2_BTN_GAP); nb++;
+    bx += det_avanco(rp.w, onButtons && botao == nb, NV_DETW2_FOCO_SX, NV_DETW2_BTN_GAP); nb++;
     if (temInicio() && !(carro && !carCheia)) {
       // "Assistir do comeco" entre o primario e os circulares (issue #46).
       const char *rotIni = i18n("Assistir do começo");
-      int selIni = nivel == 0 && botao == nb;
+      int selIni = onButtons && botao == nb;
       static float inicioExp;   // largura da pilula (0..1)
       static float inicioRot;   // alpha do rotulo (0..1)
       static Uint32 inicioTick;
@@ -4331,7 +4332,7 @@ static void heroWeb(float a, float desloc) {
     }
     if (acoesAgrupadas() && !(carro && !carCheia) && temTrailer()) {
       // Grouped layouts: the trailer circle stands alone before the Add anchor.
-      int foc = nivel == 0 && botao == nb;
+      int foc = onButtons && botao == nb;
       float ext = foc ? det_foco_extra(NV_DETW2_CIRC, NV_DETW2_FOCO_SY) : 0.0f;
       bx += ext;
       GfxRect rc = { bx, cyBtn - NV_DETW2_CIRC * 0.5f, NV_DETW2_CIRC, NV_DETW2_CIRC };
@@ -4352,7 +4353,7 @@ static void heroWeb(float a, float desloc) {
         anim_mola2(&revealVelocity,reveal,maisAcoes ? 1.0f : 0.0f,elapsed*.001f,16.0f);
       float progress = anim_clamp(reveal,0,1);
       int first = nb;
-      float ext = nivel == 0 && botao == first ? det_foco_extra(NV_DETW2_CIRC, NV_DETW2_FOCO_SY) : 0.0f;
+      float ext = onButtons && botao == first ? det_foco_extra(NV_DETW2_CIRC, NV_DETW2_FOCO_SY) : 0.0f;
       bx += ext;   // focused Add grows left: keep the gap to the previous button
       GfxRect anchor = {bx,cyBtn-NV_DETW2_CIRC*.5f,NV_DETW2_CIRC,NV_DETW2_CIRC};
       // Draw outgoing circles behind Add, then keep the anchor in front.
@@ -4363,10 +4364,10 @@ static void heroWeb(float a, float desloc) {
         // the stagger distance; every circle at or past it shifts right —
         // the focused one by one half, the ones beyond by two — so the gaps
         // stay 18.
-        float jext = nivel == 0 && botao > first && botao <= j
+        float jext = onButtons && botao > first && botao <= j
           ? det_foco_extra(NV_DETW2_CIRC, NV_DETW2_FOCO_SY) * (1.0f + (botao < j)) *
             anim_clamp((progress-(botao-first-1)*.045f)/.78f,0,1) : 0.0f;
-        int selected = nivel == 0 && botao == j;
+        int selected = onButtons && botao == j;
         GfxRect rc = {bx+((j-first)*(NV_DETW2_CIRC+NV_DETW2_BTN_GAP)+ext)*stagger+jext,
           anchor.y,NV_DETW2_CIRC,NV_DETW2_CIRC};
         int action = acaoEm(j);
@@ -4375,10 +4376,10 @@ static void heroWeb(float a, float desloc) {
         if (maisAcoes && a > .3f && stagger > .85f)
           ponteiro_alvo(rc.x,rc.y,rc.w,rc.h,ponteiroDetalhe,NULL,-1,j);
       }
-      desenhaBotao(anchor,NULL,ACAO_LISTA,nivel == 0 && botao == first,a);
+      desenhaBotao(anchor,NULL,ACAO_LISTA,onButtons && botao == first,a);
       if (a > .3f) ponteiro_alvo(anchor.x,anchor.y,anchor.w,anchor.h,ponteiroDetalhe,NULL,-1,first);
     } else for (; nb < n; nb++) {
-      int foc = nivel == 0 && botao == nb;
+      int foc = onButtons && botao == nb;
       float ext = foc ? det_foco_extra(NV_DETW2_CIRC, NV_DETW2_FOCO_SY) : 0.0f;
       bx += ext;   // the focused circle grows both ways: keep the gap on its left too
       GfxRect rc = { bx, cyBtn - NV_DETW2_CIRC * 0.5f,
