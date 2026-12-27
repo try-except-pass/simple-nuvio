@@ -6520,6 +6520,29 @@ static void pessoaTrilho(float rx, float y, const char *ano, int comAno, int emF
           emFoco ? 0.95f : passou ? ag : 0.30f, emFoco ? 0.97f : passou ? ab : 0.32f, a);
 }
 
+// dono (2026-10-26): o cartaz do addon do catalogo quando o titulo esta nele; senao o de sempre.
+static const char *actorPoster(int credit) {
+  int ic = pessoa_credito_imdb(credit)[0] ? cat_indice_por_imdb(pessoa_credito_imdb(credit)) : -1;
+  const CatItem *cc = ic >= 0 ? cat_item(ic) : NULL;
+  return cc && cc->poster[0] ? cc->poster : pessoa_credito_poster(credit);   // segue "Pôsteres do addon"
+}
+// THE NEXT ROWS OF THE FILMOGRAPHY, before they are scrolled to (#87): asked for only when it was on screen, every
+// poster arrived in the middle of the scroll. At rest, one a frame: two rows ahead, then one behind.
+static void actorRowsAhead(int n, int timeline) {
+  static TexLookahead s;
+  const int rest = tex_lookahead_parado(&s, (float)pessoaLinha), dir = s.direcao < 0 ? -1 : 1;
+  const int first = pessoaLinha, last = pessoaLinha + pessoaVis;   // `last`: the row that peeks in from the bottom
+  if (!rest) return;
+  for (int step = 1; step <= 3; step++) {
+    const int row = step < 3 ? (dir > 0 ? last + step : first - step) : (dir > 0 ? first - 1 : last + 1);
+    for (int i = timeline || row < 0 ? 0 : row * pessoaColunas(); row >= 0 && i < n; i++) {
+      const int at = timeline ? pesLin[i] : i / pessoaColunas();
+      if (at > row) break;
+      if (at < row) continue;
+      if (tex_lookahead_pedir(actorPoster(timeline ? pesOrdem[i] : i), PES_CARD_W)) return;
+    }
+  }
+}
 static void desenhaPessoa(float a) {
   GfxRect tela = { 0, 0, NV_TELA_W, NV_TELA_H };
   SizeId ant = size_panel_enter(SIZE_ACTOR);   // the page's own text size
@@ -6590,12 +6613,7 @@ static void desenhaPessoa(float a) {
         continue;
       }
       if ((i == pessoaFoco) != (pass == 2)) continue;
-      // dono (2026-10-26): o cartaz do addon do catalogo quando o titulo esta nele; senao o de sempre.
-      int ic = pessoa_credito_imdb(cr)[0] ? cat_indice_por_imdb(pessoa_credito_imdb(cr)) : -1;
-      const CatItem *cc = ic >= 0 ? cat_item(ic) : NULL;
-      const char *po = (cc && cc->poster[0])
-        ? cc->poster   // segue "Pôsteres do addon"
-        : pessoa_credito_poster(cr);
+      const char *po = actorPoster(cr);
       GLuint t = po[0] ? tex_obter_larg(po, PES_CARD_W) : 0;
       if (i == pessoaFoco) { pesFocoRect = r; snprintf(pesFocoArte, sizeof pesFocoArte, "%s", po); }
       // Foco da Home (focoprof.h): anel so com o ajuste ligado, senao cresce.
@@ -6611,6 +6629,7 @@ static void desenhaPessoa(float a) {
         gfx_cor(r, raioCartaz(PES_CARD_W, PES_CARD_H), 0.13f, 0.13f, 0.13f, a);
       }
     }
+    if (n > 0) actorRowsAhead(n, tempo);
   }
   size_panel_enter(ant);
 }
