@@ -46,7 +46,43 @@ static void uneven_background_is_left_as_it_is(void) {
   CHECK_EQ(logobox_clear(px, W, H, W * 4), LOGOBOX_KEPT);
   CHECK_EQ(at(5, 5, 3), 255);
 }
+// "O Meu Primo Vinny" (#85): dark letters over a dark block with light letters in it.
+static void letters_over_a_block(int inside) {
+  fill(0, 0, W, H, 0, 0, 0, 0);
+  for (int k = 0; k < 6; k++) fill(10 + k * 30, 4, 22 + k * 30, 28, 28, 27, 27, 255);
+  fill(4, 34, 196, 78, 0, 0, 0, 255);
+  for (int k = 0; k < 5; k++) fill(16 + k * 36, 40, 28 + k * 36, 72, inside, inside, inside, 255);
+}
+static void block_with_light_letters_stays_and_the_rest_turns_white(void) {
+  letters_over_a_block(255);
+  CHECK_EQ(logobox_inside(px, W, H, W * 4, 1), 1);
+  CHECK_EQ(at(15, 10, 0), 255);   // a letter above
+  CHECK_EQ(at(15, 10, 3), 255);
+  CHECK_EQ(at(8, 38, 0), 0);      // the block
+  CHECK_EQ(at(20, 50, 0), 255);   // a letter in it
+  CHECK_EQ(at(2, 2, 3), 0);
+}
+static void block_is_only_marked_when_not_a_title_logo(void) {
+  letters_over_a_block(255);
+  CHECK_EQ(logobox_inside(px, W, H, W * 4, 0), 1);
+  CHECK_EQ(at(15, 10, 0), 28);
+}
+static void block_without_light_letters_is_an_ordinary_dark_logo(void) {
+  letters_over_a_block(30);
+  CHECK_EQ(logobox_inside(px, W, H, W * 4, 1), 0);
+  CHECK_EQ(at(15, 10, 0), 28);
+}
+static void light_letters_over_a_block_are_untouched(void) {
+  letters_over_a_block(255);
+  for (int k = 0; k < 6; k++) fill(10 + k * 30, 4, 22 + k * 30, 28, 250, 250, 250, 255);
+  fill(4, 34, 196, 50, 200, 200, 200, 255);
+  CHECK_EQ(logobox_inside(px, W, H, W * 4, 1), 0);
+}
 int main(void) {
+  RUN(block_with_light_letters_stays_and_the_rest_turns_white);
+  RUN(block_is_only_marked_when_not_a_title_logo);
+  RUN(block_without_light_letters_is_an_ordinary_dark_logo);
+  RUN(light_letters_over_a_block_are_untouched);
   RUN(gold_letters_on_black_keep_their_colour);
   RUN(black_letters_on_white_stay_black);
   RUN(cut_out_is_untouched);

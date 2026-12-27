@@ -1,5 +1,6 @@
 // See logobox.h.
 #include "logobox.h"
+#include "layout.h"
 #include <stdlib.h>
 
 #define OPAQUE 200
@@ -72,4 +73,60 @@ int logobox_clear(unsigned char *rgba, int w, int h, int pitch) {
     }
   }
   return LOGOBOX_CLEARED;
+}
+
+static int light(const unsigned char *q) { return (q[0] * 299 + q[1] * 587 + q[2] * 114) / 1000; }
+// Dark and nearly without colour, by the same measure that has a logo painted white (tex_marca_escura), with holes.
+static int darkCutOut(const unsigned char *rgba, int w, int h, int pitch) {
+  long all = 0, n = 0, sum = 0, colour = 0;
+  for (int y = 0; y < h; y += 4) for (int x = 0; x < w; x += 4) {
+    const unsigned char *q = rgba + (size_t)y * pitch + (size_t)x * 4;
+    int hi = q[0] > q[1] ? q[0] : q[1], lo = q[0] < q[1] ? q[0] : q[1];
+    all++;
+    if (q[3] < OPAQUE) continue;
+    if (q[2] > hi) hi = q[2];
+    if (q[2] < lo) lo = q[2];
+    n++; sum += light(q); colour += hi - lo;
+  }
+  return n && n * 10 < all * 9 && sum / n < NV_LOGO_LUM_MIN && colour / n < NV_LOGO_CROMA_MAX;
+}
+int logobox_inside(unsigned char *rgba, int w, int h, int pitch, int paint) {
+  int *stack, box[4], found = 0;
+  unsigned char *seen;
+  if (!rgba || w < 16 || h < 16 || !darkCutOut(rgba, w, h, pitch)) return 0;
+  seen = calloc((size_t)w, (size_t)h);
+  stack = malloc(sizeof *stack * (size_t)w * (size_t)h);
+  // Each piece of the logo in turn, until one is a full rectangle, dark with light lettering in it.
+  for (int start = 0; seen && stack && !found && start < w * h; start++) {
+    long n = 0, bright = 0, dark = 0, area;
+    int top = 0, x0 = w, x1 = 0, y0 = h, y1 = 0;
+    if (seen[start] || rgba[(size_t)(start / w) * pitch + (size_t)(start % w) * 4 + 3] < OPAQUE) continue;
+    seen[start] = 1; stack[top++] = start;
+    while (top) {
+      const int at = stack[--top], x = at % w, y = at / w, v = light(rgba + (size_t)y * pitch + (size_t)x * 4);
+      const int next[4] = { x > 0 ? at - 1 : -1, x < w - 1 ? at + 1 : -1, y > 0 ? at - w : -1, y < h - 1 ? at + w : -1 };
+      n++; bright += v >= 160; dark += v < NV_LOGO_LUM_MIN;
+      if (x < x0) x0 = x;
+      if (x > x1) x1 = x;
+      if (y < y0) y0 = y;
+      if (y > y1) y1 = y;
+      for (int k = 0; k < 4; k++)
+        if (next[k] >= 0 && !seen[next[k]] && rgba[(size_t)(next[k] / w) * pitch + (size_t)(next[k] % w) * 4 + 3] >= OPAQUE) {
+          seen[next[k]] = 1; stack[top++] = next[k];
+        }
+    }
+    area = (long)(x1 - x0 + 1) * (y1 - y0 + 1);
+    // A sixth of the picture at least: the bar of a letter is a full rectangle too, but small and all of one colour.
+    if (n * 10 >= area * 9 && area * 6 >= (long)w * h && bright * 100 >= n * 8 && dark * 100 >= n * 20) {
+      box[0] = x0; box[1] = y0; box[2] = x1; box[3] = y1; found = 1;
+    }
+  }
+  free(seen); free(stack);
+  for (int y = 0; found && paint && y < h; y++) for (int x = 0; x < w; x++) {
+    unsigned char *q = rgba + (size_t)y * pitch + (size_t)x * 4;
+    // one pixel round the block is its own soft edge
+    if (x >= box[0] - 1 && x <= box[2] + 1 && y >= box[1] - 1 && y <= box[3] + 1) continue;
+    q[0] = q[1] = q[2] = 255;
+  }
+  return found;
 }

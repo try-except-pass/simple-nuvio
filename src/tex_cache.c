@@ -163,7 +163,7 @@ typedef struct {
   // do guia na C9, 25/09/2026). Ver tex_logo_tom_unico.
   int desvio1;
   int titleLogo;   // asked for as a title's logo at least once: a flat box behind it is taken out (logobox.h)
-  int onBox;       // no cut-out: nearly every pixel is opaque
+  int onBox;       // no cut-out: nearly every pixel is opaque, or has a block with its own lettering
   int boxTried;    // what is on screen was already looked at for a box to take out
   // COR DE FUNDO da arte: a media da BORDA quando ela e opaca (logo com
   // fundo proprio), -2 quando a borda e transparente (logo recortado), -1
@@ -2807,6 +2807,9 @@ static int threadDecode(void *arg) {
       int box = logobox_clear((unsigned char *)conv->pixels, conv->w, conv->h, conv->pitch);
       if (box != LOGOBOX_NO) { printf("[tex] logo on a solid box: %s hash=%08lx\n", box == LOGOBOX_KEPT ? "shown as it is" : "background removed", hashCaminho(urlOrig)); fflush(stdout); }
     }
+    // A logo with a block in it keeps the block. Asked for as something else it is only marked, to be read again.
+    const int block = conv && conv->format->BytesPerPixel == 4 &&
+                      logobox_inside((unsigned char *)conv->pixels, conv->w, conv->h, conv->pitch, titleLogo);
     // MEDIDA DE LUMINANCIA, aqui e nao no desenho: esta thread ja tem os pixels
     // na mao e roda em prioridade baixa. Amostra de 4 em 4 nos dois eixos —
     // 1/16 dos pixels bastam para dizer se uma arte e escura, e a conta inteira
@@ -2849,7 +2852,7 @@ static int threadDecode(void *arg) {
         lumMedia = (int)(soma / n); cromaMedia = (int)(somaC / n);
         desvio1 = (int)(v > 0.0 ? sqrt(v) : 0.0) + 1;
       }
-      onBox = n * 10 >= (long)((conv->h + 3) / 4) * ((conv->w + 3) / 4) * 9;
+      onBox = block || n * 10 >= (long)((conv->h + 3) / 4) * ((conv->w + 3) / 4) * 9;
       // COR DE FUNDO: a media da BORDA da imagem (uma moldura de 1 px de
       // cada lado). Logo com fundo proprio (o quadrado cinza do Disney+) tem
       // a borda opaca e de uma cor so; logo recortado tem a borda

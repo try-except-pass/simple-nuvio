@@ -7,4 +7,8 @@ enum { LOGOBOX_NO, LOGOBOX_CLEARED, LOGOBOX_KEPT };
 // RGBA, 8 bits, straight alpha; changed in place. LOGOBOX_NO: a cut-out already, or a box of a strong colour, which is
 // part of the design. LOGOBOX_KEPT: a box whose background is not flat enough to take out; the picture is untouched.
 int logobox_clear(unsigned char *rgba, int w, int h, int pitch);
+// A DARK CUT-OUT WITH A BLOCK IN IT: "O Meu Primo Vinny" (1992) is black lettering over a black block with white
+// lettering inside. Painted white as other dark logos are, the block became a white rectangle (#85). Returns 1 when
+// the picture is one of those: it must not be painted. With `paint`, what is outside the block turns white here.
+int logobox_inside(unsigned char *rgba, int w, int h, int pitch, int paint);
 #endif
