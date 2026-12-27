@@ -93,6 +93,9 @@ typedef struct {
   // The widest it was asked for in the frame of ultimoQuadro, and in the one drawn before it: how big it is on screen.
   int asked, askedBefore;
   unsigned long bigAt;   // the last frame that really needed the size it has
+  Uint32 shrinkAt;       // when it was last read again smaller, 0 = not since the texture it has
+  int shrinking;         // being read again smaller now
+  int keepBig;           // its smaller copy takes more memory than it does
   // Ja foi pedido abaixo de NV_TEX_MIP_LARG, isto e, desenhado como CARD. A
   // promocao a heroi refaz a textura a 1280/1920; sem piramide, o card que
   // divide o arquivo com o heroi trocava de cara ao foco (o "pisca nas artes"
@@ -649,6 +652,7 @@ static void desistir(int idx) {
   itens[idx].filaRedeEm = 0;
   itens[idx].filaDecEm = 0;
   itens[idx].filaUploadEm = 0;
+  itens[idx].shrinking = 0;
   if (itens[idx].tex) {
     itens[idx].estado = PRONTO;
     itens[idx].urgente = 0;
@@ -731,6 +735,7 @@ static long baseCap(void);
 // cache, the posters beside them never got in and the rows around them were thrown out. The biggest is read again at
 // the size it is drawn, one at a time; the big copy stays on screen until the small one is there. Under the lock.
 #define NV_TEX_BIG_IDLE 30   // frames without needing its size: a card about to open keeps it
+#define NV_TEX_SHRINK_RETRY 10000u   // ms: a smaller file that did not come was asked for on every frame, 400 times a second
 int tex_shrunk;
 static int drawnWidth(const Item *it) { return it->asked > it->askedBefore ? it->asked : it->askedBefore; }
 static int readAgain(int i) {
@@ -747,7 +752,9 @@ static int readAgain(int i) {
 static void readAtDrawnSize(int i) {
   itens[i].limite = drawnWidth(&itens[i]);
   tex_shrunk++;
-  if (!readAgain(i)) desistir(i);   // no room in the queues: a later frame tries again
+  itens[i].shrinking = 1;
+  itens[i].shrinkAt = SDL_GetTicks() | 1u;
+  if (!readAgain(i)) { itens[i].shrinkAt = 0; desistir(i); }   // no room in the queues: a later frame tries again
 }
 static void shrinkOne(void) {
   int best = -1; long most = 0;
@@ -756,7 +763,8 @@ static void shrinkOne(void) {
     if (!it->tex || !quente(it)) continue;
     if ((it->estado == PENDENTE || it->estado == DECODIFICADO) && it->w > it->limite * 2) return;   // one at a time
     if (it->estado != PRONTO || drawnWidth(it) <= 0 || it->w <= drawnWidth(it) * 2 ||
-        quadroAtual - it->bigAt <= NV_TEX_BIG_IDLE) continue;
+        quadroAtual - it->bigAt <= NV_TEX_BIG_IDLE || it->keepBig ||
+        (it->shrinkAt && SDL_GetTicks() - it->shrinkAt < NV_TEX_SHRINK_RETRY)) continue;
     if (bytesTextura(it) > most) { most = bytesTextura(it); best = i; }
   }
   if (best >= 0) readAtDrawnSize(best);
@@ -4263,6 +4271,7 @@ static int publicarEnvio(int alvo, GLuint t, SDL_Surface *sup, Uint32 uploadEm,
   itens[alvo].estado = PRONTO;
   itens[alvo].urgente = 0;
   itens[alvo].falhas = 0;
+  itens[alvo].shrinkAt = 0; itens[alvo].shrinking = itens[alvo].keepBig = 0;
   bytesUsados += bytesTextura(&itens[alvo]);
   podar();
   SDL_UnlockMutex(mtx);

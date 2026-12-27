@@ -252,6 +252,20 @@ static void a_dropped_big_copy_is_read_again_when_needed(void) {
   CHECK(item(u)->w >= 1280);
   tex_encerrar();
 }
+// The smaller file cannot be had (no network, nothing on disk): asked for once, not on every frame, and the next big one
+// gets its turn.
+static void a_failed_smaller_copy_is_not_asked_for_every_frame(void) {
+  char u[2][NV_TEX_URL_MAX], dst[600];
+  start();
+  for (int i = 0; i < 2; i++) { name(u[i], sizeof u[i], "gone", i, 0); onDisk(u[i], 1280, 900 - i * 100); bigNow(u[i]); }
+  for (int i = 0; i < 2; i++) { nomeDeCache(u[i], dst, sizeof dst); remove(dst); }
+  bytesUsados += 26L << 20;   // nearly full
+  const int before = tex_shrunk;
+  for (Uint32 t0 = SDL_GetTicks(); SDL_GetTicks() - t0 < 1500; frame()) for (int i = 0; i < 2; i++) tex_obter_larg(u[i], 300);
+  CHECK_EQ(tex_shrunk - before, 2);
+  CHECK(item(u[0])->tex && item(u[1])->tex);
+  tex_encerrar();
+}
 
 int main(void) {
   mkdir("build", 0777); mkdir("build/test", 0777);
@@ -265,5 +279,6 @@ int main(void) {
   RUN(a_big_compressed_picture_goes_whole);
   RUN(a_spotlight_picture_that_became_a_card_has_its_copies);
   RUN(a_dropped_big_copy_is_read_again_when_needed);
+  RUN(a_failed_smaller_copy_is_not_asked_for_every_frame);
   return T_END("pictures");
 }
