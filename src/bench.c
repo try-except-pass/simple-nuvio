@@ -282,6 +282,16 @@ static void applyPass(void) {
   gfx_assar_desligado = !p->cache;
 }
 
+// The TV's own refresh, in ms: 60, 50 or 48 Hz (a TV fed 24p content stays at 48), whichever is nearest to the usual
+// frame. Taken from the whole run, not from each scene: a scene that really runs slow must not hide its own misses.
+static double tvRefresh;
+static double refreshOf(double usual) {
+  static const double known[] = { 1000.0 / 60.0, 20.0, 1000.0 / 48.0 };
+  double best = known[0];
+  for (int i = 1; i < 3; i++) if (fabs(usual - known[i]) < fabs(usual - best)) best = known[i];
+  if (tvRefresh <= 0.0 || best < tvRefresh) tvRefresh = best;
+  return tvRefresh;
+}
 static int reported;   // the results were just written
 static void report(const char *suffix) {
   reported = 1;
@@ -310,9 +320,8 @@ static void report(const char *suffix) {
         suffix, pct(s->cpuv, s->n, 95), s->gl / s->n, pct(s->glv, s->n, 95), (s->drawCpu - s->gl) / s->n,
         s->txtMs / s->n);
   // Late frames against the TV's own rhythm (it may run at 50 Hz): longer than the usual frame by over a quarter.
-  { double period = pct(s->ms, s->n, 50);
+  { double period = refreshOf(pct(s->ms, s->n, 50));
     int late = 0;
-    if (period < 17.5) period = 16.7;
     if (txt_slow.ms > 0.0)
       out("[bench] %s %s%s slowest text: %.1f (font %.1f clean %.1f evict %.1f draw %.1f) style %d font %d layer %d opened %d chars %d", PASSES[B.pass].name,
           sc->name, suffix, txt_slow.ms, txt_slow.font, txt_slow.clean, txt_slow.evict, txt_slow.draw, txt_slow.style, txt_slow.family,
@@ -321,11 +330,11 @@ static void report(const char *suffix) {
     for (i = 0; i < s->n; i++) if (brief[i].ms > period * 1.25) late++;
     // `late` also counts a long frame made up for by a short one right after it, which nobody sees. `lost` is what the
     // screen really missed: the refreshes that went by in the scene's whole time, less the frames shown.
-    { double total = 0.0, refresh = pct(s->ms, s->n, 50) > 18.3 ? 20.0 : 1000.0 / 60.0;
+    { double total = 0.0;
       int lost;
       for (i = 0; i < s->n; i++) total += brief[i].ms;
-      lost = (int)(total / refresh + 0.5) - s->n;
-      out("[bench] %s %s%s late=%d/%d period=%.1f lost=%d", PASSES[B.pass].name, sc->name, suffix, late, s->n, period, lost > 0 ? lost : 0); }
+      lost = (int)(total / period + 0.5) - s->n;
+      out("[bench] %s %s%s late=%d/%d refresh=%.1f lost=%d", PASSES[B.pass].name, sc->name, suffix, late, s->n, period, lost > 0 ? lost : 0); }
   }
   { char w[1000];
     size_t o = 0;
