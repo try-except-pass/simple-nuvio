@@ -4894,17 +4894,7 @@ static float desenhaCopiaHero(const CatItem *ci, int principal, float x,
       } else {
         // THE WHOLE NAME, NOT "Tarzan..." (owner, 2026-12-23): a title with no logo wraps, bottom-aligned in the
         // logo's place: two lines at the title size, or three at the smaller one when two do not hold it.
-        TxtEstilo est = TXT_TITULO1;
-        float lh = (float)txt_linha(est, "Ag", 255, 255, 255, 255).h * 0.92f;
-        float h = txt_bloco(est, ci->titulo, 255, 255, 255, x, 0, maxWNome, lh, 0.0f, 0);
-        int linhas = 2;
-        if (h > lh * 2.5f) {
-          est = TXT_TITULO2; linhas = 3;
-          lh = (float)txt_linha(est, "Ag", 255, 255, 255, 255).h * 0.92f;
-        }
-        h = txt_bloco_corta(est, ci->titulo, 255, 255, 255, x, 0, maxWNome, lh, 0.0f, linhas);
-        txt_bloco_corta(est, ci->titulo, 255, 255, 255, x, logoY + logoH - h, maxWNome, lh,
-                        aTexto * (1.0f - cin), linhas);
+        txt_title_name(ci->titulo, x, logoY + logoH, maxWNome, aTexto * (1.0f - cin));
       }
       // Sem logo, o nome pequeno entra embaixo (o mesmo do detalhe).
       if (cin > 0.005f) {

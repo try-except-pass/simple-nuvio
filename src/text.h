@@ -389,6 +389,11 @@ float txt_bloco_corta(TxtEstilo estilo, const char *s, int r, int g, int b,
                       float x, float y, float larg, float leading,
                       float alpha, int maxLinhas);
 
+// A title's name in the place of the logo it does not have, bottom at `bottom`: two lines at the title size, or
+// three at the smaller one when two do not hold it. Returns the height; alpha 0 only measures.
+// The Home and the title page both use it, so the name is the same on both (#75).
+float txt_title_name(const char *s, float x, float bottom, float width, float alpha);
+
 // Mesmo bloco, mas ALINHADO A DIREITA: cada linha termina em `xDir`. Os
 // creditos do canto inferior direito precisam disso — alinhados a esquerda,
 // eles ficam com a borda picotada contra a margem do cartao.

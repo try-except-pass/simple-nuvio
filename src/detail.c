@@ -4108,7 +4108,8 @@ static void heroWeb(float a, float desloc) {
   // While a logo decodes, nothing in its place (the name would show and then be replaced).
   if (nome && !texLogo && arqLogo && !tex_falhou(arqLogo)) nome = NULL;
   int nomeAbaixo = nome && texLogo;
-  float hNome = nome ? txt_bloco(TXT_DET_META2, nome, 255, 255, 255,
+  // Without a logo the name takes its place, written as on the Home (txt_title_name); only the caption is small.
+  float hNome = nomeAbaixo ? txt_bloco(TXT_DET_META2, nome, 255, 255, 255,
                                 -1, 0, larguraLogoHero(), 34, 0, 0) : 0;
   float hCaption = nomeAbaixo ? hNome + 16.0f : 0;
   // UMA LINHA DE META SO (dono, 12/10/2026): a de baixo (selo de
@@ -4150,7 +4151,7 @@ static void heroWeb(float a, float desloc) {
   if (a > 0.05f) titulo_tempo_info(&detalheTempo, "detalhe", ci, 0);
   float baseLogo = (temRetom > 0.0f ? yEstado : yAcoes)
                    - NV_DETW_LOGO_GAP;
-  float espacoLogo = baseLogo - 110.0f - (!nomeAbaixo ? hNome : 0);
+  float espacoLogo = baseLogo - 110.0f;
   if (espacoLogo < 0) espacoLogo = 0;
   static char  logoVisto[600];
   static Uint32 logoDesde;
@@ -4210,9 +4211,7 @@ static void heroWeb(float a, float desloc) {
         titulo_tempo_logo(&detalheTempo, "detalhe", arqLogo, texLogo, aLogo > 0.05f);
       } }
   } else if (nome && !nomeAbaixo) {
-    txt_bloco(TXT_DET_META2, nome, 255, 255, 255, NV_DETW2_X,
-              baseLogo - fminf(NV_DETW_LOGO_H, espacoLogo) - hNome,
-              larguraLogoHero(), 34, a, 0);
+    txt_title_name(nome, NV_DETW2_X, baseLogo, larguraLogoHero(), a);
   }
 
   // --- botoes ---------------------------------------------------------------

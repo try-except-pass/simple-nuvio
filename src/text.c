@@ -2598,6 +2598,19 @@ float txt_bloco_corta(TxtEstilo estilo, const char *s, int r, int g, int b,
                         maxLinhas, 1);
 }
 
+float txt_title_name(const char *s, float x, float bottom, float width, float alpha) {
+  TxtEstilo style = TXT_TITULO1;
+  int lines = 2;
+  float lh = (float)txt_linha(style, "Ag", 255, 255, 255, 255).h * 0.92f, h;
+  if (txt_bloco(style, s, 255, 255, 255, x, 0, width, lh, 0.0f, 0) > lh * 2.5f) {
+    style = TXT_TITULO2; lines = 3;
+    lh = (float)txt_linha(style, "Ag", 255, 255, 255, 255).h * 0.92f;
+  }
+  h = txt_bloco_corta(style, s, 255, 255, 255, x, 0, width, lh, 0.0f, lines);
+  if (alpha > 0.0f) txt_bloco_corta(style, s, 255, 255, 255, x, bottom - h, width, lh, alpha, lines);
+  return h;
+}
+
 // Quebra igual a txt_bloco, mas posiciona cada linha pela BORDA DIREITA. A
 // duplicacao com txt_bloco e pequena e proposital: unificar as duas exigiria um
 // parametro de alinhamento em todas as chamadas, e so este caso precisa.
