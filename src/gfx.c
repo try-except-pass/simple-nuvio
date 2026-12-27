@@ -1978,6 +1978,8 @@ void gfx_tex_esquecer(GLuint tex) {
 }
 
 int    gfx_n_rect = 0, gfx_n_prog = 0, gfx_n_bind = 0, gfx_n_outros = 0;
+int    gfx_prog_first;
+static uint64_t progUsed;
 double gfx_ms_rect = 0.0, gfx_ms_outros = 0.0;
 int    gfx_medir_gl = 0;
 double gfx_ms_gl = 0.0;
@@ -3308,7 +3310,10 @@ static void gfxRect_(GfxRect r, GLuint tex, GfxModo modo, float foco,
   }
   Programa *P = &progs[modo];
   const Uint64 tGl = gfx_medir_gl ? SDL_GetPerformanceCounter() : 0;
-  if (progAtual != (int)modo) { glUseProgram(P->prog); progAtual = (int)modo; gfx_n_prog++; }
+  if (progAtual != (int)modo) {
+    glUseProgram(P->prog); progAtual = (int)modo; gfx_n_prog++;
+    if (!(progUsed >> (unsigned)modo & 1)) { progUsed |= 1ull << (unsigned)modo; gfx_prog_first++; }
+  }
   // Each per-draw uniform goes through the UNIFORM CACHE (u1..u4 above): a location of -1 (the mode's shader does
   // not declare it) and an unchanged value both skip the GL call.
   u4(P, UC_RECT, P->rect, r.x, r.y, r.w, r.h);

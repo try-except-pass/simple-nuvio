@@ -675,6 +675,43 @@ static void nv_log_egl(void) {
 #define QJ_MAX 1024
 static double qjDt[QJ_MAX];
 static int qjN;
+// LONG WAITS FOR THE SCREEN. In the TV's logs a few frames of 60 to 100 ms spend nearly all of it in SwapWindow, on the
+// title page, on Home and in Settings alike, and the 3 s report cannot say what came before. One line for each, with
+// what this frame and the two before gave the GPU, and what the app did meanwhile: nothing in either means that the TV
+// itself held the screen.
+#define NV_LONG_WAIT_MS 40.0
+#define NV_LONG_WAIT_LINES 200   // a session: on a TV that is always this slow they would fill the log
+typedef struct { int sent, first; long sentBytes, gone; } FrameWork;
+typedef struct { double cpu; long minor, major; } Usage;
+static FrameWork work[3];   // [0] = this frame
+static Uint32 lastKeyAt;
+static Usage usageNow(void) {
+  Usage u = {0};
+#ifdef __linux__
+  struct rusage r;
+  if (!getrusage(RUSAGE_SELF, &r)) {
+    u.cpu = (r.ru_utime.tv_sec + r.ru_stime.tv_sec) * 1000.0 + (r.ru_utime.tv_usec + r.ru_stime.tv_usec) / 1000.0;
+    u.minor = r.ru_minflt; u.major = r.ru_majflt;
+  }
+#endif
+  return u;
+}
+static void workNote(int sent, long bytes) {
+  static long goneBefore; static int firstBefore;
+  work[2] = work[1]; work[1] = work[0];
+  work[0] = (FrameWork){ sent, gfx_prog_first - firstBefore, bytes, tex_despejos_total - goneBefore };
+  goneBefore = tex_despejos_total; firstBefore = gfx_prog_first;
+}
+static void waitReport(double ms, Usage before) {
+  static int lines;
+  if (lines++ >= NV_LONG_WAIT_LINES) return;
+  Usage now = usageNow();
+  printf("[wait] %.0f ms for the screen, t=%u screen=%s last-key=%u ms ago | in it and the 2 frames before: sent %d/%d/%d (%.1f MB) thrown-out %ld/%ld/%ld new-programs %d/%d/%d | meanwhile the app: cpu=%.0f ms page-faults=%ld from-disk=%ld | free=%ld MB\n",
+         ms, (unsigned)SDL_GetTicks(), app_tela_nome(), lastKeyAt ? (unsigned)(SDL_GetTicks() - lastKeyAt) : 0u,
+         work[0].sent, work[1].sent, work[2].sent, (work[0].sentBytes + work[1].sentBytes + work[2].sentBytes) / 1048576.0,
+         work[0].gone, work[1].gone, work[2].gone, work[0].first, work[1].first, work[2].first,
+         now.cpu - before.cpu, now.minor - before.minor, now.major - before.major, memlog_livre_mb());
+}
 static Uint32 qjTeclaEm;                 // KEYDOWN ainda sem quadro apresentado (0 = nenhuma)
 static double qjLatSoma, qjLatMax;
 static int qjLatN;
@@ -1409,6 +1446,7 @@ int main(int argc, char **argv) {
     // Enquanto o detalhe existe ele fica com o teclado inteiro: a home
     // continua desenhada por baixo, mas nao deve reagir ao D-pad.
     while (SDL_PollEvent(&e)) {
+      if (e.type == SDL_KEYDOWN) lastKeyAt = SDL_GetTicks();
       if (e.type == SDL_KEYDOWN && !e.key.repeat && !qjTeclaEm) qjTeclaEm = e.key.timestamp ? e.key.timestamp : SDL_GetTicks();
 #ifdef NV_WINDOWS
       if (nv_win_event(&e)) continue;
@@ -1856,6 +1894,8 @@ int main(int argc, char **argv) {
       if (fpsEscolha != fpsAplicado) { SDL_GL_SetSwapInterval(fpsEscolha ? 0 : 1); fpsAplicado = fpsEscolha; } }
 #endif
     if (!nvPrimeiroQuadroFeito) arranque_etapa("primeiro SwapWindow");
+    workNote(fUplN, fUplB);
+    const Usage beforeWait = usageNow();
     SDL_GL_SwapWindow(win);
 #ifdef NV_WINDOWS
     video_win_swap();
@@ -1878,6 +1918,7 @@ int main(int argc, char **argv) {
 #endif
     swapint_marca(&swapInt, (double)SDL_GetPerformanceCounter() * 1000.0 / perFreq);
     fSwap = NV_DT(t0);
+    if (fSwap >= NV_LONG_WAIT_MS && nvPrimeiroQuadroFeito && !player_aberto()) waitReport(fSwap, beforeWait);
     tPos = NV_T0();
     // PRIMEIRO PIXEL. E o numero que responde "quanto tempo ate a TV mostrar
     // alguma coisa", que nenhuma metrica de quadro dava.

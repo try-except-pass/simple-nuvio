@@ -540,6 +540,7 @@ void gfx_tex_esquecer(GLuint tex);
 // por quadro so para medir. Ligue com -DNV_PERF_FINO quando a pergunta voltar.
 extern int    gfx_n_rect;   // chamadas de gfx_rect
 extern int    gfx_n_prog;   // trocas de programa GL (glUseProgram)
+extern int    gfx_prog_first;   // GL programs drawn with for the first time (whole session): a driver may compile them only then
 extern int    gfx_n_bind;   // trocas de textura (glBindTexture)
 extern double gfx_ms_rect;  // ms de CPU dentro de gfx_rect
 // SMOOTHNESS TEST: with gfx_medir_gl on, gfx_ms_gl adds up the time inside each draw's GL calls (program, uniforms,
