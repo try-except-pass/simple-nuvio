@@ -10,5 +10,7 @@ int logobox_clear(unsigned char *rgba, int w, int h, int pitch);
 // A DARK CUT-OUT WITH A BLOCK IN IT: "O Meu Primo Vinny" (1992) is black lettering over a black block with white
 // lettering inside. Painted white as other dark logos are, the block became a white rectangle (#85). Returns 1 when
 // the picture is one of those: it must not be painted. With `paint`, what is outside the block turns white here.
+// The same for a dark shape that is no rectangle, when nearly all that is dark has its light lettering in it: the black
+// sun of Dune (2021), the smears of Se7en (#88). Nothing is painted then.
 int logobox_inside(unsigned char *rgba, int w, int h, int pitch, int paint);
 #endif

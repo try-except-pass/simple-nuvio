@@ -78,7 +78,37 @@ static void light_letters_over_a_block_are_untouched(void) {
   fill(4, 34, 196, 50, 200, 200, 200, 255);
   CHECK_EQ(logobox_inside(px, W, H, W * 4, 1), 0);
 }
+// Dune: a black disc with light letters in it, and light letters beside it.
+static void a_disc_with_light_letters_is_shown_as_it_is(void) {
+  fill(0, 0, W, H, 0, 0, 0, 0);
+  for (int y = 0; y < H; y++) for (int x = 60; x < 140; x++)
+    if ((x - 100) * (x - 100) + (y - 40) * (y - 40) < 38 * 38) fill(x, y, x + 1, y + 1, 0, 0, 0, 255);
+  fill(80, 30, 90, 50, 230, 225, 220, 255);
+  fill(105, 25, 120, 50, 230, 225, 220, 255);
+  fill(10, 30, 24, 50, 170, 150, 140, 255);
+  CHECK_EQ(logobox_inside(px, W, H, W * 4, 1), 1);
+  CHECK_EQ(at(100, 10, 0), 0);
+  CHECK_EQ(at(12, 32, 0), 170);
+}
+// The same disc over a line of black letters: they would be lost on a dark background, so the logo is painted.
+static void black_letters_beside_the_disc_still_turn_white(void) {
+  fill(0, 0, W, H, 0, 0, 0, 0);
+  for (int y = 0; y < H; y++) for (int x = 60; x < 140; x++)
+    if ((x - 100) * (x - 100) + (y - 40) * (y - 40) < 38 * 38) fill(x, y, x + 1, y + 1, 0, 0, 0, 255);
+  fill(80, 25, 120, 50, 230, 225, 220, 255);
+  for (int i = 0; i < 4; i++) { fill(4 + i * 14, 20, 14 + i * 14, 60, 10, 10, 10, 255); fill(142 + i * 14, 20, 152 + i * 14, 60, 10, 10, 10, 255); }
+  CHECK_EQ(logobox_inside(px, W, H, W * 4, 1), 0);
+}
+// A dark word with a few light scratches (Once Upon a Time in the West) needs the paint.
+static void a_few_light_scratches_are_not_lettering(void) {
+  fill(0, 0, W, H, 0, 0, 0, 0);
+  for (int i = 0; i < 6; i++) { fill(10 + i * 30, 10, 34 + i * 30, 70, 60, 20, 20, 255); fill(12 + i * 30, 12, 14 + i * 30, 60, 210, 200, 190, 255); }
+  CHECK_EQ(logobox_inside(px, W, H, W * 4, 1), 0);
+}
 int main(void) {
+  RUN(a_disc_with_light_letters_is_shown_as_it_is);
+  RUN(black_letters_beside_the_disc_still_turn_white);
+  RUN(a_few_light_scratches_are_not_lettering);
   RUN(block_with_light_letters_stays_and_the_rest_turns_white);
   RUN(block_is_only_marked_when_not_a_title_logo);
   RUN(block_without_light_letters_is_an_ordinary_dark_logo);

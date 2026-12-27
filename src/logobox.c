@@ -92,6 +92,7 @@ static int darkCutOut(const unsigned char *rgba, int w, int h, int pitch) {
 }
 int logobox_inside(unsigned char *rgba, int w, int h, int pitch, int paint) {
   int *stack, box[4], found = 0;
+  long darkAll = 0, darkLit = 0;   // dark pixels, and those in a piece with light lettering of its own
   unsigned char *seen;
   if (!rgba || w < 16 || h < 16 || !darkCutOut(rgba, w, h, pitch)) return 0;
   seen = calloc((size_t)w, (size_t)h);
@@ -115,6 +116,8 @@ int logobox_inside(unsigned char *rgba, int w, int h, int pitch, int paint) {
           seen[next[k]] = 1; stack[top++] = next[k];
         }
     }
+    darkAll += dark;
+    if (bright * 100 >= n * 10 && dark * 100 >= n * 20) darkLit += dark;
     area = (long)(x1 - x0 + 1) * (y1 - y0 + 1);
     // A sixth of the picture at least: the bar of a letter is a full rectangle too, but small and all of one colour.
     if (n * 10 >= area * 9 && area * 6 >= (long)w * h && bright * 100 >= n * 8 && dark * 100 >= n * 20) {
@@ -128,5 +131,6 @@ int logobox_inside(unsigned char *rgba, int w, int h, int pitch, int paint) {
     if (x >= box[0] - 1 && x <= box[2] + 1 && y >= box[1] - 1 && y <= box[3] + 1) continue;
     q[0] = q[1] = q[2] = 255;
   }
-  return found;
+  // Any other shape: only when hardly any dark lettering is left without light of its own, which nobody would see.
+  return found || (darkAll > 0 && darkLit * 100 >= darkAll * 85);
 }
