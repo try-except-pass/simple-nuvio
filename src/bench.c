@@ -635,7 +635,9 @@ int bench_frame(double frameMs, double drawMs, double drawCpuMs, double swapMs, 
   if (player_aberto()) { abortRun("a video opened"); return 0; }
   sc = &SCENES[B.scene];
   p = &sc->steps[B.step];
-  if (B.step == 0 && !B.skipScene && B.waitAt == 0 && !onScreen(sc->need)) B.waitAt = now;
+  // An actor who had to be looked up opens by itself, while this step still waits: that is the screen it wants.
+  if (B.step == 0 && !B.skipScene && B.waitAt == 0 && !onScreen(sc->need) &&
+      !(p->action == ACT_ACTOR && detail_pessoa_aberta())) B.waitAt = now;
   if (B.waitAt) {
     // Up to 5 s for the screen to arrive (a title page opens once its data is in). A scene that needs the Home may
     // step back to it, one Back every 750 ms; the others wait.
