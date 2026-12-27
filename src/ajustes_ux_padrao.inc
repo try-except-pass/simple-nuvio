@@ -409,3 +409,4 @@
   1, /* actor page year under posters: off */
   0, /* search catalogues: action */
   0, /* screensaver catalogues: action */
+  0, /* subtitle without sound descriptions: on */

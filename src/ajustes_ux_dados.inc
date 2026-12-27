@@ -270,6 +270,7 @@ static const char *uxSinonimos(int op) {
     case AJ_HERO_TRAILER_ESPERA: return "trailer trailers espera tempo demora atraso";
     case AJ_LEG_FORCADA: return "legenda forcada forcadas forced letreiros placas audio idioma automatica subtitle";
     case AJ_LEG_SYNC_AUTO: case AJ_LEG_SYNC_AUDIO: return "sincronia sincronizar legenda audio fala falas atraso automatico sync subtitle speech";
+    case AJ_SUB_SOUNDS: return "legenda sons som descricao ruido sdh cc surdos colchetes subtitle sound hearing";
     case AJ_AVANCADAS: return "avancado avancada avancados avancadas tecnico tecnica opcoes ocultas mostrar esconder advanced";
     case AJ_DET_LOGO_TRAILER:
     case AJ_LOGO_TRAILER: return "trailer trailers logo marca titulo oled queimar burn-in esconder canto";

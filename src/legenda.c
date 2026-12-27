@@ -1,5 +1,6 @@
 #include "subfetch.h"
 #include "legenda.h"
+#include "subclean.h"
 #include "assrender.h"
 #include "vazao.h"
 #include "idioma.h"
@@ -14,7 +15,8 @@
 
 static pthread_mutex_t trava = PTHREAD_MUTEX_INITIALIZER;
 static LegendaCue *cues;
-static int nCues, ligada;
+static int nCues, ligada, cuesAss;
+int legenda_no_sounds;
 static unsigned geracao;
 // A MAIOR DURACAO DO ARQUIVO, e o motivo dela existir esta em legenda_cues:
 // com os blocos ordenados por INICIO, achar os que estao vivos num instante
@@ -641,7 +643,14 @@ char *legenda_utf8(const char *bytes, long n, const char **origem) {
 /* LTR tracks keep the existing overlay. Arabic plain text uses libass. */
 static char *documentoTexto(const LegendaCue *v, int n) {
 #ifdef NV_ASS_LIBASS
-  return plainass_document(v, n);
+  LegendaCue *clean = legenda_no_sounds && n > 0 ? malloc((size_t)n * sizeof *clean) : NULL;
+  char *doc;
+  int i, k = 0;
+  if (!clean) return plainass_document(v, n);
+  for (i = 0; i < n; i++) { clean[k] = v[i]; k += sub_clean(clean[k].texto); }
+  doc = plainass_document(clean, k);
+  free(clean);
+  return doc;
 #else
   (void)v; (void)n; return NULL;
 #endif
@@ -778,7 +787,7 @@ static void *baixar(void *u) {
   for(i=0;i<n;i++){ double d=v[i].fim-v[i].inicio; if(d>dur)dur=d; }
   pthread_mutex_lock(&trava);
   if(p->g==geracao&&ligada){
-    free(cues);cues=v;nCues=n;maiorDur=dur;v=NULL;
+    free(cues);cues=v;nCues=n;maiorDur=dur;cuesAss=ass;v=NULL;
     aceitarAss=ass ? 1 : plain ? 2 : 0;
     assrender_geracao(geracao);
   }
@@ -847,7 +856,7 @@ static unsigned definirCorpo(const char *corpo, int checar, unsigned dono) {
   for(i=0;i<n;i++){ double d=v[i].fim-v[i].inicio; if(d>dur)dur=d; }
   pthread_mutex_lock(&trava);
   if(checar && geracao!=dono){ pthread_mutex_unlock(&trava); free(v); free(plain); return 0; }
-  ligada=1;geracao++;g=geracao;free(cues);cues=v;nCues=n;maiorDur=dur;
+  ligada=1;geracao++;g=geracao;free(cues);cues=v;nCues=n;maiorDur=dur;cuesAss=ass;
   pthread_mutex_unlock(&trava);
   assrender_geracao(g);
   assrender_limpar();
@@ -888,7 +897,7 @@ int legenda_atualizar_corpo_se(const char *corpo, unsigned dono) {
   for(i=0;i<n;i++){ double d=v[i].fim-v[i].inicio; if(d>dur)dur=d; }
   pthread_mutex_lock(&trava);
   if(!ligada||geracao!=dono){ pthread_mutex_unlock(&trava); free(v); return 0; }
-  free(cues);cues=v;nCues=n;maiorDur=dur;
+  free(cues);cues=v;nCues=n;maiorDur=dur;cuesAss=ass;
   pthread_mutex_unlock(&trava);
   if (ass) assrender_atualizar(corpo, strlen(corpo), dono);
   return 1;
@@ -930,7 +939,10 @@ int legenda_cues(double posSeg, int atrasoMs, LegendaCue *dst, int max) {
   // quadro — e um ASS de anime tem milhares de eventos.
   for (i=k-1; i>=0 && achados<max; i--) {
     if (cues[i].inicio < t - maiorDur) break;
-    if (t >= cues[i].inicio && t <= cues[i].fim) dst[achados++]=cues[i];
+    if (t >= cues[i].inicio && t <= cues[i].fim) {
+      dst[achados]=cues[i];
+      if (!legenda_no_sounds || cuesAss || sub_clean(dst[achados].texto)) achados++;
+    }
   }
   pthread_mutex_unlock(&trava);
   // A varredura devolve do mais NOVO para o mais antigo; quem desenha espera a

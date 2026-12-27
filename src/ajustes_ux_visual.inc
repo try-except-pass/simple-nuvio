@@ -199,7 +199,7 @@ static const char *ajVisualIcone(int op) {
     case AJ_SEEKR_AJUSTE: return "aj_film";
     case AJ_IDIOMA: return "aj_languages";
     case AJ_AUD_LINGUA: case AJ_AUD_LINGUA2: return "aj_audio-lines";
-    case AJ_LEG_MOSTRAR: case AJ_LEG_LINGUA: case AJ_LEG_LINGUA2: case AJ_LEG_FORCADA: return "aj_captions";
+    case AJ_LEG_MOSTRAR: case AJ_LEG_LINGUA: case AJ_LEG_LINGUA2: case AJ_LEG_FORCADA: case AJ_SUB_SOUNDS: return "aj_captions";
     case AJ_CACHE_SEEK: return "aj_database";
     case AJ_TAM_MAX: case AJ_TAM_MIN: return "aj_database";
     case AJ_TMDB_IDIOMA: return "aj_file-text";
@@ -363,7 +363,7 @@ static const signed char FAMILIA_OP[AJ_N] = {
   [AJ_CACHE_SEEK] = 1, [AJ_MANTER_VIDEO] = 1, [AJ_RETOMADA_MORNA] = 1, [AJ_MANTER_PRAZO] = 1, [AJ_SEEKR_AJUSTE] = 1,
   [AJ_BUFFER] = 1, [AJ_P2P_LIGADO] = 1, [AJ_P2P_URL] = 1, [AJ_P2P_TESTAR] = 1, [AJ_P2P_LIMITE] = 1,
   [AJ_P2P_DESTINO] = 1, [AJ_IDIOMA] = 2, [AJ_AUD_LINGUA] = 2, [AJ_AUD_LINGUA2] = 2, [AJ_LEG_LINGUA] = 2,
-  [AJ_LEG_FORCADA] = 2, [AJ_LEG_MOSTRAR] = 2, [AJ_LEG_SYNC_AUTO] = 2, [AJ_LEG1_TAMANHO] = 2, [AJ_LEG1_FONTE] = 2,
+  [AJ_LEG_FORCADA] = 2, [AJ_LEG_MOSTRAR] = 2, [AJ_LEG_SYNC_AUTO] = 2, [AJ_SUB_SOUNDS] = 2, [AJ_LEG1_TAMANHO] = 2, [AJ_LEG1_FONTE] = 2,
   [AJ_LEG1_COR] = 2, [AJ_LEG1_OPACIDADE] = 2, [AJ_LEG1_FUNDO] = 2, [AJ_LEG1_POSICAO] = 2, [AJ_LEG1_BORDA] = 2,
   [AJ_LEG1_COR_BORDA] = 2, [AJ_LEG1_NEGRITO] = 2, [AJ_LEG1_ATRASO] = 2, [AJ_LEG1_RESTAURAR] = 2,
   [AJ_LEG_LINGUA2] = 2, [AJ_LEG2_TAMANHO] = 2, [AJ_LEG2_FONTE] = 2, [AJ_LEG2_COR] = 2, [AJ_LEG2_OPACIDADE] = 2,
@@ -454,7 +454,7 @@ static const signed char ARTE_OP[AJ_N] = {
   [AJ_DV7] = 19, [AJ_CACHE_SEEK] = 19, [AJ_MANTER_VIDEO] = 19, [AJ_RETOMADA_MORNA] = 19, [AJ_MANTER_PRAZO] = 19,
   [AJ_SEEKR_AJUSTE] = 19, [AJ_BUFFER] = 19, [AJ_P2P_LIGADO] = 20, [AJ_P2P_URL] = 20, [AJ_P2P_TESTAR] = 20,
   [AJ_P2P_LIMITE] = 20, [AJ_P2P_DESTINO] = 20, [AJ_IDIOMA] = 22, [AJ_AUD_LINGUA] = 22, [AJ_AUD_LINGUA2] = 22,
-  [AJ_LEG_LINGUA] = 22, [AJ_LEG_FORCADA] = 22, [AJ_LEG_MOSTRAR] = 22, [AJ_LEG_SYNC_AUTO] = 22,
+  [AJ_LEG_LINGUA] = 22, [AJ_LEG_FORCADA] = 22, [AJ_LEG_MOSTRAR] = 22, [AJ_LEG_SYNC_AUTO] = 22, [AJ_SUB_SOUNDS] = 22,
   [AJ_LEG1_TAMANHO] = 35, [AJ_LEG1_FONTE] = 35, [AJ_LEG1_COR] = 35, [AJ_LEG1_OPACIDADE] = 35, [AJ_LEG1_FUNDO] = 35,
   [AJ_LEG1_POSICAO] = 35, [AJ_LEG1_BORDA] = 35, [AJ_LEG1_COR_BORDA] = 35, [AJ_LEG1_NEGRITO] = 35,
   [AJ_LEG1_ATRASO] = 35, [AJ_LEG1_RESTAURAR] = 35, [AJ_LEG_LINGUA2] = 25, [AJ_LEG2_TAMANHO] = 25,

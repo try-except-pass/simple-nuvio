@@ -753,6 +753,7 @@ typedef enum {
   AJ_SALVAR_UI,          // action: keeps the current look, for the guides' "restore this page". append-only
   AJ_ATOR_ANO,           // actor page: the year under each poster. LOCAL, append-only
   AJ_BUSCA_CATALOGOS, AJ_DESCANSO_CATALOGOS,   // actions: catalogue pickers (layout guide). append-only
+  AJ_SUB_SOUNDS,         // sound descriptions out of the subtitle (subclean.h), on by default. LOCAL, append-only
   AJ_N
 } OpcaoId;
 
@@ -1894,6 +1895,7 @@ static const Opcao OPCOES[AJ_N] = {
   ESC("Ano abaixo do cartaz", V_LIGA, 2),   // local: atorAnoLocal
   ACAO("Catálogos da busca"),
   ACAO("Catálogos da tela de descanso"),
+  ESC("Remover descrições de sons", V_LIGA, 2),   // local: subSoundsLocal
 };
 
 // Nome de cada opcao no arquivo. O formato era POSICIONAL — uma linha por
@@ -2226,6 +2228,7 @@ static const char *CHAVE[] = {
   "-salvarUi",
   "atorAnoLocal",
   "-catalogosBusca", "-catalogosDescanso",
+  "subSoundsLocal",
 };
 // QUATRO VETORES PARALELOS indexados pelo mesmo enum AJ_*: OPCOES, CHAVE,
 // valor e as secoes. OPCOES ja e declarado [AJ_N], e `valor` aceita inicializacao
@@ -3081,6 +3084,7 @@ float ajustes_bolha_opacidade(void) {
 float ajustes_fontes_opacidade(void) { return 1.0f - pctEntre(AJ_FONTES_TRANSP, 0, 100); }
 int ajustes_ator_linha(void) { return valor[AJ_ATOR_VISTA] == 1; }
 int ajustes_ator_ano(void) { return lig(AJ_ATOR_ANO); }
+int ajustes_sub_no_sounds(void) { return lig(AJ_SUB_SOUNDS); }
 const char *ajustes_bolha_texto(void) {
   static char b[8];
   snprintf(b, sizeof b, "%d%%", (int)(100.0f - transpApp() * 100.0f + 0.5f));
@@ -5018,7 +5022,7 @@ static int somenteDesteAparelho(int op) {
     case AJ_DET_LOGO_TRAILER: /* OLED protection of this TV */
     case AJ_DET_REL_FORMA:
     case AJ_COLECAO_PAINEL: case AJ_COLECAO_PAINEL_INFO:
-    case AJ_FONTES_TRANSP: case AJ_ATOR_VISTA: case AJ_ATOR_ANO:
+    case AJ_FONTES_TRANSP: case AJ_ATOR_VISTA: case AJ_ATOR_ANO: case AJ_SUB_SOUNDS:
     case AJ_TRANSP_CONTEXTO: case AJ_TRANSP_FAIXAS: case AJ_TRANSP_EPISODIOS: case AJ_TRANSP_ELENCO: case AJ_TRANSP_PROXIMO: case AJ_TRANSP_PILULA: case AJ_TRANSP_AVISOS: case AJ_TRANSP_SALVOS: case AJ_TRANSP_CELULAR: case AJ_TRANSP_SINOPSE: case AJ_TRANSP_MENU:
     case AJ_RESOLUCAO:      /* pedir superficie 4K: depende do painel */
     case AJ_TEX_MB:         /* teto de memoria de imagem: depende da RAM */
@@ -6546,6 +6550,7 @@ static const char *ajudaOpcaoBase(int op) {
     case AJ_FONTES_TRANSP: return i18n("Quanto dá para ver através do painel de fontes. 0% é opaco.");
     case AJ_TRANSP_CONTEXTO: case AJ_TRANSP_FAIXAS: case AJ_TRANSP_EPISODIOS: case AJ_TRANSP_ELENCO: case AJ_TRANSP_PROXIMO: case AJ_TRANSP_PILULA: case AJ_TRANSP_AVISOS: case AJ_TRANSP_SALVOS: case AJ_TRANSP_CELULAR: case AJ_TRANSP_SINOPSE: case AJ_TRANSP_MENU:
       return i18n("Transparência deste painel, no lugar da das bolhas do app. 0% é opaco, 100% some.");
+    case AJ_SUB_SOUNDS: return i18n("Tira da legenda os sons entre colchetes, como [porta batendo], e o nome de quem fala em maiúsculas. Não vale para legendas em imagem (PGS) nem ASS. Vale só nesta TV.");
     case AJ_ATOR_ANO: return i18n("Na página de uma pessoa: o ano de cada título embaixo do cartaz.");
     case AJ_BUSCA_CATALOGOS: return i18n("Em quais catálogos a Busca procura. Padrão: os do primeiro add-on.");
     case AJ_DESCANSO_CATALOGOS: return i18n("De onde a tela de descanso tira os títulos. Padrão: os mesmos catálogos do destaque da Home.");

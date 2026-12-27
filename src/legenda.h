@@ -77,6 +77,9 @@ int  legenda_texto(double posSeg, int atrasoMs, char *dst, size_t tam);
 // Todos os blocos vivos em `posSeg`, ate `max`. Devolve quantos preencheu.
 // Ordem: a do arquivo (ver `ordem`), que e a ordem de empilhamento na tela.
 int  legenda_cues(double posSeg, int atrasoMs, LegendaCue *dst, int max);
+// 1 = the text shown comes without sound descriptions (subclean.h). Never in ASS, where brackets are the author's; the
+// documents that AutoSync compares keep every line.
+extern int legenda_no_sounds;
 
 /* Parser puro, tambem usado pela regressao. O chamador libera *saida.
  * RECONHECE O FORMATO SOZINHO: SRT/VTT pelo "-->" e ASS/SSA pelo cabecalho.
