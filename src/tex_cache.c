@@ -668,6 +668,14 @@ static void desistir(int idx) {
   itens[idx].caminho[0] = 0;
 }
 
+// A decoded picture given up for lack of room, not because it failed. If a smaller one is on the GPU it says its own size
+// again, or the big one would never be asked for: the title's page would show the card's copy stretched. Under the lock.
+static void dropDecoded(int idx) {
+  liberarSupFora(itens[idx].sup); itens[idx].sup = NULL;
+  if (itens[idx].tex) itens[idx].limite = itens[idx].tetoUsado = itens[idx].w;
+  desistir(idx);
+}
+
 static void amostrar(void);
 // PEDIDO VELHO: ninguem desenhou este item por 8 quadros E 200 ms. Serve para o
 // cartaz que saiu da tela enquanto o decode acontecia — publicar aquilo seria
@@ -771,8 +779,7 @@ static void freeDecodeRoom(void) {
       if (itens[i].estado == DECODIFICADO && itens[i].sup && itens[i].sup != uplSup && !quente(&itens[i]) &&
           (cold < 0 || itens[i].uso < itens[cold].uso)) cold = i;
     if (cold < 0) return;
-    liberarSupFora(itens[cold].sup); itens[cold].sup = NULL;
-    desistir(cold);
+    dropDecoded(cold);
   }
 }
 
@@ -1154,9 +1161,7 @@ static void soltarCpu(int falhas) {
         !(itens[i].estado == DECODIFICADO && itens[i].filaUploadEm && SDL_GetTicks() - itens[i].filaUploadEm > 1000u)) continue;
     if (itens[i].estado == DECODIFICADO && itens[i].sup) {
       if (uplSup == itens[i].sup) uplSup = NULL;   // envio em curso revalida pelo idx
-      liberarSup(itens[i].sup);
-      itens[i].sup = NULL;
-      desistir(i);
+      dropDecoded(i);
     } else if ((itens[i].estado == PENDENTE && !itens[i].naFilaDec &&
                 !itens[i].filaRedeEm) ||
                (falhas && itens[i].estado == FALHOU)) {
@@ -4418,8 +4423,12 @@ int tex_bombear(int max_por_quadro) {
         blocked[alvo] = 1;  // Retry next frame; smaller uploads may still fit.
         // Itself far bigger than it is drawn: decoded for a page that has closed since.
         if (quente(&itens[alvo]) && drawnWidth(&itens[alvo]) > 0 && s->w > drawnWidth(&itens[alvo]) * 2) {
-          liberarSupFora(s); itens[alvo].sup = NULL; itens[alvo].filaUploadEm = 0;
-          readAtDrawnSize(alvo);
+          if (itens[alvo].tex && itens[alvo].w >= drawnWidth(&itens[alvo])) dropDecoded(alvo);   // the one it has will do
+          else {
+            liberarSupFora(s); itens[alvo].sup = NULL; itens[alvo].filaUploadEm = 0;
+            if (itens[alvo].tex) itens[alvo].tetoUsado = itens[alvo].w;
+            readAtDrawnSize(alvo);
+          }
         }
         SDL_UnlockMutex(mtx);
         continue;

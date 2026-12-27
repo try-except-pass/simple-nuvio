@@ -227,6 +227,31 @@ static void a_spotlight_picture_that_became_a_card_has_its_copies(void) {
   tex_encerrar();
   gpuPacks = onDiskSmooth = 0;
 }
+// Room is short on the GPU, the picture is a card of 1280 on screen: the state from which one is made smaller.
+static void cardFrames(const char *url, float w, int ms) {
+  for (Uint32 t0 = SDL_GetTicks(); SDL_GetTicks() - t0 < (Uint32)ms; frame()) tex_obter_larg(url, w);
+}
+static void bigNow(const char *url) {
+  for (Uint32 t0 = SDL_GetTicks(); (!item(url) || item(url)->w < 1000 || item(url)->estado != PRONTO) && SDL_GetTicks() - t0 < 4000; frame())
+    tex_obter_hero(url);
+}
+// A neighbour in the carousel is read big, then dropped for lack of room: when its title comes, it is read big again.
+static void a_dropped_big_copy_is_read_again_when_needed(void) {
+  char u[NV_TEX_URL_MAX];
+  name(u, sizeof u, "dropped", 1, 0); onDisk(u, 1280, 720);
+  start();
+  CHECK(waitFor(u, 400, 4000) != 0);
+  const int small = item(u)->w;
+  tex_obter_hero(u);
+  for (Uint32 t0 = SDL_GetTicks(); item(u)->estado != DECODIFICADO && SDL_GetTicks() - t0 < 4000; ) SDL_Delay(2);
+  CHECK_EQ(item(u)->estado, DECODIFICADO);
+  SDL_LockMutex(mtx); quadroAtual += 5; item(u)->filaUploadEm = 1; pressaoPlay = 50; soltarCpu(0); pressaoPlay = 100; SDL_UnlockMutex(mtx);
+  CHECK_EQ(item(u)->estado, PRONTO);
+  CHECK_EQ(item(u)->w, small);
+  bigNow(u);
+  CHECK(item(u)->w >= 1280);
+  tex_encerrar();
+}
 
 int main(void) {
   mkdir("build", 0777); mkdir("build/test", 0777);
@@ -239,5 +264,6 @@ int main(void) {
   RUN(a_chip_that_refuses_them_gets_whole_ones);
   RUN(a_big_compressed_picture_goes_whole);
   RUN(a_spotlight_picture_that_became_a_card_has_its_copies);
+  RUN(a_dropped_big_copy_is_read_again_when_needed);
   return T_END("pictures");
 }
