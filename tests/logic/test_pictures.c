@@ -252,6 +252,25 @@ static void a_dropped_big_copy_is_read_again_when_needed(void) {
   CHECK(item(u)->w >= 1280);
   tex_encerrar();
 }
+// Left before it was even read: the page was open for a moment only. The next time, it is read big.
+static void a_big_copy_given_up_in_the_queue_is_read_again_when_needed(void) {
+  char u[NV_TEX_URL_MAX];
+  name(u, sizeof u, "brief", 1, 0); onDisk(u, 1280, 720);
+  start();
+  CHECK(waitFor(u, 400, 4000) != 0);
+  const int small = item(u)->w;
+  SDL_LockMutex(mtx);
+  tex_obter_hero(u);
+  CHECK_EQ(item(u)->estado, PENDENTE);
+  quadroAtual += 20; SDL_Delay(NV_TEX_STALE_MS + 20);
+  SDL_UnlockMutex(mtx);
+  for (Uint32 t0 = SDL_GetTicks(); item(u)->estado != PRONTO && SDL_GetTicks() - t0 < 4000; ) SDL_Delay(2);
+  CHECK_EQ(item(u)->estado, PRONTO);
+  CHECK_EQ(item(u)->w, small);
+  bigNow(u);
+  CHECK(item(u)->w >= 1280);
+  tex_encerrar();
+}
 // The smaller file cannot be had (no network, nothing on disk): asked for once, not on every frame, and the next big one
 // gets its turn.
 static void a_failed_smaller_copy_is_not_asked_for_every_frame(void) {
@@ -360,6 +379,7 @@ int main(void) {
   RUN(a_big_compressed_picture_goes_whole);
   RUN(a_spotlight_picture_that_became_a_card_has_its_copies);
   RUN(a_dropped_big_copy_is_read_again_when_needed);
+  RUN(a_big_copy_given_up_in_the_queue_is_read_again_when_needed);
   RUN(a_failed_smaller_copy_is_not_asked_for_every_frame);
   RUN(a_smaller_copy_that_takes_more_is_not_used);
   RUN(a_poster_entering_the_row_is_compressed_too);

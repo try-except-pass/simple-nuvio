@@ -674,12 +674,16 @@ static void desistir(int idx) {
   itens[idx].caminho[0] = 0;
 }
 
-// A decoded picture given up for lack of room, not because it failed. If a smaller one is on the GPU it says its own size
-// again, or the big one would never be asked for: the title's page would show the card's copy stretched. Under the lock.
-static void dropDecoded(int idx) {
-  liberarSupFora(itens[idx].sup); itens[idx].sup = NULL;
+// Given up for lack of room or because nobody waits for it any more, not because it failed. If a smaller one is on the GPU
+// it says its own size again, or the big one would never be asked for: the title's page would show the card's copy
+// stretched. Under the lock.
+static void giveUp(int idx) {
   if (itens[idx].tex) itens[idx].limite = itens[idx].tetoUsado = itens[idx].w;
   desistir(idx);
+}
+static void dropDecoded(int idx) {
+  liberarSupFora(itens[idx].sup); itens[idx].sup = NULL;
+  giveUp(idx);
 }
 
 static void amostrar(void);
@@ -756,7 +760,7 @@ static void readAtDrawnSize(int i) {
   tex_shrunk++;
   itens[i].shrinking = 1;
   itens[i].shrinkAt = SDL_GetTicks() | 1u;
-  if (!readAgain(i)) { itens[i].shrinkAt = 0; desistir(i); }   // no room in the queues: a later frame tries again
+  if (!readAgain(i)) { itens[i].shrinkAt = 0; giveUp(i); }   // no room in the queues: a later frame tries again
 }
 static void shrinkOne(void) {
   int best = -1; long most = 0;
@@ -2171,7 +2175,7 @@ static int threadRede(void *arg) {
     if (!rodando) { SDL_UnlockMutex(mtx); return 0; }
     idx = tirarFila(fila, &filaIni, filaFim);
     if (itens[idx].naFilaDec || itens[idx].estado != PENDENTE || pedidoObsoleto(&itens[idx])) {
-      if (!itens[idx].naFilaDec && itens[idx].estado == PENDENTE) desistir(idx);
+      if (!itens[idx].naFilaDec && itens[idx].estado == PENDENTE) giveUp(idx);
       SDL_UnlockMutex(mtx);
       continue;
     }
@@ -2192,7 +2196,7 @@ static int threadRede(void *arg) {
     // Caminho local devolve na hora; so URL sai para a rede.
     SDL_LockMutex(mtx);
     if (itens[idx].estado != PENDENTE || pedidoObsoleto(&itens[idx])) {
-      if (itens[idx].estado == PENDENTE) desistir(idx);
+      if (itens[idx].estado == PENDENTE) giveUp(idx);
       SDL_UnlockMutex(mtx);
       continue;
     }
@@ -2218,7 +2222,7 @@ static int threadRede(void *arg) {
       // decode e que marcava, e ate la o item ficava PENDENTE ocupando slot.
       SDL_LockMutex(mtx);
       if (itens[idx].estado != PENDENTE || pedidoObsoleto(&itens[idx])) {
-        if (itens[idx].estado == PENDENTE) desistir(idx);
+        if (itens[idx].estado == PENDENTE) giveUp(idx);
         SDL_UnlockMutex(mtx);
         continue;
       }
@@ -2258,7 +2262,7 @@ static int threadRede(void *arg) {
       SDL_UnlockMutex(mtx); }
     SDL_LockMutex(mtx);
     if (itens[idx].estado != PENDENTE || pedidoObsoleto(&itens[idx])) {
-      if (itens[idx].estado == PENDENTE) desistir(idx);
+      if (itens[idx].estado == PENDENTE) giveUp(idx);
       SDL_UnlockMutex(mtx);
       continue;
     }
@@ -2734,7 +2738,7 @@ static int threadDecode(void *arg) {
     // enquanto este fio ainda esta lendo/reduzindo os pixels.
     SDL_CondSignal(condLivre);   // abriu lugar: solta um fio de rede que espera
     if (itens[idx].estado != PENDENTE || pedidoObsoleto(&itens[idx])) {
-      if (itens[idx].estado == PENDENTE) desistir(idx);
+      if (itens[idx].estado == PENDENTE) giveUp(idx);
       itens[idx].naFilaDec = 0;
       SDL_UnlockMutex(mtx);
       continue;
