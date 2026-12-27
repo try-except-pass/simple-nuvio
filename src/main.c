@@ -2167,6 +2167,14 @@ int main(int argc, char **argv) {
   ajustes_log_vazar_tudo();
   corviva_gravar_se_preciso(1);
   tex_encerrar();
+#ifndef NV_SEM_WEBOS
+  // Everything is saved by now. Taking the driver and SDL apart gains nothing, and an earlier session on the owner's TV
+  // died with signal 11 after it had closed cleanly, in SDL's timer thread with the graphics driver on the stack (#77):
+  // the system frees it all when the process ends.
+  printf("fim\n");
+  fflush(NULL);
+  _exit(0);
+#endif
   txt_encerrar();
   gfx_encerrar();
   SDL_GL_DeleteContext(ctx);
