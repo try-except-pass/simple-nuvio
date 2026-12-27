@@ -572,16 +572,6 @@ int posplay_evento(const SDL_Event *e) {
   return 0;
 }
 
-// #177: a mesma regra da lista de episodios (#133). O proximo episodio e, por
-// definicao, o que a pessoa ainda nao viu: fica desfocado enquanto o ajuste
-// estiver ligado, salvo se o mapa afirma que ja foi visto (reassistindo).
-int posplay_desfocar_thumb(int idxCatalogo, int temporada, int episodio) {
-  const CatItem *ci;
-  if (!ajustes_desfocar_nao_assistidos()) return 0;
-  ci = cat_item(idxCatalogo);
-  return !(ci && vistoep_estado(ci->imdb, temporada, episodio) == 1);
-}
-
 // O ANEL DA CONTAGEM (26, traco 3): o trilho a 16% e o que resta no acento,
 // em pontos ao longo do circulo (nao ha arco no gfx).
 static void anelContagem(float cx, float cy, float frac, float a) {
@@ -723,11 +713,7 @@ static void posplay_desenharCorpo_(Uint32 agora, float baseY) {
     { const char *arte = (px && px->thumb[0]) ? px->thumb : (ci ? ci->backdrop : "");
       GLuint t = arte[0] ? tex_obter_larg(arte, tr.w) : 0;
       gfx_cor(tr, 22.0f / tr.h, 0.102f, 0.106f, 0.125f, a);
-      // DESFOCAR NAO ASSISTIDOS (#177): o proximo e o que a pessoa nao viu.
-      if (t && posplay_desfocar_thumb(idx, proxT, proxE))
-        t = gfx_desfocado(t, arte);
-      // Sem copia desfocada pronta, gfx_desfocado devolve 0 e fica o fundo.
-      // A textura retornada ja esta desfocada: nunca a envie de novo ao cache.
+      // Never blurred, whatever "blur unwatched episodes" says (#72): it is the one about to play.
       if (t) {
         gfx_tex_aspect_atual = tex_aspecto(arte);
         gfx_rect(tr, t, GFX_CARD, 0, 0, 0, 22.0f / tr.h, 0, 0, 0, a);
