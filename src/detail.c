@@ -4413,6 +4413,10 @@ static void heroWeb(float a, float desloc) {
     if (sin && nivel == 0 && focoSinopse) {   // foco: painel de vidro atras do bloco
       GfxRect rs = { NV_DETW2_X - 18.0f, ySin - 10.0f, larguraSinopse() + 36.0f, hSin + 20.0f };
       plrui_material(rs, 22.0f, 0, a);
+      // The panel alone was hard to notice: the accent ring, whatever the poster border setting says (#80).
+      { float fr, fg, fb;
+        ajustes_acento(&fr, &fg, &fb);
+        gfx_anel_fora(rs, 22.0f / fminf(rs.w, rs.h), 0.0f, NV_ANEL_FOCO, fr, fg, fb, a); }
       detSinopse(sin, NV_DETW2_X, ySin, a);
       if (a > 0.3f) ponteiro_alvo(rs.x, rs.y, rs.w, rs.h, ponteiroDetalhe, NULL, -1, DET_PTR_SINOPSE);
     } else if (sin && a > 0.3f)
