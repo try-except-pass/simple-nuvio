@@ -103,11 +103,44 @@ static void a_title_opened_meanwhile_keeps_its_big_picture(void) {
   CHECK_EQ(blank, 0);
   tex_encerrar();
 }
+// Decoded backgrounds for later cannot reach the GPU (it is full of what is on screen): a poster on screen still can.
+static void pictures_for_later_do_not_stop_the_one_on_screen(void) {
+  char hot[9][NV_TEX_URL_MAX], later[6][NV_TEX_URL_MAX], u[NV_TEX_URL_MAX];
+  start();
+  for (int i = 0; i < 9; i++) {
+    name(hot[i], sizeof hot[i], "hot", i, 0); onDisk(hot[i], 1280, 720);
+    for (int k = 0; k < i; k++) tex_obter_larg(hot[k], 1920);
+    Uint32 t0 = SDL_GetTicks();
+    while (!tex_obter_larg(hot[i], 1920) && SDL_GetTicks() - t0 < 1500) { for (int k = 0; k < i; k++) tex_obter_larg(hot[k], 1920); frame(); }
+  }
+  for (int i = 0; i < 6; i++) { name(later[i], sizeof later[i], "later", i, 0); onDisk(later[i], 1280, 720); }
+  name(u, sizeof u, "poster", 1, 0); onDisk(u, 300, 450);
+  Uint32 t0; int cold = 0;
+  for (int i = 0; i < 6; i++) {   // each asked for once, like a neighbour in a carousel: never on screen
+    tex_obter_hero_quente(later[i]);
+    for (t0 = SDL_GetTicks(); SDL_GetTicks() - t0 < 300; frame()) {
+      for (int k = 0; k < 9; k++) tex_obter_larg(hot[k], 1920);
+      if (item(later[i]) && item(later[i])->estado == DECODIFICADO && !quente(item(later[i]))) { cold++; break; }
+    }
+  }
+  CHECK(cold >= 5);
+  CHECK(!decodeCabe());   // the situation is there: no room for another decode
+  GLuint t = 0;
+  for (t0 = SDL_GetTicks(); !t && SDL_GetTicks() - t0 < 3000; ) {
+    for (int k = 0; k < 9; k++) tex_obter_larg(hot[k], 1920);
+    t = tex_obter_larg(u, 300);
+    frame();
+  }
+  CHECK(t != 0);
+  tex_encerrar();
+}
+
 int main(void) {
   mkdir("build", 0777); mkdir("build/test", 0777);
   tex_cache_dir(DIR_);
   RUN(a_picture_with_a_long_address_arrives);
   RUN(a_card_held_at_full_screen_size_makes_room);
   RUN(a_title_opened_meanwhile_keeps_its_big_picture);
+  RUN(pictures_for_later_do_not_stop_the_one_on_screen);
   return T_END("pictures");
 }

@@ -718,6 +718,24 @@ static void shrinkIfFull(void) {
   if (onScreen > baseCap() * 3 / 4) shrinkOne();
 }
 
+// DECODED PICTURES NOBODY LOOKS AT GIVE WAY (#86). They wait for room on the GPU, and while something else fills it they
+// never leave; 16 MB of them (a TV of 1 GB) close the door to every new decode, on screen or not. With one on screen
+// waiting for that door, the coldest go until it opens. They are still on disk. Under the lock.
+static void freeDecodeRoom(void) {
+  int p, wanted = 0;
+  if (decIni == decFim || decodeReservado || decodeCabe()) return;   // a decode running opens it by itself
+  for (p = decIni; p != decFim && !wanted; p = (p + 1) % MAX_FILA) wanted = quente(&itens[filaDec[p]]);
+  while (wanted && !decodeCabe()) {
+    int cold = -1;
+    for (int i = 0; i < nMax; i++)
+      if (itens[i].estado == DECODIFICADO && itens[i].sup && itens[i].sup != uplSup && !quente(&itens[i]) &&
+          (cold < 0 || itens[i].uso < itens[cold].uso)) cold = i;
+    if (cold < 0) return;
+    liberarSupFora(itens[cold].sup); itens[cold].sup = NULL;
+    desistir(cold);
+  }
+}
+
 void tex_novo_quadro(void) {
   tex_n_busca = 0;
   tex_ms_busca = 0.0;
@@ -741,6 +759,7 @@ void tex_novo_quadro(void) {
     }
   }
   shrinkIfFull();
+  freeDecodeRoom();
   // PRESSAO DE MEMORIA (tex_pressao_memoria): o aviso chega de outro fio, que
   // nao tem contexto GL e nao pode despejar textura. Quem despeja e este quadro.
   // soltarCpu so no patamar DURO (<=25%%, <150 MB livres): na faixa de 50%%
