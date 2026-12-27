@@ -3742,18 +3742,22 @@ int tex_lookahead_pedir(const char *caminho, float largura) {
   // Nao promove nem despeja arte para especular. Em voo inclui trabalho que
   // os consumidores ja retiraram das filas, mas ainda nao publicaram.
   int livre = 0, adiante = 0;
+  long kept = 0;   // what is on screen, asked for ahead or in the rows near the focus
   for (int j = 0; j < nMax; j++) {
     if (itens[j].estado == VAZIO) livre++;
     if (itens[j].lookahead) adiante++;
+    if (itens[j].tex && (quente(&itens[j]) || itens[j].lookahead || distancia(&itens[j]) <= cachePerfil().fileiras))
+      kept += bytesTextura(&itens[j]);
   }
   // Parado: so especula com o cache ocioso (nunca atrasa demanda). ROLANDO:
   // a demanda existe sempre — as filas nunca esvaziam — entao o criterio e
   // so nao saturar os slots nem a memoria; a arte pedida sera demanda a
   // seguir, e ja entra com a largura certa.
-  // Short of memory it still loads ahead, less, and only into room that is free under the cut: the owner's TV is always
-  // short of memory, and with this off no poster was ever asked for before it was on screen.
+  // Short of memory it still loads ahead, less. The room is what is left beside the pictures worth keeping: the rest,
+  // from rows and pages left behind, is what gives way. Counting that rest too, a full cache never loaded ahead, and
+  // the owner's TV had it full in 182 of 193 reports (#87).
   int pode = i < 0 && livre > 0 && adiante < (pressaoSevera() ? 12 : 30) && pressaoPlay == 100 &&
-             bytesUsados < limiteBytes() * 3 / 4 &&
+             kept < limiteBytes() * 3 / 4 &&
              (gradeMovendo ? emVoo() < nMax / 3 - 2
                            : (!emVoo() && filaIni == filaFim && decIni == decFim));
   SDL_UnlockMutex(mtx);
