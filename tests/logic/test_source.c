@@ -400,7 +400,83 @@ static void R5_hand_picked_subtitle_keeps_the_stream(void) {
   CHECK_EQ(out.nCheck, 0);
 }
 
+// ---- R25: OK held, the person wants another stream
+static void ask(int current) { in.current = current; in.askedNext = 1; go(); in.askedNext = 0; }
+
+static void R25_goes_to_the_next_one_and_round_the_list(void) {
+  setup(3);
+  ask(0);
+  CHECK_EQ(out.action, SEL_PLAY); CHECK_EQ(out.index, 1);
+  ask(2);
+  CHECK_EQ(out.action, SEL_PLAY); CHECK_EQ(out.index, 0);
+  w.s[1].link = SEL_LINK_BROKEN; w.s[2].notice = 1;
+  ask(0);
+  CHECK_EQ(out.action, SEL_KEEP);   // nothing else to play
+  setup(1);
+  ask(0);
+  CHECK_EQ(out.action, SEL_KEEP);
+}
+
+static void R25_prefers_the_one_already_found_with_a_fitting_subtitle(void) {
+  setup(5);
+  checkedSub(&w, 0, "pt-PT", SEL_SUB_SYNCED);
+  checkedSub(&w, 1, "pt-PT", SEL_SUB_NOFIT);
+  checkedSub(&w, 2, "fr", SEL_SUB_SYNCED);
+  checkedSub(&w, 3, "pt-PT", SEL_SUB_SYNCED);
+  ask(0);
+  CHECK_EQ(out.index, 3);
+}
+
+static void R25_original_audio_first(void) {
+  setup(3);
+  w.s[1].addonAudio = "it";
+  ask(0);
+  CHECK_EQ(out.index, 2);
+  w.s[2].link = SEL_LINK_BROKEN;
+  ask(0);
+  CHECK_EQ(out.action, SEL_PLAY); CHECK_EQ(out.index, 1);
+}
+
+static void R25_hand_pick_and_memory_do_not_hold_it_back(void) {
+  setup(3);
+  in.picked = 2; in.remembered = 2; in.subPicked = 1;
+  ask(2);
+  CHECK_EQ(out.action, SEL_PLAY); CHECK_EQ(out.index, 0);
+}
+
+static void R25_the_stream_left_is_not_chosen_again(void) {
+  setup(4);
+  w.s[0].left = 1; checkedSub(&w, 0, "pt-PT", SEL_SUB_SYNCED);
+  in.remembered = 0;
+  go();   // the title is opened again
+  CHECK_EQ(out.action, SEL_PLAY); CHECK_EQ(out.index, 1);
+  in.current = 1; in.elapsedMs = 200000;
+  go();   // a better level is no reason to go back
+  CHECK(out.action != SEL_SWITCH || out.index != 0);
+  w.s[1].link = SEL_LINK_BROKEN;
+  go();
+  CHECK_EQ(out.action, SEL_PLAY); CHECK_EQ(out.index, 2);
+  w.s[2].link = w.s[3].link = SEL_LINK_BROKEN; in.current = 3;
+  go();   // everything else is dead: better than nothing
+  CHECK_EQ(out.action, SEL_PLAY); CHECK_EQ(out.index, 0);
+}
+
+static void R25_streams_left_do_not_count_as_broken(void) {
+  int i;
+  setup(9);
+  for (i = 0; i < 7; i++) { w.s[i].left = 1; w.s[i].link = SEL_LINK_BROKEN; }
+  in.current = 7; w.s[7].link = SEL_LINK_BROKEN;
+  go();
+  CHECK_EQ(out.action, SEL_PLAY); CHECK_EQ(out.index, 8);
+}
+
 int main(void) {
+  RUN(R25_goes_to_the_next_one_and_round_the_list);
+  RUN(R25_prefers_the_one_already_found_with_a_fitting_subtitle);
+  RUN(R25_original_audio_first);
+  RUN(R25_hand_pick_and_memory_do_not_hold_it_back);
+  RUN(R25_the_stream_left_is_not_chosen_again);
+  RUN(R25_streams_left_do_not_count_as_broken);
   RUN(R5_hand_pick_is_kept_while_it_works);
   RUN(R5_hand_picked_subtitle_keeps_the_stream);
   RUN(R5_hand_pick_of_a_hidden_stream_is_not_stopped);

@@ -1,4 +1,4 @@
-// Source selector (R1-R5, R8, R9, R12-R15, R19, R20, R23, R24).
+// Source selector (R1-R5, R8, R9, R12-R15, R19, R20, R23-R26).
 #include "select.h"
 #include "linguas.h"
 #include <string.h>
@@ -32,10 +32,14 @@ int sel_stream_audio(const SelContext *c, int i) {
   return tags[0] ? hasOriginal(tags, c->originalLang) : 1;
 }
 
-static int listed(const SelSourceIn *in, int i) {
+static int inList(const SelSourceIn *in, int i) {
   const SelStream *s = &in->c.streams[i];
   return i >= (in->picked > 0 ? in->picked : 0) &&                       // R5
          !s->notice && !s->uncached && !s->torrentOnly && !s->filtered;  // R1
+}
+// R25, R26: a last resort. The hand-picked one never is.
+static int lastResort(const SelSourceIn *in, int i) {
+  return i != in->picked && (in->c.streams[i].left || in->c.streams[i].otherTitle);
 }
 
 static int broken(const SelSourceIn *in, int i) {
@@ -43,6 +47,15 @@ static int broken(const SelSourceIn *in, int i) {
   // the playing stream is judged by the player, never by the probe (R3)
   return s->link == SEL_LINK_BROKEN || (s->link == SEL_LINK_NO_ANSWER && i != in->current) ||
          (s->durationMs > 0 && in->runtimeSec > 0 && s->durationMs / 1000 < in->runtimeSec / 3);
+}
+
+// A last resort is listed only while no other stream works.
+static int listed(const SelSourceIn *in, int i) {
+  if (!inList(in, i)) return 0;
+  if (!lastResort(in, i)) return 1;
+  for (int k = 0; k < in->c.n; k++)
+    if (k != i && inList(in, k) && !lastResort(in, k) && !broken(in, k)) return 0;
+  return 1;
 }
 
 static int usable(const SelSourceIn *in, int i) {
@@ -122,6 +135,30 @@ static void listOrder(const SelSourceIn *in, SelSourceOut *out) {
   out->searching = out->nCheck > 0;
 }
 
+// R25: the best stream already found to have the original audio and a subtitle that fits, else the next one in the
+// list, going round. SEL_KEEP = there is no other.
+static void anotherStream(const SelSourceIn *asked, SelSourceOut *out) {
+  SelSourceIn in = *asked;
+  int k, tier, best = -1, bestLevel = SEL_L_SECOND_PROBABLY + 1;
+  in.picked = -1;
+  for (tier = 0; tier < 2 && best < 0; tier++) {   // the last resorts only when nothing else is there
+    for (k = 1; k < in.c.n; k++) {
+      int i = (in.current + k) % in.c.n, level;
+      if (!inList(&in, i) || broken(&in, i) || lastResort(&in, i) != tier) continue;
+      if (!in.c.streams[i].checked || sel_stream_audio(&in.c, i) != 1) continue;
+      level = sel_stream_level(&in.c, i, NULL);
+      if (level < bestLevel) { best = i; bestLevel = level; }
+    }
+    for (int audio = 1; audio >= 0 && best < 0; audio--)   // without the original audio only if no other has it
+      for (k = 1; k < in.c.n && best < 0; k++) {
+        int i = (in.current + k) % in.c.n;
+        if (!inList(&in, i) || broken(&in, i) || lastResort(&in, i) != tier) continue;
+        if (!audio || sel_stream_audio(&in.c, i) != 0) best = i;
+      }
+  }
+  if (best >= 0) play(&in, out, SEL_PLAY, best);
+}
+
 void sel_source(const SelSourceIn *in, SelSourceOut *out) {
   long limit = in->limitMs > 0 ? in->limitMs : SEL_LIMIT_MS;
   int i, nBroken = 0, anyOriginal = 0, anyUsable = 0, current = in->current;
@@ -133,6 +170,8 @@ void sel_source(const SelSourceIn *in, SelSourceOut *out) {
   out->level = SEL_L_NONE;
   out->deadlineMs = in->deadlineMs > 0 ? in->deadlineMs : limit;
   out->originalUnknown = !in->c.originalLang || ling_vaga(in->c.originalLang);
+
+  if (in->askedNext && current >= 0) { anotherStream(in, out); return; }
 
   for (i = 0; i < in->c.n; i++) {
     if (listed(in, i) && broken(in, i)) nBroken++;

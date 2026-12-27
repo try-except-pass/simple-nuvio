@@ -119,6 +119,7 @@ static void avisarCascaAberto(int v) { (void)v; tex_pressao_reproducao(v); }
 #include <strings.h>   // strcasecmp, para comparar o hdrType do pipeline
 #include <math.h>
 #include "ponteiro.h"
+#include "ctxlista.h"
 #include "bidi.h"
 
 // Quanto tempo os controles ficam de pe sem receber tecla. Medido a olho no
@@ -721,6 +722,9 @@ void player_definir_motivo_inicio(const char *texto) {
   snprintf(motivoInicio, sizeof motivoInicio, "%s", texto ? texto : "");
 }
 Uint32 player_aberto_ha_ms(void) { return aberto && abertoEm ? SDL_GetTicks() - abertoEm : 0; }
+static CtxHold holdNext;      // OK held over the video
+static int wantsNextSource;
+int player_wants_next_source(void) { int v = wantsNextSource; wantsNextSource = 0; return v; }
 int player_pediu_fontes(void) { int p = pedFontes; pedFontes = 0; return p; }
 int player_pediu_proximo(int *t,int *e) {
   if(pedProxT<0||pedProxE<=0)return 0;
@@ -1586,6 +1590,7 @@ void player_abrir(int indiceCatalogo, const char *url) {
     avisarCascaAberto(aberto || comVideo); }
   tocando = 1; pausaPessoa = 0; retomandoSalto = 0; visivel = 1; anim = 0.0f; entrada = 0.0f; soBarra = 0; cheio = 1.0f; fileira = 1.0f;
   pedFontes = erroFonte = pedFaixas = pedProxT = pedProxE = trocaEpisodio = 0; inicioImagem = 0;
+  wantsNextSource = 0; ctxhold_cancelar(&holdNext);
   durFonteAvisada = durFontePulou = pedProximaFonte = 0;
   durFonteAcaoAte = 0; durFonteSkipEm = 0; durFonteManter = 0;
   abrindoExp = 0; abrindoT = 0.0f; abrindoDesde = 0;
@@ -2943,7 +2948,36 @@ static int ativarBotao(int i, int repetiu) {
   return 1;
 }
 
+// HOLD OK = THE NEXT BEST SOURCE. Where a tap of OK plays or pauses (controls hidden, on Play or on the bar) the tap
+// now acts when the key goes up, so that a hold never pauses first. Every other button keeps acting on the press.
+static int liveItem(void) {
+  const CatItem *c = item();
+  return c && (!strcmp(c->tipo, "channel") || !strcmp(c->tipo, "tv"));
+}
+static int holdNextFits(void) {
+  return aberto && !saindo && !retido && comVideo && !erroFonte && !player_carregando() && !liveItem() &&
+         !dvtela_ativa() && !posplay_visivel() && !nesteAberto && !pausao_visivel() && !stream_folha_aberta() &&
+         !scrubbing && !(durFonteAcaoAte && durFonteAcaoAte == toastAte) &&
+         (!visivel || (!skipFoco && (barraFoco || botao == PLR_PLAY)));
+}
+static void holdNextStep(Uint32 agora) {
+  if (!holdNext.armado || holdNext.longo) return;
+  if (!holdNextFits()) { ctxhold_cancelar(&holdNext); return; }
+  if (ctxhold_passo(&holdNext, agora, 0)) { wantsNextSource = 1; return; }
+  if (agora - holdNext.desde >= 250u) player_toast_ex(i18n("Segure para a próxima fonte"), 300, "pl_layers", 0);
+}
+static int okKey(const SDL_Event *e) {
+  return (e->type == SDL_KEYDOWN || e->type == SDL_KEYUP) &&
+         (e->key.keysym.sym == SDLK_RETURN || e->key.keysym.sym == SDLK_KP_ENTER);
+}
+
 void player_evento(const SDL_Event *e) {
+  SDL_Event tap;
+  // The rest of a hold that already asked for the next source: nothing on the screen may take it.
+  if (holdNext.longo && okKey(e) && (e->type == SDL_KEYUP || e->key.repeat)) {
+    if (e->type == SDL_KEYUP) ctxhold_cancelar(&holdNext);
+    return;
+  }
   // QUALQUER ENTRADA E ATIVIDADE, antes de qualquer return: tecla, clique ou roda
   // do Magic Remote/mouse, toque e botoes do controle. O painel de pausa so sobe
   // depois de 4 s SEM nenhum comando; mexer em legenda, audio ou na barra
@@ -2972,7 +3006,13 @@ void player_evento(const SDL_Event *e) {
     if (r != DVT_EV_NADA) return;
   }
   { int r = posplay_evento(e);
-    if (r) { if (r == 2) acordar(); return; } }
+    if (r) { ctxhold_cancelar(&holdNext); if (r == 2) acordar(); return; } }
+  if (okKey(e) || e->type == SDL_KEYDOWN) {
+    int r = ctxhold_evento(&holdNext, e, holdNextFits());
+    if (r == CTXH_CONSUMIDO) { pausao_activity(); return; }
+    if (r == CTXH_LONGO) { wantsNextSource = 1; return; }
+    if (r == CTXH_TOQUE) { tap = *e; tap.type = SDL_KEYDOWN; tap.key.repeat = 0; e = &tap; }
+  }
   if (!aberto || saindo || e->type != SDL_KEYDOWN) return;
   SDL_Keycode k = e->key.keysym.sym;
   if (e->key.repeat && confirmacaoTransporteRetida &&

@@ -1,5 +1,5 @@
 // The three selectors: source, audio, subtitle. They only decide. No network,
-// file, player or clock: everything comes in as arguments. Rules R1-R24 are in
+// file, player or clock: everything comes in as arguments. Rules R1-R26 are in
 // tests/README.md.
 #ifndef NV_SELECT_H
 #define NV_SELECT_H
@@ -33,6 +33,9 @@ typedef struct {
   long durationMs;          // 0 unknown
   const char *fileAudio;    // NULL = file not read yet; "" = read, no tags
   int checked;              // subtitle checks on this stream are finished
+  // R25, R26: only used when nothing else is left
+  int left;                 // the person held OK to leave it, for this title
+  int otherTitle;           // its file name says another film or episode
   const SelSub *subs;       // add-on order; embedded ones flagged
   int nSubs;
 } SelStream;
@@ -77,6 +80,7 @@ typedef struct {
   long deadlineMs;    // 0 on the first call, then the last out.deadlineMs
   int switched;       // the one switch was used (R14)
   int chosenLevel;    // level the current stream was chosen for, 0 = none (R19)
+  int askedNext;      // the person asked for another stream than `current` (R25)
 } SelSourceIn;
 
 enum { SEL_KEEP = 0, SEL_PLAY, SEL_RETRY, SEL_SWITCH, SEL_GIVE_UP, SEL_NO_ORIGINAL };

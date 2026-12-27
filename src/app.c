@@ -1066,11 +1066,19 @@ static double selPos;
 static int selVista = -1;   // stream whose length was already noted
 // Checks only for films and series: a live channel may allow one connection.
 static int selVigiando;
+static int heldPick;        // the source playing was reached by holding OK (nextSourceByHold)
 static void selConferir(const SelSourceOut *o) {
   const CatItem *c = cat_item(player_indice());
   if (c && (!strcmp(c->tipo, "channel") || !strcmp(c->tipo, "tv"))) return;
   sourcepick_check(o->check, o->nCheck);
   selVigiando = 1;
+}
+
+static void sourcepickStart(int remembered, int preferred) {
+  char target[64];
+  alvoPlayer(target, sizeof target);
+  sourcepick_about(target);
+  sourcepick_begin(remembered, preferred);
 }
 
 static void abrirFonteManualDireta(const Stream *s, int i) {
@@ -1085,8 +1093,9 @@ static void abrirFonteManualDireta(const Stream *s, int i) {
   // R5: from here on it follows the rules, going down from this one.
   printf("[fonte] hand pick: %d\n", i);
   fflush(stdout);
-  sourcepick_begin(-1, -1);
+  sourcepickStart(-1, -1);
   sourcepick_manual(i);
+  heldPick = 0;
   fonteVODAutomatica = 1;
   fonteVODDesde = inicio_carimbo(SDL_GetTicks());
   selPos = 0;
@@ -1116,6 +1125,69 @@ static void selSemOriginal(void) {
                            i18n("Volte à página do título e escolha uma fonte à mão."));
 }
 
+// The playing stream's place in the list, found by its link when the list was replaced. -1 = not there.
+static int playingStream(void) {
+  const char *url = video_url_atual();
+  int at = stream_atual();
+  for (int i = 0; url && *url && i < stream_n() && at < 0; i++)
+    if (!strcmp(stream_item(i)->url, url)) { stream_definir_atual(i); at = i; }
+  return at;
+}
+
+// OK held while playing (R25): on to the next best source, at the same place. It counts as a pick by hand: once it
+// plays it is the one remembered for the title (rememberHeld).
+static void nextSourceByHold(void) {
+  SelSourceOut o;
+  const Stream *s;
+  char text[200], name[120];
+  int at;
+  if (!player_wants_next_source()) return;
+  if (!player_aberto() || player_quer_sair() || aguardandoFonte != 0 || video_reconectando()) return;
+  at = playingStream();
+  if (at < 0) { player_toast(i18n("Nenhuma outra fonte para tentar"), 4000); return; }
+  sourcepick_next(at, (int)player_duracao_catalogo(), &o);
+  s = o.action == SEL_PLAY ? stream_item(o.index) : NULL;
+  if (!s || !s->url[0]) {
+    printf("[fonte] hold: no other source (%d in the list)\n", stream_n());
+    fflush(stdout);
+    player_toast(i18n("Nenhuma outra fonte para tentar"), 4000);
+    return;
+  }
+  if (!memlog_pode_reabrir(memlog_livre_mb, aliviarMemoria)) { player_toast(i18n("Indisponível agora"), 3000); return; }
+  printf("[fonte] hold: %d -> %d, level %d, file %s\n", at, o.index, o.level, s->arquivo);
+  fflush(stdout);
+  if (video_fonte_tocou() && video_pos() > 0.0) selPos = video_pos();
+  sourcepick_left(at);
+  abrirNaPosicao(o.index, 0);
+  fonteVODAutomatica = 1;
+  fonteManualDesde = 0;
+  heldPick = 1;
+  selVista = -1;
+  selAgora = o;
+  sourcepick_applied(&o);
+  selConferir(&o);
+  // the label may span lines ("Add-on\n1080p"): one line here
+  snprintf(name, sizeof name, "%s", s->rotulo[0] ? s->rotulo : s->provedor);
+  { size_t n = strlen(name);
+    if (n == sizeof name - 1) {   // cut: drop the last character, which may be half of one
+      while (n > 1 && ((unsigned char)name[n - 1] & 0xC0) == 0x80) n--;
+      name[n - 1] = 0;
+    } }
+  for (char *p = name; *p; p++) if (*p == '\n' || *p == '\r') *p = ' ';
+  snprintf(text, sizeof text, i18n("Próxima fonte: %s"), name);
+  player_toast_ex(text, 5000, "pl_layers", 0);
+}
+static void rememberHeld(void) {
+  char base[24];
+  const Stream *s = stream_item(stream_atual());
+  if (!player_aberto() || player_quer_sair()) { heldPick = 0; return; }
+  if (!heldPick || !s || aguardandoFonte != 0 || !video_fonte_tocou() || !video_pronto() || video_falhou() ||
+      SDL_GetTicks() - fonteVODDesde < 20000u) return;   // long enough to see that it is the right film
+  heldPick = 0;
+  idBaseDoTitulo(base, sizeof base);
+  if (base[0]) fontepref_guardar(base, s);
+}
+
 // Every frame while playing: tell the source selector what happened and do what it says.
 static void vigiarSelecao(void) {
   int atual = stream_atual(), falhou = 0, motivo = 0, parcial = 0;
@@ -1126,11 +1198,7 @@ static void vigiarSelecao(void) {
     selVigiando = 0;
     return;
   }
-  if (atual < 0 && fonteVODAutomatica && fonteVODDesde) {
-    const char *url = video_url_atual();
-    for (int i = 0; url && *url && i < stream_n() && atual < 0; i++)
-      if (!strcmp(stream_item(i)->url, url)) { stream_definir_atual(i); atual = i; }
-  }
+  if (atual < 0 && fonteVODAutomatica && fonteVODDesde) atual = playingStream();
   if (!fonteVODAutomatica || !player_aberto() || player_quer_sair() || aguardandoFonte != 0 ||
       !fonteVODDesde || atual < 0) return;
   // The same source is being reloaded after a network drop (video_reconexao.h).
@@ -2820,7 +2888,8 @@ void app_atualizar(float dt, Uint32 agora) {
       char base[24];
       idBaseDoTitulo(base, sizeof base);
       int doNext = escolhaDoNext(base) ? fontepref_binge_tocando(base) : -1;
-      sourcepick_begin(doNext < 0 && base[0] ? fontepref_escolher(base) : -1, doNext);
+      heldPick = 0;
+      sourcepickStart(doNext < 0 && base[0] ? fontepref_escolher(base) : -1, doNext);
       sourcepick_decide(-1, (int)player_duracao_catalogo(), &selAgora);
       sourcepick_applied(&selAgora);
       fonteEscolhida = selAgora.action == SEL_PLAY ? selAgora.index : -1;
@@ -2888,7 +2957,9 @@ void app_atualizar(float dt, Uint32 agora) {
   if (player_aberto() && !player_quer_sair() && aguardandoFonte == 0 &&
       player_pediu_proxima_fonte() == 1) { nomeParaFolha(); stream_folha_abrir(); }
   renovarVodInterrompido();
+  nextSourceByHold();
   vigiarSelecao();
+  rememberHeld();
   lembrarAutomatica();
   bingeDaFonteAtual();
   lembrarTocando();

@@ -15,6 +15,7 @@
 #include <string.h>
 
 #define KNOWN_MAX 128             // streams remembered in one playback
+#define LEFT_MAX 64               // streams left by holding OK, the oldest goes first
 #define SUB_WAIT_MS 30000         // for the add-ons to answer with subtitles
 
 // What is known about one stream. Kept by identity, not by list position: the
@@ -46,7 +47,13 @@ static struct {
   uint64_t remembered, preferred;   // by identity: the list may be replaced
   unsigned seen;
   long fired;               // deadline already reported
+  int asked;                // the person asked for another stream (sourcepick_next)
 } play;
+
+// Streams the person left, by title: the same file can be the right one under another title. Outlives the playback.
+static struct { uint64_t title, stream; } left[LEFT_MAX];
+static int leftAt;
+static uint64_t about;      // hash of the id that is playing
 
 static uint64_t hashStr(const char *s) {
   uint64_t h = 1469598103934665603ull;
@@ -113,7 +120,32 @@ void sourcepick_begin(int remembered, int preferred) {
   play.seen = atomic_load(&serial);
 }
 
-void sourcepick_manual(int i) { play.picked = i; }
+void sourcepick_about(const char *target) { about = hashStr(target); }
+
+static int leftFind(uint64_t stream) {
+  for (int i = 0; stream && i < LEFT_MAX; i++)
+    if (left[i].stream == stream && left[i].title == about) return i;
+  return -1;
+}
+void sourcepick_left(int current) {
+  uint64_t key = keyAt(current);
+  if (key && leftFind(key) < 0) {
+    left[leftAt].title = about;
+    left[leftAt].stream = key;
+    leftAt = (leftAt + 1) % LEFT_MAX;
+  }
+  // the person decided: nothing picked before counts, and the app does not move away from the new one on its own
+  play.picked = -1;
+  play.remembered = play.preferred = 0;
+  play.switched = 1;
+  play.chosen = 0;
+}
+
+void sourcepick_manual(int i) {
+  int at = leftFind(keyAt(i));
+  if (at >= 0) left[at].stream = 0;   // picked again by hand
+  play.picked = i;
+}
 void sourcepick_sub_manual(void) { play.subPicked = 1; }
 
 static void note(int i, int link, int played, long durationMs) {
@@ -161,6 +193,7 @@ void sourcepick_decide(int current, int runtimeSec, SelSourceOut *out) {
     keys[i] = keyOf(s);
     // refused earlier: too big for this decoder, or died in a previous playback
     if (!stream_automatico_disponivel(at[i])) st[i].filtered = 1;
+    st[i].left = leftFind(keys[i]) >= 0;
   }
 
   pthread_mutex_lock(&lock);
@@ -218,6 +251,7 @@ void sourcepick_decide(int current, int runtimeSec, SelSourceOut *out) {
   in.switched = play.switched;
   in.chosenLevel = play.chosen;
   in.subPicked = play.subPicked;
+  in.askedNext = play.asked;
   sel_source(&in, out);
   play.deadline = out->deadlineMs;
   if (out->index >= 0) out->index = at[out->index];
@@ -225,6 +259,12 @@ void sourcepick_decide(int current, int runtimeSec, SelSourceOut *out) {
   pthread_mutex_unlock(&lock);
 end:
   free(leg); free(st); free(subs); free(keys); free(at);
+}
+
+void sourcepick_next(int current, int runtimeSec, SelSourceOut *out) {
+  play.asked = 1;
+  sourcepick_decide(current, runtimeSec, out);
+  play.asked = 0;
 }
 
 void sourcepick_applied(const SelSourceOut *out) {

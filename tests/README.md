@@ -38,6 +38,7 @@ decide, so these tests give them a made-up list of streams and check the answer.
 | R22 | A hand-picked subtitle does not stop the checks | subtitle: `R22_...` |
 | R23 | Remembered stream, subtitle, delay and hand-picked audio are reused | source: `R23_...` (2); subtitle: `R23_...`; audio: `R23_...` (2) |
 | R24 | Next episode starts with the same add-on and release group | source: `R24_...` |
+| R25 | OK held while playing: the best stream already checked, else the next in the list; the one left is a last resort for that title | source: `R25_...` (6) |
 | - | No secrets in logs or packages | redaction: 2; `tests/secrets.sh` |
 
 ## The long run (Windows)
