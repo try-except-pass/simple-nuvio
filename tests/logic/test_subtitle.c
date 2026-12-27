@@ -278,7 +278,7 @@ static void found_message_shows_on_every_millisecond(void) {
     memset(&p, 0, sizeof p); memset(&v, 0, sizeof v);
     v.fase = LEGSYNC_ACEITA; v.autoFase = 2;
     p.estado = LEGSYNC_PIL_PROCURANDO; p.rastreia = 1; p.desde = 1;
-    CHECK_EQ(legsync_pil_passo(&p, &v, t, "X", text, sizeof text) & LEGSYNC_PIL_ZERAR, 0);
+    CHECK_EQ(legsync_pil_passo(&p, &v, t, text, sizeof text) & LEGSYNC_PIL_ZERAR, 0);
     CHECK_EQ(p.estado, LEGSYNC_PIL_APLICADA);
   }
 }
@@ -293,14 +293,14 @@ static void found_message_waits_until_it_can_be_seen(void) {
   // ten seconds behind the opening screen
   for (unsigned t = 1000; t < 11000; t += 100) {
     legsync_pil_hold(&p, 0, t);
-    CHECK_EQ(legsync_pil_passo(&p, &v, t, "X", text, sizeof text) & LEGSYNC_PIL_ZERAR, 0);
+    CHECK_EQ(legsync_pil_passo(&p, &v, t, text, sizeof text) & LEGSYNC_PIL_ZERAR, 0);
   }
   CHECK_EQ(p.estado, LEGSYNC_PIL_APLICADA);
   // on screen: it stays its full time from here, then goes
   legsync_pil_hold(&p, 1, 11000);
-  CHECK_EQ(legsync_pil_passo(&p, &v, 13000, "X", text, sizeof text) & LEGSYNC_PIL_ZERAR, 0);
+  CHECK_EQ(legsync_pil_passo(&p, &v, 13000, text, sizeof text) & LEGSYNC_PIL_ZERAR, 0);
   legsync_pil_hold(&p, 1, 15000);
-  CHECK_EQ(legsync_pil_passo(&p, &v, 15000, "X", text, sizeof text) & LEGSYNC_PIL_ZERAR, LEGSYNC_PIL_ZERAR);
+  CHECK_EQ(legsync_pil_passo(&p, &v, 15000, text, sizeof text) & LEGSYNC_PIL_ZERAR, LEGSYNC_PIL_ZERAR);
 }
 
 int main(void) {

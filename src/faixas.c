@@ -208,7 +208,7 @@ static const char *motivoTV(int i) {
 // ta fazendo": escolhida a legenda (ou decidida sozinha), a ilha da folha ENCOLHE
 // numa pilula (a mesma mola de plrilha.c: o ultimo corpo sai com o alfa caindo
 // enquanto a forma vira a pilula) e narra: "Procurando legendas em Portugues…"
-// -> "Sincronizando…" -> "Legenda aplicada · OpenSubtitles" (e some), ou "Nenhuma
+// -> "Sincronizando…" -> "Legenda aplicada" (e some), ou "Nenhuma
 // legenda em Portugues" com o OK de volta para a lista. Cada estado fica no
 // minimo PIL_MIN_MS na tela, senao uma legenda que baixa em 200 ms piscaria.
 enum { PIL_OFF = LEGSYNC_PIL_OFF, PIL_PROCURANDO, PIL_SINCRONIZANDO, PIL_APLICADA, PIL_FALHOU };
@@ -224,7 +224,7 @@ static int emTroca;
 static LegSyncPil pil;
 static int pilBusca, pilFalhaBaixar;
 static char pilTexto[200];
-static char pilIdioma[16], pilProvedor[64];
+static char pilIdioma[16];
 static uint64_t pilHash;
 static char pilNotice[200];      // the text asked for in the last frame
 static uint64_t pilEsperaHash;   // a legenda que o plano esta tentando
@@ -232,14 +232,6 @@ static uint64_t pilEsperaHash;   // a legenda que o plano esta tentando
 static Uint32 pilAgora(void) { return SDL_GetTicks(); }
 static void pilIr(int e, Uint32 agora) { if (pil.estado != e) { pil.estado = e; pil.desde = legsync_stamp(agora); } }
 static void pilZerar(void) { pil.estado = pil.rastreia = pilBusca = pil.final = pilFalhaBaixar = 0; pil.troca = 0; pilHash = 0; pilTexto[0] = 0; }
-
-// Nome do provedor sem o sufixo de hospedagem ("AIOStreams | ElfHosted" -> "AIOStreams").
-static void pilProvedorCurto(const char *src, char *dst, size_t n) {
-  size_t k = 0;
-  while (src && src[k] && k + 1 < n) { if (src[k] == '|') break; dst[k] = src[k]; k++; }
-  while (k && dst[k - 1] == ' ') k--;
-  dst[k] = 0;
-}
 
 static void pilBuscando(const char *idioma, Uint32 agora) {
   if (pilBusca || pil.rastreia) return;
@@ -255,15 +247,13 @@ static void pilExterna(const Legenda *l) {
   Uint32 agora = pilAgora();
   pilBusca = 0; pil.rastreia = 1; pil.final = 0; pilFalhaBaixar = 0; pil.espera = 0;
   snprintf(pilIdioma, sizeof pilIdioma, "%s", l->idioma);
-  pilProvedorCurto(l->provedor[0] ? l->provedor : l->rotulo, pilProvedor, sizeof pilProvedor);
   pilHash = legsync_hash_url(l->url);
   pil.iniciou = agora;
   pil.estado = PIL_OFF;           // recomeca do inicio mesmo se a anterior ainda estava de pe
   pilIr(PIL_PROCURANDO, agora);
 }
-static void pilEmbutida(const char *rotulo, Uint32 agora) {
+static void pilEmbutida(Uint32 agora) {
   pilBusca = pil.rastreia = 0; pil.final = 2; pil.espera = 0;
-  snprintf(pilProvedor, sizeof pilProvedor, "%s", rotulo && *rotulo ? rotulo : i18n("Embutida"));
   pilIr(PIL_APLICADA, agora);
 }
 
@@ -276,7 +266,7 @@ static void pilManual(Uint32 agora) {
   pil.iniciou = agora; pil.estado = PIL_OFF;
   if (v.manualFase == 3) {
     pil.rastreia = 0;
-    pil.final = legsync_pilula_final(&v, pilProvedor, pilTexto, sizeof pilTexto);
+    pil.final = legsync_pilula_final(&v, pilTexto, sizeof pilTexto);
     pilIr(PIL_APLICADA, agora);
   } else pilIr(PIL_SINCRONIZANDO, agora);
 }
@@ -324,7 +314,7 @@ static void pilAtualizar(Uint32 agora) {
   legsync_pil_hold(&pil, plrilha_shows(pilNotice), agora);
   if (pil.estado != PIL_FALHOU && (pil.rastreia || pil.espera)) {
     v = legsync_visao(0);
-    r = legsync_pil_passo(&pil, &v, agora, pilProvedor, pilTexto, sizeof pilTexto);
+    r = legsync_pil_passo(&pil, &v, agora, pilTexto, sizeof pilTexto);
     if (r & LEGSYNC_PIL_ESCONDEU) pilEsperaHash = pilHash;
     if (r & LEGSYNC_PIL_FINAL_TARDE) { pilHash = pilEsperaHash; pil.rastreia = 0; }
     if (r & LEGSYNC_PIL_BAIXAR) { if (!legendaSeguinte(v.falhaDownload == 2)) { pilFalhaBaixar = 1; pilFalhou(pilIdioma, agora); } return; }
@@ -348,15 +338,14 @@ int faixas_pilula_tecla(const SDL_Event *e) {
 #ifdef NV_SHOT_HOOKS
 // Capturas: poe a pilula num estado fixo (1 procurando, 2 sincronizando,
 // 3 aplicada e sincronizada +2,5 s, 4 falhou, 5 aplicada sem sincronia, 0 apaga).
-void faixas_shot_pilula(int estado, const char *idioma, const char *provedor, Uint32 agora) {
+void faixas_shot_pilula(int estado, const char *idioma, Uint32 agora) {
   pilZerar();
   snprintf(pilIdioma, sizeof pilIdioma, "%s", idioma ? idioma : "");
-  snprintf(pilProvedor, sizeof pilProvedor, "%s", provedor ? provedor : "");
   if (estado == 3 || estado == 5) {
     LegSyncVisao v;
     memset(&v, 0, sizeof v);
     v.fase = estado == 3 ? LEGSYNC_ACEITA : LEGSYNC_RECUSADA; v.offsetAutoMs = 2500;
-    pil.final = legsync_pilula_final(&v, pilProvedor, pilTexto, sizeof pilTexto);
+    pil.final = legsync_pilula_final(&v, pilTexto, sizeof pilTexto);
     estado = PIL_APLICADA;
   }
   pil.estado = estado; pil.desde = legsync_stamp(agora);
@@ -385,7 +374,7 @@ static void pilPedir(void) {
     case PIL_APLICADA:
       // Embutida: acompanha o video. Externa: so o texto que legsyncui montou
       // do estado real; sem sincronia o icone e o aviso ambar, nunca o check.
-      if (pil.final == 2 || !pilTexto[0]) snprintf(texto, sizeof pilNotice, i18n("Legenda aplicada · %s"), pilProvedor);
+      if (pil.final == 2 || !pilTexto[0]) snprintf(texto, sizeof pilNotice, "%s", i18n("Legenda aplicada"));
       else snprintf(texto, sizeof pilNotice, "%s", pilTexto);
       if (pil.final == 0 && pilTexto[0]) { p.icone = "pl_triangle-alert"; p.corIcone = 1; }
       else { p.icone = "pl_check"; p.corIcone = 2; }
@@ -445,7 +434,7 @@ static int autoTroca(const char *idioma, const uint64_t *tent, int n, int voltar
   emTroca = 1; faixas_escolher_externa(&v[j]); emTroca = 0;
   memDoApp = 1; lembrarAddon(&v[j]); memDoApp = 0;
   if (!voltar) legendaNivelFixar(sel.level);
-  pilProvedorCurto(nome, pilProvedor, sizeof pilProvedor); pilHash = h;
+  pilHash = h;
   if (pil.espera) pilEsperaHash = h;
   if (pil.estado == PIL_APLICADA && !pil.espera) pilIr(PIL_SINCRONIZANDO, pilAgora());
   free(v);
@@ -881,7 +870,7 @@ static void escolherLegenda(int i) {
       const VideoFaixa *f = video_legenda(i);
       int ord = video_legenda_ordinal_mkv(i);
       legsync_primaria_outra(1);   // F05: a embutida ja acompanha o video
-      pilEmbutida(i18n("Embutida"), pilAgora());
+      pilEmbutida(pilAgora());
       legenda_desligar(); legExterna = -1; legExternaId[0] = 0;
       // FAIXA ASS: o overlay do app assume (#92). O pipeline fica com a legenda
       // desligada e o mkvass colhe o texto do MKV a frente do playhead; se ele

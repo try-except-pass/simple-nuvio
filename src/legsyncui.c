@@ -144,27 +144,27 @@ void legsync_texto_simples(const LegSyncVisao *v, char *dst, unsigned tam) {
   if (v->autoFase == 1) snprintf(dst, tam, "%s", i18n("Sincronizando\xe2\x80\xa6"));
 }
 
-// The pill used to show the green check for every outcome: "Legenda aplicada ·
-// X", plus a small "sem ajuste de tempo" when the plan gave up. On the owner's
+// The pill used to show the green check for every outcome: "Legenda aplicada",
+// plus a small "sem ajuste de tempo" when the plan gave up. On the owner's
 // TV the plan gave up on every film (the 45 s cap fired mid reference read,
 // legsync.c), so every film read as "ok" while nothing had been corrected.
 // Synced is only what the
 // renderer is actually using: an ACCEPTED result in force (legsync_offset_ms
 // adds the automatic offset only in that state).
-int legsync_pilula_final(const LegSyncVisao *v, const char *provedor, char *dst, unsigned tam) {
+// The add-on it came from is not said (#79): the subtitle list has it.
+int legsync_pilula_final(const LegSyncVisao *v, char *dst, unsigned tam) {
   char s[32];
-  const char *p = provedor && *provedor ? provedor : "";
   if (!dst || !tam) return 0;
   if (v && v->fase == LEGSYNC_ACEITA) {
     segundos(-v->offsetAutoMs, s, sizeof s);   // user sign: + = later
-    snprintf(dst, tam, i18n("Legenda sincronizada \xc2\xb7 %s \xc2\xb7 %s"), p, s);
+    snprintf(dst, tam, i18n("Legenda sincronizada \xc2\xb7 %s"), s);
     return 1;
   }
   if (v && v->motivo == LEGSYNC_M_REGION_DISAGREEMENT)
-    snprintf(dst, tam, i18n("Legenda aplicada \xc2\xb7 %s \xc2\xb7 n\xc3\xa3o sincronizada (tempos n\xc3\xa3o batem em todo o filme)"), p);
+    snprintf(dst, tam, "%s", i18n("Legenda aplicada \xc2\xb7 n\xc3\xa3o sincronizada (tempos n\xc3\xa3o batem em todo o filme)"));
   else if (v && (v->motivo == LEGSYNC_M_SEM_REFERENCIA || v->motivo == LEGSYNC_M_SEM_TEXTO))
-    snprintf(dst, tam, i18n("Legenda aplicada \xc2\xb7 %s \xc2\xb7 n\xc3\xa3o sincronizada (sem legenda embutida para comparar)"), p);
-  else snprintf(dst, tam, i18n("Legenda aplicada \xc2\xb7 %s \xc2\xb7 n\xc3\xa3o sincronizada"), p);
+    snprintf(dst, tam, "%s", i18n("Legenda aplicada \xc2\xb7 n\xc3\xa3o sincronizada (sem legenda embutida para comparar)"));
+  else snprintf(dst, tam, "%s", i18n("Legenda aplicada \xc2\xb7 n\xc3\xa3o sincronizada"));
   return 0;
 }
 
@@ -172,7 +172,7 @@ void legsync_pil_hold(LegSyncPil *p, int visible, unsigned now) {
   if (!visible && (p->estado == LEGSYNC_PIL_APLICADA || p->estado == LEGSYNC_PIL_FALHOU)) p->desde = legsync_stamp(now);
 }
 
-int legsync_pil_passo(LegSyncPil *p, const LegSyncVisao *v, unsigned agora, const char *provedor, char *texto, unsigned tam) {
+int legsync_pil_passo(LegSyncPil *p, const LegSyncVisao *v, unsigned agora, char *texto, unsigned tam) {
   int quer, r = 0;
   // Sync pedido a mao segue o mesmo ciclo, com o automatico ligado ou nao.
   int af = v->manualFase ? v->manualFase : v->autoFase;
@@ -183,7 +183,7 @@ int legsync_pil_passo(LegSyncPil *p, const LegSyncVisao *v, unsigned agora, cons
   if (p->espera && p->estado == LEGSYNC_PIL_OFF) {
     if (af == 2 || af == 3) {
       p->espera = 0; p->rastreia = 0;
-      p->final = legsync_pilula_final(v, provedor, texto, tam);
+      p->final = legsync_pilula_final(v, texto, tam);
       p->estado = LEGSYNC_PIL_APLICADA; p->desde = legsync_stamp(agora);
       r |= LEGSYNC_PIL_FINAL_TARDE | (af == 2 ? LEGSYNC_PIL_LEMBRAR : 0);
     } else if (af != 1) p->espera = 0;
@@ -211,7 +211,7 @@ int legsync_pil_passo(LegSyncPil *p, const LegSyncVisao *v, unsigned agora, cons
     // O texto final sai do estado REAL ("sincronizada" so com o offset aceito).
     if (p->estado == LEGSYNC_PIL_APLICADA) {
       int antes = p->final;
-      p->final = legsync_pilula_final(v, provedor, texto, tam);
+      p->final = legsync_pilula_final(v, texto, tam);
       if (p->final && !antes) p->desde = legsync_stamp(agora);
     }
   }

@@ -131,11 +131,11 @@ const char *legsync_acao_rotulo(int acao);
 // R4: a linha unica e simples do seletor (sem menu). Vazio = esconder a linha.
 void legsync_texto_simples(const LegSyncVisao *v, char *dst, unsigned tam);                            // i18n
 // Final line of the automatic-subtitle pill once the plan stopped working.
-// "Legenda sincronizada · <provedor> · +x,xx s" ONLY when an accepted result
+// "Legenda sincronizada · +x,xx s" ONLY when an accepted result
 // is the offset in force (fase ACEITA); anything else (refused, no reference,
-// 45 s cap, no plan, undone) is "Legenda aplicada · <provedor> · não
+// 45 s cap, no plan, undone) is "Legenda aplicada · não
 // sincronizada". Returns 1 when synced. i18n.
-int legsync_pilula_final(const LegSyncVisao *v, const char *provedor, char *dst, unsigned tam);
+int legsync_pilula_final(const LegSyncVisao *v, char *dst, unsigned tam);
 // A narracao da ilha sem GL (faixas.c a usa; testavel sozinha). Estados:
 // "Procurando" -> "Sincronizando…" (LEGSYNC_PIL_SINC_MS, depois a ilha fecha) ->
 // fechada enquanto o plano trabalha (espera) -> UM aviso final (sincronizada ou
@@ -155,7 +155,7 @@ typedef struct {
 // time wrapped around and the final notice was taken down in the same step that put it up, half of the times.
 static inline unsigned legsync_stamp(unsigned now) { return now ? now : 1u; }
 // Um passo (so com rastreia ou espera). Devolve bits LEGSYNC_PIL_*.
-int legsync_pil_passo(LegSyncPil *p, const LegSyncVisao *v, unsigned agora, const char *provedor, char *texto, unsigned tam);
+int legsync_pil_passo(LegSyncPil *p, const LegSyncVisao *v, unsigned agora, char *texto, unsigned tam);
 // The last notice (applied, synced, failed) counts its time only while it can be seen: it used to run out behind the
 // opening screen or an open panel.
 void legsync_pil_hold(LegSyncPil *p, int visible, unsigned now);
