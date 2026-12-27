@@ -2,6 +2,7 @@
 #include "subpick.h"
 #include "legsync.h"
 #include "subfetch.h"
+#include "linguas.h"
 #include <string.h>
 
 static World w;
@@ -258,6 +259,40 @@ static void R18_failed_add_on_subtitle_gives_the_next(void) {
   CHECK_EQ(subpick(&p, NULL), 1);
 }
 
+static void plain_before_sdh(void) {
+  SelSub *sdh, *plain;
+  setup("en", "pt-PT", "es");
+  sdh = addSub(&w, 0, "e0", "pt-PT", SEL_SUB_UNTESTED); sdh->embedded = 1; sdh->sdh = 1;
+  go();
+  CHECK_EQ(out.index, 0);                    // the only one there is
+  plain = addSub(&w, 0, "e1", "pt-PT", SEL_SUB_UNTESTED); plain->embedded = 1;
+  go();
+  CHECK_EQ(out.index, 1);
+  plain->embedded = 0;                       // from an add-on and not checked: being in sync matters more
+  go();
+  CHECK_EQ(out.index, 0);
+  plain->check = SEL_SUB_SYNCED;
+  go();
+  CHECK_EQ(out.index, 1);
+  plain->lang = "es";                        // the second language does not beat the first
+  go();
+  CHECK_EQ(out.index, 0);
+}
+
+static void sdh_is_known_by_the_kind_and_by_the_file_name(void) {
+  static const char *const emb[2] = { "pt-BR", "pt-BR" };
+  static const int kind[2] = { LING_LEG_SDH, LING_LEG_COMUM };
+  SubPick p = grandTour(), f = { .original = "en", .sub1 = "pt-BR", .sub2 = "", .embLang = emb, .embType = kind,
+                                 .nEmb = 2, .media = "", .remembered = -1 };
+  Legenda add[2];
+  CHECK_EQ(subpick(&f, NULL), 1);
+  memcpy(add, p.add, sizeof add);
+  snprintf(add[0].arquivo, sizeof add[0].arquivo, "Some.Film.2020.WEB.SDH.srt");
+  snprintf(add[1].arquivo, sizeof add[1].arquivo, "Some.Film.2020.WEB.srt");
+  p.add = add; p.nAdd = 2; p.media = "https://rd.example/d/AbC123xYz";
+  CHECK_EQ(subpick(&p, NULL), 1);
+}
+
 static void server_error_notice_is_not_a_subtitle(void) {
   const char *notice = "WEBVTT\n\nheader\n00:00:01.000 --> 02:00:00.000\n&gt;&gt;OpenSubtitles v3+ v0.0.4&lt;&lt;\nerror getting sub, Sub ID:6266441\n";
   const char *forced = "1\n00:10:01,000 --> 00:10:04,000\nMoscow, 1986\n";
@@ -309,6 +344,8 @@ int main(void) {
   RUN(server_error_notice_is_not_a_subtitle);
   RUN(R12_app_lists_keep_their_places);
   RUN(R10_same_file_name_is_probably_in_sync);
+  RUN(plain_before_sdh);
+  RUN(sdh_is_known_by_the_kind_and_by_the_file_name);
   RUN(R18_failed_add_on_subtitle_gives_the_next);
   RUN(R10_levels_go_confirmed_probably_untested_main_before_second);
   RUN(R10_full_built_in_track_counts_as_confirmed);

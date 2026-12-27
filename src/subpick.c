@@ -24,6 +24,7 @@ int subpick(const SubPick *p, SelSubOut *out) {
     s[i].embedded = 1;
     s[i].forced = t == LING_LEG_FORCADA;
     s[i].signsOnly = t == LING_LEG_LETREIROS;
+    s[i].sdh = t == LING_LEG_SDH;
   }
   for (i = 0; i < nAdd; i++) {
     SelSub *u = &s[p->nEmb + i];
@@ -32,6 +33,7 @@ int subpick(const SubPick *p, SelSubOut *out) {
     u->id = id[p->nEmb + i];
     u->lang = p->add[i].idioma;
     u->name = p->add[i].arquivo;
+    u->sdh = ling_tipo_legenda(u->name, 0, 0) == LING_LEG_SDH;   // only the file name can tell
     if (!h) u->check = SEL_SUB_FAILED;
     else if (h == p->damaged) u->check = SEL_SUB_DAMAGED;
     else for (k = 0; k < p->nSynced; k++)

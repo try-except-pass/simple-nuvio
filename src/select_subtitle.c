@@ -48,6 +48,11 @@ static int probably(const SelContext *c, int i, const SelSub *s) {
   return 0;
 }
 
+// Within a level and a language: exact tag, then plain before SDH, then built-in first.
+static int detail(const SelSub *s, int exact) {
+  return (exact ? 0 : 1) * 4 + (s->sdh ? 1 : 0) * 2 + (s->embedded ? 0 : 1);
+}
+
 // Ranking of one subtitle: smaller is better, -1 = not usable. A damaged one of
 // the first language goes before any of the second (R18).
 static int rank(const SelContext *c, int i, int u, int *level) {
@@ -70,11 +75,11 @@ static int rank(const SelContext *c, int i, int u, int *level) {
       int e;
       if (language(c, o, &e) == 0 && !o->forced && !o->signsOnly &&
           o->check != SEL_SUB_NOFIT && o->check != SEL_SUB_FAILED && o->check != SEL_SUB_DAMAGED)
-        return ((1 + step * 2 + lang) * 4 + (exact ? 0 : 1) * 2 + (s->embedded ? 0 : 1));
+        return (1 + step * 2 + lang) * 8 + detail(s, exact);
     }
     group = 2;
   }
-  return group * 100 + (1 + step * 2 + lang) * 4 + (exact ? 0 : 1) * 2 + (s->embedded ? 0 : 1);
+  return group * 100 + (1 + step * 2 + lang) * 8 + detail(s, exact);
 }
 
 static int best(const SelContext *c, int i, int *level) {

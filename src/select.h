@@ -19,6 +19,7 @@ typedef struct {
   const char *lang;     // tag as the add-on or the file gives it
   const char *name;     // add-on file name; "" for built-in tracks
   int embedded, forced, signsOnly;
+  int sdh;              // for the hearing impaired: only when there is no plain one as good
   int check;            // SEL_SUB_*, against the stream that holds this entry
 } SelSub;
 
