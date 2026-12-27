@@ -118,6 +118,7 @@ typedef struct {
   // novo sozinho, sem ninguem precisar notar.
   int tetoUsado;
   int fonteW;
+  int bestW;   // the widest this picture was ever known to be since it came in, whatever size is held now
   // TETO COM QUE A VARIANTE MENOR FOI ESCOLHIDA (artetamanho.h), 0 quando o
   // download foi da URL do item. Escrito pelo fio de rede, lido pelo decode:
   // com ele o decode acha o arquivo da variante no disco, grava `tetoUsado`
@@ -4069,7 +4070,10 @@ int tex_largura_fonte(const char *caminho) {
   if (!caminho || !*caminho) return 0;
   h = hashCaminho(caminho);
   BUSCA_MEDIDA(i, caminho, h);
-  if (i >= 0 && itens[i].tex) w = itens[i].fonteW > 0 ? itens[i].fonteW : itens[i].w;
+  if (i >= 0 && itens[i].tex) {
+    w = itens[i].fonteW > 0 ? itens[i].fonteW : itens[i].w;
+    if (itens[i].bestW > w) w = itens[i].bestW;   // made smaller for a card, its file is as good as before
+  }
   SDL_UnlockMutex(mtx);
   return w;
 }
@@ -4271,6 +4275,8 @@ static int publicarEnvio(int alvo, GLuint t, SDL_Surface *sup, Uint32 uploadEm,
   }
   int logoPedido = itens[alvo].urgente == 2;
   itens[alvo].tex = t; itens[alvo].w = sup->w; itens[alvo].h = sup->h;
+  { const int known = itens[alvo].fonteW > 0 ? itens[alvo].fonteW : sup->w;
+    if (known > itens[alvo].bestW) itens[alvo].bestW = known; }
   itens[alvo].mip = comMip; itens[alvo].bytes = textureBytes(sup, comMip);
   itens[alvo].estado = PRONTO;
   itens[alvo].urgente = 0;

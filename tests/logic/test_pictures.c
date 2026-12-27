@@ -332,6 +332,21 @@ static void a_title_wider_than_its_file_keeps_its_picture(void) {
   CHECK_EQ(least, 1000);
   tex_encerrar();
 }
+// How good a picture is does not change because it was made smaller for a card.
+static void the_width_of_the_source_outlives_a_smaller_copy(void) {
+  char u[NV_TEX_URL_MAX];
+  name(u, sizeof u, "still", 1, 0); onDisk(u, 1280, 720);
+  start();
+  bigNow(u);
+  item(u)->fonteW = 0;   // from a size of the picture service: the original's width is not known
+  CHECK_EQ(tex_largura_fonte(u), 1280);
+  bytesUsados += 26L << 20;
+  for (Uint32 t0 = SDL_GetTicks(); item(u)->w == 1280 && SDL_GetTicks() - t0 < 4000; frame()) tex_obter_larg(u, 300);
+  CHECK(item(u)->w < 500);
+  item(u)->fonteW = 0;
+  CHECK_EQ(tex_largura_fonte(u), 1280);
+  tex_encerrar();
+}
 
 int main(void) {
   mkdir("build", 0777); mkdir("build/test", 0777);
@@ -350,5 +365,6 @@ int main(void) {
   RUN(a_poster_entering_the_row_is_compressed_too);
   RUN(a_cache_full_of_small_pictures_still_loads_ahead);
   RUN(a_title_wider_than_its_file_keeps_its_picture);
+  RUN(the_width_of_the_source_outlives_a_smaller_copy);
   return T_END("pictures");
 }
