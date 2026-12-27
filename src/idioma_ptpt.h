@@ -5607,7 +5607,7 @@
   T("Tipo de letra", "Tipo de letra"),
   T("Tipo: filmes, séries, coleções, canais", "Tipo: filmes, séries, coleções, canais"),
   T("Tira as barras pretas do trailer ampliando a imagem; em algumas TVs Samsung pode deixar a tela preta ou mostrar a tela inicial da TV.", "Tira as barras pretas do trailer ao ampliar a imagem; em algumas TVs Samsung pode deixar o ecrã preto ou mostrar o ecrã inicial da TV."),
-  T("Tira da legenda os sons entre colchetes, como [porta batendo], e o nome de quem fala em maiúsculas. Não vale para legendas em imagem (PGS) nem ASS. Vale só nesta TV.", "Retira da legenda os sons entre parênteses retos, como [porta a bater], e o nome de quem fala em maiúsculas. Não se aplica a legendas em imagem (PGS) nem ASS. Só nesta TV."),
+  T("Tira da legenda os sons entre colchetes, como [porta batendo], e o nome de quem fala em maiúsculas. Não vale para legendas em imagem (PGS) nem ASS.", "Retira da legenda os sons entre parênteses retos, como [porta a bater], e o nome de quem fala em maiúsculas. Não se aplica a legendas em imagem (PGS) nem ASS."),
   T("Tira desta TV o pacote escolhido. Pacote que veio da conta só se remove na conta, no Nuvio web.", "Tira desta TV o pacote escolhido. Um pacote que veio da conta só se remove na conta, no Nuvio web."),
   T("Tira do Guia a lista ou o guia escolhido.", "Tira do Guia a lista ou o guia escolhido."),
   T("Tirada da Biblioteca", "Retirada da Biblioteca"),

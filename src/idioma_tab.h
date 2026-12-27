@@ -5606,7 +5606,7 @@
   { "Tipo de letra", "Font" },
   { "Tipo: filmes, séries, coleções, canais", "Type: movies, series, collections, channels" },
   { "Tira as barras pretas do trailer ampliando a imagem; em algumas TVs Samsung pode deixar a tela preta ou mostrar a tela inicial da TV.", "Removes the trailer's black bars by zooming in; on some Samsung TVs it can leave the screen black or show the TV home screen." },
-  { "Tira da legenda os sons entre colchetes, como [porta batendo], e o nome de quem fala em maiúsculas. Não vale para legendas em imagem (PGS) nem ASS. Vale só nesta TV.", "Takes sounds in square brackets, like [door slams], and speaker names in capitals out of the subtitle. Not for picture (PGS) or ASS subtitles. Only on this TV." },
+  { "Tira da legenda os sons entre colchetes, como [porta batendo], e o nome de quem fala em maiúsculas. Não vale para legendas em imagem (PGS) nem ASS.", "Takes sounds in square brackets, like [door slams], and speaker names in capitals out of the subtitle. Not for picture (PGS) or ASS subtitles." },
   { "Tira desta TV o pacote escolhido. Pacote que veio da conta só se remove na conta, no Nuvio web.", "Removes the chosen pack from this TV. A pack that came from the account is only removed on the account, in Nuvio web." },
   { "Tira do Guia a lista ou o guia escolhido.", "Removes the chosen list or guide from the Guide." },
   { "Tirada da Biblioteca", "Removed from Library" },

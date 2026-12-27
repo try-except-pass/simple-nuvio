@@ -6550,7 +6550,7 @@ static const char *ajudaOpcaoBase(int op) {
     case AJ_FONTES_TRANSP: return i18n("Quanto dá para ver através do painel de fontes. 0% é opaco.");
     case AJ_TRANSP_CONTEXTO: case AJ_TRANSP_FAIXAS: case AJ_TRANSP_EPISODIOS: case AJ_TRANSP_ELENCO: case AJ_TRANSP_PROXIMO: case AJ_TRANSP_PILULA: case AJ_TRANSP_AVISOS: case AJ_TRANSP_SALVOS: case AJ_TRANSP_CELULAR: case AJ_TRANSP_SINOPSE: case AJ_TRANSP_MENU:
       return i18n("Transparência deste painel, no lugar da das bolhas do app. 0% é opaco, 100% some.");
-    case AJ_SUB_SOUNDS: return i18n("Tira da legenda os sons entre colchetes, como [porta batendo], e o nome de quem fala em maiúsculas. Não vale para legendas em imagem (PGS) nem ASS. Vale só nesta TV.");
+    case AJ_SUB_SOUNDS: return i18n("Tira da legenda os sons entre colchetes, como [porta batendo], e o nome de quem fala em maiúsculas. Não vale para legendas em imagem (PGS) nem ASS.");
     case AJ_ATOR_ANO: return i18n("Na página de uma pessoa: o ano de cada título embaixo do cartaz.");
     case AJ_BUSCA_CATALOGOS: return i18n("Em quais catálogos a Busca procura. Padrão: os do primeiro add-on.");
     case AJ_DESCANSO_CATALOGOS: return i18n("De onde a tela de descanso tira os títulos. Padrão: os mesmos catálogos do destaque da Home.");
