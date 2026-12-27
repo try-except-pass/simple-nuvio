@@ -5736,7 +5736,8 @@ void gfx_mini_comecar(GfxMini *m, float x0, float y0, float esc) {
   miniX0 = x0; miniY0 = y0; miniEsc = esc;
   uTelaW = x0 + (float)m->w / esc;
   uTelaH = y0 + (float)m->h / esc;
-  glViewport((GLint)(-x0 * esc), 0, (GLsizei)(uTelaW * esc + 0.5f), (GLsizei)(uTelaH * esc + 0.5f));
+  // Rounded, not cut: an origin on the pixel grid must stay on it (99.9999 became 99).
+  glViewport((GLint)floorf(0.5f - x0 * esc), 0, (GLsizei)(uTelaW * esc + 0.5f), (GLsizei)(uTelaH * esc + 0.5f));
   GFX_OUTRO_FIM();
 }
 void gfx_mini_terminar(void) {

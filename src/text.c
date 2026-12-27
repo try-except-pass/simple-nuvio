@@ -2101,30 +2101,44 @@ void txt_desenhar_peso(TxtLinha l, float x, float y, float alpha, float peso) {
            l.cr / 255.0f, l.cg / 255.0f, l.cb / 255.0f, alpha);
 }
 
-// CONTORNO COMPOSTO, nao empilhado. As 8 estampas da borda se cobrem nas
-// bordas retas do glifo (uma coluna de 2 px e vista por 3 delas, um canto
-// por todas): estampar cada uma com o `alpha` do usuario compoe a cobertura
-// sobreposta N vezes — com a legenda a 25% o miolo do anel sai a ~58% e o
-// canto a ~90%, muito mais escuro que o pedido, em qualquer fade. Por isso
-// o contorno e composto OPACO num alvo proprio (um GfxMini 1:1 em pixel de
-// tela) e so entao desenhado UMA vez com `alpha`: a cobertura final e a de
-// um unico desenho. Sem FBO (alvo indisponivel) volta ao empilhado de antes.
-void txt_desenhar_borda(TxtLinha b, float x, float y, int borda, float alpha) {
+// THE EDGE IS THE SAME ON EVERY LINE (#74). At 720p the outline's 2 units are 1.33 pixels, and each of its 8 stamps
+// was snapped to the pixel grid on its own: 1 or 2 pixels on each side, depending on where the line happened to
+// start. A centred line starts at another fraction for every width, so the outline turned into a heavy shadow on one
+// side and back from one subtitle to the next. Now the line's corner is snapped once, and the stamps keep their real
+// distance from it (GL_LINEAR blends the third of a pixel, the same on all sides).
+static void edgeStamp(TxtLinha b, float x, float y, float alpha) {
+  GfxRect r = { x, y, (float)b.w, (float)b.h };
+  if (camada && b.pw > 0) { r.w = (float)b.pw / ESC_T; r.h = (float)b.ph / ESC_T; }
+  txt_desenhar_rect(b, r, alpha);
+}
+static void edgeStamps(TxtLinha b, float x, float y, float alpha) {
   static const int dir[8][2] = { {-1,-1}, {0,-1}, {1,-1}, {-1,0}, {1,0}, {-1,1}, {0,1}, {1,1} };
-  int i;
-  if (borda == 2) { txt_desenhar_alpha(b, x + 4.f, y + 4.f, .82f * alpha); return; }
+  for (int i = 0; i < 8; i++) edgeStamp(b, x + dir[i][0] * 2.f, y + dir[i][1] * 2.f, alpha);
+}
+
+// COMPOSED, NOT STACKED, when see-through. The 8 stamps cover each other: at the person's 25% the middle of the ring
+// would come out at ~58% and a corner at ~90%. So a see-through outline is composed OPAQUE in its own target (a 1:1
+// GfxMini) and drawn ONCE with `alpha`. Opaque, stacking gives the same picture without the target, which two lines
+// of different widths made the driver create again twice per frame. No FBO: stacked, as before.
+void txt_desenhar_borda(TxtLinha b, float x, float y, int borda, float alpha) {
   if (!b.tex || alpha <= 0.0f) return;
-  const float m = 4.f;  // margem para a estampa de +-2 e o canto AA
+  camadaAtualizar();
+  x = encaixa(x); y = encaixa(y);
+  if (borda == 2) { txt_desenhar_alpha(b, x + 4.f, y + 4.f, .82f * alpha); return; }
   float esc = gfx_px_por_unidade();
-  int mw = (int)((b.w + 2.f * m) * esc + 0.5f), mh = (int)((b.h + 2.f * m) * esc + 0.5f);
-  if (esc <= 0.0f || mw < 4 || mh < 4 || !gfx_mini_alvo(&bordaMini, mw, mh)) {
-    for (i = 0; i < 8; i++) txt_desenhar_alpha(b, x + dir[i][0] * 2.f, y + dir[i][1] * 2.f, alpha);
-    return;
+  if (alpha < 1.0f && esc > 0.0f) {
+    int pad = (int)(4.f * esc) + 1;   // whole pixels: room for the stamps and their soft edge
+    int mw = (int)(b.w * esc + 0.5f) + 2 * pad, mh = (int)(b.h * esc + 0.5f) + 2 * pad;
+    float m = (float)pad / esc;
+    if (gfx_mini_alvo(&bordaMini, mw, mh)) {
+      gfx_mini_comecar(&bordaMini, x - m, y - m, esc);
+      edgeStamps(b, x, y, 1.0f);
+      gfx_mini_terminar();
+      gfx_mini_desenhar(&bordaMini, (GfxRect){ x - m, y - m, (float)mw / esc, (float)mh / esc }, 0.0f, alpha);
+      return;
+    }
   }
-  gfx_mini_comecar(&bordaMini, x - m, y - m, esc);
-  for (i = 0; i < 8; i++) txt_desenhar_alpha(b, x + dir[i][0] * 2.f, y + dir[i][1] * 2.f, 1.0f);
-  gfx_mini_terminar();
-  gfx_mini_desenhar(&bordaMini, (GfxRect){ x - m, y - m, (float)mw / esc, (float)mh / esc }, 0.0f, alpha);
+  edgeStamps(b, x, y, alpha);
 }
 
 void txt_desenhar_tom(TxtLinha l, float x, float y, float cr, float cg, float cb, float alpha) {
