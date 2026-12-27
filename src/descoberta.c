@@ -6411,8 +6411,7 @@ int desc_localizar_catalogo_cache(void) {
 
 // Um fio por vez; pedido que chega com o fio no ar troca a lista pendente e
 // ganha uma volta a mais (so o ultimo estado interessa, como no refazer do CW).
-#define LOC_LOTE 32
-static int locIdx[LOC_LOTE], locNIdx;
+static int locIdx[DESC_LOC_BATCH], locNIdx;
 static int locComFundo;   // the batch may replace the backdrop (Continue row); titles on screen keep theirs
 static NvPerfilSessao locSessao;
 static volatile int locVivo, locDeNovo;
@@ -6422,7 +6421,7 @@ static void *fioLocalizar(void *u) {
   int novos = 0;
   (void)u;
   for (;;) {
-    int lista[LOC_LOTE], n, k, comFundo;
+    int lista[DESC_LOC_BATCH], n, k, comFundo;
     pthread_mutex_lock(&locFilaTrava);
     n = locNIdx;
     comFundo = locComFundo;
@@ -6473,7 +6472,7 @@ static void localizarLista(const int *idx, int n, int comFundo) {
   pthread_t t;
   if (!idx || n < 1) return;
   if (!ajustes_meta_externo() && !idiomaNaoIngles()) return;
-  if (n > LOC_LOTE) n = LOC_LOTE;
+  if (n > DESC_LOC_BATCH) n = DESC_LOC_BATCH;
   pthread_mutex_lock(&locFilaTrava);
   memcpy(locIdx, idx, sizeof(int) * (size_t)n);
   locNIdx = n;
@@ -6494,12 +6493,12 @@ void desc_localizar_visiveis(const int *idx, int n) { localizarLista(idx, n, 0);
 // cards. E isto que o destaque (hero) le quando o primeiro item do catalogo e o
 // Continuar.
 static void localizarContinuarPublicado(void) {
-  int r, nf = cat_n_fileiras(), idx[LOC_LOTE], k, n = 0;
+  int r, nf = cat_n_fileiras(), idx[DESC_LOC_BATCH], k, n = 0;
   if (!ajustes_meta_externo() && !idiomaNaoIngles()) return;
   for (r = 0; r < nf; r++) {
     const CatFileira *f = cat_fileira(r);
     if (!f || strcmp(f->chave, "continue_watching")) continue;
-    for (k = 0; k < f->n && n < LOC_LOTE; k++) idx[n++] = f->ini + k;
+    for (k = 0; k < f->n && n < DESC_LOC_BATCH; k++) idx[n++] = f->ini + k;
     break;
   }
   desc_localizar_indices(idx, n);

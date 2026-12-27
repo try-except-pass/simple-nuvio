@@ -3724,14 +3724,14 @@ static void heroAquecerVizinhos(Uint32 agora) {
 // TITLES ON SCREEN IN THE INTERFACE LANGUAGE (owner, 2026-12-23: "only some of the titles and logos appear in
 // the interface language"). The localized name, synopsis and logo were only ever requested for the Continue row;
 // every other title stayed in the add-on's English unless an earlier session had cached it or its page had been
-// opened. Twice a second the Home now asks for what is on screen: the spotlight and its next three, and the
-// cards around the focus on the focused row and its neighbours. Titles already known return from the cache
+// opened. Twice a second the Home now asks for what is on screen: the spotlight and its next three, and every
+// card on screen (the last one may be cut by the edge, #67) of the focused row, first, and of its neighbours. Titles already known return from the cache
 // without network, and an unchanged title does not republish the catalogue (cat_aplicar_localizado), so asking
 // again is cheap. In English without the metadata add-on preference desc_localizar_indices does nothing.
 static void homeLocalizarVisiveis(Uint32 agora) {
   static Uint32 ultEm, pediuEm;
   static unsigned ultAssin;
-  int idx[32], n = 0, i, r, pendente = 0;
+  int idx[DESC_LOC_BATCH], n = 0, i, r, pendente = 0;
   unsigned h = 2166136261u;
   if (agora - ultEm < 500u) return;
   ultEm = agora;
@@ -3748,14 +3748,18 @@ static void homeLocalizarVisiveis(Uint32 agora) {
     for (i = 0; i < 4 && i < nh; i++) LOC_ADD(heroSet[(p + i) % nh]);
   }
   { int f0 = focoHero ? 0 : foco.fileira;
-    for (r = f0 - 1; r <= f0 + 2; r++) {
+    static const int order[] = { 0, 1, -1, 2 };
+    for (i = 0; i < 4; i++) {
       const Fileira *f;
-      int c0, c;
+      float step;
+      int first, count, c;
+      r = f0 + order[i];
       if (r < 0 || r >= nFileiras) continue;
       f = &fileiras[r];
-      c0 = (r == foco.fileira && !focoHero) ? foco.coluna - 1 : 0;
-      if (c0 < 0) c0 = 0;
-      for (c = c0; c < c0 + 7; c++) LOC_ADD(fileiraItemIndice(f, c));
+      step = fmaxf(passoFil(r), 1.0f);
+      first = (int)(fmaxf(scrollX[r], 0.0f) / step);
+      count = (int)ceilf((NV_TELA_W - homeConteudoX()) / step) + 1;   // one more: the first can be partly scrolled out
+      for (c = first; c < first + count; c++) LOC_ADD(fileiraItemIndice(f, c));
     } }
 #undef LOC_ADD
   // A new set is asked at once; the same set again every 3 s while any of it is unsettled (the request can be
